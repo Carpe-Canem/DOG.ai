@@ -683,6 +683,8 @@ else
             ImageLibrary.Ensure(root);
             drawn = await Task.Run(() => Session.DrawAsync(Card, model, checkpoint, vae, prediction, request));
             _note = (drawn == 1 ? $"Drawn in {clock.Elapsed.TotalSeconds:0.0} seconds." : $"{drawn} pictures drawn in {clock.Elapsed.TotalSeconds:0} seconds.") + Afterwards(chatWasIn);
+            // "Used lately" (M25): best effort, so a settings write that fails never turns a good Draw into an error.
+            if (drawn > 0) try { await Catalog.DrewWithAsync(request, DateTime.UtcNow); } catch (Exception e) when (e is not OutOfMemoryException) { }
         }
         catch (OperationCanceledException)
         {

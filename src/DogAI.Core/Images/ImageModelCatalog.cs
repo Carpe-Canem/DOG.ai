@@ -59,6 +59,13 @@ public sealed class ImageModelDocument
     /// </summary>
     public Dictionary<string, List<string>> StyleLoras { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Per LoRA, what DOG.ai keeps beside its card (M25): the owner's name, a star, a group, when it was last drawn with.
+    /// Kept apart from <see cref="Loras"/> for the same reason as <see cref="StyleLoras"/>. A document from before M25
+    /// has none: nothing set.
+    /// </summary>
+    public Dictionary<string, LoraNote> LoraNotes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     public string? Chosen { get; set; }
 
     /// <summary>Settings → Pictures, apart from the checkpoint (<see cref="Chosen"/>). Null until the owner changes one.</summary>
@@ -116,6 +123,7 @@ public sealed class ImageModelCatalog(IDocumentStore? documents = null)
             Checkpoints = new(doc?.Checkpoints ?? [], StringComparer.OrdinalIgnoreCase),
             Loras = new(doc?.Loras ?? [], StringComparer.OrdinalIgnoreCase),
             StyleLoras = new(doc?.StyleLoras ?? [], StringComparer.OrdinalIgnoreCase),
+            LoraNotes = new((doc?.LoraNotes ?? []).Where(n => n.Value is { IsEmpty: false }), StringComparer.OrdinalIgnoreCase),
             Chosen = doc?.Chosen,
             Preferences = doc?.Preferences is { } p && !Enum.IsDefined(p.Size) ? p with { Size = PictureSize.Small } : doc?.Preferences,
         };
@@ -190,6 +198,87 @@ public sealed class ImageModelCatalog(IDocumentStore? documents = null)
         if (list.Count == 0) _doc.StyleLoras.Remove(Normalise(checkpoint));
         else _doc.StyleLoras[Normalise(checkpoint)] = list;
         await PersistAsync(ct);
+    }
+
+    /// <summary>Raised when a LoRA's name, star, group or "drawn with" changes. Not <see cref="Changed"/>: nothing a card or a picture is drawn with has changed.</summary>
+    public event Action? LoraNotesChanged;
+
+    /// <summary>What is kept about a LoRA beside its card, or <see cref="LoraNote.None"/>.</summary>
+    public LoraNote NoteFor(string lora) => _doc.LoraNotes.TryGetValue(Normalise(lora), out var note) ? note : LoraNote.None;
+
+    /// <summary>The group a LoRA is in: the owner's label, else the folder it sits in, else none.</summary>
+    public string? GroupOf(string lora) => NoteFor(lora).Group ?? Images.LoraNotes.FolderGroup(lora);
+
+    /// <summary>What a LoRA is called on screen: the owner's name, else its file name.</summary>
+    public string NameOf(string lora) => NoteFor(lora).Name ?? Images.LoraNotes.FileName(lora);
+
+    /// <summary>The group labels the owner has given, each once (first spelling kept), by name.</summary>
+    public IReadOnlyList<string> OwnGroups =>
+        _doc.LoraNotes.Values.Select(n => n.Group).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>A LoRA as the finder lists it (<see cref="LoraFinder"/>), with its trigger words as shown.</summary>
+    public LoraEntry EntryFor(string lora, IReadOnlyList<string> words)
+    {
+        var note = NoteFor(lora);
+        return new LoraEntry(Normalise(lora), note.Name, note.Group ?? Images.LoraNotes.FolderGroup(lora), note.Starred, note.DrawnAt, words);
+    }
+
+    /// <summary>The owner's own name for a LoRA (default 6); empty goes back to the file name.</summary>
+    /// <exception cref="InvalidOperationException">Longer than <see cref="Images.LoraNotes.MaxName"/>, or not a file inside the loras folder.</exception>
+    public async Task SetLoraNameAsync(string lora, string? name, CancellationToken ct = default)
+    {
+        if (Images.LoraNotes.NameProblem(name) is { } problem) throw new InvalidOperationException(problem);
+        if (Note(lora, n => n with { Name = Images.LoraNotes.Clean(name) })) await PersistNotesAsync(ct);
+    }
+
+    public async Task SetLoraStarAsync(string lora, bool starred, CancellationToken ct = default)
+    {
+        if (Note(lora, n => n with { Starred = starred })) await PersistNotesAsync(ct);
+    }
+
+    /// <summary>
+    /// Puts LoRAs into a group, or (empty) takes them out of their label, back to their folder's group. A label that is
+    /// another's but for case takes that one's spelling. Nothing is moved on disk (default 1).
+    /// </summary>
+    public async Task SetLoraGroupAsync(IEnumerable<string> loras, string? group, CancellationToken ct = default)
+    {
+        if (Images.LoraNotes.GroupProblem(group) is { } problem) throw new InvalidOperationException(problem);
+        var label = Images.LoraNotes.Clean(group);
+        if (label is not null) label = OwnGroups.FirstOrDefault(g => string.Equals(g, label, StringComparison.OrdinalIgnoreCase)) ?? label;
+        var changed = false;
+        foreach (var lora in loras.ToList()) changed |= Note(lora, n => n with { Group = label });
+        if (changed) await PersistNotesAsync(ct);
+    }
+
+    /// <summary>
+    /// "Used lately" (default 5): Images › Make drew with these LoRAs ticked at <paramref name="now"/>. Written once per
+    /// Draw, never for the picture maker, the test picture or Upscale.
+    /// </summary>
+    public async Task DrewWithAsync(ImageRequest request, DateTime now, CancellationToken ct = default)
+    {
+        var changed = false;
+        foreach (var lora in (request.Loras ?? []).Select(l => l.Path).ToList()) changed |= Note(lora, n => n with { DrawnAt = now.ToUniversalTime() });
+        if (changed) await PersistNotesAsync(ct);
+    }
+
+    /// <summary>Changes one LoRA's note in memory; an empty one is forgotten. False when nothing changed.</summary>
+    private bool Note(string lora, Func<LoraNote, LoraNote> change)
+    {
+        var key = Normalise(lora);
+        if (!ImageRequest.IsSafeRelativePath(key)) throw new InvalidOperationException($"\"{lora}\" is not a file inside the LoRA folder.");
+        var before = NoteFor(key);
+        var after = change(before);
+        if (after == before) return false;
+        if (after.IsEmpty) _doc.LoraNotes.Remove(key);
+        else _doc.LoraNotes[key] = after;
+        return true;
+    }
+
+    private async Task PersistNotesAsync(CancellationToken ct)
+    {
+        if (documents is not null) await documents.SaveAsync(Key, _doc, ct);
+        LoraNotesChanged?.Invoke();
     }
 
     public async Task ChooseAsync(string? checkpoint, CancellationToken ct = default)

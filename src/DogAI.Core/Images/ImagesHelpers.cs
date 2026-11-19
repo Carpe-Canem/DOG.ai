@@ -101,6 +101,54 @@ public static partial class PromptPieces
     /// </summary>
     public static string Insert(string? text, string word) =>
         Has(text, word) ? text ?? "" : SavedPicturePrompts.AddTo(text, word.Trim());
+
+    /// <summary>
+    /// A trigger chip pressed again (M25 default 7): every piece of the box that is this word, compared as <see cref="Has"/>
+    /// compares, taken out with its comma, brackets and weight (<see cref="RemovePiece"/>). A word inside a longer piece
+    /// is not touched. Every other character stays as typed; a box without the word comes back unchanged.
+    /// </summary>
+    public static string Remove(string? text, string word)
+    {
+        text ??= "";
+        var wanted = TagList.Normalise(word);
+        if (wanted.Length == 0) return text;
+        for (var guard = 0; guard < 200; guard++)
+        {
+            if (Of(text).FirstOrDefault(p => TagList.Normalise(p.Core) == wanted) is not { } piece) break;
+            var next = RemovePiece(text, piece);
+            if (next == text) break;
+            text = next;
+        }
+        return text;
+    }
+
+    /// <summary>
+    /// Takes a piece out with the comma after it (or, for the last piece, the comma before it). A piece with its own
+    /// brackets and weight goes with them; one that shares a group's brackets ("(blue eyes, word:1.2)") gives up only
+    /// its words, so the group keeps its brackets and weight. Every other character stays as typed.
+    /// </summary>
+    public static string RemovePiece(string text, PromptPiece piece)
+    {
+        var (s, e) = piece.OwnBrackets ? (piece.Start, piece.End) : (piece.CoreStart, piece.CoreEnd);
+        var after = e;
+        while (after < text.Length && text[after] is ' ' or '\t') after++;
+        if (after < text.Length && text[after] == ',')
+        {
+            after++;
+            while (after < text.Length && text[after] is ' ' or '\t') after++;
+            return text[..s] + text[after..];
+        }
+        var before = s;
+        while (before > 0 && text[before - 1] is ' ' or '\t') before--;
+        if (before > 0 && text[before - 1] == ',')
+        {
+            before--;
+            while (before > 0 && text[before - 1] is ' ' or '\t') before--;
+            return text[..before] + text[e..];
+        }
+        return text[..s] + text[e..];
+    }
+
 }
 
 /// <summary>Which box a tag-check offer is about.</summary>
@@ -204,7 +252,7 @@ public static class TagCheck
             if (found.Piece is not { } piece) break;
             text = change
                 ? text[..piece.CoreStart] + found.Use! + text[piece.CoreEnd..]
-                : Remove(text, piece);
+                : PromptPieces.RemovePiece(text, piece);
             if (change && found.Use is null) break;
         }
         return text;
@@ -231,29 +279,6 @@ public static class TagCheck
         var tags = real.Select(TagList.ForPrompt);
         if (core.Contains('_') && !core.Contains(' ')) tags = tags.Select(t => t.Replace(' ', '_'));
         return string.Join(", ", tags);
-    }
-
-    /// <summary>Takes a piece out with the comma after it (or, for the last piece, the comma before it).</summary>
-    private static string Remove(string text, PromptPiece piece)
-    {
-        var (s, e) = piece.OwnBrackets ? (piece.Start, piece.End) : (piece.CoreStart, piece.CoreEnd);
-        var after = e;
-        while (after < text.Length && text[after] is ' ' or '\t') after++;
-        if (after < text.Length && text[after] == ',')
-        {
-            after++;
-            while (after < text.Length && text[after] is ' ' or '\t') after++;
-            return text[..s] + text[after..];
-        }
-        var before = s;
-        while (before > 0 && text[before - 1] is ' ' or '\t') before--;
-        if (before > 0 && text[before - 1] == ',')
-        {
-            before--;
-            while (before > 0 && text[before - 1] is ' ' or '\t') before--;
-            return text[..before] + text[e..];
-        }
-        return text[..s] + text[e..];
     }
 
     /// <summary>What the dialog says about one offer: "red dres → red dress", "frobnicate: not in the tag list".</summary>
