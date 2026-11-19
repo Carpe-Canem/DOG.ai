@@ -202,9 +202,9 @@
                                 <div class="maker-lora" data-lora="@lora.Path">
                                     <label class="check">
                                         <input type="checkbox" checked="@lora.On" @onchange="e => lora.On = e.Value is true" />
-                                        @Path.GetFileNameWithoutExtension(lora.Path)
+                                        <LoraName Path="@lora.Path" Own="@Catalog.NoteFor(lora.Path).Name" />
                                     </label>
-                                    <input class="field" type="number" step="0.05" min="-5" max="5" aria-label="@($"Strength of {Path.GetFileNameWithoutExtension(lora.Path)}")"
+                                    <input class="field" type="number" step="0.05" min="-5" max="5" aria-label="@($"Strength of {Catalog.NameOf(lora.Path)}")"
                                            value="@lora.Strength.ToString(System.Globalization.CultureInfo.InvariantCulture)" disabled="@(!lora.On)"
                                            @onchange="e => { if (double.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v)) lora.Strength = Math.Clamp(v, -5, 5); }" />
                                 </div>

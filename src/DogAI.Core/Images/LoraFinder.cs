@@ -71,6 +71,40 @@ public static class LoraNotes
         return Clean(folder[(folder.LastIndexOf('/') + 1)..]);
     }
 
+    /// <summary>
+    /// The small line under a LoRA's name: under the owner's own name, the file's name (with its folder, when it sits in
+    /// one); under a file name, "in &lt;folder&gt;" for a file in a subfolder, so two files of one name are told apart;
+    /// nothing for a file at the top of the loras folder shown by its file name.
+    /// </summary>
+    public static string? Under(string lora, bool hasOwnName)
+    {
+        var path = ImageModelCatalog.Normalise(lora);
+        var cut = path.LastIndexOf('/');
+        var folder = cut > 0 ? path[..cut] : null;
+        if (hasOwnName) return folder is null ? FileName(path) : $"{folder}/{FileName(path)}";
+        return folder is null ? null : $"in {folder}";
+    }
+
+    /// <summary>
+    /// A name cut where a line may break (item 3: names are never cut, they wrap): after every "_", "-" and "." that
+    /// has something behind it, and after a space. Joined, the pieces are the name exactly ("Retro_Anime-v2" →
+    /// "Retro_", "Anime-", "v2"). A piece with none of them still breaks anywhere when it must (the style sheet's part).
+    /// </summary>
+    public static IReadOnlyList<string> Breaks(string? name)
+    {
+        var pieces = new List<string>();
+        name ??= "";
+        var from = 0;
+        for (var i = 0; i < name.Length - 1; i++)
+        {
+            if (name[i] is not ('_' or '-' or '.' or ' ')) continue;
+            pieces.Add(name[from..(i + 1)]);
+            from = i + 1;
+        }
+        if (from < name.Length) pieces.Add(name[from..]);
+        return pieces;
+    }
+
     /// <summary>The file's name without its folder and without ".safetensors" ("style/Retro_Anime.safetensors" → "Retro_Anime").</summary>
     public static string FileName(string lora)
     {
@@ -80,6 +114,9 @@ public static class LoraNotes
         return dot > 0 ? name[..dot] : name;
     }
 }
+
+/// <summary>A LoRA file as a place hands it to a finder: its path inside the loras folder, and what its header says (null when unread).</summary>
+public sealed record LoraFile(string Path, LoraFacts? Facts);
 
 /// <summary>One LoRA as a finder lists it.</summary>
 /// <param name="Path">Its path inside the loras folder: how it is known everywhere.</param>
@@ -109,6 +146,39 @@ public sealed record LoraListing(IReadOnlyList<LoraSection> Sections, int Total,
 
     /// <summary>How many were found when something is typed.</summary>
     public int Found => Typed ? Sections.Sum(s => s.Items.Count) : Total;
+}
+
+/// <summary>What a finder offers beside the LoRAs in use: the list of the others, and how many in use the typed words also found.</summary>
+public sealed record LoraOffer(LoraListing Listing, int InUseFound);
+
+/// <summary>
+/// The trigger words of each LoRA as they are shown (<see cref="LoraChips"/>), worked out once per LoRA and again only
+/// when its card or the tag list in use changes: a page that lists LoRAs renders on every key, and cleaning a file's
+/// words looks each one up in the tag list. One per page or component; memory only.
+/// </summary>
+public sealed class LoraShelf
+{
+    private readonly Dictionary<string, (string Words, bool Saved, TagList Tags, (IReadOnlyList<string> Chips, int Hidden) Chips)> _held = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// A LoRA's trigger words as chips, and how many words from its file are not shown: the words on its card
+    /// (Models › On this PC › Pictures › LoRAs), else the ones found in the file, cleaned first (they come from the file's maker).
+    /// </summary>
+    public (IReadOnlyList<string> Chips, int Hidden) Chips(ImageModelCatalog catalog, string lora, LoraFacts? facts, TagList? tags = null)
+    {
+        var path = ImageModelCatalog.Normalise(lora);
+        var words = catalog.LoraFor(path, facts).TriggerWords;
+        var saved = catalog.IsLoraChanged(path);
+        tags ??= TagList.Current;
+        if (_held.TryGetValue(path, out var held) && held.Words == words && held.Saved == saved && ReferenceEquals(held.Tags, tags)) return held.Chips;
+        var chips = LoraChips.ForLora(words, saved, facts?.Triggers, tags);
+        _held[path] = (words, saved, tags, chips);
+        return chips;
+    }
+
+    /// <summary>A LoRA as a finder lists it, found by the words its chips show.</summary>
+    public LoraEntry Entry(ImageModelCatalog catalog, string lora, LoraFacts? facts, TagList? tags = null) =>
+        catalog.EntryFor(lora, Chips(catalog, lora, facts, tags).Chips);
 }
 
 /// <summary>
@@ -238,6 +308,44 @@ public static class LoraFinder
         }
         if (loras.Count > 0) sections.Add(new LoraSection(LoraSectionKind.All, AllTitle, loras.Order(ByShown).ToList()));
         return new LoraListing(sections, loras.Count, false);
+    }
+
+    /// <summary>
+    /// What a finder offers in a place that shows the LoRAs in use above it (M25 item 1): <see cref="List"/> of the ones
+    /// not in use, so nothing is listed twice, and how many of the ones in use the typed words would have found, so a
+    /// LoRA that is not in the list is not taken for missing. The rule and the order are <see cref="List"/>'s.
+    /// </summary>
+    public static LoraOffer Offer(IReadOnlyList<LoraEntry> loras, IReadOnlyCollection<string> inUse, string? typed)
+    {
+        var used = inUse.Select(ImageModelCatalog.Normalise).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var rest = used.Count == 0 ? loras : loras.Where(l => !used.Contains(l.Path)).ToList();
+        var listing = List(rest, typed);
+        return new LoraOffer(listing, listing.Typed ? loras.Count(l => used.Contains(l.Path) && Matches(l, typed)) : 0);
+    }
+
+    /// <summary>The find box's own words.</summary>
+    public const string Placeholder = "Find a LoRA…";
+
+    /// <summary>What the find box is for, for a screen reader and as its tooltip.</summary>
+    public const string About = "Find a LoRA by its name, its group or its trigger words. Enter takes the first one found; Escape empties the box.";
+
+    /// <summary>
+    /// The line under the find box while something is typed: "3 of 86 · Enter takes the first", "None of 86 has a word
+    /// that starts with that.", and "1 more is in use above" when the words would also have found a LoRA already in use.
+    /// </summary>
+    public static string FoundLine(LoraOffer offer)
+    {
+        var listing = offer.Listing;
+        var none = listing.Found == 0;
+        var line = !none ? $"{FoundOf(listing.Found, listing.Total)} · Enter takes the first"
+            : listing.Total == 0 ? "Every LoRA is in use."
+            : $"None of {listing.Total.ToString("N0", CultureInfo.InvariantCulture)} has a word that starts with that.";
+        return offer.InUseFound switch
+        {
+            0 => line,
+            1 => none ? line + " One that does is in use above." : line + " · 1 more is in use above",
+            var n => none ? line + $" {n} that do are in use above." : line + $" · {n} more are in use above",
+        };
     }
 
     /// <summary>By the name shown (any case, as people sort: "a_b" before "an"), then by path, so two LoRAs of the same name keep one order.</summary>

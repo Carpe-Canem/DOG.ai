@@ -395,12 +395,12 @@ public static class ImagesPanels
     public const string KeptAbout = "Kept inside DOG.ai, and locked with the rest when the lock is on. A picture leaves only through Save as a file.";
 
     /// <summary>
-    /// The line under the boxes while a ticked LoRA's file is not found (Draw waits): the engine would refuse the whole
-    /// picture for it.
+    /// The line under the boxes while the file of a LoRA in use is not found (Draw waits): the engine would refuse the
+    /// whole picture for it.
     /// </summary>
     public static string LorasGone(IReadOnlyList<string> names) => names.Count == 1
-        ? $"The ticked LoRA \"{names[0]}\" was not found in the LoRA folder. Untick it to draw."
-        : $"{names.Count} ticked LoRAs were not found in the LoRA folder ({string.Join(", ", names)}). Untick them to draw.";
+        ? $"The LoRA \"{names[0]}\" is in use but was not found in the LoRA folder. Stop using it to draw."
+        : $"{names.Count} LoRAs in use were not found in the LoRA folder ({string.Join(", ", names)}). Stop using them to draw.";
 
     /// <summary>How a checkpoint is named in the filter and the facts: its file name without the folder or ".safetensors".</summary>
     public static string CheckpointName(string? path) =>
@@ -453,7 +453,38 @@ public static class ImagesPanels
 
     public static string Title(string id) => Folds.First(f => f.Id == id).Title;
 
-    public static string LorasSummary(int ticked) => ticked == 0 ? "None" : $"{ticked} on";
+    /// <summary>
+    /// The LoRAs fold's summary names what is in use (M25 item 1): "None", "Retro Anime", "Retro Anime, Ink",
+    /// "Retro Anime, Ink and 2 more". <paramref name="names"/> are the names shown, in the order they are used.
+    /// </summary>
+    public static string LorasSummary(IReadOnlyList<string> names) => names.Count switch
+    {
+        0 => "None",
+        <= SummaryNames => string.Join(", ", names),
+        _ => string.Join(", ", names.Take(SummaryNames)) + $" and {names.Count - SummaryNames} more",
+    };
+
+    /// <summary>How many LoRAs the fold's summary names before "and 2 more".</summary>
+    public const int SummaryNames = 2;
+
+    /// <summary>The heading over the LoRAs in use: "In use", "2 in use".</summary>
+    public static string LorasInUse(int count) => count == 1 ? "In use" : $"{count} in use";
+
+    /// <summary>"Clear all" over the LoRAs in use (M25 item 10).</summary>
+    public const string LorasClear = "Clear all";
+
+    /// <summary>The button on a LoRA in use whose strength is not its card's (M25 item 10): "Back to its own strength (0.8)".</summary>
+    public static string OwnStrength(double strength) => $"Back to its own strength ({strength.ToString("0.##", CultureInfo.InvariantCulture)})";
+
+    /// <summary>True when a strength in use differs from the LoRA's own, by more than a rounding slip.</summary>
+    public static bool StrengthDiffers(double inUse, double own) => Math.Abs(inUse - own) > 0.0005;
+
+    /// <summary>What a trigger chip says when the pointer rests on it (M25 item 11: a chip is a switch).</summary>
+    public static string ChipTitle(string word, bool inPrompt) =>
+        inPrompt ? $"“{word}” is in the prompt. Press to take it out." : $"Put “{word}” into the prompt";
+
+    /// <summary>The line at the end of the LoRAs fold.</summary>
+    public const string LorasAbout = "A LoRA in use is drawn with at the strength beside it. Its trigger words are never added by themselves: press one to put it into the prompt, and again to take it out.";
 
     /// <summary>"Small · 640 × 960", or the pixels alone for a size typed by hand.</summary>
     public static string SizeSummary(int width, int height) =>

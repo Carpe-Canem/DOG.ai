@@ -1,0 +1,217 @@
+@* The LoRA finder (M25 item 2): one piece for every place that lets the owner pick a LoRA. A find box and a short list
+   under it. What is found and in which order is LoraFinder (Core), never decided here: with something typed every match,
+   favourites first; with nothing typed favourites, used lately, the groups folded shut, then All with the first few.
+   Enter takes the first one found and empties the box; Escape empties it (and only then closes a drawer it sits in:
+   chat.js looks at data-escape). LoRAs already in use are shown by the place itself, above, and are not listed again.
+   It holds what is typed itself, so typing renders this piece only; the box is never made anew, so it keeps the focus. *@
+@implements IDisposable
+@inject ImageModelCatalog Catalog
+
+<div class="lora-finder" id="@Id">
+    <input class="field lora-find" id="@($"{Id}-input")" type="search" placeholder="@LoraFinder.Placeholder" aria-label="@LoraFinder.About" title="@LoraFinder.About"
+           autocomplete="off" spellcheck="false" data-escape="empties" value="@_typed" @oninput="OnTyped" @onkeydown="KeyAsync" @ref="_input" />
+    @if (_offer.Listing.Typed)
+    {
+        <p class="small lora-found" id="@($"{Id}-found")" role="status">@LoraFinder.FoundLine(_offer)</p>
+    }
+    <div class="lora-list" id="@($"{Id}-list")">
+        @foreach (var s in _offer.Listing.Sections)
+        {
+            var part = s;
+            var kind = part.Kind.ToString().ToLowerInvariant();
+            if (part.Kind == LoraSectionKind.Found)
+            {
+                <div class="lora-section" data-section="@kind" @key="@("found")">
+                    @for (var i = 0; i < part.Items.Count; i++)
+                    {
+                        @Row(part.Items[i], i == 0)
+                    }
+                </div>
+            }
+            else if (part.Kind == LoraSectionKind.Group)
+            {
+                var open = _open.Contains(part.Title);
+                <div class="lora-section @(open ? "open" : "closed")" data-section="@kind" data-group="@part.Title" @key="@("group:" + part.Title)">
+                    <button type="button" class="lora-head lora-group" aria-expanded="@(open ? "true" : "false")" @onclick="() => Toggle(part.Title)">
+                        <span class="lora-chevron"><Icon Name="chevron" Size="12" /></span>
+                        <span class="lora-head-name">@foreach (var piece in LoraNotes.Breaks(part.Title))
+                        {@piece<wbr />}</span>
+                        <span class="lora-head-count">@part.Items.Count</span>
+                    </button>
+                    @if (open)
+                    {
+                        foreach (var entry in part.Items)
+                        {
+                            @Row(entry, false)
+                        }
+                    }
+                </div>
+            }
+            else if (part.Kind == LoraSectionKind.All)
+            {
+                var few = !_all && part.Items.Count > LoraFinder.AllFirst;
+                <div class="lora-section" data-section="@kind" @key="@("all")">
+                    <div class="lora-head"><span class="lora-head-name">@part.Title</span><span class="lora-head-count">@part.Items.Count</span></div>
+                    @foreach (var entry in few ? part.Items.Take(LoraFinder.AllFirst) : part.Items)
+                    {
+                        @Row(entry, false)
+                    }
+                    @if (few)
+                    {
+                        <button type="button" class="btn lora-more" id="@($"{Id}-all")" @onclick="() => _all = true">@LoraFinder.ShowAll(part.Items.Count)</button>
+                    }
+                    else if (_all && part.Items.Count > LoraFinder.AllFirst)
+                    {
+                        <button type="button" class="btn lora-more" id="@($"{Id}-fewer")" @onclick="() => _all = false">Show the first @LoraFinder.AllFirst</button>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="lora-section" data-section="@kind" @key="@kind">
+                    <div class="lora-head"><span class="lora-head-name">@part.Title</span></div>
+                    @foreach (var entry in part.Items)
+                    {
+                        @Row(entry, false)
+                    }
+                </div>
+            }
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>The start of every id in it: "{Id}-input", "{Id}-found", "{Id}-list", "{Id}-all", "{Id}-fewer".</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+
+    /// <summary>Every LoRA that can be picked here. Hand over the same list until the files change: it is read again only then.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<LoraFile> Loras { get; set; } = [];
+
+    /// <summary>The LoRAs in use in this place (paths inside the loras folder): shown by the place itself, not listed here.</summary>
+    [Parameter] public IReadOnlyCollection<string> InUse { get; set; } = [];
+
+    /// <summary>The family of the checkpoint in use, for the "Made for …" mark; null marks nothing.</summary>
+    [Parameter] public ImageFamily? Family { get; set; }
+
+    /// <summary>What a row says when the pointer rests on it.</summary>
+    [Parameter] public string PickTitle { get; set; } = "Use this LoRA";
+
+    /// <summary>A LoRA was picked: by a click on its row, or by Enter for the first one found.</summary>
+    [Parameter] public EventCallback<LoraEntry> OnPick { get; set; }
+
+    private ElementReference _input;
+    private string _typed = "";
+    private bool _all;
+    private readonly HashSet<string> _open = new(StringComparer.OrdinalIgnoreCase);
+    private readonly LoraShelf _shelf = new();
+    private readonly Dictionary<string, LoraFacts?> _facts = new(StringComparer.OrdinalIgnoreCase);
+
+    private IReadOnlyList<LoraEntry> _entries = [];
+    private LoraOffer _offer = new(new LoraListing([], 0, false), 0);
+    private IReadOnlyList<LoraFile>? _seenLoras;
+    private TagList? _seenTags;
+    private string? _seenUse;
+    private bool _stale = true;
+
+    protected override void OnInitialized()
+    {
+        Catalog.LoraNotesChanged += Changed;
+        Catalog.Changed += Changed;
+    }
+
+    /// <summary>A star, a name, a group, "used lately" or a card's words changed: the list is read again.</summary>
+    private void Changed()
+    {
+        _stale = true;
+        _ = InvokeAsync(() =>
+        {
+            Relist();
+            StateHasChanged();
+        });
+    }
+
+    /// <summary>
+    /// The place renders on every key typed elsewhere and on every progress report, and hands the same things over each
+    /// time: the list is worked out again only when the files, the tag list in use or what is in use changed.
+    /// </summary>
+    protected override void OnParametersSet()
+    {
+        var use = string.Join('|', InUse);
+        if (!_stale && ReferenceEquals(_seenLoras, Loras) && ReferenceEquals(_seenTags, TagList.Current) && use == _seenUse) return;
+        if (!ReferenceEquals(_seenLoras, Loras) || !ReferenceEquals(_seenTags, TagList.Current)) _stale = true;
+        _seenUse = use;
+        Relist();
+    }
+
+    private void Relist()
+    {
+        if (_stale)
+        {
+            _seenLoras = Loras;
+            _seenTags = TagList.Current;
+            _facts.Clear();
+            foreach (var file in Loras) _facts[ImageModelCatalog.Normalise(file.Path)] = file.Facts;
+            // Found by the words the chips show: the card's, else the file's own, cleaned first.
+            _entries = [.. Loras.Select(f => _shelf.Entry(Catalog, f.Path, f.Facts, _seenTags))];
+            _stale = false;
+        }
+        _offer = LoraFinder.Offer(_entries, InUse, _typed);
+    }
+
+    private void OnTyped(ChangeEventArgs e)
+    {
+        _typed = e.Value?.ToString() ?? "";
+        Relist();
+    }
+
+    private async Task KeyAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            _typed = "";
+            Relist();
+        }
+        else if (e.Key == "Enter" && _offer.Listing is { Typed: true, First: { } first })
+        {
+            // Default 8: the first one found, then an empty box for the next search. The focus stays in the box.
+            _typed = "";
+            await OnPick.InvokeAsync(first);
+            Relist();
+        }
+    }
+
+    private async Task PickAsync(LoraEntry entry)
+    {
+        await OnPick.InvokeAsync(entry);
+        // Its row has gone (the LoRA is in use now), and the focus with it: back to the box, without scrolling to it.
+        try { await _input.FocusAsync(preventScroll: true); } catch (Exception e) when (e is JSException or InvalidOperationException) { }
+    }
+
+    private void Toggle(string group)
+    {
+        if (!_open.Remove(group)) _open.Add(group);
+    }
+
+    private LoraFamilyMark? MarkOf(LoraEntry entry) =>
+        Family is null ? null : LoraFamilyMark.For(_facts.GetValueOrDefault(entry.Path), Family);
+
+    private RenderFragment Row(LoraEntry entry, bool first) => __builder =>
+    {
+        <div class="lora-row @(first ? "first" : "")" data-lora="@entry.Path" @key="entry.Path">
+            <LoraStar Path="@entry.Path" Starred="@entry.Starred" Name="@entry.Shown" />
+            <button type="button" class="lora-pick" title="@PickTitle" @onclick="() => PickAsync(entry)">
+                <LoraName Path="@entry.Path" Own="@entry.OwnName" />
+                @if (MarkOf(entry) is { } mark)
+                {
+                    <span class="chip lora-mark" title="@mark.About">@mark.Short</span>
+                }
+            </button>
+        </div>
+    };
+
+    public void Dispose()
+    {
+        Catalog.LoraNotesChanged -= Changed;
+        Catalog.Changed -= Changed;
+    }
+}

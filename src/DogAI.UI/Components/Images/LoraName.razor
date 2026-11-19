@@ -1,0 +1,23 @@
+@* A LoRA's name as it is written wherever a LoRA is named (M25 items 3 and 7): the owner's own name for it when there is
+   one, with the file name small under it, else the file name. A file in a subfolder says which, small, so two files of
+   one name are told apart. Never cut: it wraps, at "_", "-" and "." first (LoraNotes.Breaks says where), and anywhere
+   when one piece is still too long. *@
+<span class="lora-name @Class"><span class="lora-name-main">@foreach (var piece in LoraNotes.Breaks(Own ?? File))
+{@piece<wbr />}</span>@if (Under is not null)
+{<span class="lora-name-file">@foreach (var piece in LoraNotes.Breaks(Under))
+{@piece<wbr />}</span>}</span>
+
+@code {
+    /// <summary>The LoRA's path inside the loras folder.</summary>
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+
+    /// <summary>The owner's own name for it (ImageModelCatalog.NoteFor(path).Name), or null.</summary>
+    [Parameter] public string? Own { get; set; }
+
+    [Parameter] public string Class { get; set; } = "";
+
+    private string File => LoraNotes.FileName(Path);
+
+    /// <summary>The small line: the file (with its folder) under an own name; "in &lt;folder&gt;" under a file name; nothing for a plain file at the top.</summary>
+    private string? Under => LoraNotes.Under(Path, Own is not null);
+}

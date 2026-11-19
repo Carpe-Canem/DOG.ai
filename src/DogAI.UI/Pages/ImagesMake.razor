@@ -211,52 +211,84 @@ else
             }
         </Fold>
 
-        <Fold Id="@ImagesPanels.Loras" Title="@ImagesPanels.Title(ImagesPanels.Loras)" Summary="@ImagesPanels.LorasSummary(controls.Loras.Count)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Loras)" Level="4" Class="panel images-fold">
-            @if (!Files(ImageFileKind.Lora).Any() && controls.Loras.Count == 0)
+        <Fold Id="@ImagesPanels.Loras" Title="@ImagesPanels.Title(ImagesPanels.Loras)" Summary="@ImagesPanels.LorasSummary(LoraNames(controls))" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Loras)" Level="4" Class="panel images-fold images-loras">
+            @if (_loraFiles.Count == 0 && controls.Loras.Count == 0)
             {
                 <p class="small" id="images-no-loras">No LoRAs in the loras folder. Get some in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.GetPictures)">@ModelsPlaces.GetPicturesName</a>.</p>
             }
-            @foreach (var l in LoraRows(controls))
+            @if (controls.Loras.Count > 0)
             {
-                var row = l;
-                <div class="images-lora" data-lora="@row.Path">
-                    <label class="check">
-                        <input type="checkbox" checked="@row.On" @onchange="e => ToggleLoraAsync(controls, row, e.Value is true)" />
-                        <span class="images-lora-name" title="@row.Name">@row.Name</span>
-                        @if (row.Missing)
-                        {
-                            @* Its own piece, so a long name gives way and these words stay whole. *@
-                            <span class="images-lora-gone small bad-text">(not found)</span>
-                        }
-                    </label>
-                    <input class="field" type="number" step="0.05" min="-5" max="5" aria-label="@($"Strength of {row.Name}")" disabled="@(!row.On)"
-                           value="@row.Strength.ToString(CultureInfo.InvariantCulture)" @onchange="e => StrengthAsync(controls, row, e)" />
-                    @if (row.On && !row.Missing)
+                @* In use, on top (M25 item 1): each with its whole name, its strength, its trigger words and a way out. *@
+                <div class="images-inuse" id="images-loras-inuse">
+                    <div class="images-inuse-head">
+                        <span class="field-label" id="images-loras-count">@ImagesPanels.LorasInUse(controls.Loras.Count)</span>
+                        <button type="button" class="link-text" id="images-loras-clear" title="Stop using every LoRA" @onclick="() => SetAsync(controls with { Loras = [] })">@ImagesPanels.LorasClear</button>
+                    </div>
+                    @foreach (var l in LoraRows(controls))
                     {
-                        var (chips, hidden) = Chips(row);
-                        <div class="images-chips" data-chips="@row.Path">
-                            @foreach (var c in chips)
+                        var row = l;
+                        <div class="images-lora @(row.Missing ? "gone" : "")" data-lora="@row.Path" @key="row.Path">
+                            <div class="images-lora-top">
+                                @if (!row.Missing)
+                                {
+                                    <LoraStar Path="@row.Path" Starred="@row.Starred" Name="@row.Name" />
+                                }
+                                <span class="images-lora-name">
+                                    <LoraName Path="@row.Path" Own="@row.Own" />
+                                    @if (row.Missing)
+                                    {
+                                        @* Its own piece, so these words stay whole whatever the name does. *@
+                                        <span class="images-lora-gone small bad-text">(not found)</span>
+                                    }
+                                </span>
+                                <button type="button" class="icon-btn images-lora-remove" data-act="remove" aria-label="@($"Stop using {row.Name}")" title="Stop using it"
+                                        @onclick="() => RemoveLoraAsync(controls, row.Path)"><Icon Name="close" Size="14" /></button>
+                            </div>
+                            @* The strength has a line of its own, so the name above it has the whole width. *@
+                            <div class="images-lora-set">
+                                <label class="images-lora-strength"><span class="small">Strength</span>
+                                    <input class="field" type="number" step="0.05" min="-5" max="5" aria-label="@($"Strength of {row.Name}")" title="How strongly it is used"
+                                           value="@row.Strength.ToString(CultureInfo.InvariantCulture)" @onchange="e => StrengthAsync(controls, row, Dbl(e, row.Strength))" /></label>
+                                @if (!row.Missing && ImagesPanels.StrengthDiffers(row.Strength, row.OwnStrength))
+                                {
+                                    <button type="button" class="link-text images-lora-own" data-act="own-strength" title="The strength on its card in Models"
+                                            @onclick="() => StrengthAsync(controls, row, row.OwnStrength)">@ImagesPanels.OwnStrength(row.OwnStrength)</button>
+                                }
+                            </div>
+                            @if (row.Mark is not null)
                             {
-                                var chip = c;
-                                var inPrompt = PromptPieces.Has(Session.Prompt, chip);
-                                <button type="button" class="images-chip @(inPrompt ? "in" : "")" data-chip="@chip" disabled="@inPrompt"
-                                        title="@(inPrompt ? "Already in the prompt" : $"Put “{chip}” into the prompt")" @onclick="() => InsertChip(chip)">
-                                    @(inPrompt ? "✓ " : "+ ")@chip
-                                </button>
+                                <p class="small images-lora-mark" data-mark="@row.Path"><span class="chip lora-mark">@row.Mark.Short</span> @row.Mark.About</p>
                             }
-                            @if (chips.Count == 0)
+                            @if (!row.Missing)
                             {
-                                <span class="small images-chips-none">No trigger words are known for it.</span>
-                            }
-                            @if (hidden > 0)
-                            {
-                                <span class="small images-chips-hidden">@LoraChips.HiddenNote(hidden)</span>
+                                var (chips, hidden) = Chips(row);
+                                <div class="images-chips" data-chips="@row.Path">
+                                    @foreach (var c in chips)
+                                    {
+                                        var chip = c;
+                                        var inPrompt = PromptPieces.Has(Session.Prompt, chip);
+                                        <button type="button" class="images-chip @(inPrompt ? "in" : "")" data-chip="@chip" aria-pressed="@(inPrompt ? "true" : "false")"
+                                                title="@ImagesPanels.ChipTitle(chip, inPrompt)" @onclick="() => ToggleChip(chip)">@(inPrompt ? "✓ " : "+ ")@chip</button>
+                                    }
+                                    @if (chips.Count == 0)
+                                    {
+                                        <span class="small images-chips-none">No trigger words are known for it.</span>
+                                    }
+                                    @if (hidden > 0)
+                                    {
+                                        <span class="small images-chips-hidden">@LoraChips.HiddenNote(hidden)</span>
+                                    }
+                                </div>
                             }
                         </div>
                     }
                 </div>
             }
-            <p class="small">Ticked LoRAs are used with their strength. Their trigger words are never added by themselves: click one to put it into the prompt.</p>
+            @if (_loraFiles.Count > 0)
+            {
+                <LoraFinderBox Id="images-finder" Loras="@_loraFiles" InUse="@LoraPaths(controls)" Family="@card.Family" OnPick="e => UseLoraAsync(e)" />
+            }
+            <p class="small" id="images-loras-about">@ImagesPanels.LorasAbout</p>
         </Fold>
 
         <Fold Id="@ImagesPanels.Size" Title="@ImagesPanels.Title(ImagesPanels.Size)" Summary="@ImagesPanels.SizeSummary(controls.Width, controls.Height)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Size)" Level="4" Class="panel images-fold">
@@ -431,6 +463,8 @@ else
         Nav.LocationChanged += OnLocationChanged;
         Session.Changed += Refresh;
         Engine.Changed += Refresh;
+        // A star, a name or "used lately" changed (the finder listens for itself; the rows in use are this page's).
+        Catalog.LoraNotesChanged += Refresh;
         _engine = PictureLocator.Find();
         _root = (await SettingsStore.LoadAsync()).ImageFolder();
         if (_root is { } root)
@@ -439,6 +473,7 @@ else
             await ExtraTagList.FollowAsync(root);
             _files = await Task.Run(() => ImageLibrary.Scan(root));
             _checkpoints = Files(ImageFileKind.Checkpoint).ToList();
+            ReadLoras();
             var paths = _checkpoints.Select(c => c.RelativePath).ToList();
             if (Memory.CheckpointAmong(paths, Catalog) is { } chosen) Use(_checkpoints.First(c => c.RelativePath == chosen));
         }
@@ -475,7 +510,7 @@ else
     private IEnumerable<string> GoneLoras()
     {
         if (_controls is null) return [];
-        var gone = LoraRows(_controls).Where(r => r.On && r.Missing).Select(r => r.Name).ToList();
+        var gone = LoraRows(_controls).Where(r => r.Missing).Select(r => r.Name).ToList();
         return gone.Count == 0 ? [] : [ImagesPanels.LorasGone(gone)];
     }
 
@@ -550,47 +585,71 @@ else
 
     // ── LoRAs ──
 
-    private sealed record LoraRow(string Path, string Name, bool On, double Strength, bool Missing, ImageFile? File = null);
+    /// <summary>A LoRA in use, as its row shows it. <see cref="Own"/> is the owner's own name for it; <see cref="OwnStrength"/> its card's strength.</summary>
+    private sealed record LoraRow(string Path, string Name, string? Own, bool Starred, double Strength, double OwnStrength, bool Missing, LoraFacts? Facts, LoraFamilyMark? Mark);
+
+    /// <summary>Every usable LoRA file, as the finder is handed them: the same list until the folder is read again.</summary>
+    private IReadOnlyList<LoraFile> _loraFiles = [];
+    private Dictionary<string, LoraFile> _loraByPath = new(StringComparer.OrdinalIgnoreCase);
+    private readonly LoraShelf _shelf = new();
+
+    private void ReadLoras()
+    {
+        _loraFiles = [.. Files(ImageFileKind.Lora).Select(f => new LoraFile(ImageModelCatalog.Normalise(f.RelativePath), f.Verdict.Lora))];
+        _loraByPath = _loraFiles.ToDictionary(f => f.Path, StringComparer.OrdinalIgnoreCase);
+    }
 
     /// <summary>
-    /// Ticked LoRAs whose file is gone first (they stop a Draw, and at the end of a long list they were missed), then
-    /// every installed LoRA, ticked or not.
+    /// The LoRAs in use, in the order they are used (the order they go into the request, which nothing here changes).
+    /// One whose file is gone is still listed: it stops a Draw until it is taken out.
     /// </summary>
     private IEnumerable<LoraRow> LoraRows(ImagesControls controls)
     {
-        var installed = Files(ImageFileKind.Lora).ToList();
-        foreach (var gone in controls.Loras.Where(l => !installed.Any(f => string.Equals(ImageModelCatalog.Normalise(f.RelativePath), l.Path, StringComparison.OrdinalIgnoreCase))))
-            yield return new LoraRow(gone.Path, System.IO.Path.GetFileNameWithoutExtension(gone.Path), true, gone.Strength, true);
-        foreach (var file in installed)
+        foreach (var use in controls.Loras)
         {
-            var path = ImageModelCatalog.Normalise(file.RelativePath);
-            var use = controls.Loras.FirstOrDefault(l => string.Equals(l.Path, path, StringComparison.OrdinalIgnoreCase));
-            yield return new LoraRow(path, file.Name, use is not null, use?.Strength ?? 1.0, false, file);
+            var note = Catalog.NoteFor(use.Path);
+            var name = note.Name ?? LoraNotes.FileName(use.Path);
+            if (_loraByPath.TryGetValue(use.Path, out var file))
+                yield return new LoraRow(use.Path, name, note.Name, note.Starred, use.Strength, Catalog.LoraFor(file.Path, file.Facts).Strength, false, file.Facts,
+                    LoraFamilyMark.For(file.Facts, _card?.Family));
+            else
+                yield return new LoraRow(use.Path, name, note.Name, note.Starred, use.Strength, use.Strength, true, null, null);
         }
     }
 
+    private static IReadOnlyList<string> LoraPaths(ImagesControls controls) => [.. controls.Loras.Select(l => l.Path)];
+
+    /// <summary>The names of the LoRAs in use, as shown, for the fold's summary.</summary>
+    private IReadOnlyList<string> LoraNames(ImagesControls controls) => [.. controls.Loras.Select(l => Catalog.NameOf(l.Path))];
+
     /// <summary>
-    /// A ticked LoRA's trigger words as chips: the words on its card in Models › On this PC › Pictures › LoRAs, else the ones
-    /// found in the file (cleaned first: they come from the file's maker).
+    /// A LoRA's trigger words as chips: the words on its card in Models › On this PC › Pictures › LoRAs, else the ones
+    /// found in the file (cleaned first: they come from the file's maker). Worked out once per LoRA (LoraShelf).
     /// </summary>
-    private (IReadOnlyList<string> Chips, int Hidden) Chips(LoraRow row)
+    private (IReadOnlyList<string> Chips, int Hidden) Chips(LoraRow row) => row.Missing ? ([], 0) : _shelf.Chips(Catalog, row.Path, row.Facts);
+
+    /// <summary>
+    /// A chip is a switch (M25 item 11): pressed, its word goes after what is typed (never twice); pressed again, every
+    /// piece that is that word leaves, and nothing else changes. The only way a trigger word reaches the prompt.
+    /// </summary>
+    private void ToggleChip(string chip) => Session.Type(
+        PromptPieces.Has(Session.Prompt, chip) ? PromptPieces.Remove(Session.Prompt, chip) : PromptPieces.Insert(Session.Prompt, chip), Session.Negative);
+
+    /// <summary>The finder picked a LoRA: in use from now on, after the others, at its card's strength (default 8).</summary>
+    private Task UseLoraAsync(LoraEntry entry)
     {
-        if (row.File is not { } file) return ([], 0);
-        var words = Catalog.LoraFor(file.RelativePath, file.Verdict.Lora).TriggerWords;
-        var saved = Catalog.IsLoraChanged(file.RelativePath);
-        var tags = TagList.Current;
-        // The page renders on every key and every progress report, and cleaning a file's words looks each one up in
-        // the tag list: done once per LoRA, again only when its card or the tag list in use changes.
-        if (_chips.TryGetValue(row.Path, out var held) && held.Words == words && held.Saved == saved && ReferenceEquals(held.Tags, tags)) return held.Chips;
-        var chips = LoraChips.ForLora(words, saved, file.Verdict.Lora?.Triggers, tags);
-        _chips[row.Path] = (words, saved, tags, chips);
-        return chips;
+        if (_controls is not { } controls || controls.Loras.Any(l => string.Equals(l.Path, entry.Path, StringComparison.OrdinalIgnoreCase))) return Task.CompletedTask;
+        var strength = _loraByPath.TryGetValue(entry.Path, out var file) ? Catalog.LoraFor(file.Path, file.Facts).Strength : 1.0;
+        return SetAsync(controls with { Loras = [.. controls.Loras, new LoraUse(entry.Path, strength)] });
     }
 
-    private readonly Dictionary<string, (string Words, bool Saved, TagList Tags, (IReadOnlyList<string> Chips, int Hidden) Chips)> _chips = new(StringComparer.OrdinalIgnoreCase);
+    private Task RemoveLoraAsync(ImagesControls controls, string path) =>
+        SetAsync(controls with { Loras = [.. controls.Loras.Where(l => !string.Equals(l.Path, path, StringComparison.OrdinalIgnoreCase))] });
 
-    /// <summary>A chip was clicked: its word goes after what is typed (never twice). The only way a trigger word reaches the prompt.</summary>
-    private void InsertChip(string chip) => Session.Type(PromptPieces.Insert(Session.Prompt, chip), Session.Negative);
+    private Task StrengthAsync(ImagesControls controls, LoraRow row, double strength) => SetAsync(controls with
+    {
+        Loras = [.. controls.Loras.Select(l => string.Equals(l.Path, row.Path, StringComparison.OrdinalIgnoreCase) ? l with { Strength = strength } : l)],
+    });
 
     // ── Helpers: Write it for me…, Check my tags ──
 
@@ -601,7 +660,7 @@ else
         : null;
 
     /// <summary>What Check my tags leaves alone: quality and rating words, the card's own words, the ticked LoRAs' trigger words.</summary>
-    private ISet<string> Fine(ImagesControls controls) => TagCheck.Fine(_card, LoraRows(controls).Where(r => r.On && !r.Missing).SelectMany(r => Chips(r).Chips));
+    private ISet<string> Fine(ImagesControls controls) => TagCheck.Fine(_card, LoraRows(controls).Where(r => !r.Missing).SelectMany(r => Chips(r).Chips));
 
     /// <summary>The helper's prompt, put in the box only because the owner pressed Replace or Add.</summary>
     private void PutWritten((string Text, bool Replace) put)
@@ -636,17 +695,6 @@ else
         Nav.NavigateTo(ImagesPanels.Address);
         return null;
     }
-
-    private Task ToggleLoraAsync(ImagesControls controls, LoraRow row, bool on)
-    {
-        var rest = controls.Loras.Where(l => !string.Equals(l.Path, row.Path, StringComparison.OrdinalIgnoreCase));
-        return SetAsync(controls with { Loras = on ? [.. rest, new LoraUse(row.Path, row.Strength)] : [.. rest] });
-    }
-
-    private Task StrengthAsync(ImagesControls controls, LoraRow row, ChangeEventArgs e) => SetAsync(controls with
-    {
-        Loras = [.. controls.Loras.Select(l => string.Equals(l.Path, row.Path, StringComparison.OrdinalIgnoreCase) ? l with { Strength = Dbl(e, l.Strength) } : l)],
-    });
 
     // ── Seed ──
 
@@ -880,6 +928,7 @@ else
         Nav.LocationChanged -= OnLocationChanged;
         Session.Changed -= Refresh;
         Engine.Changed -= Refresh;
+        Catalog.LoraNotesChanged -= Refresh;
         // A Draw belongs to the page that started it: leaving stops it (the pictures already drawn stay in the strip).
         Session.Cancel();
         if (_module is not null) _ = DisposeModuleAsync(_module);

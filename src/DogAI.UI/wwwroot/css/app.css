@@ -666,20 +666,63 @@ button.cite:hover { border-color: var(--accent); }
 .images-fold .kv > :last-child { overflow-wrap: anywhere; }
 .images-shapes { display: flex; }
 .images-shapes button { flex: 1; padding-left: 6px; padding-right: 6px; }
-.images-lora { display: grid; grid-template-columns: 1fr 76px; gap: 8px; align-items: center; padding: 3px 0; }
-.images-lora label.check { min-width: 0; }
-.images-lora-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.images-lora-gone { flex: none; white-space: nowrap; }
+/* LoRAs (M25 step 2). A LoRA's name is never cut: it wraps, at "_", "-" and "." first (LoraName puts the places in),
+   anywhere when a piece is still too long. The star, the finder (LoraFinderBox: one piece for every place that picks
+   a LoRA) and the LoRAs in use in Images › Make. */
+.lora-name { display: inline-flex; flex-direction: column; min-width: 0; max-width: 100%; text-align: left; line-height: 1.3; overflow-wrap: anywhere; white-space: normal; }
+.lora-name-main, .lora-name-file { min-width: 0; overflow-wrap: anywhere; }
+.lora-name-file { font-size: .82em; color: var(--muted); }
+.lora-star { flex: none; display: inline-flex; align-items: center; justify-content: center; }
+.lora-star.on { color: var(--warn); }
+.lora-star.on .icon { fill: currentColor; }
+.lora-mark { flex: none; white-space: nowrap; color: var(--warn); border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+.lora-finder { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; }
+.lora-found { margin: 0; overflow-wrap: anywhere; }
+.lora-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.lora-list:empty { display: none; }
+.lora-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-width: 0; }
+.lora-head { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; padding: 3px 2px; text-align: left; border-radius: min(var(--r), 8px);
+  font-size: .76em; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+button.lora-head:hover, button.lora-head:focus-visible { color: var(--text); }
+.lora-chevron { display: inline-flex; flex: none; transition: transform .15s; }
+.lora-section.open > .lora-head .lora-chevron { transform: rotate(90deg); }
+.lora-head-name { min-width: 0; overflow-wrap: anywhere; }
+.lora-head-count { flex: none; font-weight: 400; letter-spacing: 0; }
+.lora-row { display: flex; align-items: flex-start; gap: 2px; min-width: 0; border-radius: min(var(--r), 8px); }
+.lora-row .lora-star { margin-top: 3px; }
+.lora-row.first { background: var(--surface2); box-shadow: inset 2px 0 0 var(--accent); }
+.lora-pick { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; padding: 4px 6px; text-align: left; border-radius: min(var(--r), 8px); }
+.lora-pick:hover, .lora-pick:focus-visible { background: var(--surface2); color: var(--accent); }
+.lora-more { justify-self: start; margin-top: 4px; font-size: .9em; }
+.images-loras .fold-sum { white-space: normal; overflow-wrap: anywhere; }
+.images-inuse { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 12px; }
+.images-inuse-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.images-lora { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; min-width: 0; padding: 7px 8px; border: 1px solid var(--line); border-radius: min(var(--r), 10px); background: var(--bg); }
+.images-lora.gone { border-color: var(--bad); }
+.images-lora-top { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
+.images-lora-top .lora-star { margin-top: 1px; }
+.images-lora-name { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-weight: 600; }
+.images-lora-name .lora-name-file { font-weight: 400; }
+.images-lora-gone { flex: none; white-space: nowrap; margin: 0; font-weight: 400; }
+.images-lora-set { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.images-lora-strength { display: flex; align-items: center; gap: 8px; }
+.images-lora-strength .small { margin: 0; }
+.images-lora-strength .field { width: 76px; }
+.images-lora-own { font-size: .85em; text-align: left; }
+.images-lora-mark { margin: 0; }
+#images-loras-clear { font-size: .85em; }
+.images-loras .lora-finder + .small { margin-top: 10px; }
 .images-fold #images-reset-sampling { margin-top: 8px; }
 /* The fold's heading already says "Seed": the row's own label stays for screen readers only. */
 .images-fold .seed-row > .field-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .images-fold .seed-controls .field { flex: 1 1 100%; width: auto; min-width: 0; }
 /* Images helpers (M16 step 4): trigger chips under a ticked LoRA, Write it for me…, Check my tags. */
-.images-chips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 0 0 4px 26px; }
-.images-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px;
-  background: var(--surface); color: var(--text); font: inherit; font-size: .8em; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.images-chip:hover:not(:disabled), .images-chip:focus-visible { border-color: var(--accent); color: var(--accent); }
-.images-chip.in { color: var(--muted); cursor: default; background: transparent; }
+.images-chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
+.images-chip { display: inline-block; max-width: 100%; padding: 2px 9px; border: 1px solid var(--line); border-radius: 13px;
+  background: var(--surface); color: var(--text); font: inherit; font-size: .8em; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+.images-chip:hover, .images-chip:focus-visible { border-color: var(--accent); color: var(--accent); }
+/* A chip is a switch (M25): its word is in the prompt; pressing it again takes the word out. */
+.images-chip.in { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .images-chips-none, .images-chips-hidden { color: var(--muted); }
 .writer, .tagcheck { display: grid; gap: 10px; }
 .writer textarea { resize: vertical; font: inherit; line-height: 1.45; }
@@ -1013,8 +1056,9 @@ div.math[data-math] { margin: .6em 0; text-align: center; }
 .rating-words { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .picture-maker label { display: grid; gap: 4px; font-weight: 600; font-size: .92em; align-content: start; }
 .picture-maker label .field { font-weight: 400; }
-.maker-lora { display: flex; align-items: center; gap: 10px; }
-.maker-lora .field { width: 90px; }
+.maker-lora { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.maker-lora label.check { flex: 1; min-width: 0; }
+.maker-lora .field { flex: none; width: 90px; }
 /* The maker can be taller than the window (picture, edit box, tries): keep it inside and let its body scroll. */
 .modal.picture-maker { max-height: calc(100vh - 48px); }
 .picture-maker .modal-body { min-height: 0; }

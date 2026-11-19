@@ -223,6 +223,8 @@ export function drawerOpened(dotnet) {
     document.addEventListener('keydown', e => {
       if (!drawerTarget || e.key !== 'Escape' || e.defaultPrevented) return;
       if (document.querySelector('.modal-back, .menu-pop, .tray-pop')) return;
+      // A find box that Escape empties (the LoRA finder) takes the first Escape; the drawer closes on the next.
+      if (e.target instanceof HTMLInputElement && e.target.dataset.escape === 'empties' && e.target.value) return;
       drawerTarget.invokeMethodAsync('Close');
     });
     matchMedia('(max-width: 1050px)').addEventListener('change', e => {

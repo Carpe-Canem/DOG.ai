@@ -766,7 +766,7 @@ public class LoraProblemTests
     [Fact]
     public void The_Images_line_names_the_ticked_LoRAs_that_are_gone()
     {
-        Assert.Equal("The ticked LoRA \"Ink\" was not found in the LoRA folder. Untick it to draw.", ImagesPanels.LorasGone(["Ink"]));
-        Assert.StartsWith("2 ticked LoRAs were not found in the LoRA folder (Ink, Pen).", ImagesPanels.LorasGone(["Ink", "Pen"]));
+        Assert.Equal("The LoRA \"Ink\" is in use but was not found in the LoRA folder. Stop using it to draw.", ImagesPanels.LorasGone(["Ink"]));
+        Assert.StartsWith("2 LoRAs in use were not found in the LoRA folder (Ink, Pen).", ImagesPanels.LorasGone(["Ink", "Pen"]));
     }
 }

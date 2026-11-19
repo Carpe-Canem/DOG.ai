@@ -240,8 +240,9 @@ public sealed class ImagesMakeTests
         var chat = ChatPanels.Layout.SelectMany(p => p.Value.Select(x => ChatPanels.Id(p.Key, x.Panel))).ToList();
         Assert.Empty(ids.Intersect(chat));
 
-        Assert.Equal("None", ImagesPanels.LorasSummary(0));
-        Assert.Equal("2 on", ImagesPanels.LorasSummary(2));
+        Assert.Equal("None", ImagesPanels.LorasSummary([]));
+        Assert.Equal("Retro Anime, Ink", ImagesPanels.LorasSummary(["Retro Anime", "Ink"]));
+        Assert.Equal("Retro Anime, Ink and 2 more", ImagesPanels.LorasSummary(["Retro Anime", "Ink", "Pen", "Wash"]));
         Assert.Equal("Normal · 832 × 1216", ImagesPanels.SizeSummary(832, 1216));
         Assert.Equal("Small · 640 × 960", ImagesPanels.SizeSummary(640, 960));
         Assert.Equal("704 × 1088", ImagesPanels.SizeSummary(704, 1088));
