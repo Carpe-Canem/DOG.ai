@@ -425,6 +425,7 @@
     private Dictionary<string, DateTime> _written = new(StringComparer.OrdinalIgnoreCase);
     private readonly LoraShelf _shelf = new();
     private readonly Dictionary<string, string> _meta = new(StringComparer.OrdinalIgnoreCase);
+    private TagList? _metaTags;
     private string _shelfTyped = "", _groupFor = "";
     private string? _groupNote;
     private LoraSort _sort = LoraSort.Name;
@@ -445,6 +446,12 @@
     /// <summary>A row's one line: its group, the family it was made for, size, strength and trigger words.</summary>
     private string RowMeta(ImageFile l, LoraEntry entry, LoraSettings settings)
     {
+        // Words from a file are cleaned against the tag list in use: the full list added or removed makes every line again.
+        if (!ReferenceEquals(_metaTags, TagList.Current))
+        {
+            _meta.Clear();
+            _metaTags = TagList.Current;
+        }
         if (_meta.TryGetValue(entry.Path, out var held)) return held;
         var (words, hidden) = ShownWords(l, settings);
         var parts = new List<string>();
