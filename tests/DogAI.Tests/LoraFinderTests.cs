@@ -364,26 +364,36 @@ public sealed class LoraFinderTests : IDisposable
     [InlineData("1girl, forest")]
     [InlineData("1girl, (forest:1.2)\nsmile")]
     [InlineData("")]
+    [InlineData("a")]
+    [InlineData("a, b")]
+    [InlineData("a, b, ")] // a box while tags are being typed
+    [InlineData("a\n")]
+    [InlineData("a, \n")]
+    [InlineData("  a  ")]
     [InlineData("  1girl ,  forest  ")]
-    [InlineData("ink, a (b) c, <lora:x:1>")] // "ink" inside "inkstyle" below is another word
+    [InlineData(" \n ")]
+    [InlineData("inkstyle_x")]
+    [InlineData("ink, a (b) c, <lora:x:1>")] // "ink" is another word than "inkstyle"
     public void A_chip_pressed_twice_leaves_the_prompt_as_it_was(string typed)
     {
         var once = PromptPieces.Insert(typed, "inkstyle");
         Assert.True(PromptPieces.Has(once, "inkstyle"));
         var twice = PromptPieces.Remove(once, "inkstyle");
-        // Insert drops spaces at the end of the box before it adds (see the next test); nothing else moves.
-        Assert.Equal(typed.TrimEnd(), twice);
+        Assert.Equal(typed, twice);
         Assert.False(PromptPieces.Has(twice, "inkstyle"));
     }
 
     [Fact]
-    public void Inserting_and_taking_out_is_exact_when_the_box_ends_in_a_word()
+    public void A_chip_goes_before_what_ends_the_box_and_never_twice()
     {
-        foreach (var typed in new[] { "1girl, forest", "(forest:1.2)", "a\nb", "inkstyle_x" })
-            Assert.Equal(typed, PromptPieces.Remove(PromptPieces.Insert(typed, "inkstyle"), "inkstyle"));
-        // Insert drops a trailing comma or line break before it adds; taking the word out does not put them back.
-        Assert.Equal("a, b", PromptPieces.Remove(PromptPieces.Insert("a, b, ", "inkstyle"), "inkstyle"));
-        Assert.Equal("a", PromptPieces.Remove(PromptPieces.Insert("a\n", "inkstyle"), "inkstyle"));
+        Assert.Equal("a, b, inkstyle, ", PromptPieces.Insert("a, b, ", "inkstyle"));
+        Assert.Equal("a, inkstyle\n", PromptPieces.Insert("a\n", "inkstyle"));
+        Assert.Equal("inkstyle", PromptPieces.Insert(null, " inkstyle "));
+        Assert.Equal("a, inkstyle", PromptPieces.Insert("a, inkstyle", "inkstyle"));
+        Assert.Equal("a", PromptPieces.Insert("a", " , "));
+        // A comma at the end with no space after it comes back with one.
+        Assert.Equal("a, ", PromptPieces.Remove(PromptPieces.Insert("a,", "inkstyle"), "inkstyle"));
+        Assert.Equal("a, \n", PromptPieces.Remove(PromptPieces.Insert("a,\n", "inkstyle"), "inkstyle"));
     }
 
     [Fact]

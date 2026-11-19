@@ -189,7 +189,8 @@ public sealed class ImagesHelpersTests
     public void A_chip_goes_after_what_is_typed_and_never_twice()
     {
         Assert.Equal("mychar_v2", PromptPieces.Insert("", "mychar_v2"));
-        Assert.Equal("1girl,\nsmile, mychar_v2", PromptPieces.Insert("1girl,\nsmile, ", "mychar_v2"));
+        // Since M25 the word goes before what ends the box, so pressing the chip again gives the box back exactly.
+        Assert.Equal("1girl,\nsmile, mychar_v2, ", PromptPieces.Insert("1girl,\nsmile, ", "mychar_v2"));
         Assert.Equal("1girl, (MyChar V2:1.1), smile", PromptPieces.Insert("1girl, (MyChar V2:1.1), smile", "mychar_v2"));
         Assert.True(PromptPieces.Has("a, (mychar_v2:0.8)", "MyChar V2"));
         Assert.False(PromptPieces.Has("a, mychar", "mychar_v2"));

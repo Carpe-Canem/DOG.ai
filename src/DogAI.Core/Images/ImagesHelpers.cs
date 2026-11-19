@@ -97,10 +97,19 @@ public static partial class PromptPieces
 
     /// <summary>
     /// A word put after what is typed (a LoRA's trigger word): with a comma between, and not at all when a piece of the
-    /// box already is that word. What was typed stays as typed.
+    /// box already is that word. What was typed stays as typed: the word goes before whatever ends the box (spaces, a
+    /// comma, a line break), so <see cref="Remove"/> gives the box back exactly (since M25; a comma at the end with no
+    /// space after it comes back with one).
     /// </summary>
-    public static string Insert(string? text, string word) =>
-        Has(text, word) ? text ?? "" : SavedPicturePrompts.AddTo(text, word.Trim());
+    public static string Insert(string? text, string word)
+    {
+        text ??= "";
+        word = word.Trim().Trim(',').Trim();
+        if (word.Length == 0 || Has(text, word)) return text;
+        var end = text.Length;
+        while (end > 0 && (char.IsWhiteSpace(text[end - 1]) || text[end - 1] == ',')) end--;
+        return end == 0 ? word + text : text[..end] + ", " + word + text[end..];
+    }
 
     /// <summary>
     /// A trigger chip pressed again (M25 default 7): every piece of the box that is this word, compared as <see cref="Has"/>
