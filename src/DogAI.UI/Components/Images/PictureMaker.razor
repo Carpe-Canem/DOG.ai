@@ -33,7 +33,7 @@
     {
         <div class="maker-bar">
             <span class="small" id="maker-with">
-                @_checkpoint!.Name · rating @PictureRatings.Title(_prefs.Rating)@(_styleLoras.Count > 0 ? " · " + string.Join(", ", _styleLoras.Select(l => Path.GetFileNameWithoutExtension(l.Path))) : "")
+                @_checkpoint!.Name · rating @PictureRatings.Title(_prefs.Rating)@(_styleLoras.Count > 0 ? " · " + string.Join(", ", _styleLoras.Select(l => Catalog.NameOf(l.Path))) : "")
             </span>
             <label class="inline-field">
                 Quality

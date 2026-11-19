@@ -44,7 +44,7 @@
                     <div class="model-meta">@SettingsLine(settings) · @(Catalog.IsChanged(c.RelativePath) ? "your settings" : $"{FamilyNames.Title(settings.Family)} defaults")</div>
                     @if (Catalog.StyleLorasFor(c.RelativePath) is { Count: > 0 } styles)
                     {
-                        <div class="model-meta">Style LoRAs: @string.Join(", ", styles.Select(s => Path.GetFileNameWithoutExtension(s)))</div>
+                        <div class="model-meta">Style LoRAs: @string.Join(", ", styles.Select(Catalog.NameOf))</div>
                     }
                 </div>
                 <div class="actions">
@@ -58,17 +58,26 @@
                 {
                     <div class="settings-card">
                         <CheckpointCard Draft="d" DraftChanged="v => _draft = v" Vaes="Vaes" VPrediction="c.Verdict.VPrediction" />
-                        @if (Loras.Count > 0)
+                        @if (Loras.Count > 0 || Catalog.StyleLorasFor(c.RelativePath).Count > 0)
                         {
-                            <div class="field-block style-loras">
-                                <span class="field-label">Style LoRAs <span class="small">Ticked ones go into every picture drawn with this checkpoint, at the strength on the LoRA’s own card. Saved as you tick.</span></span>
-                                @foreach (var lora in Loras)
+                            var styleList = Catalog.StyleLorasFor(c.RelativePath);
+                            <div class="field-block style-loras" id="style-loras">
+                                <span class="field-label">Style LoRAs <span class="small">They go into every picture drawn with this checkpoint, at the strength on the LoRA’s own card. Saved as you pick.</span></span>
+                                @if (styleList.Count > 0)
                                 {
-                                    var l = lora;
-                                    <label class="check">
-                                        <input type="checkbox" data-style-lora="@l.RelativePath" checked="@IsStyleLora(c, l)" @onchange="e => SetStyleLoraAsync(c, l, e.Value is true)" />
-                                        @l.Name
-                                    </label>
+                                    <div class="lora-chosen-list" id="style-loras-inuse">
+                                        @foreach (var s in styleList)
+                                        {
+                                            var style = s;
+                                            <LoraChosen @key="style" Path="@style" Missing="@(!_loraPaths.Contains(style))" data-style-lora="@style"
+                                                        OnRemove="() => SetStyleLoraAsync(c, style, false)" />
+                                        }
+                                    </div>
+                                }
+                                @if (_loraFiles.Count > 0)
+                                {
+                                    <LoraFinderBox Id="style-finder" Loras="@_loraFiles" InUse="@styleList" Family="@settings.Family" PickTitle="Use it in every picture drawn with this checkpoint"
+                                                   OnPick="e => SetStyleLoraAsync(c, e.Path, true)" />
                                 }
                             </div>
                         }
@@ -102,16 +111,6 @@
                 </select>
             </label>
             <label>
-                LoRA for the test picture
-                <select class="field" id="test-lora" @bind="_testLora" disabled="@_drawing">
-                    <option value="">None</option>
-                    @foreach (var l in Loras)
-                    {
-                        <option value="@l.RelativePath">@l.Name</option>
-                    }
-                </select>
-            </label>
-            <label>
                 Quality of the test picture
                 <select class="field" id="test-quality" @bind="_quality" disabled="@_drawing">
                     @foreach (var q in Enum.GetValues<PictureQuality>())
@@ -140,6 +139,22 @@
                     }
                 </select>
             </label>
+            @if (_loraFiles.Count > 0 || _testLora.Length > 0)
+            {
+                <div class="field-block wide-field test-lora">
+                    <span class="field-label">LoRA for the test picture <span class="small">One, or none. The checkpoint’s style LoRAs are used too.</span></span>
+                    @if (_testLora.Length > 0)
+                    {
+                        <LoraChosen Path="@_testLora" Missing="@(!_loraPaths.Contains(_testLora))" id="test-lora-chosen" Disabled="@_drawing"
+                                    RemoveTitle="Draw the test picture without it" OnRemove="() => _testLora = string.Empty" />
+                    }
+                    @if (_loraFiles.Count > 0)
+                    {
+                        <LoraFinderBox Id="test-lora" Loras="@_loraFiles" InUse="@TestInUse" Family="@ChosenFamily"
+                                       PickTitle="@(_testLora.Length > 0 ? "Use this one instead" : "Use it for the test picture")" OnPick="e => _testLora = e.Path" />
+                    }
+                </div>
+            }
         </div>
         <p class="note">Pictures in DOG.ai are drawn with this checkpoint, its settings and its style LoRAs. The test picture draws a fixed subject (a woman with silver hair in a forest).</p>
         <div class="row">
@@ -198,36 +213,99 @@
 <section class="group">
     <h3 class="group-title">LoRAs</h3>
     <p class="note">A LoRA adds a style, a character or more detail on top of a checkpoint. Its trigger words are put in the prompt whenever it is used.</p>
+    @{ var shelf = ShelfRows(); }
     @if (Loras.Count == 0)
     {
         <p class="note" id="no-lora">None yet. LoRAs go in the loras folder: <b>Open folder</b> below, then <b>Look again</b>.</p>
     }
-    <div class="models" id="loras">
-        @foreach (var file in Loras)
+    else
+    {
+        @* Find, sort and count (M25 item 4). The find rule is the finder's own (LoraFinder.Shelf); the order is the one chosen here. *@
+        <div class="loras-tools">
+            <input class="field lora-find" id="loras-find" type="search" placeholder="@LoraFinder.Placeholder" aria-label="Find a LoRA in the list" title="Find a LoRA by its name, its group or its trigger words. Escape empties the box."
+                   autocomplete="off" spellcheck="false" data-escape="empties" value="@_shelfTyped" @oninput="e => _shelfTyped = e.Value?.ToString() ?? string.Empty"
+                   @onkeydown="ShelfKey" />
+            <select class="field" id="loras-sort" aria-label="Sort the LoRAs" @onchange="SortChanged">
+                @foreach (var (sort, title) in LoraFinder.Sorts)
+                {
+                    <option value="@sort" selected="@(sort == _sort)">@title</option>
+                }
+            </select>
+            <span class="small" id="loras-count" role="status">@LoraFinder.ShelfCount(shelf.Count, Loras.Count, LoraFinder.Typed(_shelfTyped).Count > 0)</span>
+        </div>
+        @if (_picked.Count > 0)
         {
-            var l = file;
+            @* Several LoRAs into a group at once (default 1): a label kept in DOG.ai, no file is moved. *@
+            <div class="loras-group-bar" id="loras-group-bar">
+                <span class="field-label" id="loras-picked">@(_picked.Count == 1 ? "1 LoRA chosen" : $"{_picked.Count} LoRAs chosen")@(_picked.Count(p => !shelf.Any(r => r.Entry.Path.Equals(p, StringComparison.OrdinalIgnoreCase))) is > 0 and var unseen ? $" ({unseen} not in the list found)" : "")</span>
+                <input class="field" id="loras-group-name" list="lora-groups" maxlength="@LoraNotes.MaxGroup" placeholder="A group: pick one or type a new one" aria-label="Group"
+                       value="@_groupFor" @oninput="e => _groupFor = e.Value?.ToString() ?? string.Empty" />
+                <button type="button" class="btn primary" id="loras-group-set" disabled="@(LoraNotes.Clean(_groupFor) is null)" @onclick="() => GroupPickedAsync(_groupFor)">Put in this group</button>
+                <button type="button" class="btn" id="loras-group-clear" title="Take them out of the groups you gave them (a LoRA in a subfolder goes back to its folder’s group)" @onclick="() => GroupPickedAsync(null)">Take out of their group</button>
+                <button type="button" class="link-text" id="loras-choose-none" @onclick="() => _picked.Clear()">Choose none</button>
+            </div>
+        }
+        else
+        {
+            <p class="small" id="loras-choose-about">Tick LoRAs to put several into a group at once.@if (LoraFinder.Typed(_shelfTyped).Count > 0 && shelf.Count > 1)
+            {<text> </text><button type="button" class="link-text" id="loras-choose-shown" @onclick="() => _picked.UnionWith(shelf.Select(r => r.Entry.Path))">Choose all @shelf.Count found</button>}</p>
+        }
+        @if (_groupNote is not null)
+        {
+            <p class="small" id="loras-group-note" role="status">@_groupNote</p>
+        }
+        <datalist id="lora-groups">
+            @foreach (var g in LoraNotes.GroupsOffered(Catalog.OwnGroups, _loraFiles.Select(f => LoraNotes.FolderGroup(f.Path))))
+            {
+                <option value="@g"></option>
+            }
+        </datalist>
+    }
+    <div class="models" id="loras">
+        @foreach (var row in shelf)
+        {
+            var l = _loraByPath[row.Entry.Path];
+            var entry = row.Entry;
             var settings = Catalog.LoraFor(l.RelativePath, l.Verdict.Lora);
-            var (words, hidden) = ShownWords(l, settings);
-            <div class="model has-fit image-file" data-file="@l.RelativePath">
-                <div class="li-text">
-                    <div class="model-name">@l.Name</div>
-                    <div class="model-meta">@l.Verdict.Note · @Sizes.Gb(l.SizeBytes) · strength @settings.Strength.ToString("0.##")</div>
-                    <div class="model-meta lora-words">Trigger words: @(words.Count > 0 ? string.Join(", ", words) : "none")@(hidden > 0 ? " · " + LoraChips.HiddenNote(hidden) : "")</div>
+            var picked = _picked.Contains(entry.Path);
+            <div class="model image-file lora-item @(picked ? "picked" : "")" data-file="@l.RelativePath" @key="entry.Path">
+                <div class="lora-item-main">
+                    <input type="checkbox" class="lora-choose" data-choose="@entry.Path" aria-label="@($"Choose {entry.Shown}")" title="Choose it, to put several into a group at once"
+                           checked="@picked" @onchange="e => { if (e.Value is true) _picked.Add(entry.Path); else _picked.Remove(entry.Path); }" />
+                    <LoraStar Path="@entry.Path" Starred="@entry.Starred" Name="@entry.Shown" />
+                    <div class="li-text">
+                        <div class="model-name"><LoraName Path="@entry.Path" Own="@entry.OwnName" /></div>
+                        <div class="model-meta lora-meta">@RowMeta(l, entry, settings)</div>
+                    </div>
                 </div>
                 <div class="actions">
                     <button class="btn" aria-expanded="@(_open == l.FullPath ? "true" : "false")" @onclick="() => ToggleLora(l, settings)">Settings</button>
                 </div>
                 @if (_open == l.FullPath && _loraDraft is { } ld)
                 {
-                    <div class="settings-card form-grid">
+                    <div class="settings-card form-grid lora-settings">
+                        <label>
+                            Your name for it
+                            <input class="field" id="lora-own-name" maxlength="@LoraNotes.MaxName" placeholder="@entry.FileName" @bind="ld.Name" />
+                            <span class="small">Shown wherever the LoRA is named, with the file name small under it. Empty: the file name. It is never put in a prompt.</span>
+                        </label>
+                        <label>
+                            Group
+                            <input class="field" id="lora-group" list="lora-groups" maxlength="@LoraNotes.MaxGroup" placeholder="@(LoraNotes.FolderGroup(entry.Path) is { } folder ? $"{folder} (its folder)" : "No group")" @bind="ld.Group" />
+                            <span class="small">Pick one or type a new one. Only a label in DOG.ai: the file stays where it is.</span>
+                        </label>
+                        <div class="field-block wide-field lora-fav">
+                            <LoraStar Path="@entry.Path" Starred="@entry.Starred" Name="@entry.Shown" />
+                            <span class="small">@(entry.Starred ? "A favourite: listed first in every finder." : "Not a favourite. The star makes it one: favourites are listed first in every finder.")</span>
+                        </div>
                         <label class="wide-field">
                             Trigger words
-                            <input class="field" @bind="ld.TriggerWords" />
+                            <input class="field" id="lora-words" @bind="ld.TriggerWords" />
                             <span class="small">@TriggerSource(l)</span>
                         </label>
                         <label>
                             Default strength
-                            <input class="field" type="number" step="0.05" min="-5" max="5" @bind="ld.Strength" />
+                            <input class="field" id="lora-strength" type="number" step="0.05" min="-5" max="5" @bind="ld.Strength" />
                             <span class="small">1 is the LoRA as trained. Detail and style LoRAs often look best between 0.4 and 0.8.</span>
                         </label>
                         @if (l.Verdict.Lora is { CommonTags.Count: > 0 } facts && LoraChips.FromFile(facts.CommonTags) is { Words.Count: > 0 } common)
@@ -242,7 +320,7 @@
                             <div class="notice bad wide-field"><span>@_cardError</span></div>
                         }
                         <div class="row wide-field">
-                            <button class="btn primary" @onclick="() => SaveLoraAsync(l)">Save</button>
+                            <button class="btn primary" id="lora-save" @onclick="() => SaveLoraAsync(l)">Save</button>
                             <button class="btn" disabled="@(!Catalog.IsLoraChanged(l.RelativePath))" @onclick="() => ResetLoraAsync(l)">Back to what the file says</button>
                             <button class="btn" @onclick="Close">Close</button>
                         </div>
@@ -331,6 +409,87 @@
     {
         public string TriggerWords { get; set; } = "";
         public double Strength { get; set; } = 1;
+        /// <summary>The words and strength the card showed when Settings opened: the card is saved only when they change.</summary>
+        public string ShownWords { get; init; } = "";
+        public double ShownStrength { get; init; } = 1;
+        /// <summary>The owner's own name and group label (empty: none). Kept beside the card, never in it.</summary>
+        public string Name { get; set; } = "";
+        public string Group { get; set; } = "";
+    }
+
+    // The LoRAs as every finder here is handed them (the same list until the folder is read again), and what the
+    // list of LoRAs knows of their files.
+    private IReadOnlyList<LoraFile> _loraFiles = [];
+    private HashSet<string> _loraPaths = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, ImageFile> _loraByPath = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, DateTime> _written = new(StringComparer.OrdinalIgnoreCase);
+    private readonly LoraShelf _shelf = new();
+    private readonly Dictionary<string, string> _meta = new(StringComparer.OrdinalIgnoreCase);
+    private string _shelfTyped = "", _groupFor = "";
+    private string? _groupNote;
+    private LoraSort _sort = LoraSort.Name;
+    private readonly HashSet<string> _picked = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The LoRA chosen for the test picture, as the finder's list holds it.</summary>
+    private IReadOnlyCollection<string> TestInUse => _testLora.Length > 0 ? [_testLora] : [];
+
+    /// <summary>The family of the checkpoint the test picture draws with, for the "Made for …" mark.</summary>
+    private ImageFamily? ChosenFamily =>
+        Checkpoints.FirstOrDefault(c => c.RelativePath == _chosen) is { } c ? Catalog.CheckpointFor(c.RelativePath, c.Verdict).Family : null;
+
+    /// <summary>Models' list of LoRAs: found by the finder's rule, in the order chosen here.</summary>
+    private IReadOnlyList<LoraShelfRow> ShelfRows() =>
+        LoraFinder.Shelf(_loraFiles.Select(f => new LoraShelfRow(_shelf.Entry(Catalog, f.Path, f.Facts),
+            _loraByPath[f.Path].SizeBytes, _written.GetValueOrDefault(f.Path))), _shelfTyped, _sort);
+
+    /// <summary>A row's one line: its group, the family it was made for, size, strength and trigger words.</summary>
+    private string RowMeta(ImageFile l, LoraEntry entry, LoraSettings settings)
+    {
+        if (_meta.TryGetValue(entry.Path, out var held)) return held;
+        var (words, hidden) = ShownWords(l, settings);
+        var parts = new List<string>();
+        if (entry.Group is { } group) parts.Add(group);
+        parts.Add(l.Verdict.Lora?.MadeFor is { } made ? $"made for {FamilyNames.Title(made)}" : "SDXL");
+        parts.Add(Sizes.Gb(l.SizeBytes));
+        parts.Add($"strength {settings.Strength.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}");
+        parts.Add(words.Count > 0 ? "trigger words: " + string.Join(", ", words) : "no trigger words");
+        if (hidden > 0) parts.Add(LoraChips.HiddenNote(hidden));
+        return _meta[entry.Path] = string.Join(" · ", parts);
+    }
+
+    /// <summary>Puts the LoRAs chosen in the list into a group, or (null) takes them out of the groups given to them.</summary>
+    private async Task GroupPickedAsync(string? group)
+    {
+        _groupNote = null;
+        var loras = _picked.ToList();
+        try
+        {
+            await Catalog.SetLoraGroupAsync(loras, group);
+            var n = loras.Count == 1 ? "1 LoRA" : $"{loras.Count} LoRAs";
+            _groupNote = LoraNotes.Clean(group) is not null
+                ? $"{n} put in {Catalog.NoteFor(loras[0]).Group}."
+                : $"{n} taken out of their group.";
+            _picked.Clear();
+            _groupFor = "";
+        }
+        catch (InvalidOperationException e)
+        {
+            _groupNote = e.Message;
+        }
+    }
+
+    private void ShelfKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") _shelfTyped = "";
+    }
+
+    private void SortChanged(ChangeEventArgs e) =>
+        _sort = Enum.TryParse<LoraSort>(e.Value?.ToString(), out var sort) ? sort : LoraSort.Name;
+
+    private static DateTime WrittenAt(string file)
+    {
+        try { return File.GetLastWriteTimeUtc(file); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return default; }
     }
 
     private IReadOnlyList<ImageFile> Checkpoints => _files.Where(f => f.Usable && f.Kind == ImageFileKind.Checkpoint).ToList();
@@ -347,7 +506,8 @@
         _engine = PictureLocator.Find();
         Downloads.Changed += Refresh;
         Downloads.Completed += OnCompleted;
-        Catalog.Changed += Refresh;
+        Catalog.Changed += CardsChanged;
+        Catalog.LoraNotesChanged += CardsChanged;
         await ScanAsync();
         if (_keepWords is not null) await LoadKeptAsync();
     }
@@ -419,6 +579,16 @@
 
     private void Refresh() => InvokeAsync(StateHasChanged);
 
+    /// <summary>A card, a name, a group or a star changed: each row's line is made again (it is kept between renders, as a key renders the tab).</summary>
+    private void CardsChanged()
+    {
+        _ = InvokeAsync(() =>
+        {
+            _meta.Clear();
+            StateHasChanged();
+        });
+    }
+
     private void OnCompleted(DownloadJob job)
     {
         if (job.UseCase == ImageDownloads.UseCase) _ = InvokeAsync(ScanAsync);
@@ -430,6 +600,13 @@
         _root = settings.ImageFolder();
         var root = _root;
         _files = await Task.Run(() => ImageLibrary.Scan(root));
+        var loras = Loras;
+        _written = await Task.Run(() => loras.ToDictionary(f => ImageModelCatalog.Normalise(f.RelativePath), f => WrittenAt(f.FullPath), StringComparer.OrdinalIgnoreCase));
+        _loraFiles = [.. loras.Select(f => new LoraFile(ImageModelCatalog.Normalise(f.RelativePath), f.Verdict.Lora))];
+        _loraByPath = loras.ToDictionary(f => ImageModelCatalog.Normalise(f.RelativePath), StringComparer.OrdinalIgnoreCase);
+        _loraPaths = new HashSet<string>(_loraByPath.Keys, StringComparer.OrdinalIgnoreCase);
+        _picked.IntersectWith(_loraPaths);
+        _meta.Clear();
         _chosen = Catalog.ChosenAmong(Checkpoints.Select(c => c.RelativePath).ToList());
         _scanned = true;
         StateHasChanged();
@@ -474,8 +651,12 @@
         LoraChips.ForLora(settings.TriggerWords, Catalog.IsLoraChanged(l.RelativePath), l.Verdict.Lora?.Triggers, max: int.MaxValue);
 
     /// <summary>The card's editor starts with the words the row shows, so Save keeps what was seen.</summary>
-    private LoraDraft DraftOf(ImageFile l, LoraSettings settings) =>
-        new() { TriggerWords = string.Join(", ", ShownWords(l, settings).Words), Strength = settings.Strength };
+    private LoraDraft DraftOf(ImageFile l, LoraSettings settings)
+    {
+        var words = string.Join(", ", ShownWords(l, settings).Words);
+        var note = Catalog.NoteFor(l.RelativePath);
+        return new() { TriggerWords = words, Strength = settings.Strength, ShownWords = words, ShownStrength = settings.Strength, Name = note.Name ?? "", Group = note.Group ?? "" };
+    }
 
     private void ToggleLora(ImageFile l, LoraSettings settings)
     {
@@ -515,12 +696,24 @@
         _cardError = null;
     }
 
+    /// <summary>
+    /// Saves a LoRA's Settings. The name and the group are kept beside its card; the card itself is saved only when its
+    /// words or strength were changed here, because a saved card is "your settings" and its words are then sent as typed.
+    /// </summary>
     private async Task SaveLoraAsync(ImageFile l)
     {
-        if (_loraDraft is null) return;
+        if (_loraDraft is not { } d) return;
+        if ((LoraNotes.NameProblem(d.Name) ?? LoraNotes.GroupProblem(d.Group)) is { } problem)
+        {
+            _cardError = problem;
+            return;
+        }
         try
         {
-            await Catalog.SaveLoraAsync(l.RelativePath, new LoraSettings(_loraDraft.TriggerWords, _loraDraft.Strength));
+            await Catalog.SetLoraNameAsync(l.RelativePath, d.Name);
+            await Catalog.SetLoraGroupAsync([l.RelativePath], d.Group);
+            if (LoraNotes.CardEdited(d.ShownWords, d.ShownStrength, d.TriggerWords, d.Strength))
+                await Catalog.SaveLoraAsync(l.RelativePath, new LoraSettings(d.TriggerWords, d.Strength));
             Close();
         }
         catch (InvalidOperationException e)
@@ -536,13 +729,10 @@
         _cardError = null;
     }
 
-    private bool IsStyleLora(ImageFile checkpoint, ImageFile lora) =>
-        Catalog.StyleLorasFor(checkpoint.RelativePath).Contains(ImageModelCatalog.Normalise(lora.RelativePath), StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>Ticks or unticks a style LoRA of a checkpoint. Saved at once: it is not part of the settings card.</summary>
-    private async Task SetStyleLoraAsync(ImageFile checkpoint, ImageFile lora, bool on)
+    /// <summary>Adds (taken from the finder) or takes away a style LoRA of a checkpoint. Saved at once: it is not part of the settings card.</summary>
+    private async Task SetStyleLoraAsync(ImageFile checkpoint, string lora, bool on)
     {
-        var path = ImageModelCatalog.Normalise(lora.RelativePath);
+        var path = ImageModelCatalog.Normalise(lora);
         var now = Catalog.StyleLorasFor(checkpoint.RelativePath).Where(l => !l.Equals(path, StringComparison.OrdinalIgnoreCase)).ToList();
         if (on) now.Add(path);
         await Catalog.SetStyleLorasAsync(checkpoint.RelativePath, now);
@@ -578,7 +768,7 @@
             var settings = Catalog.CheckpointFor(checkpoint.RelativePath, checkpoint.Verdict);
             // The checkpoint's style LoRAs, as in every picture, then the one picked for this test.
             var styles = Catalog.StyleLorasFor(checkpoint.RelativePath);
-            var loras = Loras.Where(l => styles.Contains(ImageModelCatalog.Normalise(l.RelativePath), StringComparer.OrdinalIgnoreCase) || l.RelativePath == _testLora)
+            var loras = Loras.Where(l => styles.Contains(ImageModelCatalog.Normalise(l.RelativePath), StringComparer.OrdinalIgnoreCase) || string.Equals(ImageModelCatalog.Normalise(l.RelativePath), _testLora, StringComparison.OrdinalIgnoreCase))
                 .Select(l => (l.RelativePath, Catalog.LoraToDraw(l.RelativePath, l.Verdict.Lora))).ToList();
             var subject = ImagePrompt.TestSubject(settings.Style) + (_keepWords is null ? "" : ", " + _keepWords);
             var quality = _quality;
@@ -606,7 +796,7 @@
             _last = (checkpoint.RelativePath, settings, request, result);
             var size = WebpInfo.Read(result.Images[0]);
             _testNote = $"{PictureLevels.Title(quality)}, {size?.Width}×{size?.Height}, drawn in {clock.Elapsed.TotalSeconds:0.0} seconds with {checkpoint.Name}" +
-                        string.Concat(loras.Select(l => $" and {Path.GetFileNameWithoutExtension(l.RelativePath)}")) + ". " +
+                        string.Concat(loras.Select(l => $" and {Catalog.NameOf(l.RelativePath)}")) + ". " +
                         (Coordinator.LastDecision?.Choice switch
                         {
                             CardChoice.KeptBoth => "Both fitted on the graphics card, so the chat model stayed loaded.",
@@ -641,6 +831,7 @@
         _drawCts?.Cancel();
         Downloads.Changed -= Refresh;
         Downloads.Completed -= OnCompleted;
-        Catalog.Changed -= Refresh;
+        Catalog.Changed -= CardsChanged;
+        Catalog.LoraNotesChanged -= CardsChanged;
     }
 }

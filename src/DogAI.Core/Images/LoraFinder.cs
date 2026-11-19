@@ -105,6 +105,22 @@ public static class LoraNotes
         return pieces;
     }
 
+    /// <summary>
+    /// The groups a LoRA's Settings offers to pick from (M25 default 1: "pick one or type a new one"): the owner's own
+    /// labels, the folders LoRAs sit in, and the suggested three, each once (first spelling kept), by name.
+    /// </summary>
+    public static IReadOnlyList<string> GroupsOffered(IEnumerable<string> own, IEnumerable<string?> folders) =>
+        own.Concat(folders.OfType<string>()).Concat(Suggested).Select(Clean).OfType<string>()
+            .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.InvariantCultureIgnoreCase).ToList();
+
+    /// <summary>
+    /// Whether a LoRA's card was edited in its Settings: its trigger words (spaces at the ends aside) or its strength.
+    /// Only then is the card saved, which makes it "your settings" (<see cref="ImageModelCatalog.IsLoraChanged"/>): a
+    /// name, a group or a star given in the same Settings never does.
+    /// </summary>
+    public static bool CardEdited(string shownWords, double shownStrength, string? words, double strength) =>
+        !string.Equals(shownWords.Trim(), (words ?? "").Trim(), StringComparison.Ordinal) || Math.Abs(shownStrength - strength) > 1e-9;
+
     /// <summary>The file's name without its folder and without ".safetensors" ("style/Retro_Anime.safetensors" → "Retro_Anime").</summary>
     public static string FileName(string lora)
     {
@@ -147,6 +163,12 @@ public sealed record LoraListing(IReadOnlyList<LoraSection> Sections, int Total,
     /// <summary>How many were found when something is typed.</summary>
     public int Found => Typed ? Sections.Sum(s => s.Items.Count) : Total;
 }
+
+/// <summary>How Models' list of LoRAs is sorted (M25 item 4).</summary>
+public enum LoraSort { Name, Newest, Size }
+
+/// <summary>One row of Models' list of LoRAs: the LoRA as a finder knows it, and its file's size and date (UTC).</summary>
+public sealed record LoraShelfRow(LoraEntry Entry, long Bytes, DateTime Written);
 
 /// <summary>What a finder offers beside the LoRAs in use: the list of the others, and how many in use the typed words also found.</summary>
 public sealed record LoraOffer(LoraListing Listing, int InUseFound);
@@ -322,6 +344,32 @@ public static class LoraFinder
         var listing = List(rest, typed);
         return new LoraOffer(listing, listing.Typed ? loras.Count(l => used.Contains(l.Path) && Matches(l, typed)) : 0);
     }
+
+    /// <summary>
+    /// Models › On this PC › Pictures › LoRAs (M25 item 4): the LoRAs the find box finds (<see cref="Matches"/>, the
+    /// finder's own rule): favourites first, as in every finder, then in the order the owner chose there, whether or
+    /// not something is typed.
+    /// </summary>
+    public static IReadOnlyList<LoraShelfRow> Shelf(IEnumerable<LoraShelfRow> rows, string? typed, LoraSort sort)
+    {
+        var words = Typed(typed);
+        var found = rows.Where(r => Matches(r.Entry, words)).OrderBy(r => r.Entry.Starred ? 0 : 1);
+        var byName = Comparer<LoraShelfRow>.Create((a, b) => ByShown.Compare(a.Entry, b.Entry));
+        return (sort switch
+        {
+            LoraSort.Newest => found.ThenByDescending(r => r.Written).ThenBy(r => r, byName),
+            LoraSort.Size => found.ThenByDescending(r => r.Bytes).ThenBy(r => r, byName),
+            _ => found.ThenBy(r => r, byName),
+        }).ToList();
+    }
+
+    /// <summary>The count over the shelf: "89 LoRAs", "1 LoRA", and "12 of 89" while something is typed.</summary>
+    public static string ShelfCount(int shown, int total, bool typed) =>
+        typed ? FoundOf(shown, total) : total == 1 ? "1 LoRA" : $"{total.ToString("N0", CultureInfo.InvariantCulture)} LoRAs";
+
+    /// <summary>The sorts the shelf offers, with their words.</summary>
+    public static IReadOnlyList<(LoraSort Sort, string Title)> Sorts { get; } =
+        [(LoraSort.Name, "By name"), (LoraSort.Newest, "Newest file first"), (LoraSort.Size, "Largest first")];
 
     /// <summary>The find box's own words.</summary>
     public const string Placeholder = "Find a LoRA…";

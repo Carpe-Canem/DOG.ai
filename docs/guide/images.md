@@ -25,9 +25,18 @@ Every setting is in the side panel, each part folding open and shut:
 - **Model:** the checkpoint and its **VAE** ("The checkpoint's own" unless pictures come out black or washed out). The
   numbers start from the checkpoint's settings card in **Models › On this PC › Pictures**; what you change here is
   kept for this checkpoint, and **Back to the card's numbers** undoes it.
-- **LoRAs:** tick one to use it, at the strength beside it. Its trigger words show as buttons under it; click one to
-  put it into the prompt. They are never added by themselves. A ticked LoRA whose file has gone (renamed, moved or
-  deleted) shows at the top as **(not found)**, and Draw waits until you untick it.
+- **LoRAs:** the LoRAs in use are on top, each with its whole name, a star, its strength and a × to stop using it.
+  Under them a find box ("Find a LoRA…") lists the others: with nothing typed, your favourites (the starred ones), the
+  ones used lately, your groups (shut until you open one), then all of them, the first ten until **Show all**. Type a
+  few letters of a name, a group or a trigger word: every word you type must start a word of it, so "anime" finds
+  "RetroAnime90s". **Enter** takes the first one found and empties the box; **Esc** empties it; a click takes the one
+  clicked. A LoRA taken starts at the strength on its own card; **Back to its own strength** puts a changed strength
+  back, and **Clear all** stops using every LoRA. Its trigger words show as buttons under it: press one to put it
+  into the prompt, and again to take it out; they are never added by themselves. "Made for Pony" (or another family)
+  marks a LoRA whose file says it was made for checkpoints of another family than the one in use: it may still work.
+  A LoRA in use whose file has gone (renamed, moved or deleted) shows as **(not found)**, and Draw waits until you
+  stop using it. Names, stars and groups are given in **Models › On this PC › Pictures › LoRAs** (see the Models
+  page).
 - **Size:** **Small** (faster) or **Normal**, then **Tall**, **Square** or **Wide**; or type a width and height
   (multiples of 8).
 - **Sampling:** sampler, scheduler, steps, guidance and clip skip.
@@ -140,8 +149,8 @@ opened with **Redraw picture** on a story's picture:
 1. **Draw** plans and draws; once there is a picture it says **New idea**: a new plan.
 2. **Try again** draws the same plan with a new seed, without asking the chat model again.
 3. **Make larger** draws the picture shown at a larger size.
-4. **Edit and redraw** lets you change the prompt, the quality, the shape and the LoRAs, and draws with the same
-   seed.
+4. **Edit and redraw** lets you change the prompt, the quality, the shape and the LoRAs the picture has (each
+   under the name you gave it), and draws with the same seed.
 5. **Use this picture** puts the picture where it belongs.
 
 **Quality**, **Size** and **Shape** at the top apply to the next picture; **How it was drawn** shows the prompt. Tries

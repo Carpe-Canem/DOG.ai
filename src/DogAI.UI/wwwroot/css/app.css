@@ -713,6 +713,30 @@ button.lora-head:hover, button.lora-head:focus-visible { color: var(--text); }
 #images-loras-clear { font-size: .85em; }
 .images-loras .lora-finder + .small { margin-top: 10px; }
 .images-fold #images-reset-sampling { margin-top: 8px; }
+/* A LoRA chosen above a finder (M25 step 3: style LoRAs, the Test picture, the Looks box). */
+.lora-chosen-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.lora-chosen { display: flex; align-items: flex-start; gap: 4px; min-width: 0; max-width: 640px; padding: 6px 8px; border: 1px solid var(--line); border-radius: min(var(--r), 10px); background: var(--bg); }
+.lora-chosen.gone { border-color: var(--bad); }
+.lora-chosen .lora-star { margin-top: 1px; }
+.lora-chosen-name { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-weight: 600; }
+.lora-chosen-name .lora-name-file { font-weight: 400; }
+.lora-chosen-gone { flex: none; white-space: nowrap; margin: 0; font-weight: 400; }
+.style-loras, .test-lora, .looks-lora { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.style-loras .lora-finder, .test-lora .lora-finder, .looks-lora .lora-finder { max-width: 640px; }
+.looks-strength { display: grid; gap: 4px; max-width: 320px; }
+/* Models › On this PC › Pictures › LoRAs (M25 item 4): find, sort and count; several into a group; shorter rows. */
+.loras-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.loras-tools .lora-find { flex: 1 1 240px; min-width: 0; max-width: 420px; }
+.loras-tools select.field { width: auto; }
+.loras-group-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 8px; padding: 8px 10px; border: 1px solid var(--accent); border-radius: min(var(--r), 10px); background: var(--surface2); }
+.loras-group-bar .field { flex: 1 1 200px; min-width: 0; max-width: 300px; }
+#loras-choose-about, #loras-group-note { margin: 0 0 8px; }
+.model.lora-item { padding: 6px 10px; gap: 10px; }
+.lora-item-main { display: flex; align-items: flex-start; gap: 6px; min-width: 0; }
+.lora-item-main .lora-choose { flex: none; margin-top: 4px; }
+.lora-item-main .lora-star { margin-top: 0; }
+.lora-item-main .li-text { flex: 1; min-width: 0; }
+.lora-fav { display: flex; align-items: center; gap: 6px; }
 /* The fold's heading already says "Seed": the row's own label stays for screen readers only. */
 .images-fold .seed-row > .field-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .images-fold .seed-controls .field { flex: 1 1 100%; width: auto; min-width: 0; }

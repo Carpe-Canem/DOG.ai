@@ -1,0 +1,52 @@
+@* A LoRA chosen in a place that shows it above its finder (M25 step 3: a checkpoint's style LoRAs, the Test picture, the
+   Looks box): its star, its whole name (LoraName: the owner's own with the file small under it) and a button to stop
+   using it. A file that is not in the loras folder any more is named and says so. It draws itself again when a name or
+   a star changes, so its place need not listen. Images › Make has a richer row of its own (strength, chips). *@
+@implements IDisposable
+@inject ImageModelCatalog Catalog
+
+<div class="lora-chosen @(Missing ? "gone" : "") @Class" data-lora="@Path" @attributes="Extra">
+    @if (!Missing)
+    {
+        <LoraStar Path="@Path" Starred="@Note.Starred" Name="@Shown" />
+    }
+    <span class="lora-chosen-name">
+        <LoraName Path="@Path" Own="@Note.Name" />
+        @if (Missing)
+        {
+            <span class="lora-chosen-gone small bad-text">@MissingText</span>
+        }
+    </span>
+    @ChildContent
+    <button type="button" class="icon-btn lora-chosen-remove" data-act="remove" aria-label="@($"Stop using {Shown}")" title="@RemoveTitle"
+            disabled="@Disabled" @onclick="OnRemove"><Icon Name="close" Size="14" /></button>
+</div>
+
+@code {
+    /// <summary>The LoRA's path inside the loras folder.</summary>
+    [Parameter, EditorRequired] public string Path { get; set; } = "";
+
+    /// <summary>True when its file is not in the loras folder.</summary>
+    [Parameter] public bool Missing { get; set; }
+
+    [Parameter] public string MissingText { get; set; } = "(not found)";
+    [Parameter] public string RemoveTitle { get; set; } = "Stop using it";
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback OnRemove { get; set; }
+    [Parameter] public string Class { get; set; } = "";
+
+    /// <summary>Anything between the name and the button (the Looks box's strength).</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Attributes for the row itself (data-style-lora, an id).</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Extra { get; set; }
+
+    private LoraNote Note => Catalog.NoteFor(Path);
+    private string Shown => Catalog.NameOf(Path);
+
+    protected override void OnInitialized() => Catalog.LoraNotesChanged += Changed;
+
+    private void Changed() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Catalog.LoraNotesChanged -= Changed;
+}

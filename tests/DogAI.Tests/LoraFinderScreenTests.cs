@@ -46,10 +46,10 @@ public sealed class LoraFinderScreenTests
     public void No_style_rule_cuts_a_lora_name()
     {
         var css = Read("wwwroot", "css", "app.css");
-        foreach (var rule in css.Split('}').Where(r => r.Contains(".lora-name") || r.Contains(".images-lora-name") || r.Contains(".lora-pick") || r.Contains(".lora-head-name")))
+        foreach (var rule in css.Split('}').Where(r => r.Contains(".lora-name") || r.Contains(".images-lora-name") || r.Contains(".lora-pick") || r.Contains(".lora-head-name") || r.Contains(".lora-chosen-name")))
         {
             Assert.DoesNotContain("ellipsis", rule);
-            Assert.DoesNotContain("nowrap", rule.Replace(".images-lora-gone { flex: none; white-space: nowrap", ""));
+            Assert.DoesNotContain("nowrap", rule.Replace(".images-lora-gone { flex: none; white-space: nowrap", "").Replace(".lora-chosen-gone { flex: none; white-space: nowrap", ""));
         }
         // Every place that names a LoRA in this step writes it with the one component.
         Assert.Contains("<LoraName ", Read("Pages", "ImagesMake.razor"));

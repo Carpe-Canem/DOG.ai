@@ -62,31 +62,28 @@
     {
         <div class="notice bad" id="looks-error"><span>@_error</span></div>
     }
-    @if (_loras.Count > 0 || Value.Lora is not null)
+    @if (_loraFiles.Count > 0 || Value.Lora is not null)
     {
-        <div class="two">
-            <label>
-                @(Persona ? "Your LoRA" : "Character LoRA")
-                <select class="field" id="looks-lora" @onchange="e => Set(Value with { Lora = e.Value?.ToString() is { Length: > 0 } l ? l : null })">
-                    <option value="" selected="@(Value.Lora is null)">None</option>
-                    @foreach (var lora in _loras)
-                    {
-                        <option value="@lora" selected="@(lora == Value.Lora)">@Path.GetFileNameWithoutExtension(lora)</option>
-                    }
-                    @if (Value.Lora is { } missing && !_loras.Contains(missing))
-                    {
-                        <option value="@missing" selected>@Path.GetFileNameWithoutExtension(missing) (not in the loras folder)</option>
-                    }
-                </select>
-                <span class="small">A LoRA trained on @(Persona ? "how you look" : "this character"), if you have one. Its trigger words are added for you.</span>
-            </label>
-            <label>
-                LoRA strength
-                <input class="field" id="looks-strength" type="number" step="0.05" min="@Looks.MinStrength" max="@Looks.MaxStrength" disabled="@(Value.Lora is null)"
-                       placeholder="The LoRA’s own" value="@(Value.LoraStrength?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")"
-                       @onchange="StrengthChanged" />
-                <span class="small">Leave empty to use the strength set for the LoRA in @ModelsPlaces.LorasName.</span>
-            </label>
+        @* One LoRA or none (M25 step 3): the one chosen above, the finder under it; taking another replaces it. *@
+        <div class="field-block looks-lora">
+            <span class="field-label">@(Persona ? "Your LoRA" : "Character LoRA") <span class="small">A LoRA trained on @(Persona ? "how you look" : "this character"), if you have one. Its trigger words are added for you.</span></span>
+            @if (Value.Lora is { } chosen)
+            {
+                <LoraChosen Path="@chosen" Missing="@(!_loraPaths.Contains(chosen))" MissingText="(not in the loras folder)" id="looks-lora-chosen"
+                            RemoveTitle="Draw them without a LoRA" OnRemove="() => Set(Value with { Lora = null, LoraStrength = null })" />
+                <label class="looks-strength">
+                    LoRA strength
+                    <input class="field" id="looks-strength" type="number" step="0.05" min="@Looks.MinStrength" max="@Looks.MaxStrength"
+                           placeholder="The LoRA’s own" value="@(Value.LoraStrength?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")"
+                           @onchange="StrengthChanged" />
+                    <span class="small">Leave empty to use the strength set for the LoRA in @ModelsPlaces.LorasName.</span>
+                </label>
+            }
+            @if (_loraFiles.Count > 0)
+            {
+                <LoraFinderBox Id="looks-lora" Loras="@_loraFiles" InUse="@LoraInUse" Family="@_family"
+                               PickTitle="@(Value.Lora is null ? "Use it in every picture of " + Them : "Use this one instead")" OnPick="e => Set(Value with { Lora = e.Path, LoraStrength = null })" />
+            }
         </div>
     }
 </div>
@@ -113,7 +110,12 @@
     private string Them => Persona ? "you" : "them";
 
     private PromptStyle _style = PromptStyle.Tags;
-    private IReadOnlyList<string> _loras = [];
+    private IReadOnlyList<LoraFile> _loraFiles = [];
+    private HashSet<string> _loraPaths = new(StringComparer.OrdinalIgnoreCase);
+    private ImageFamily? _family;
+
+    /// <summary>The LoRA chosen, as the finder's list holds it (so it is not listed again).</summary>
+    private IReadOnlyCollection<string> LoraInUse => Value.Lora is { } l ? [ImageModelCatalog.Normalise(l)] : [];
     private CancellationTokenSource? _draftCts;
     private string? _note, _error, _working;
     private IJSObjectReference? _module;
@@ -142,10 +144,15 @@
         // The tag check follows the image folder in use now (it may have been changed since DOG.ai started).
         await ExtraTagList.FollowAsync(root);
         var files = await Task.Run(() => ImageLibrary.Scan(root));
-        _loras = files.Where(f => f.Usable && f.Kind == ImageFileKind.Lora).Select(f => ImageModelCatalog.Normalise(f.RelativePath)).ToList();
+        _loraFiles = [.. files.Where(f => f.Usable && f.Kind == ImageFileKind.Lora).Select(f => new LoraFile(ImageModelCatalog.Normalise(f.RelativePath), f.Verdict.Lora))];
+        _loraPaths = new HashSet<string>(_loraFiles.Select(f => f.Path), StringComparer.OrdinalIgnoreCase);
         var checkpoints = files.Where(f => f.Usable && f.Kind == ImageFileKind.Checkpoint).ToList();
         if (Catalog.ChosenAmong(checkpoints.Select(c => c.RelativePath).ToList()) is { } chosen)
-            _style = Catalog.CheckpointFor(chosen, checkpoints.First(c => c.RelativePath == chosen).Verdict).Style;
+        {
+            var card = Catalog.CheckpointFor(chosen, checkpoints.First(c => c.RelativePath == chosen).Verdict);
+            _style = card.Style;
+            _family = card.Family;
+        }
         if (ModelDefaults.For(settings, "characters") is { } model && File.Exists(model))
             _blindDefault = await Task.Run(() => ModelProjector.Find(model) is null ? Path.GetFileNameWithoutExtension(model) : null);
     }

@@ -1,5 +1,5 @@
 <!-- covers: models, models/downloads, models/browse, models/get-pictures, models/get-video, models/get-voice, models/library, models/pictures, models/pictures/loras, models/pictures/tags, models/video, models/voice, models/engines -->
-<!-- sources: src/DogAI.UI/Pages/Models.razor, src/DogAI.UI/Components/Models/**, src/DogAI.UI/Components/Images/ExtraTagsBox.razor, src/DogAI.Core/Models/** -->
+<!-- sources: src/DogAI.UI/Pages/Models.razor, src/DogAI.UI/Components/Models/**, src/DogAI.UI/Components/Images/{ExtraTagsBox,LoraChosen}.razor, src/DogAI.Core/Models/** -->
 # Models
 
 **Models** is where DOG.ai gets models, keeps track of the ones on this PC, and installs the engines that run them.
@@ -102,8 +102,23 @@ put it in the image models folder.
 - **Checkpoints:** each checkpoint DOG.ai found, its family (Illustrious, NoobAI, Pony, SDXL) and the settings it
   draws with. **Settings** opens its card (sampler, steps, guidance, clip skip, VAE, the words for each rating, style
   LoRAs); **Draw with this** makes it the one pictures in chats and stories use. **Test picture** draws a fixed
-  subject to check that drawing works.
-- **LoRAs** (**Models › On this PC › Pictures › LoRAs**): each LoRA, its strength and its trigger words.
+  subject to check that drawing works, with one LoRA if you pick one. Style LoRAs and the test picture's LoRA are
+  picked with the same find box as in Images: what is chosen is listed above it, with a × to stop using it.
+- **LoRAs** (**Models › On this PC › Pictures › LoRAs**): one line for each LoRA: its star, its name, then its
+  group, the family it was made for, its size, its strength and its trigger words. The find box above finds by a
+  name, a group or a trigger word, the list beside it sorts **By name**, **Newest file first** or **Largest first**
+  (starred ones always first), and the count says how many there are, or how many were found ("12 of 89").
+  **Settings** opens a LoRA:
+  - **Your name for it:** the name shown wherever the LoRA is named, with the file name small under it. Empty, the
+    file name is used. It is never put in a prompt, and the LoRA is still found by its file name.
+  - **Group:** pick one or type a new one (Style, Character and Detail are offered). It is only a label in DOG.ai:
+    the file is not moved, so nothing drawn with it changes. A LoRA in a subfolder of the loras folder is in that
+    folder's group until you give it another.
+  - The star: a favourite is listed first in every find box.
+  - **Trigger words** and **Default strength**: the card. Only a change to these makes it your settings; the name,
+    the group and the star never do.
+  To put several LoRAs into one group, tick them in the list: **Put in this group** puts them in the group typed or
+  picked beside it, **Take out of their group** takes away the group you gave them, **Choose none** unticks them.
 - **Tags** (**Models › On this PC › Pictures › Tags**): DOG.ai checks the tags of planned pictures against its own
   tag list, which leaves some tags out. **Add the full tag list…** adds them; it is a file you choose or download.
 
