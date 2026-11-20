@@ -35,12 +35,13 @@ public sealed class ModelLauncher(EngineManager engine, HardwareProbe probe, IMo
     public static Task<ProjectorFile?> ProjectorAsync(string path, GgufInfo? info = null, CancellationToken ct = default) =>
         Task.Run(() => ModelProjector.Find(path, info), ct);
 
-    /// <summary>The memory a new model may use. Counts what the loaded model holds, since loading another frees it.</summary>
+    /// <summary>The memory a new model may use. Counts what the loaded model holds, on the card and in system memory, since loading another frees it.</summary>
     public async Task<FitBudget> BudgetAsync(CancellationToken ct = default)
     {
         var hw = await probe.ProbeAsync(ct).ConfigureAwait(false);
         var held = engine.ProcessId is int pid ? await probe.VramOfProcessAsync(pid, ct).ConfigureAwait(false) : 0;
-        return FitBudget.From(hw, held);
+        var ram = engine.ProcessId is int running ? HardwareProbe.RamOfProcess(running) : 0;
+        return FitBudget.From(hw, held, ram);
     }
 
     /// <summary>Decides how to load a model, without loading it. <see cref="LoadDecision.Refusal"/> is set when it cannot fit.</summary>
@@ -172,9 +173,10 @@ public sealed class ModelLauncher(EngineManager engine, HardwareProbe probe, IMo
             decision = await DecideAsync(path, context).ConfigureAwait(false);
         if (decision.Refusal is { } why) throw new ModelRefusedException(why);
         _heldUnloaded = false;
-        await engine.LoadAsync(path, new EngineOptions(context, decision.GpuLayers, decision.Projector), automatic).ConfigureAwait(false);
-        // Every layer on the card: what it really holds there is worth remembering (the "Fits beside pictures" mark).
-        if (decision.GpuLayers < 0 && engine.State == EngineState.Ready) _ = RememberMemoryAsync(path, context);
+        await engine.LoadAsync(path, new EngineOptions(context, decision.GpuLayers, decision.Projector, decision.ExpertLayersInRam, decision.SplitGpuLayers), automatic).ConfigureAwait(false);
+        // The whole model on the card: what it really holds there is worth remembering (the "Fits beside pictures" mark).
+        // Not with experts in system memory: every layer is on the card then too, but not all of the model.
+        if (decision.GpuLayers < 0 && decision.ExpertLayersInRam == 0 && engine.State == EngineState.Ready) _ = RememberMemoryAsync(path, context);
     }
 
     /// <summary>Raised after a model's real graphics memory was measured and saved in its record.</summary>

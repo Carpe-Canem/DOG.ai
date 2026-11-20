@@ -49,6 +49,14 @@ public sealed record ModelShape
     public double? ExpertShare { get; init; }
 
     /// <summary>
+    /// One layer's expert weights as a share of all the weights, when every layer holds the same amount of them (from
+    /// the header's tensor list; M24 step 3. Qwen3.6 35B-A3B: 0.0229, 432 MiB a layer). With it a model that does not
+    /// fit the card whole can keep every layer there and only some layers' experts in system memory
+    /// (<see cref="FitResult.ExpertLayersInRam"/>). Null when the header does not say: such a model is split by layers.
+    /// </summary>
+    public double? ExpertLayerShare { get; init; }
+
+    /// <summary>
     /// A mixture-of-experts model gets less speed out of each byte it reads than a dense one (it picks its experts
     /// anew in every layer for every token). Measured on the one such model on this PC (M24: Qwen3.6 35B-A3B, both
     /// engines, whole on the card and split four ways): by the header's share alone every guess came out 9 to 54%
@@ -88,11 +96,19 @@ public sealed record FitBudget(long VramBytes, long RamBytes, double GpuGBps, do
     public const long RamMargin = 4 * Sizes.GiB;
 
     /// <param name="engineVramBytes">Graphics memory DOG.ai's own engine holds now; it is given back when another model loads.</param>
-    public static FitBudget From(HardwareProfile hw, long engineVramBytes = 0)
+    /// <param name="engineRamBytes">
+    /// System memory the chat engine holds now (its working set), given back the same way. Without it a model loaded
+    /// partly in system memory read "Too large for this PC" on its own row while it was loaded, and so did every model
+    /// that would take its place (M24 step 3, seen with 32 and 16 GB of RAM).
+    /// </param>
+    public static FitBudget From(HardwareProfile hw, long engineVramBytes = 0, long engineRamBytes = 0)
     {
         var gpu = hw.MainGpu;
         var vram = gpu is null ? 0 : Math.Max(0, gpu.FreeBytes + engineVramBytes - VramMargin);
-        var ram = Math.Max(0, hw.RamFreeBytes - RamMargin);
+        // Never more than the PC has: a working set can count pages Windows already counts as free.
+        var free = hw.RamFreeBytes + Math.Max(0, engineRamBytes);
+        if (hw.RamTotalBytes > 0) free = Math.Min(free, hw.RamTotalBytes);
+        var ram = Math.Max(0, free - RamMargin);
         return new FitBudget(vram, ram, GpuBandwidth.For(gpu?.Name), RamSpeed.Usable(hw.RamGbps) ?? RamGbps);
     }
 
@@ -118,6 +134,20 @@ public enum FitKind
 /// <param name="TokensPerSecond">A rough speed estimate; replaced by a measured value after a benchmark.</param>
 public sealed record FitResult(FitKind Kind, int GpuLayers, int Layers, long NeededBytes, double TokensPerSecond)
 {
+    /// <summary>
+    /// For a mixture-of-experts model that does not fit the card whole (M24 step 3): every layer goes on the graphics
+    /// card, and the expert weights of this many layers stay in system memory (the engine's <c>--n-cpu-moe</c>). The
+    /// model reads only a few of its experts for each token, so this writes 1.5 to 3 times as fast as sending whole
+    /// layers to system memory. 0 for every other plan; <see cref="GpuLayers"/> is then what decides.
+    /// </summary>
+    public int ExpertLayersInRam { get; init; }
+
+    /// <summary>
+    /// With <see cref="ExpertLayersInRam"/>: the layers the plain split would put on the card instead, for an engine
+    /// that stops when given the expert switch (one too old for it). Null when that split would not fit this PC.
+    /// </summary>
+    public int? SplitGpuLayers { get; init; }
+
     public string Label => Kind switch
     {
         FitKind.Full => "Fits on GPU",
@@ -159,7 +189,17 @@ public static class FitEstimator
         if (needed <= budget.VramBytes)
             return new FitResult(FitKind.Full, layers, layers, needed, Efficiency * budget.GpuGBps * 1e9 / perToken);
 
-        // Partial offload: each layer brings its share of weights and cache onto the card.
+        var split = Split(layers, weights, kv, overhead, needed, perToken, budget);
+        // A mixture-of-experts model: its experts in system memory, where that is faster than the split (M24 step 3).
+        if (model.Layers is > 0 && ExpertsInRam(model, layers, weights, kv, overhead, needed, perToken, budget) is { } experts
+            && (split.Kind == FitKind.TooLarge || experts.TokensPerSecond >= split.TokensPerSecond))
+            return experts with { SplitGpuLayers = split.Kind == FitKind.Partial ? split.GpuLayers : null };
+        return split;
+    }
+
+    /// <summary>Partial offload: each layer brings its share of weights and cache onto the card; the other layers run from system memory.</summary>
+    private static FitResult Split(int layers, long weights, long kv, long overhead, long needed, double perToken, FitBudget budget)
+    {
         var perLayer = (weights + kv) / (double)layers;
         var onGpu = budget.VramBytes <= overhead ? 0 : (int)Math.Clamp(Math.Floor((budget.VramBytes - overhead) / perLayer), 0, layers - 1);
         var gpuShare = onGpu / (double)layers;
@@ -171,6 +211,46 @@ public static class FitEstimator
                       perToken * (1 - gpuShare) / (Efficiency * budget.RamGBps * 1e9);
         return new FitResult(FitKind.Partial, onGpu, layers, needed, 1 / seconds);
     }
+
+    /// <summary>
+    /// Kept free on the card, beyond <see cref="FitBudget.VramMargin"/>, when a model's experts are placed to fill it:
+    /// a card that overflows by a fifth of a gigabyte writes under one token a second (M24: 0.8 where 80 were due), and
+    /// the layers' experts come in pieces of nearly half a gigabyte.
+    /// </summary>
+    public const long ExpertReserve = 512L * 1024 * 1024;
+
+    /// <summary>
+    /// The plan that keeps every layer of a mixture-of-experts model on the card and the expert weights of as few
+    /// layers as possible in system memory. Null when the model is not one, its header does not say how much of each
+    /// layer is experts, even the rest of it does not fit the card, or system memory cannot hold the experts.
+    /// </summary>
+    /// <remarks>
+    /// What the card holds: everything that is not an expert, the cache and the working memory, and the experts of the
+    /// layers that stay. Measured on Qwen3.6 35B-A3B with both engines (M24 step 3): the engine held 0.2 to 0.35 GB
+    /// less than this counts, at every number of layers and context size tried. The speed is the split's own guess with
+    /// the bytes shared out the same way: what a token reads on the card at the card's speed, what it reads of the
+    /// experts in system memory at that memory's speed.
+    /// </remarks>
+    private static FitResult? ExpertsInRam(ModelShape model, int layers, long weights, long kv, long overhead, long needed, double perToken, FitBudget budget)
+    {
+        if (model.ExpertCount is not > 1 || model.ExpertsUsed is not > 0 || model.ExpertLayerShare is not { } share || share is not (> 0 and <= 1)) return null;
+        var perLayer = weights * share;
+        var experts = perLayer * layers;
+        if (experts >= weights || budget.GpuGBps <= 0 || budget.RamGBps <= 0) return null;
+
+        // Everything but the experts must fit as any whole model must; the reserve only limits the experts added to it.
+        var room = budget.VramBytes - (weights - experts + kv + overhead);
+        if (room < 0) return null;
+        var onCard = (int)Math.Clamp(Math.Floor((room - ExpertReserve) / perLayer), 0, layers - 1);
+        var inRam = layers - onCard;
+        if (perLayer * inRam > budget.RamBytes) return null;
+
+        var used = Math.Min(1.0, model.ExpertsUsed.Value / (double)model.ExpertCount.Value);
+        var read = weights - experts + experts * used;
+        var fromRam = perToken * (perLayer * inRam * used / read);
+        var seconds = (perToken - fromRam) / (Efficiency * budget.GpuGBps * 1e9) + fromRam / (Efficiency * budget.RamGBps * 1e9);
+        return new FitResult(FitKind.Partial, layers, layers, needed, 1 / seconds) { ExpertLayersInRam = inRam };
+    }
 }
 
 /// <summary>What to do when asked to load a model: how many layers to put on the card, or why not to load it.</summary>
@@ -181,6 +261,16 @@ public sealed record LoadDecision(int GpuLayers, string? Refusal, FitKind? Fit =
 {
     /// <summary>The projector file to load beside the model so it can see pictures, when it has one (M17). It was counted in the fit.</summary>
     public string? Projector { get; init; }
+
+    /// <summary>
+    /// For a mixture-of-experts model that does not fit the card whole: the number of layers whose expert weights stay
+    /// in system memory, with every layer on the card (<see cref="FitResult.ExpertLayersInRam"/>; M24 step 3). 0 loads
+    /// the model exactly as before.
+    /// </summary>
+    public int ExpertLayersInRam { get; init; }
+
+    /// <summary>With <see cref="ExpertLayersInRam"/>: the layer split to load with instead, should the engine not know the switch.</summary>
+    public int? SplitGpuLayers { get; init; }
 
     /// <summary>
     /// True when the model does not fit on the graphics card as things are: worth letting go what else sits there
@@ -196,15 +286,32 @@ public sealed record LoadDecision(int GpuLayers, string? Refusal, FitKind? Fit =
     /// <param name="withProjector">The model is loaded with its projector (picture input).</param>
     public static LoadDecision Decide(string name, int context, FitResult? plan, FitBudget? budget, ModelRecord? record, bool withProjector = false)
     {
-        if (record is { TunedGpuLayers: { } tuned, TunedContext: { } tunedContext } && tunedContext == context && record.TunedWithProjector == withProjector)
-            return new LoadDecision(tuned, null, plan?.Kind);
+        if (record is { TunedGpuLayers: { } tuned, TunedContext: { } tunedContext } && tunedContext == context && record.TunedWithProjector == withProjector
+            && !TunedBeforeExperts(record, plan))
+            return new LoadDecision(tuned, null, plan?.Kind)
+            {
+                // Never fewer layers' experts off the card than the card has room for now: the benchmark may have had
+                // more of it free, and a card that overflows writes under a token a second.
+                ExpertLayersInRam = record.TunedExpertLayers is > 0 and var layers ? Math.Max(layers, plan?.ExpertLayersInRam ?? 0) : 0,
+                SplitGpuLayers = record.TunedExpertLayers is > 0 ? plan?.SplitGpuLayers : null,
+            };
         return plan?.Kind switch
         {
+            FitKind.Partial when plan.ExpertLayersInRam > 0 =>
+                new LoadDecision(-1, null, FitKind.Partial) { ExpertLayersInRam = plan.ExpertLayersInRam, SplitGpuLayers = plan.SplitGpuLayers },
             FitKind.Partial => new LoadDecision(plan.GpuLayers, null, FitKind.Partial),
             FitKind.TooLarge => new LoadDecision(0, TooLargeText(name, context, plan, budget), FitKind.TooLarge),
             _ => new LoadDecision(-1, null, plan?.Kind),
         };
     }
+
+    /// <summary>
+    /// True for a benchmark's layer split of a model that is now loaded with its experts in system memory instead: a
+    /// split found before DOG.ai knew that way (M24 step 3) is slower than what the plan gives, so it is not used, and
+    /// the model's row says so until the benchmark is run again.
+    /// </summary>
+    public static bool TunedBeforeExperts(ModelRecord? record, FitResult? plan) =>
+        record is { TunedGpuLayers: >= 0, TunedExpertLayers: null } && plan is { Kind: FitKind.Partial, ExpertLayersInRam: > 0 };
 
     private static string TooLargeText(string name, int context, FitResult plan, FitBudget? budget)
     {

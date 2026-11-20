@@ -48,6 +48,23 @@ public sealed class HardwareProbe(RamSpeed? ram = null)
     }
 
     /// <summary>
+    /// System memory one process holds (its working set, the model file's pages it has mapped included), e.g. the model
+    /// engine: what comes back when it ends. 0 when the process is gone or cannot be asked.
+    /// </summary>
+    public static long RamOfProcess(int processId)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            return process.HasExited ? 0 : process.WorkingSet64;
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>
     /// Graphics memory one process holds, e.g. the model engine. 0 when unknown.
     /// On Windows nvidia-smi usually prints "[N/A]" per program (the driver runs in WDDM mode),
     /// so Windows' own "GPU Process Memory" counters are read instead.

@@ -66,7 +66,11 @@
                     <div class="model-meta">@Describe(m)@(search ? " · document search model (finds passages, does not chat)" : "")</div>
                     @if (record?.BenchTokensPerSecond is > 0 and var tps)
                     {
-                        <div class="model-meta">Measured @tps.ToString("0") tok/s writing, @((record.BenchReadPerSecond ?? 0).ToString("N0")) tok/s reading@(record.TunedGpuLayers is >= 0 and var l ? $", {l} layers on the graphics card" : "")</div>
+                        <div class="model-meta">Measured @tps.ToString("0") tok/s writing, @((record.BenchReadPerSecond ?? 0).ToString("N0")) tok/s reading@(record.TunedGpuLayers is >= 0 and var l ? $", {l} layers on the graphics card" : ExpertPlacement.Measured(record.TunedExpertLayers))</div>
+                        @if (LoadDecision.TunedBeforeExperts(record, m.Fit))
+                        {
+                            <div class="model-meta bench-stale" data-stale="experts">@ExpertPlacement.BenchmarkStale</div>
+                        }
                         @if (PictureInput.BenchmarkUnused(record, m.Projector is not null))
                         {
                             <div class="model-meta bench-stale">@PictureInput.BenchmarkStale(m.Projector is not null)</div>
@@ -88,8 +92,13 @@
                     {
                         <div class="notice bad picture-input-problem" id="picture-input-problem"><span>@problem</span></div>
                     }
+                    @if (Same(Engine.ModelPath, m.File.Path) && Engine.ExpertsProblem is { } expertsProblem)
+                    {
+                        <div class="notice bad picture-input-problem" id="experts-problem"><span>@expertsProblem</span></div>
+                    }
                 </div>
-                <FitBadge Fit="m.Fit" MeasuredTokensPerSecond="record?.BenchTokensPerSecond" />
+                @* A speed measured with a layer split that is no longer used says nothing about how the model runs now. *@
+                <FitBadge Fit="m.Fit" MeasuredTokensPerSecond="@(LoadDecision.TunedBeforeExperts(record, m.Fit) ? null : record?.BenchTokensPerSecond)" />
                 <div class="actions">
                     @if (!search)
                     {
@@ -333,7 +342,7 @@
             if (Engine.IsReady)
             {
                 await SettingsStore.SaveAsync(await SettingsStore.LoadAsync() with { LastModelPath = file.Path });
-                Say($"{file.Name} is loaded with a {Engine.ContextLength:N0}-token context.");
+                Say($"{file.Name} is loaded with a {Engine.ContextLength:N0}-token context{ExpertPlacement.Measured(Engine.ExpertLayersInRam)}.");
             }
             // Stopped, not failed: the owner unloaded it while it loaded (Unload everything, or Cancel in a chat's model button).
             else if (Engine.State != EngineState.Failed) Say($"Loading {file.Name} was stopped.");
@@ -357,7 +366,8 @@
         {
             var result = await Bench.RunAsync(file, Ctx.Context, s => InvokeAsync(() => Say(s)));
             Say($"{file.Name}: {result.TokensPerSecond:0} tokens per second writing, {result.ReadPerSecond:N0} reading" +
-                (result.GpuLayers >= 0 ? $", with {result.GpuLayers} layers on the graphics card." : ", fully on the graphics card.") +
+                (result.ExpertLayersInRam > 0 ? ExpertPlacement.Benchmarked(result.ExpertLayersInRam)
+                    : result.GpuLayers >= 0 ? $", with {result.GpuLayers} layers on the graphics card." : ", fully on the graphics card.") +
                 " These settings are used next time it loads.");
             _records = await Records.AllAsync();
         }

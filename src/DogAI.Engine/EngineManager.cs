@@ -25,7 +25,12 @@ public enum EngineState
 /// The model's projector file, loaded beside it so it can see pictures (M17; <see cref="ModelProjector.Find"/>). Null
 /// loads the model exactly as before: the engine never takes a projector by itself.
 /// </param>
-public sealed record EngineOptions(int ContextLength = 8192, int GpuLayers = -1, string? Projector = null);
+/// <param name="ExpertLayersInRam">
+/// For a mixture-of-experts model: the number of layers whose expert weights stay in system memory while every layer is
+/// on the card (M24 step 3; <see cref="DogAI.Core.Models.FitResult.ExpertLayersInRam"/>). 0 loads the model exactly as before.
+/// </param>
+/// <param name="SplitGpuLayers">With <paramref name="ExpertLayersInRam"/>: the layer split to load with instead when the engine does not know the switch.</param>
+public sealed record EngineOptions(int ContextLength = 8192, int GpuLayers = -1, string? Projector = null, int ExpertLayersInRam = 0, int? SplitGpuLayers = null);
 
 /// <summary>
 /// Owns the llama-server process: starts it for one model on a random port bound to 127.0.0.1,
@@ -54,6 +59,18 @@ public sealed class EngineManager : IChatEngine, DogAI.Core.Images.IChatModelSlo
 
     /// <summary>Layers placed on the graphics card for the loaded model; -1 means "as many as fit".</summary>
     public int GpuLayers { get; private set; }
+
+    /// <summary>
+    /// For a mixture-of-experts model loaded with every layer on the card: the number of layers whose expert weights are
+    /// in system memory (M24 step 3). 0 for every other load.
+    /// </summary>
+    public int ExpertLayersInRam { get; private set; }
+
+    /// <summary>
+    /// Set when the model was to keep its experts in system memory but was loaded with whole layers there instead,
+    /// because the engine did not know the switch (one too old for it): what to tell the owner. Null otherwise.
+    /// </summary>
+    public string? ExpertsProblem { get; private set; }
 
     /// <summary>
     /// True when the model can be given pictures: it was loaded with its projector and the engine says it sees. Stays
@@ -160,7 +177,8 @@ public sealed class EngineManager : IChatEngine, DogAI.Core.Images.IChatModelSlo
             ModelPath = modelPath;
             ModelName = info?.DisplayName(modelPath) ?? Path.GetFileNameWithoutExtension(modelPath);
             Error = null;
-            Projector = PictureInputProblem = null;
+            Projector = PictureInputProblem = ExpertsProblem = null;
+            ExpertLayersInRam = 0;
             _sees = false;
             Set(EngineState.Loading);
 
@@ -173,26 +191,46 @@ public sealed class EngineManager : IChatEngine, DogAI.Core.Images.IChatModelSlo
             planned = context;
 
             var projector = options.Projector is { } file && File.Exists(file) ? file : null;
+            var layers = options.GpuLayers;
+            var experts = Math.Max(0, options.ExpertLayersInRam);
             LlamaApi api;
-            try
+            while (true)
             {
-                api = await StartAsync(exe, modelPath, context, options.GpuLayers, projector, cts.Token).ConfigureAwait(false);
-            }
-            catch (EngineException) when (projector is not null && !cts.IsCancellationRequested && _process is null or { HasExited: true })
-            {
-                // The engine stopped with the projector (one too old for the switches stops at once; a projector it
-                // cannot use stops it after the model is in). The model is loaded again as before M17, and says so.
-                StopProcess();
-                PictureInputProblem = PictureInputStopped(ModelName ?? "The model", Path.GetFileName(projector));
-                Output?.Invoke("DOG.ai: " + PictureInputProblem); // for the log: names the two files, nothing else
-                projector = null;
-                api = await StartAsync(exe, modelPath, context, options.GpuLayers, null, cts.Token).ConfigureAwait(false);
+                try
+                {
+                    api = await StartAsync(exe, modelPath, context, layers, projector, experts, cts.Token).ConfigureAwait(false);
+                    break;
+                }
+                catch (EngineException) when (experts > 0 && options.SplitGpuLayers is not null && !cts.IsCancellationRequested
+                                              && _process is null or { HasExited: true } && Said(ExpertSwitch))
+                {
+                    // An engine from before the switch stops at once and names it. The model is loaded as before M24
+                    // step 3, split by layers, and says so.
+                    StopProcess();
+                    ExpertsProblem = ExpertsStopped(ModelName ?? "The model");
+                    Output?.Invoke("DOG.ai: " + ExpertsProblem); // for the log: names the model, nothing else
+                    experts = 0;
+                    layers = options.SplitGpuLayers.Value;
+                }
+                catch (EngineException) when (projector is not null && !cts.IsCancellationRequested && _process is null or { HasExited: true }
+                                              && !(experts > 0 && Said(ExpertSwitch))) // not the projector's doing: the engine named the other switch
+                {
+                    // The engine stopped with the projector (one too old for the switches stops at once; a projector it
+                    // cannot use stops it after the model is in). The model is loaded again as before M17, and says so.
+                    StopProcess();
+                    PictureInputProblem = PictureInputStopped(ModelName ?? "The model", Path.GetFileName(projector));
+                    Output?.Invoke("DOG.ai: " + PictureInputProblem); // for the log: names the two files, nothing else
+                    projector = null;
+                }
             }
             var props = await api.PropsAsync(cts.Token).ConfigureAwait(false);
             ContextLength = props.ContextLength ?? context;
             Projector = projector;
             _sees = projector is not null && props.Vision;
-            GpuLayers = options.GpuLayers;
+            GpuLayers = layers;
+            ExpertLayersInRam = experts;
+            // What comes back after the model was set aside is what was loaded, not what was first asked for.
+            if (experts != options.ExpertLayersInRam) _options = options with { GpuLayers = layers, ExpertLayersInRam = 0, SplitGpuLayers = null };
             LastTokensPerSecond = 0;
             LastActivity = DateTimeOffset.Now;
             _api = api;
@@ -208,6 +246,7 @@ public sealed class EngineManager : IChatEngine, DogAI.Core.Images.IChatModelSlo
                 // Set aside before it finished: remembered with its settings, and loaded when it is next asked for.
                 ContextLength = planned > 0 ? planned : Math.Max(512, options.ContextLength);
                 GpuLayers = options.GpuLayers;
+                ExpertLayersInRam = Math.Max(0, options.ExpertLayersInRam);
                 // It never got as far as saying whether it sees. It comes back with its projector when it has one, so
                 // until then it counts as seeing: otherwise the chat box and Write it for me would say "cannot see
                 // pictures" of a model that can (found by the M17 review). The engine's own word replaces this at the load.
@@ -225,7 +264,7 @@ public sealed class EngineManager : IChatEngine, DogAI.Core.Images.IChatModelSlo
             StopProcess();
             Error = e is EngineException ? e.Message : "The model could not be loaded: " + e.Message;
             // Nothing was loaded, so "loaded without picture input" would be untrue: the error above is the whole story.
-            PictureInputProblem = null;
+            PictureInputProblem = ExpertsProblem = null;
             Set(EngineState.Failed);
         }
         finally
@@ -249,8 +288,25 @@ public sealed class EngineManager : IChatEngine, DogAI.Core.Images.IChatModelSlo
         $"{model} was loaded without picture input: the model engine stopped when it was given {projector}. " +
         $"If the engine is an older one, update it in {DogAI.Core.Models.ModelsPlaces.EnginesName}.";
 
-    /// <summary>The switches a model is started with. With a projector, two more; without, exactly those of before M17.</summary>
-    internal static IReadOnlyList<string> Arguments(string modelPath, int port, int context, int gpuLayers, string? projector)
+    /// <summary>The engine's switch that keeps the expert weights of a model's first layers in system memory.</summary>
+    internal const string ExpertSwitch = "--n-cpu-moe";
+
+    /// <summary>What <see cref="ExpertsProblem"/> says when the engine did not know <see cref="ExpertSwitch"/>.</summary>
+    internal static string ExpertsStopped(string model) =>
+        $"{model} was loaded with whole layers in system memory, which is slower: the model engine is too old to keep only the model's experts there. " +
+        $"Update it in {DogAI.Core.Models.ModelsPlaces.EnginesName}.";
+
+    /// <summary>True when the engine's last lines name <paramref name="text"/> (an engine that does not know a switch says which).</summary>
+    private bool Said(string text)
+    {
+        lock (_recentOutput) return _recentOutput.Any(line => line.Contains(text, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// The switches a model is started with. With a projector, two more; with experts kept in system memory (M24 step
+    /// 3), two more after those; without either, exactly those of before M17.
+    /// </summary>
+    internal static IReadOnlyList<string> Arguments(string modelPath, int port, int context, int gpuLayers, string? projector, int expertLayersInRam = 0)
     {
         var arguments = new List<string>
         {
@@ -262,11 +318,15 @@ public sealed class EngineManager : IChatEngine, DogAI.Core.Images.IChatModelSlo
         // pictures arrive only as bytes in a request, and nothing is fetched.
         if (projector is not null)
             arguments.AddRange(["--mmproj", projector, "--image-max-tokens", AttachedPictures.EngineMaxTokens.ToString()]);
+        // Every layer is on the card (--gpu-layers 999) and only the experts of the first so many layers stay behind.
+        // Never --cpu-moe (the number says the same for every layer) and never the engine's own expert cache.
+        if (expertLayersInRam > 0)
+            arguments.AddRange([ExpertSwitch, expertLayersInRam.ToString()]);
         return arguments;
     }
 
     /// <summary>Starts the engine for a model and waits until it answers.</summary>
-    private async Task<LlamaApi> StartAsync(string exe, string modelPath, int context, int gpuLayers, string? projector, CancellationToken ct)
+    private async Task<LlamaApi> StartAsync(string exe, string modelPath, int context, int gpuLayers, string? projector, int expertLayersInRam, CancellationToken ct)
     {
         var port = FreePort();
         var key = Guid.NewGuid().ToString("N");
@@ -278,7 +338,7 @@ public sealed class EngineManager : IChatEngine, DogAI.Core.Images.IChatModelSlo
             RedirectStandardError = true,
             WorkingDirectory = Path.GetDirectoryName(exe)!,
         };
-        foreach (var arg in Arguments(modelPath, port, context, gpuLayers, projector)) start.ArgumentList.Add(arg);
+        foreach (var arg in Arguments(modelPath, port, context, expertLayersInRam > 0 ? -1 : gpuLayers, projector, expertLayersInRam)) start.ArgumentList.Add(arg);
         // The key keeps other programs on this PC from using the engine; it goes in the environment, not the command line.
         EngineEnvironment.Clean(start);
         start.Environment["LLAMA_API_KEY"] = key;

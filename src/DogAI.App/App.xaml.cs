@@ -91,6 +91,7 @@ public partial class App : Application
             var engine = _services.GetRequiredService<EngineManager>();
             engine.Output += line => log.LogDebug("engine: {Line}", line);
             string? pictureInputLogged = null;
+            var expertsLogged = false;
             engine.Changed += () =>
             {
                 if (engine.State == EngineState.Failed) log.LogWarning("Engine failed for {Model}: {Error}", engine.ModelPath, engine.Error);
@@ -99,7 +100,17 @@ public partial class App : Application
                 if (engine.State != EngineState.Ready)
                 {
                     pictureInputLogged = null;
+                    expertsLogged = false;
                     return;
+                }
+                // A mixture-of-experts model with its experts in system memory (M24 step 3), or why it was split by
+                // layers instead. Once per load, like the picture input.
+                if (!expertsLogged)
+                {
+                    expertsLogged = true;
+                    if (engine.ExpertLayersInRam > 0)
+                        log.LogInformation("Experts of {Layers} layers kept in system memory, every layer on the graphics card", engine.ExpertLayersInRam);
+                    if (engine.ExpertsProblem is { } expertsProblem) log.LogWarning("{Problem}", expertsProblem);
                 }
                 var pictureInput = engine.PictureInputProblem ?? engine.Projector;
                 if (pictureInput is null || pictureInput == pictureInputLogged) return;

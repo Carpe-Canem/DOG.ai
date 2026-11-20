@@ -35,6 +35,21 @@ public sealed record GgufInfo
     /// </summary>
     public double? ExpertShare { get; init; }
 
+    /// <summary>
+    /// For a mixture-of-experts model whose every layer holds the same amount of expert weights: one layer's experts
+    /// as a share of all the weights (M24 step 3; Qwen3.6 35B-A3B: 432 MiB of 18.4 GiB, 0.0229). It says how much
+    /// leaves the graphics card for each layer whose experts are kept in system memory. Null when the layers differ,
+    /// a layer has none, or the tensor list was not all there to read (a part of a split model missing, a header from
+    /// Hugging Face cut off inside it): such a model is split by layers as before.
+    /// </summary>
+    public double? ExpertLayerShare { get; init; }
+
+    /// <summary>
+    /// Qwen3.5-family models keep a context cache in only one layer of this many (<c>full_attention_interval</c>: 4);
+    /// the layers between are of a kind that needs none. Null for every other model.
+    /// </summary>
+    public int? FullAttentionInterval { get; init; }
+
     /// <summary>How the model pools token vectors into one; set only by embedding models.</summary>
     public int? PoolingType { get; init; }
 
@@ -64,13 +79,21 @@ public sealed record GgufInfo
     public string DisplayName(string path) =>
         Name is { } n && n.Any(char.IsLetterOrDigit) ? n.Trim() : System.IO.Path.GetFileNameWithoutExtension(path);
 
+    /// <summary>
+    /// The layers that keep a context cache: all of them, except in a model that says only one in so many does
+    /// (<see cref="FullAttentionInterval"/>; rounded up). Measured in M24 step 3 on the four such models on this PC:
+    /// each token of context cost a quarter of what all layers would (20 KB for the 35B-A3B, where 82 KB was counted).
+    /// </summary>
+    public int? CachedLayers =>
+        BlockCount is > 0 and var blocks && FullAttentionInterval is > 1 and var every ? (blocks + every - 1) / every : BlockCount;
+
     /// <summary>Context cache per token of context, or null when the header lacks the numbers.</summary>
     public long? KvBytesPerToken
     {
         get
         {
             var key = KeyLength ?? (EmbeddingLength is > 0 && HeadCount is > 0 ? EmbeddingLength / HeadCount : null);
-            return ModelShape.KvPerToken(BlockCount, HeadCountKv ?? HeadCount, key, ValueLength ?? key);
+            return ModelShape.KvPerToken(CachedLayers, HeadCountKv ?? HeadCount, key, ValueLength ?? key);
         }
     }
 
@@ -86,11 +109,12 @@ public sealed record GgufInfo
         ExpertCount = ExpertCount,
         ExpertsUsed = ExpertUsedCount,
         ExpertShare = ExpertShare,
+        ExpertLayerShare = ExpertLayerShare,
     };
 }
 
 /// <summary>Reads the metadata at the start of a GGUF model file without loading the model.</summary>
-public static class GgufReader
+public static partial class GgufReader
 {
     private const uint Magic = 0x46554747; // "GGUF"
     private const int MaxStringBytes = 64 * 1024 * 1024;
@@ -101,7 +125,7 @@ public static class GgufReader
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16);
-            return Read(stream);
+            return Read(stream, OtherParts(path));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
         {
@@ -109,37 +133,32 @@ public static class GgufReader
         }
     }
 
-    public static GgufInfo Read(Stream stream)
+    /// <param name="otherParts">
+    /// The other files of a split model, in order, for a mixture-of-experts model's expert weights (each part lists only
+    /// its own tensors). Null or empty for a model in one file, and for a stream that is not a file on this PC.
+    /// </param>
+    public static GgufInfo Read(Stream stream, IReadOnlyList<string>? otherParts = null)
     {
         using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
         try
         {
-            if (reader.ReadUInt32() != Magic) throw new InvalidDataException("Not a GGUF file.");
-            var version = reader.ReadUInt32();
-            if (version is < 2 or > 3) throw new InvalidDataException($"Unsupported GGUF version {version}.");
-            var tensors = reader.ReadUInt64();
-            var pairs = reader.ReadUInt64();
-
-            var values = new Dictionary<string, object>(StringComparer.Ordinal);
-            for (ulong i = 0; i < pairs; i++)
-            {
-                var key = ReadString(reader);
-                var value = ReadValue(reader, reader.ReadUInt32(), keep: IsWanted(key));
-                if (value is not null) values[key] = value;
-            }
-
+            var (tensors, values) = ReadValues(reader);
             var arch = values.GetValueOrDefault("general.architecture") as string;
             var experts = ToInt(values.GetValueOrDefault($"{arch}.expert_count"));
+            var blocks = ToInt(values.GetValueOrDefault($"{arch}.block_count"));
+            // Only a mixture-of-experts model is read on into its tensor list.
+            var tally = experts is > 1 ? Experts(reader, tensors, values, stream, otherParts) : null;
             return new GgufInfo
             {
-                // Only a mixture-of-experts model is read on into its tensor list.
-                ExpertShare = experts is > 1 ? ExpertShareOf(reader, tensors) : null,
+                ExpertShare = tally?.Share,
+                ExpertLayerShare = tally?.LayerShare(blocks),
+                FullAttentionInterval = ToInt(values.GetValueOrDefault($"{arch}.full_attention_interval")),
                 Name = values.GetValueOrDefault("general.name") as string,
                 BaseName = values.GetValueOrDefault("general.basename") as string,
                 Architecture = arch,
                 SizeLabel = values.GetValueOrDefault("general.size_label") as string,
                 ContextLength = ToInt(values.GetValueOrDefault($"{arch}.context_length")),
-                BlockCount = ToInt(values.GetValueOrDefault($"{arch}.block_count")),
+                BlockCount = blocks,
                 HasChatTemplate = values.ContainsKey("tokenizer.chat_template"),
                 EmbeddingLength = ToInt(values.GetValueOrDefault($"{arch}.embedding_length")),
                 HeadCount = ToInt(values.GetValueOrDefault($"{arch}.attention.head_count")),
@@ -160,49 +179,165 @@ public static class GgufReader
         }
     }
 
+    /// <summary>The start of a GGUF file: how many tensors it lists, and the values DOG.ai wants. Leaves the reader at the tensor list.</summary>
+    private static (ulong Tensors, Dictionary<string, object> Values) ReadValues(BinaryReader reader)
+    {
+        if (reader.ReadUInt32() != Magic) throw new InvalidDataException("Not a GGUF file.");
+        var version = reader.ReadUInt32();
+        if (version is < 2 or > 3) throw new InvalidDataException($"Unsupported GGUF version {version}.");
+        var tensors = reader.ReadUInt64();
+        var pairs = reader.ReadUInt64();
+
+        var values = new Dictionary<string, object>(StringComparer.Ordinal);
+        for (ulong i = 0; i < pairs; i++)
+        {
+            var key = ReadString(reader);
+            var value = ReadValue(reader, reader.ReadUInt32(), keep: IsWanted(key));
+            if (value is not null) values[key] = value;
+        }
+        return (tensors, values);
+    }
+
+    /// <summary>The other files of a split model whose first part is <paramref name="path"/>; empty for any other file.</summary>
+    private static IReadOnlyList<string> OtherParts(string path)
+    {
+        var parts = ModelLibrary.Describe(path)?.Parts;
+        return parts is { Count: > 1 } && string.Equals(parts[0], path, StringComparison.OrdinalIgnoreCase) ? parts.Skip(1).ToList() : [];
+    }
+
     /// <summary>More tensors than any model has: a header that says so is not read on.</summary>
     private const ulong MaxTensors = 100_000;
 
     /// <summary>
-    /// The share of the weights in expert tensors (llama.cpp names them "…_exps…": blk.N.ffn_gate_exps.weight and its
-    /// up and down siblings), from the tensor list that follows the header's values. A tensor's size is the distance
-    /// to the next one's place in the file; the last one's is taken from its element count at the others' average.
-    /// Null when there are none, or when the list ends early: everything read before it still counts.
+    /// A mixture-of-experts model's weights, counted from its tensor list: how much is in expert tensors (llama.cpp
+    /// names them "…_exps…": blk.N.ffn_gate_exps.weight and its up and down siblings), in which layer, and how much
+    /// there is in all.
     /// </summary>
-    private static double? ExpertShareOf(BinaryReader reader, ulong tensors)
+    private sealed class ExpertTally
     {
-        if (tensors is 0 or > MaxTensors) return null;
+        public double Expert, All;
+        public readonly Dictionary<int, double> ByLayer = [];
+
+        /// <summary>False once a list could not be read to its end, or a part of a split model was not there: the share still counts, the layers do not.</summary>
+        public bool Whole = true;
+
+        public double? Share => All > 0 && Expert > 0 ? Math.Min(1, Expert / All) : null;
+
+        /// <summary>
+        /// One layer's experts as a share of everything, when every one of the model's layers has experts and all hold
+        /// the same amount (within a hundredth): what <c>--n-cpu-moe</c> moves off the card for each layer it is given.
+        /// </summary>
+        public double? LayerShare(int? blocks)
+        {
+            if (!Whole || All <= 0 || blocks is not > 0 || ByLayer.Count != blocks.Value) return null;
+            double least = double.MaxValue, most = 0;
+            for (var layer = 0; layer < blocks.Value; layer++)
+            {
+                if (!ByLayer.TryGetValue(layer, out var bytes) || bytes <= 0) return null;
+                least = Math.Min(least, bytes);
+                most = Math.Max(most, bytes);
+            }
+            // The smallest is taken: a little too much counted as leaving the card would overfill it.
+            return most - least <= most * 0.01 ? least / All : null;
+        }
+    }
+
+    /// <summary>
+    /// Counts the expert weights of a model from the tensor list the reader stands at, and from the lists of its other
+    /// parts when it is split. Null when this file's list has no expert tensor or ends early (a header fetched from
+    /// Hugging Face can be cut off inside it): everything read before it still counts.
+    /// </summary>
+    private static ExpertTally? Experts(BinaryReader reader, ulong tensors, Dictionary<string, object> values, Stream stream, IReadOnlyList<string>? otherParts)
+    {
+        var tally = new ExpertTally();
+        if (!Count(reader, tensors, values, stream, tally)) return null;
+        var parts = ToInt(values.GetValueOrDefault("split.count")) ?? 0;
+        if (parts > 1 && (otherParts is null || otherParts.Count != parts - 1)) tally.Whole = false;
+        else if (parts > 1)
+        {
+            foreach (var path in otherParts!)
+            {
+                try
+                {
+                    using var part = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16);
+                    using var partReader = new BinaryReader(part, Encoding.UTF8, leaveOpen: true);
+                    var (count, partValues) = ReadValues(partReader);
+                    if (!Count(partReader, count, partValues, part, tally)) tally.Whole = false;
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
+                {
+                    tally.Whole = false;
+                }
+            }
+        }
+        return tally.Expert > 0 ? tally : null;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^blk\.(\d{1,4})\.")]
+    private static partial System.Text.RegularExpressions.Regex Block();
+
+    /// <summary>
+    /// Adds one file's tensors to the tally. A tensor's size is the distance to the next one's place in the file; the
+    /// last one's is what is left of the file, or, for a stream whose length is not known (a header fetched from
+    /// Hugging Face), the size of another tensor of the same kind and element count, or else its element count at
+    /// the others' average. False when the list ends early or is not a list.
+    /// </summary>
+    private static bool Count(BinaryReader reader, ulong tensors, Dictionary<string, object> values, Stream stream, ExpertTally tally)
+    {
+        if (tensors is 0 or > MaxTensors) return false;
         try
         {
-            var list = new List<(bool Expert, ulong Offset, double Elements)>((int)tensors);
+            var list = new List<(string Name, ulong Offset, double Elements, uint Type)>((int)tensors);
             for (ulong i = 0; i < tensors; i++)
             {
                 var name = ReadString(reader);
                 var dims = reader.ReadUInt32();
-                if (dims > 8) return null;
+                if (dims > 8) return false;
                 var elements = 1.0;
                 for (var d = 0; d < dims; d++) elements *= reader.ReadUInt64();
-                reader.ReadUInt32(); // type
-                list.Add((name.Contains("_exps", StringComparison.Ordinal), reader.ReadUInt64(), elements));
+                var type = reader.ReadUInt32();
+                list.Add((name, reader.ReadUInt64(), elements, type));
             }
             list.Sort((a, b) => a.Offset.CompareTo(b.Offset));
-            double expert = 0, all = 0, counted = 0;
+            var sizes = new double[list.Count];
+            double all = 0, counted = 0;
             for (var i = 0; i < list.Count - 1; i++)
             {
-                var size = (double)(list[i + 1].Offset - list[i].Offset);
-                all += size;
+                sizes[i] = list[i + 1].Offset - list[i].Offset;
+                all += sizes[i];
                 counted += list[i].Elements;
-                if (list[i].Expert) expert += size;
             }
-            if (all <= 0 || counted <= 0) return null;
-            var last = list[^1].Elements * (all / counted);
-            all += last;
-            if (list[^1].Expert) expert += last;
-            return expert > 0 ? Math.Min(1, expert / all) : null;
+            // The tensors start at the next multiple of the file's alignment after the list; the last one ends the file.
+            double? left = null;
+            if (stream is FileStream)
+            {
+                var alignment = Math.Max(1, ToInt(values.GetValueOrDefault("general.alignment")) ?? 32);
+                var start = (stream.Position + alignment - 1) / alignment * alignment;
+                left = stream.Length - start - (double)list[^1].Offset;
+            }
+            var twin = list.FindIndex(0, list.Count - 1, t => t.Type == list[^1].Type && t.Elements == list[^1].Elements);
+            if (left is > 0) sizes[^1] = left.Value;
+            else if (twin >= 0) sizes[^1] = sizes[twin];
+            else if (all > 0 && counted > 0) sizes[^1] = list[^1].Elements * (all / counted);
+            else return false;
+
+            for (var i = 0; i < list.Count; i++)
+            {
+                tally.All += sizes[i];
+                if (!list[i].Name.Contains("_exps", StringComparison.Ordinal)) continue;
+                tally.Expert += sizes[i];
+                if (Block().Match(list[i].Name) is { Success: true } block)
+                {
+                    var layer = int.Parse(block.Groups[1].Value);
+                    tally.ByLayer[layer] = tally.ByLayer.GetValueOrDefault(layer) + sizes[i];
+                }
+                else tally.Whole = false; // an expert tensor outside the layers: not a layout this knows
+            }
+            return true;
         }
         catch (Exception e) when (e is EndOfStreamException or InvalidDataException or IOException)
         {
-            return null;
+            return false;
         }
     }
 
@@ -219,6 +354,8 @@ public static class GgufReader
         key.EndsWith(".expert_count", StringComparison.Ordinal) ||
         key.EndsWith(".expert_used_count", StringComparison.Ordinal) ||
         key.EndsWith(".pooling_type", StringComparison.Ordinal) ||
+        key.EndsWith(".full_attention_interval", StringComparison.Ordinal) ||
+        key is "split.count" ||
         key is "clip.vision.projection_dim" or "clip.has_vision_encoder";
 
     private static int? ToInt(object? value) => value switch

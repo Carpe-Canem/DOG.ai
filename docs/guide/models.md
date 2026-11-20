@@ -33,6 +33,12 @@ The larger models only partly fit (1); the smaller ones fit whole (2). For each 
 quantisation, such as Q5_K_M) that fits this PC best, and marks the best pick for each use. **Uncensored versions**
 lists community versions with their refusals removed instead.
 
+A few large models are of a kind called mixture of experts (their names often end like "35B-A3B"): for each word
+they read only a small part of themselves. When such a model does not fit the card whole, DOG.ai keeps all of its
+layers on the card and only its bulky expert parts in the PC's own memory. The verdict still reads **Partly on GPU**,
+but the model writes two to three times as fast as it would split the usual way, and the estimate beside the verdict
+counts that. Hold the pointer over a verdict to read how the model is placed.
+
 Two more marks may appear on a model. **Fits beside pictures:** it can stay in memory while a picture is drawn; a model
 without it is set aside for the picture and loads again with your next message. **Sees pictures:** it can look at
 pictures you put in a chat; that needs a second file beside the model, its picture input, which DOG.ai downloads with

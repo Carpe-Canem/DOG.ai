@@ -694,6 +694,9 @@ namespace DogAI.Data.Migrations
                     b.Property<int?>("TunedContext")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("TunedExpertLayers")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("TunedGpuLayers")
                         .HasColumnType("INTEGER");
 

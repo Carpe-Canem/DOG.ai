@@ -29,6 +29,13 @@ public sealed class ModelRecord
     public DateTime? BenchAt { get; set; }
 
     /// <summary>
+    /// For a mixture-of-experts model the benchmark loaded with every layer on the card: the number of layers whose
+    /// experts it kept in system memory (M24 step 3); 0 when none. Null for a benchmark from before, which only knew the
+    /// layer split (<see cref="LoadDecision.TunedBeforeExperts"/>).
+    /// </summary>
+    public int? TunedExpertLayers { get; set; }
+
+    /// <summary>
     /// Whether the benchmark that found <see cref="TunedGpuLayers"/> loaded the model with its projector (M17 step 3).
     /// Tuned layers are used only for a load the same way: a projector put beside the model later takes about 1.1 GB
     /// more of the card than the benchmark saw, and one removed leaves room it did not.

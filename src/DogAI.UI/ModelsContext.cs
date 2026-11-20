@@ -85,7 +85,8 @@ public sealed class ModelsContext
         EngineVram = engine.ProcessId is int pid ? await probe.VramOfProcessAsync(pid) : 0;
         PictureVram = pictures.ProcessId is int picturePid ? await probe.VramOfProcessAsync(picturePid) : 0;
         // What the picture model holds counts as free for a chat model: loading one lets the idle picture model go.
-        Budget = FitBudget.From(Hardware, EngineVram + PictureVram);
+        // And the system memory the chat model holds: loading another model frees that too.
+        Budget = FitBudget.From(Hardware, EngineVram + PictureVram, engine.ProcessId is int running ? HardwareProbe.RamOfProcess(running) : 0);
         var saved = await settings.LoadAsync();
         await ReadPicturesAsync(saved);
         Context = saved.ContextLength;

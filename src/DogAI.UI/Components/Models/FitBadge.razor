@@ -20,6 +20,7 @@
     private string Detail => Fit!.Kind switch
     {
         FitKind.Full => $"Needs about {Sizes.Gb(Fit.NeededBytes)} of graphics memory at this context size.",
+        FitKind.Partial when Fit.ExpertLayersInRam > 0 => ExpertPlacement.FitDetail(Fit),
         FitKind.Partial => $"Needs about {Sizes.Gb(Fit.NeededBytes)}. {Fit.GpuLayers} of {Fit.Layers} layers go on the graphics card; the rest run from system memory, which is slower.",
         _ => $"Needs about {Sizes.Gb(Fit.NeededBytes)}, more than the graphics card and system memory have free.",
     };
