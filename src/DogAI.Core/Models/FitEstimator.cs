@@ -155,6 +155,16 @@ public sealed record FitResult(FitKind Kind, int GpuLayers, int Layers, long Nee
         _ => "Too large for this PC",
     };
 
+    /// <summary>
+    /// The fit badge's explanation for a model that is too large. It must hold in both cases of
+    /// <see cref="LoadDecision"/>'s refusal: less memory in all than the model needs, and enough in all that cannot
+    /// be shared out layer by layer. It used to say "more than the graphics card and system memory have free", which
+    /// was untrue in the second case (seen in M26 step 2 beside the refusal "About 11.0 GB of graphics memory and
+    /// 9.4 GB of system memory can be used", for a model that needs 20.4 GB).
+    /// </summary>
+    public string TooLargeDetail =>
+        $"Needs about {Sizes.Gb(NeededBytes)}, which the graphics card and system memory cannot hold between them as things are.";
+
     public string SpeedText => Kind == FitKind.TooLarge || TokensPerSecond <= 0 ? "" : $"~{Math.Max(1, Math.Round(TokensPerSecond)):0} tok/s";
 }
 

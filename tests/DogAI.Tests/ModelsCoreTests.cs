@@ -315,6 +315,20 @@ public class LoadDecisionTests
         Assert.Contains("needs about 20.4 GB, but only about 12.9 GB of graphics and system memory is free", less);
     }
 
+    /// <summary>
+    /// The red badge's explanation stands beside that refusal, so it must be true in both of its cases (M26 step 2:
+    /// it said "more than the graphics card and system memory have free" of a model that needs 20.4 GB while the
+    /// refusal named 11.0 GB and 9.4 GB that could be used).
+    /// </summary>
+    [Fact]
+    public void A_too_large_badge_never_says_that_the_two_memories_have_less_than_the_model_needs()
+    {
+        var detail = new FitResult(FitKind.TooLarge, 0, 40, (long)(20.4 * Sizes.GiB), 0).TooLargeDetail;
+        Assert.Equal("Needs about 20.4 GB, which the graphics card and system memory cannot hold between them as things are.", detail);
+        Assert.DoesNotContain("have free", detail);
+        Assert.DoesNotContain("more than", detail);
+    }
+
     [Fact]
     public void Partial_fits_load_with_the_estimated_layers_and_full_fits_with_all()
     {
