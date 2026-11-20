@@ -300,6 +300,7 @@ public partial class App : Application
         services.AddSingleton<DogAI.Core.Images.ImagesSession>();
         // The Video section (M20 step 4): its three remembered controls, and its sentence, frame and tries in memory only.
         services.AddSingleton(sp => new DogAI.Core.Video.VideoChoices(sp.GetRequiredService<IDocumentStore>()));
+        services.AddSingleton(sp => new RamSpeed(sp.GetRequiredService<IDocumentStore>()));
         services.AddSingleton<DogAI.Core.Video.VideoSession>();
         services.AddSingleton(sp => new InterfaceMemory(sp.GetRequiredService<IDocumentStore>()));
         services.AddSingleton<SidePanelDrawer>();
@@ -353,6 +354,32 @@ public partial class App : Application
         var engine = services.GetRequiredService<EngineManager>();
         engine.IdleUnloadAfter = settings.IdleUnloadMinutes > 0 ? TimeSpan.FromMinutes(settings.IdleUnloadMinutes) : null;
         engine.UnloadedForIdle += () => log.LogInformation("Model unloaded after {Minutes} idle minutes", settings.IdleUnloadMinutes);
+
+        // How fast this PC's memory is read (M24): what was kept for this PC, else measured now, once, off this thread.
+        // The speed guesses of models that run partly from RAM use it; until it is known they take the old 60 GB/s.
+        var ramSpeed = services.GetRequiredService<RamSpeed>();
+        ramSpeed.Changed += () => log.LogInformation("Memory speed for this PC: {Gbps} GB a second", ramSpeed.Gbps);
+        // For checks (the guide's pictures): a speed given for this run, never measured and never kept.
+        if (HardwareProbe.TestRamGbps() is { } pretend) ramSpeed.Use(pretend);
+        else _ = Task.Run(async () =>
+        {
+            try
+            {
+                var card = services.GetRequiredService<DogAI.Core.Images.CardCoordinator>();
+                await ramSpeed.EnsureAsync(HardwareProbe.Pc(), () =>
+                {
+                    // At a quiet moment, not while DOG.ai starts: measured then it read 58 GB a second where this PC reads 79.
+                    var measured = RamSpeedMeter.MeasureWhenQuiet(() => engine.State == EngineState.Loading || card.IsBusy, TimeSpan.FromSeconds(20));
+                    // The half gigabyte it read goes back to Windows at once.
+                    OwnMemory.GiveBack();
+                    return measured;
+                });
+            }
+            catch (Exception e)
+            {
+                log.LogWarning("Memory speed could not be measured or kept: {Reason}", e.Message);
+            }
+        });
 
         // The document search model is not stopped between two batches of passages while documents are being indexed.
         var library = services.GetRequiredService<DogAI.Core.Documents.DocumentLibrary>();

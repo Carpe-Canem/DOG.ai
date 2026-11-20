@@ -720,9 +720,10 @@ public class VideoSmokeTests(ITestOutputHelper output)
             var cache = new List<string>();
             server.Output += line => { if (line.Contains("CacheDIT", StringComparison.OrdinalIgnoreCase)) lock (cache) cache.Add(line.Trim()); };
             var request = VideoRequest.For("A mountain lake at dawn, mist drifting over the water, the camera moves slowly forward.", VideoQuality.Quick, PictureShape.Wide, seed: 77, faster: true);
-            // What the coordinator would have measured with another program holding 11 GB of a 24 GB card.
+            // What the coordinator would have measured with another program holding 11 GB of a 24 GB card: too little
+            // for the model itself, so the plan keeps it in RAM (5 since M24, 10 before).
             const long Free = 13L << 30;
-            Assert.Equal("10.0", VideoMemory.EnginePlan(Free, request.Decoder));
+            Assert.Equal("5.0", VideoMemory.EnginePlan(Free, request));
 
             var probe = new HardwareProbe();
             long peak = 0, leastRam = long.MaxValue;
@@ -742,18 +743,82 @@ public class VideoSmokeTests(ITestOutputHelper output)
             await watch;
 
             var estimate = VideoEstimate.For(request);
-            output.WriteLine($"faster with a plan of 10.0: {clock.Elapsed.TotalSeconds:0.0} s (the estimate, for the whole card: {estimate.Total:0} s cold, {VideoEstimate.For(request, warm: true).Total:0} s warm; plain {VideoEstimate.For(request with { Faster = false }).Total:0} s cold)");
+            output.WriteLine($"faster with a plan of 5.0: {clock.Elapsed.TotalSeconds:0.0} s (the estimate, for the whole card: {estimate.Total:0} s cold, {VideoEstimate.For(request, warm: true).Total:0} s warm; plain {VideoEstimate.For(request with { Faster = false }).Total:0} s cold)");
             output.WriteLine($"card peak {Gb(peak)}; least free RAM {Gb(leastRam)}");
             lock (cache) foreach (var line in cache) output.WriteLine("  engine: " + line);
             Assert.Null(VideoClips.Problem(clip.Webm, request));
             Assert.Equal((960, 640, 121), (clip.Width, clip.Height, clip.Frames));
             lock (cache) Assert.Contains(cache, l => l.Contains("DBCache", StringComparison.OrdinalIgnoreCase));
             // The plan held: the engine took about the plan and 2.8 GB, never the whole card.
-            Assert.True(peak < 17L << 30, $"the card went to {Gb(peak)} with a plan of 10 GB");
+            Assert.True(peak < 12L << 30, $"the card went to {Gb(peak)} with a plan of 5 GB");
             // No slower than a plain clip is expected to be on the whole card (by hand: 93 s).
             Assert.True(clock.Elapsed.TotalSeconds < VideoEstimate.For(request with { Faster = false }).Total, $"it took {clock.Elapsed.TotalSeconds:0} s");
             Save(clip.Webm, "faster-plan.webm");
             Assert.False(server.IsRunning);
+        }
+        finally
+        {
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    /// <summary>
+    /// M24 step 2: the plan that keeps the model on the card (12.4) lies between two lines of the engine's own, 89
+    /// and 109 MiB away: with a budget of 12,608 MiB or more it keeps the model on the card, and with 12,806 MiB or
+    /// more the fast decoder turns a Quick clip into frames at once, beside the model, which a partly used card has
+    /// no room for. Both are read here from what the engine prints, so a new engine that moves either fails this
+    /// test before it slows a clip down. Two steps each; about a minute and a half together.
+    /// </summary>
+    [Fact]
+    public async Task The_on_card_plan_keeps_the_model_on_the_card_and_the_fast_decoder_in_pieces()
+    {
+        if (Setup() is not { } setup) return;
+        var root = Path.Combine(Path.GetTempPath(), "dogai-videoplace-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var paths = new AppPaths(root);
+            using var http = new LoopbackHttp();
+            using var server = new VideoServer(http, new SdServerLocator(paths), paths);
+            var lines = new List<string>();
+            server.Output += line => { lock (lines) lines.Add(line.Trim()); };
+            string Line(string holds) { lock (lines) return lines.LastOrDefault(l => l.Contains(holds, StringComparison.Ordinal)) ?? ""; }
+
+            // What the coordinator would have measured with another program holding 8 GB of a 24 GB card.
+            const long Free = 16L << 30;
+            foreach (var (shape, plan, model) in new[] { (PictureShape.Wide, "12.4", "params CUDA0"), (PictureShape.Tall, "12.4", "params CUDA0"), (PictureShape.Square, "5.0", "params cpu") })
+            {
+                lock (lines) lines.Clear();
+                var request = VideoRequest.For("A mountain lake at dawn, mist drifting over the water.", VideoQuality.Quick, shape, seed: 77) with { Steps = 2 };
+                Assert.Equal(plan, VideoMemory.EnginePlan(Free, request));
+                Assert.Equal(plan == "12.4" ? VideoModelPlace.Card : VideoModelPlace.Ram, VideoMemory.Place(Free, null, request));
+                var clip = await server.MakeAsync(setup.Model, request, Free, null, default);
+                Assert.Null(VideoClips.Problem(clip.Webm, request));
+                output.WriteLine($"{shape}, plan {plan}:");
+                foreach (var holds in new[] { "budget", "DiT ", "need ", "tiling", "decode_first_stage" }) output.WriteLine("  " + Line(holds));
+                // Where the engine put the model itself.
+                Assert.Contains(model, Line("DiT "));
+                // And the fast decoder asked for more than the plan, so it worked in pieces.
+                Assert.Contains("retrying with temporal tiling", Line("tiling"));
+            }
+
+            // The model's own decoder: on the card from a plan of 12.4, in RAM just under it. Only the start is
+            // looked at (its decoding takes three minutes): the clip is stopped once the engine has said its plan.
+            foreach (var (free, plan, model) in new[] { (31L << 29, "12.5", "params CUDA0"), ((31L << 29) - 1, "12.3", "params cpu") })
+            {
+                lock (lines) lines.Clear();
+                var request = VideoRequest.For("A mountain lake at dawn, mist drifting over the water.", VideoQuality.Better, PictureShape.Wide, seed: 77) with { Steps = 2 };
+                Assert.Equal(plan, VideoMemory.EnginePlan(free, request));
+                using var stop = new CancellationTokenSource();
+                var making = server.MakeAsync(setup.Model, request, free, null, stop.Token);
+                var clock = Stopwatch.StartNew();
+                while (Line("DiT ").Length == 0 && clock.Elapsed < TimeSpan.FromSeconds(60) && !making.IsCompleted) await Task.Delay(100);
+                stop.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => making);
+                output.WriteLine($"Better, plan {plan}: {Line("DiT ")}");
+                Assert.Contains(model, Line("DiT "));
+                Assert.False(server.IsRunning);
+            }
         }
         finally
         {

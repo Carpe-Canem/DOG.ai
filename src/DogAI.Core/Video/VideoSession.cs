@@ -878,8 +878,12 @@ public static class VideoPanels
     /// (<see cref="CardCoordinator.IsVideoCrowded"/>): the estimate was for the whole card.
     /// </summary>
     /// <param name="alwaysPlanned">The card is one where every clip is made so (<see cref="VideoMemory.AlwaysPlanned"/>): nothing else need be on it.</param>
-    public static string Doing(VideoProgress? p, bool crowded, bool alwaysPlanned = false) =>
-        crowded ? $"{Doing(p)} {(alwaysPlanned ? SmallCard : Crowded)}" : Doing(p);
+    /// <param name="fromDisk">The model is read from the disk (<see cref="CardCoordinator.IsVideoFromDisk"/>, M24): up to twice as slow.</param>
+    public static string Doing(VideoProgress? p, bool crowded, bool alwaysPlanned = false, bool fromDisk = false) =>
+        (crowded ? $"{Doing(p)} {(alwaysPlanned ? SmallCard : Crowded)}" : Doing(p)) + (fromDisk ? " " + FromDisk : "");
+
+    /// <summary>Added while a clip is made with the model read from the disk (<see cref="VideoModelPlace.Disk"/>).</summary>
+    public const string FromDisk = "The PC has too little memory (RAM) free for the video model, so it is read from the disk: this takes up to twice as long.";
 
     public const string Crowded = "Part of the graphics card is in use, so nothing of the clip shows until it is done, and it may take longer than was said.";
 

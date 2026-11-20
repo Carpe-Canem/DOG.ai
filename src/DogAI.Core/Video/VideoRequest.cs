@@ -323,12 +323,20 @@ public interface IVideoEngine
 
     /// <summary>
     /// The same, told how much graphics memory is free now, measured by whoever cleared the card for the clip (the
-    /// card coordinator). The video program is started with a plan made from it (<see cref="VideoMemory.EnginePlan"/>):
+    /// card coordinator). The video program is started with a plan made from it (<see cref="VideoMemory.EnginePlan(long?, VideoRequest)"/>):
     /// the engine does not see what other programs hold. An engine that has no use for it makes the clip as ever.
     /// </summary>
     /// <param name="cardFreeBytes">Free graphics memory after the card was cleared, or null when it could not be measured.</param>
     Task<VideoResult> MakeAsync(VideoModel model, VideoRequest request, long? cardFreeBytes, IProgress<VideoProgress>? progress, CancellationToken ct) =>
         MakeAsync(model, request, progress, ct);
+
+    /// <summary>
+    /// The same, told the PC's free RAM as well (M24): with too little of it for the model, a clip on a partly used
+    /// card gets another plan (<see cref="VideoMemory.PlanCapFromDisk"/>).
+    /// </summary>
+    /// <param name="freeRamBytes">The PC's free memory after the card was cleared, or null when it was not measured.</param>
+    Task<VideoResult> MakeAsync(VideoModel model, VideoRequest request, long? cardFreeBytes, long? freeRamBytes, IProgress<VideoProgress>? progress, CancellationToken ct) =>
+        MakeAsync(model, request, cardFreeBytes, progress, ct);
 
     /// <summary>Ends the video program if it is running (a clip being made fails).</summary>
     Task StopAsync();

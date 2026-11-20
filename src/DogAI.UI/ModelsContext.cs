@@ -24,7 +24,7 @@ public sealed class ModelsContext
     private readonly ImageModelCatalog catalog;
 
     public ModelsContext(HardwareProbe probe, EngineManager engine, ISettingsStore settings, HuggingFaceClient hf,
-        ImageServer pictures, SdServerLocator pictureEngine, ImageModelCatalog catalog, ModelLauncher launcher)
+        ImageServer pictures, SdServerLocator pictureEngine, ImageModelCatalog catalog, ModelLauncher launcher, RamSpeed ram)
     {
         this.probe = probe;
         this.engine = engine;
@@ -38,6 +38,9 @@ public sealed class ModelsContext
         // A moment after a load the model's real graphics memory is known (Windows' per-program counters lag behind the
         // load itself): measure again, so the readout, the fit badges and the "Fits beside pictures" marks are right.
         launcher.MemoryMeasured += () => { if (Measured) _ = RefreshAsync(); };
+        // This PC's memory speed arrived (measured a moment after the start, the first time on a PC): the speed
+        // guesses of models that run partly from RAM are worked out again with it.
+        ram.Changed += () => { if (Measured) _ = RefreshAsync(); };
     }
 
     public HardwareProfile Hardware { get; private set; } = HardwareProfile.Unknown;

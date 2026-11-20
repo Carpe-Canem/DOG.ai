@@ -15,6 +15,12 @@ public sealed record HardwareProfile
     public int CpuThreads { get; init; }
     public long RamTotalBytes { get; init; }
     public long RamFreeBytes { get; init; }
+
+    /// <summary>
+    /// How fast this PC's memory is read, in GB a second, measured once per PC (<see cref="RamSpeed"/>; M24), or null
+    /// when it has not been measured yet: the speed guesses then take <see cref="FitBudget.RamGbps"/>.
+    /// </summary>
+    public double? RamGbps { get; init; }
     public IReadOnlyList<DriveSpace> Drives { get; init; } = [];
 
     /// <summary>Highest CUDA version the graphics driver supports, e.g. 13.5. Null without an NVIDIA driver.</summary>

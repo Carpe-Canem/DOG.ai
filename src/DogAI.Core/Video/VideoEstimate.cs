@@ -57,15 +57,51 @@ public sealed record VideoEstimate(double Start, double Drawing, double Decoding
     public static readonly TimeSpan WarmFor = TimeSpan.FromMinutes(10);
 
     /// <summary>
-    /// Whether the next clip starts warm: one was finished within <see cref="WarmFor"/> and nothing large (a chat model,
-    /// the picture model) is in memory now, which would have pushed the files out of Windows' cache. Errs cold.
+    /// The files a clip reads at its start, in bytes: the model and the text encoder (15 GB), and for the model's own
+    /// decoder that too (16.3 GB). Windows keeps them in its file cache after a clip only while it has the room.
     /// </summary>
-    public static bool IsWarm(DateTime? lastMadeAtUtc, DateTime nowUtc, bool somethingLargeInMemory) =>
-        !somethingLargeInMemory && lastMadeAtUtc is { } last && nowUtc - last >= TimeSpan.Zero && nowUtc - last <= WarmFor;
+    public static long FilesBytes(VideoRequest request) =>
+        VideoDownloads.For(VideoFileRole.Model).Bytes + VideoDownloads.For(VideoFileRole.TextEncoder).Bytes
+        + VideoDownloads.For(VideoFileRole.FastDecoder).Bytes
+        + (request.Decoder == VideoDecoder.Own ? VideoDownloads.For(VideoFileRole.Vae).Bytes : 0);
 
-    /// <param name="warm">True when a clip was made a moment ago and nothing large was loaded since.</param>
-    public static VideoEstimate For(VideoRequest request, bool warm = false)
+    /// <summary>
+    /// Whether the next clip starts warm, with the model's files still in Windows' file cache (M24: the estimate
+    /// knows about RAM). A clip was finished within <see cref="WarmFor"/>; Windows could keep the files while that
+    /// clip was made (<paramref name="filesStayed"/>); and the PC's free memory, which counts the cache, can still
+    /// hold them beside what was read into memory since. The M24 trial: on 64 GB a clip started warm whatever ran in
+    /// between (the first step 8 to 13 s), on 32 GB only right after a clip made on the whole card (24 to 34 s after
+    /// anything else), on 16 GB never. Without a RAM figure it is the rule from before: warm when nothing large is
+    /// in memory.
+    /// </summary>
+    /// <param name="request">The clip to be made: its decoder says which files it reads.</param>
+    /// <param name="filesStayed">What the clip before left behind (<see cref="VideoMemory.FilesStay"/>, asked when it started).</param>
+    /// <param name="freeRamBytes">The PC's free memory now, its file cache included, or null when it was not measured.</param>
+    /// <param name="largeBytesInMemory">What DOG.ai read since and still holds: the chat model and the picture model, by the graphics memory of each.</param>
+    public static bool IsWarm(DateTime? lastMadeAtUtc, DateTime nowUtc, VideoRequest request, bool filesStayed, long? freeRamBytes, long largeBytesInMemory) =>
+        filesStayed && lastMadeAtUtc is { } last && nowUtc - last >= TimeSpan.Zero && nowUtc - last <= WarmFor
+        && (freeRamBytes is { } ram ? ram >= FilesBytes(request) + Math.Max(0, largeBytesInMemory) : largeBytesInMemory <= 0);
+
+    /// <summary>
+    /// What a step takes longer when the PC has too little free RAM for the model and the engine reads it from the
+    /// disk (<see cref="VideoModelPlace.Disk"/>, by the plan of <see cref="VideoMemory.PlanCapFromDisk"/>): 2.3 to
+    /// 4.9 seconds in the four clips measured with RAM locked to leave 16 GB (M24: 180 to 243 seconds a clip, the
+    /// engine alone; 190 in the app, where a clip with the RAM for it takes 126 to 146), from an SSD. A slower disk
+    /// takes longer.
+    /// </summary>
+    public const double FromDiskPerStep = 3;
+
+    /// <param name="warm">True when a clip was made a moment ago and Windows still has the files (<see cref="IsWarm"/>).</param>
+    /// <param name="fromDisk">The model is read from the disk at every step (too little free RAM): never warm, and every step longer.</param>
+    public static VideoEstimate For(VideoRequest request, bool warm = false, bool fromDisk = false)
     {
+        if (fromDisk)
+        {
+            var plain = For(request, warm: false);
+            // A Faster clip skips steps inside, and a skipped step reads nothing.
+            var computed = request.Steps * (request.Faster ? FasterShare(request.Width * (double)request.Height / 1_000_000.0) : 1);
+            return plain with { Drawing = plain.Drawing + computed * FromDiskPerStep };
+        }
         var megapixels = request.Width * (double)request.Height / 1_000_000.0;
         // The model works on one picture for every four frames, and a step grows faster than their number:
         // 33 frames took 0.21 of a 121-frame step (twice measured), 193 frames 1.9 times one.
@@ -102,6 +138,27 @@ public sealed record VideoEstimate(double Start, double Drawing, double Decoding
 }
 
 /// <summary>
+/// Where the video engine keeps the model itself while a clip is made (M24). The engine decides it when it starts,
+/// from the card budget DOG.ai gives it (<see cref="VideoMemory.EnginePlan(long?, VideoRequest)"/>) and the free RAM
+/// it finds; DOG.ai works the same answer out beforehand (<see cref="VideoMemory.Place"/>), so it can say what the
+/// clip will cost. Read from the engine's own "auto-fit plan" lines at every RAM size of the M24 trial.
+/// </summary>
+public enum VideoModelPlace
+{
+    /// <summary>Nothing else is on the card: everything goes onto it, as in every clip of M20.</summary>
+    WholeCard,
+
+    /// <summary>Part of the card is in use and the plan is large enough: the model on the card, the text encoder in RAM.</summary>
+    Card,
+
+    /// <summary>A smaller plan: the model in the PC's own memory, brought to the card piece by piece at every step.</summary>
+    Ram,
+
+    /// <summary>Too little room on the card and too little free RAM for the model: the engine reads it from the disk, up to twice as slow by the plan DOG.ai then gives.</summary>
+    Disk,
+}
+
+/// <summary>
 /// How much graphics memory a clip needs. A clip takes the whole card: the chat model is set aside and everything else
 /// let go before it starts, so this is not weighed against them, only against what the cleared card has.
 /// </summary>
@@ -122,23 +179,118 @@ public static class VideoMemory
 
     /// <summary>
     /// The least free graphics memory a Quick clip is made with (M21 step 5). On a card that has less than the whole
-    /// model needs, the engine is given a plan (<see cref="EnginePlan"/>), keeps the model itself in RAM
-    /// (<see cref="PlannedRamNeed"/>) and brings it to the card piece by piece. Measured with another program holding
-    /// the rest of a 24 GB card. The engine alone: with 14.9, 11.1, 9.1, 7.2 and 6.8 GB free a Quick clip took 142 to
-    /// 146 seconds (139 on the whole card), with Faster 107 and 106 at 7.2 and 6.8 GB; the engine took the plan and
-    /// 2.7 to 2.8 GB, and the other program's memory was never touched. With 6.2 GB free (a plan of 3.2) every step
-    /// ran short of its working memory and the clip took 171 seconds; with Faster at 6.1 GB, and plain at 5.1 GB,
-    /// the engine made nothing ("returned no results"). In the app: 2 min 26 s, 2 min 26 s, 2 min 28 s and 2 min 28 s
-    /// with 14.9, 11.1, 9.1 and 7.0 GB free (the estimate said 2 min 26 s), Faster 1 min 49 s at 7.0 GB (1 min 48 s).
-    /// Better is not made this way: its decoder needs the model kept on the card (<see cref="PlanCapOwnDecoder"/>).
+    /// model needs, the engine is given a plan (<see cref="EnginePlan(long?, VideoRequest)"/>), keeps the model itself
+    /// in RAM (<see cref="VideoModelPlace.Ram"/>) and brings it to the card piece by piece. Measured with another
+    /// program holding the rest of a 24 GB card. The engine alone: with 14.9, 11.1, 9.1, 7.2 and 6.8 GB free a Quick
+    /// clip took 142 to 146 seconds (139 on the whole card), with Faster 107 and 106 at 7.2 and 6.8 GB; the engine
+    /// took the plan and 2.7 to 2.8 GB, and the other program's memory was never touched. With 6.2 GB free (a plan of
+    /// 3.2) every step ran short of its working memory and the clip took 171 seconds; with Faster at 6.1 GB, and plain
+    /// at 5.1 GB, the engine made nothing ("returned no results"). In the app: 2 min 26 s, 2 min 26 s, 2 min 28 s and
+    /// 2 min 28 s with 14.9, 11.1, 9.1 and 7.0 GB free (the estimate said 2 min 26 s), Faster 1 min 49 s at 7.0 GB
+    /// (1 min 48 s). M24 measured the plans from 4 to 9 again on 64 GB of RAM: <see cref="PlanCap"/>.
     /// </summary>
     public const long QuickPlannedNeed = 7 * Gb;
 
+    // ── Where the engine puts the model, and the plan that keeps it on the card (M24 step 2) ──
+
     /// <summary>
-    /// What must be free on the cleared card for the clip to be made at all: Better's whole need, and for Quick the
-    /// least a planned clip was made with. <see cref="Need(VideoRequest)"/> stays what the clip takes when it can.
+    /// The plan, in tenths of a gigabyte, that keeps the model itself on the card: 12.4.
+    /// <para>
+    /// The engine's own rule, read from its "auto-fit plan" lines: with a card budget of 12,608 MiB or more (the
+    /// model's 9,536 MiB and working reserves of 2,048 and 1,024) it keeps the model on the card and only the text
+    /// encoder in RAM; with less, everything in RAM. In plans of one decimal, 12.3 (12,595 MiB) is under that line
+    /// and 12.4 (12,697 MiB) over it. Measured at 11.6, 11.8, 12.0, 12.2 (in RAM) and 12.4 (on the card), for both
+    /// decoders.
+    /// </para>
+    /// <para>
+    /// It must not be more either. Given the budget for it, the fast decoder turns a whole clip into frames at once,
+    /// beside the model that is still on the card: it asks for 12,806 MiB at Quick's Wide and Tall size, which a
+    /// partly used card does not have (a plan of 15 took the card to 23.2 GB and 18 to 30 seconds for that step, M24;
+    /// 13.1 in the app once did not end at all, M20 step 6). Under that it works in pieces, in a second or two. So
+    /// 12.4 lies between two lines: 89 MiB over the one, 109 MiB under the other. A real-engine test
+    /// (<c>VideoSmokeTests</c>) reads both from the engine's own lines, for the day a new engine moves them.
+    /// </para>
     /// </summary>
-    public static long LeastNeed(VideoRequest request) => IsLarge(request) ? Need(request) : QuickPlannedNeed;
+    public const int OnCardPlanTenths = 124;
+
+    /// <summary>
+    /// Whether the on-card plan suits this clip. The model's own decoder always works in pieces at Better's size (it
+    /// would need 28.8 GB at once), so any clip with it does. The fast decoder only for the clips it was measured
+    /// with: five seconds at Quick's Wide or Tall size. At Square its whole-clip line is 12,295 MiB, under 12.4, so
+    /// no plan keeps the model on the card and still decodes in pieces: Square stays with the model in RAM, as before.
+    /// </summary>
+    public static bool OnCardPlanSuits(VideoRequest request) =>
+        request.Decoder == VideoDecoder.Own
+        || request is { Frames: VideoRequest.FiveSeconds } && (long)request.Width * request.Height == FastOnCardPixels;
+
+    /// <summary>960 × 640 and 640 × 960: the size the fast decoder's line was measured at.</summary>
+    private const long FastOnCardPixels = 960 * 640;
+
+    /// <summary>
+    /// The free graphics memory from which a Quick clip is made by the on-card plan: 14.5 GB. With the model on the
+    /// card the engine holds 12.1 GB while it draws, whatever the plan says, and needs more for a moment in between:
+    /// beside another program a clip ran at its usual speed with 14.3, 14.8 and 15.3 GB free, every step took a
+    /// third longer with 13.8, and with 13.3 the engine made nothing ("returned no results"; M24 step 2).
+    /// </summary>
+    public const long FastOnCardFree = 29 * Gb / 2;
+
+    /// <summary>
+    /// The same for a Better clip: 15.5 GB, the figure Better has needed since M20 (16 GB, counted within half a
+    /// gigabyte). With the model on the card (10.6 GB with what the engine needs around it) the engine asks for
+    /// another 3.9 GB before it draws at Better's size, and refuses when the card does not have it: with 13.8 and
+    /// 14.3 GB free it made nothing, after eight seconds (M24 step 2); with 15.8 a clip took its usual seven minutes
+    /// on every RAM size (M24 step 1). So the line is at 14.6, and this is that and a margin.
+    /// </summary>
+    public const long OwnOnCardFree = 31 * Gb / 2;
+
+    /// <summary>The free graphics memory from which a clip with this decoder is made by the on-card plan.</summary>
+    public static long OnCardFree(VideoDecoder decoder) => decoder == VideoDecoder.Own ? OwnOnCardFree : FastOnCardFree;
+
+    /// <summary>
+    /// The least free graphics memory a Better clip is made with: 14.5 GB (M24; 15.5 before). Under
+    /// <see cref="OwnOnCardFree"/> the model cannot stay on the card, so the engine is given a plan that keeps
+    /// everything in RAM (<see cref="OwnInRamPlanTenths"/>), and that is only as fast as usual on a PC with RAM to
+    /// spare (<see cref="OwnInRamRam"/>). A 16 GB card, which has about 15 GB once Windows has its part, makes
+    /// Better this way.
+    /// </summary>
+    public const long OwnInRamFree = 29 * Gb / 2;
+
+    /// <summary>
+    /// What a Better clip with the choice "Faster" needs more of the card than a plain one, with the model in RAM:
+    /// half a gigabyte. Its decoder then found 141 MB too little for its usual pieces with 14.3 GB free, worked in
+    /// smaller ones and took three times as long (589 seconds for that step, the clip 720 for 310 to 330); with
+    /// 14.5 and 14.9 GB free it was as fast as ever (M24 step 2), so at 14.5 it passed by 70 MB, which is no margin.
+    /// A plain clip was fine with 14.3.
+    /// </summary>
+    public const long FasterInRamExtra = Gb / 2;
+
+    /// <summary>The least free graphics memory this clip is made with when it has the model's own decoder: <see cref="OwnInRamFree"/>, and <see cref="FasterInRamExtra"/> more for Faster.</summary>
+    public static long OwnLeastFree(VideoRequest request) => OwnInRamFree + (request.Faster ? FasterInRamExtra : 0);
+
+    /// <summary>
+    /// The free RAM a Better clip with the model in RAM needs: about 24 GB. The engine then holds 18.6 GB of RAM
+    /// itself: with 51 GB free a clip took 424 seconds, a free card's time; with 20.6 GB free it took 853 (2.7 GB
+    /// was left, and its decoder went three times as slowly), and with a smaller plan it did not finish at all
+    /// (M24 step 1). Nothing between was measured: this is what the engine holds, and five gigabytes.
+    /// </summary>
+    public const long OwnInRamRam = 24 * Gb;
+
+    /// <summary>
+    /// The plans a Better clip with the model in RAM is given, in tenths: 11.5 to 12.3, just under the plan that
+    /// would keep the model on the card. Measured at 11.5 with 14.3 GB free, 12.0 with 14.8 and 12.3 with 15.2
+    /// (64 GB of RAM): 424, 422 and 417 seconds, a free card's time, the engine taking 13.5 GB of the card. A plan
+    /// of 10 leaves its decoder too little: 593 seconds for that step where it takes 192 (M24), nine minutes
+    /// without ending in the app (M20 step 6).
+    /// </summary>
+    public static readonly (int Least, int Most) OwnInRamPlanTenths = (115, OnCardPlanTenths - 1);
+
+    /// <summary>
+    /// What must be free on the cleared card for the clip to be made at all: for Better the least it is made with by
+    /// either way (<see cref="OwnInRamFree"/>; whether the PC's RAM allows that way is asked apart,
+    /// <see cref="RamShortFor"/>), for Quick the least a planned clip was made with. <see cref="Need(VideoRequest)"/>
+    /// stays what the clip takes when the card has it.
+    /// </summary>
+    public static long LeastNeed(VideoRequest request) => IsLarge(request) ? OwnLeastFree(request) : QuickPlannedNeed;
 
     public static long LeastNeed(VideoQuality quality) => LeastNeed(VideoRequest.For("-", quality, PictureShape.Wide));
 
@@ -146,14 +298,11 @@ public static class VideoMemory
 
     /// <summary>
     /// The smallest card a video is made on: 8 GB, which has about 7 GB once Windows has its part
-    /// (<see cref="QuickPlannedNeed"/>). Not tried on a real card of that size: see <see cref="SmallCardNote"/>.
+    /// (<see cref="QuickPlannedNeed"/>). Not tried on a real card of that size: see <see cref="UntriedCardNote"/>.
     /// </summary>
     public const long SmallestCard = 8 * Gb;
 
-    /// <summary>
-    /// True for a card that makes clips, but only Quick ones and always by a plan: 8 GB up to and including 16 GB.
-    /// None of that size was tried for real (<see cref="SmallCardNote"/>).
-    /// </summary>
+    /// <summary>True for a card that makes clips, but only Quick ones: 8 GB up to 12 GB (a 16 GB card makes Better since M24, on a PC with the RAM for it).</summary>
     public static bool IsSmallCard(long? cardTotal) =>
         cardTotal is { } total && CardCanMake(total, VideoQuality.Quick) && !CardCanMake(total, VideoQuality.Better);
 
@@ -163,31 +312,120 @@ public static class VideoMemory
     /// </summary>
     public static bool AlwaysPlanned(long? cardTotal) => cardTotal is { } total && total - WindowsHolds < WholeModelFree;
 
-    /// <summary>What the page says on such a card, so nobody takes the numbers for more than they are.</summary>
-    public const string SmallCardNote =
-        "DOG.ai has not been tried on a graphics card of this size. It was measured on a 24 GB card with another program holding the rest: " +
-        "a Quick clip then took about 2½ minutes. Most of the video model is kept in the PC’s own memory meanwhile, " +
-        "which takes about 12 GB of free memory (RAM), and nothing of the clip shows until it is done.";
+    /// <summary>
+    /// True for a card that makes clips and always by a plan: every size DOG.ai was never run on for real. The page
+    /// and the download say so (<see cref="UntriedCardNote"/>).
+    /// </summary>
+    public static bool IsUntriedCard(long? cardTotal) =>
+        cardTotal is { } total && AlwaysPlanned(total) && CardCanMake(total, VideoQuality.Quick);
+
+    /// <summary>True for a card on which a Quick clip can be made with the model on the card (<see cref="FastOnCardFree"/>): 16 GB and more.</summary>
+    public static bool HasOnCardRoom(long? cardTotal) => cardTotal is { } total && total - WindowsHolds + CardSizeSlack >= FastOnCardFree;
 
     /// <summary>
-    /// The free RAM a clip made by a plan needs (M21 step 5). The engine then keeps the model itself (9.5 GB) in
-    /// RAM: its own memory there was 11.0 GB in the planned clips measured (plans of 3.8 to 10 GB, plain and Faster),
-    /// and free RAM fell by 11 GB while the clip was made, where a clip on the whole card takes 1.6 GB. The engine
-    /// decides by the free RAM it finds, less 2 GB: with 12.5 GB free the clip took its usual 144 seconds and 1.7 GB
-    /// was left; with 9.8 GB free the engine kept the text encoder in RAM and the model on a card that had no room
-    /// for it, and the clip took 401 seconds. And with 17 GB or more free it keeps the text encoder (5.8 GB) in
-    /// RAM as well: 16.6 GB of its own, at normal speed, with about 1 GB of RAM left (what M21 step 1 saw).
-    /// A Better clip by a plan (13 GB, the model kept on the card) had the text encoder and its decoder in RAM:
-    /// 9.6 GB of its own, in 7 min 16 s. One need for both, with a gigabyte to spare over the larger.
+    /// What the page says on a card DOG.ai was never run on (<see cref="IsUntriedCard"/>), so nobody takes the numbers
+    /// for more than they are. Two cases since M24: a card with the room for the model (16 GB and more), and a smaller
+    /// one, where the model is kept in RAM and the PC's free RAM decides how fast a clip is.
+    /// </summary>
+    public static string UntriedCardNote(long? cardTotal) =>
+        UntriedIntro + (HasOnCardRoom(cardTotal)
+            ? "a Quick clip then took about 2 minutes and a Better one about 7½. " +
+              $"With less than {Sizes.Gb(OwnOnCardFree)} of the card free, Better keeps the video model in the PC’s own memory and needs about {OwnInRamRam >> 30} GB of that (RAM) free. " +
+              "Nothing of the clip shows until it is done."
+            : "a Quick clip then took about 2½ minutes. Most of the video model is kept in the PC’s own memory meanwhile, " +
+              $"which takes about {PlannedRamNeed >> 30} GB of free memory (RAM), and nothing of the clip shows until it is done.");
+
+    private const string UntriedIntro =
+        "DOG.ai has not been tried on a graphics card of this size. It was measured on a 24 GB card with another program holding the rest: ";
+
+    /// <summary>
+    /// The free RAM with which a clip made with the model in RAM (<see cref="VideoModelPlace.Ram"/>) runs at its
+    /// usual speed. The engine decides by the free RAM it finds, less about 2 GB: with 17 GB or more it keeps the
+    /// model (9.5 GB) and the text encoder (5.8 GB) in RAM, 16.7 to 18.6 GB of its own; with less, the model in RAM
+    /// and the text encoder read from the disk once (11.0 GB of its own: with 12.5 GB free a clip took its usual 144
+    /// seconds, M21 step 5); and with too little for the model, the model itself is read from the disk
+    /// (<see cref="VideoModelPlace.Disk"/>). What that costs depends on the plan (M24, RAM locked to leave 16 GB,
+    /// on an SSD): with a plan of 10 the card holds the model once it is read, and a Quick clip took 243 seconds for
+    /// 126; with a plan of 5 the engine read all 9.5 GB again at every step, 29 seconds each, and the clip took 600
+    /// (401 for 144 with 9.8 GB free on the PC of M21). So with too little RAM the plan is
+    /// <see cref="PlanCapFromDisk"/>, which takes <see cref="FromDiskFree"/> of the card free: the clip is then made,
+    /// and the page says before Draw that it will take up to twice as long. With less of the card free it is
+    /// refused in words, as it was before M24 (<see cref="RamShortFor"/>).
+    /// <para>
+    /// A clip with the model on the card (<see cref="VideoModelPlace.Card"/>) does not ask: the engine then holds
+    /// 7 to 9.5 GB of RAM where it can and less where it cannot, and a Better clip took 444 seconds with 8.4 GB free
+    /// where it takes 411 with 51 GB (M24). Nor does a clip on the whole card, as ever.
+    /// </para>
     /// </summary>
     public const long PlannedRamNeed = 12 * Gb;
 
     /// <summary>
-    /// Whether the PC has the free RAM for this clip: only a clip that gets a plan needs it. Unknown free RAM, and a
-    /// clip on the whole card (started and judged exactly as in M20), always pass.
+    /// Where the engine will keep the model for this clip (<see cref="VideoModelPlace"/>), from the free graphics
+    /// memory and free RAM measured after the card was cleared. Unmeasured RAM counts as enough, as it did before M24.
     /// </summary>
-    public static bool RamEnough(long? freeRamBytes, long? cardFreeBytes) =>
-        !Crowded(cardFreeBytes) || freeRamBytes is not { } ram || ram >= PlannedRamNeed;
+    public static VideoModelPlace Place(long? cardFreeBytes, long? freeRamBytes, VideoRequest request) =>
+        PlanTenths(cardFreeBytes, freeRamBytes, request) is not { } plan ? VideoModelPlace.WholeCard
+        : plan >= OnCardPlanTenths ? VideoModelPlace.Card
+        // A Better clip is not made from the disk: without the RAM it is refused (RamShortFor).
+        : request.Decoder == VideoDecoder.Fast && freeRamBytes is { } ram && ram < PlannedRamNeed ? VideoModelPlace.Disk
+        : VideoModelPlace.Ram;
+
+    /// <summary>
+    /// True when the clip cannot be made for want of RAM (the words: <see cref="TooLittleRam"/>). A Better clip that
+    /// the cleared card has room for only with the model in RAM, on a PC with less than <see cref="OwnInRamRam"/>
+    /// free. And a Quick clip with too little RAM for the model (<see cref="VideoModelPlace.Disk"/>) on a card with
+    /// less than <see cref="FromDiskFree"/> free: the engine would read the model from the disk at every step, ten
+    /// minutes for a clip. Unmeasured RAM counts as enough.
+    /// </summary>
+    public static bool RamShortFor(long cardFreeBytes, long? freeRamBytes, VideoRequest request) =>
+        freeRamBytes is { } ram && Place(cardFreeBytes, ram, request) switch
+        {
+            VideoModelPlace.Ram => request.Decoder == VideoDecoder.Own && ram < OwnInRamRam,
+            VideoModelPlace.Disk => cardFreeBytes < FromDiskFree,
+            _ => false,
+        };
+
+    /// <summary>What the owner is told when a clip is refused for RAM (<see cref="RamShortFor"/>).</summary>
+    /// <param name="alwaysPlanned">The card is one that always gets a plan; else something holds part of a larger card.</param>
+    public static string TooLittleRam(VideoRequest request, long cardFreeBytes, long freeRamBytes, bool alwaysPlanned) =>
+        request.Decoder == VideoDecoder.Own
+            ? $"With {Sizes.Gb(cardFreeBytes)} of graphics memory free a Better clip keeps the video model in the PC’s own memory while it is made. " +
+              $"That takes about {Sizes.Gb(OwnInRamRam)} of free memory (RAM), and only {Sizes.Gb(freeRamBytes)} is free. " +
+              $"With {Sizes.Gb(OwnOnCardFree)} of graphics memory free it needs none of that. Quick works as things are."
+            : (alwaysPlanned ? "On a graphics card of this size" : "With this much of the graphics card in use") +
+              $" the video model is kept in the PC’s own memory while a clip is made. That takes about {Sizes.Gb(PlannedRamNeed)} of free memory (RAM), and only {Sizes.Gb(freeRamBytes)} is free. Close other programs, then try again.";
+
+    /// <summary>
+    /// What the video program itself holds of the PC's memory while a clip is made, by where the model is (its
+    /// working set in the M24 trial: 1.8 to 2.9 GB on the whole card, 7.2 to 9.5 with the model on a partly used
+    /// card, 16.7 to 18.6 with everything in RAM, 6.5 with the model read from the disk), rounded up.
+    /// </summary>
+    public static long EngineRam(VideoModelPlace place) => place switch
+    {
+        VideoModelPlace.WholeCard => 3 * Gb,
+        VideoModelPlace.Card => 10 * Gb,
+        VideoModelPlace.Ram => 19 * Gb,
+        _ => 7 * Gb,
+    };
+
+    /// <summary>
+    /// Whether Windows can keep the model's files in its file cache while this clip is made, so the next clip starts
+    /// warm: the free RAM found at the start holds the files (<see cref="VideoEstimate.FilesBytes"/>) beside what
+    /// the video program takes for itself (<see cref="EngineRam"/>). The M24 trial: on 32 GB a clip on the whole
+    /// card left the files in the cache (the next started in 8 seconds), a clip with the model in RAM pushed them
+    /// out (the next read them again: 24 seconds); on 64 GB they always stayed. Unmeasured RAM counts as enough.
+    /// </summary>
+    public static bool FilesStay(long? freeRamBytes, VideoModelPlace place, VideoRequest request) =>
+        freeRamBytes is not { } ram || ram >= VideoEstimate.FilesBytes(request) + EngineRam(place);
+
+    /// <summary>
+    /// Whether the engine can show the clip while it draws it. At Better's size it cannot: each preview is the whole
+    /// clip turned into frames by the fast decoder, which needs 21 GB at once there; it failed at every one of a
+    /// clip's five previews on every RAM size (M20 step 4 and M24), and each failure made the engine read the model
+    /// again (2.7 seconds from Windows' memory, 17 to 18 from the disk on a PC with 16 GB of RAM: 85 seconds a clip).
+    /// So none is asked for there (M24; frames checked the same with and without).
+    /// </summary>
+    public static bool PreviewsFit(VideoRequest request) => !IsLarge(request);
 
     /// <summary>
     /// What a graphics card reports for its size is a little under the size on the box (this PC's 24 GB card says
@@ -204,9 +442,9 @@ public static class VideoMemory
 
     /// <summary>
     /// Whether a card of this size can make the clip at all: once everything else has left it, what Windows keeps
-    /// aside, the need must fit (within <see cref="CardSizeSlack"/>). A card that could not be measured counts as able
-    /// (the coordinator clears it and goes ahead). One rule for the page (Better is not offered on a 16 GB card) and
-    /// for <see cref="CardCoordinator"/>, which refuses before anything is moved.
+    /// aside, the least the clip is made with must fit (within <see cref="CardSizeSlack"/>). A card that could not be
+    /// measured counts as able (the coordinator clears it and goes ahead). One rule for the page (Better is not
+    /// offered on a 12 GB card) and for <see cref="CardCoordinator"/>, which refuses before anything is moved.
     /// </summary>
     public static bool CardCanMake(long? cardTotal, VideoRequest request) =>
         cardTotal is not { } total || total - WindowsHolds + CardSizeSlack >= LeastNeed(request);
@@ -218,18 +456,18 @@ public static class VideoMemory
     public static bool RoomEnough(long freeBytes, long need) => freeBytes + CardSizeSlack >= need;
 
     /// <summary>
-    /// A planned Quick clip's need has little margin in it, so the room counts within a quarter of a gigabyte only:
-    /// the least free memory a clip was made with at normal speed was 6.8 GB (a plan of 3.8), plain and Faster.
+    /// A planned clip's need has little margin in it, so the room counts within a quarter of a gigabyte only:
+    /// the least free memory a Quick clip was made with at normal speed was 6.8 GB (a plan of 3.8), plain and Faster.
     /// </summary>
     public const long PlannedSlack = 256L << 20;
 
     /// <summary>
-    /// Whether the cleared card has the room for this clip at all: Better's whole need (within
-    /// <see cref="CardSizeSlack"/>, as in M20), or for Quick the least a planned clip is made with
+    /// Whether the cleared card has the room for this clip at all: for Better the least it is made with
+    /// (<see cref="OwnLeastFree"/>, to the byte), for Quick the least a planned clip is made with
     /// (<see cref="QuickPlannedNeed"/>, within <see cref="PlannedSlack"/>).
     /// </summary>
     public static bool RoomFor(long freeBytes, VideoRequest request) =>
-        IsLarge(request) ? RoomEnough(freeBytes, Need(request)) : freeBytes + PlannedSlack >= QuickPlannedNeed;
+        IsLarge(request) ? freeBytes >= OwnLeastFree(request) : freeBytes + PlannedSlack >= QuickPlannedNeed;
 
     /// <summary>
     /// With this much free on the cleared card the whole model and its working memory fit: the engine then takes up
@@ -237,33 +475,51 @@ public static class VideoMemory
     /// </summary>
     public const long WholeModelFree = 22 * Gb;
 
-    /// <summary>What the engine is told to leave free of what DOG.ai measured, when part of the card is in use.</summary>
+    /// <summary>What the engine is told to leave free of what DOG.ai measured, when it keeps the model in RAM: it then takes the plan and 2.7 to 2.9 GB.</summary>
     public const long PlanReserve = 3 * Gb;
 
     /// <summary>
-    /// The most the engine is told to plan with when part of the card is in use. With a plan of 11 GB or less the
-    /// engine keeps the model itself (9.5 GB) in RAM and brings it to the card piece by piece: it then takes the plan
-    /// and about 2.8 GB (8.6 GB at a plan of 5.8, 13.8 GB at 11) and turns the clip into frames in a second or two.
-    /// With 12.5 GB or more it keeps the model on the card instead and takes 17 GB while the clip is turned into
-    /// frames, whatever it was told: beside a program holding 6.8 GB that step then took 13 seconds in one run and
-    /// had not ended after 2½ minutes in another (M20 step 6). So the cap is well under the point where it changes.
-    /// That is for the fast decoder (Quick), which turns the whole clip into frames at once.
+    /// The most the engine is told to plan with when it keeps the model in RAM for a Quick clip (on a card with less
+    /// than <see cref="FastOnCardFree"/>, and every Square one): 5 GB since M24, 10 before.
+    /// <para>
+    /// With a plan of 5.7 GB or more the engine also keeps the whole text encoder (5.6 GB) on the card once it has
+    /// read the sentence, and it takes the plan and 2.7 to 2.9 GB: with the reserve of 3 the card is then full to
+    /// the last few hundred megabytes. On 64 GB of RAM, a plan of 6 with 8.75 and 9.0 GB free did not get through
+    /// its first step in six minutes and took 228 seconds for it (15 minutes without ending on 32 GB); a plan of 7
+    /// took 22 seconds for a step that takes 13; the same plan of 6 with 9.8 and 10.8 GB free was fine. M21 did not
+    /// see it: on its 32 GB the engine kept the text encoder on the disk. At 5 and under the text encoder never
+    /// stays on the card, and a step took the same 5.3 seconds as at 7, 8 and 9, with 8.0, 9.0, 9.75 and 13 GB free
+    /// (only the start is four seconds longer). So nothing is lost by planning low, and what else is on the card
+    /// keeps more of it. With 7.0 GB free (a plan of 4, an 8 GB card) a step took 7.4 seconds.
+    /// </para>
     /// </summary>
-    public const long PlanCap = 10 * Gb;
+    public const long PlanCap = 5 * Gb;
 
     /// <summary>
-    /// The same for the model's own decoder (Better), and the other way round: it works in pieces and needs the
-    /// model kept on the card. With a plan of 12.5 or 13.1 GB a Better clip beside a program holding 6.8 GB took the
-    /// engine 13.6 GB and decoded in its usual 3¼ minutes; with a plan of 10 GB its decoding had not ended after nine
-    /// minutes and free RAM fell to 1.8 GB (M20 step 6, in the app).
+    /// The plan for a Quick clip when the PC has too little RAM for the model (<see cref="VideoModelPlace.Disk"/>):
+    /// 10, the plan of M20. The model then goes to the card when it is read and stays there (the engine took 11.4
+    /// to 12.7 GB), where a plan of 5 had it read again at every step (<see cref="PlannedRamNeed"/>). Measured with
+    /// RAM locked to leave 16 GB: 243 seconds with 12.8 GB of the card and 8.3 GB of RAM free (M24 step 1); 189
+    /// with 13.1 GB and 180 at Square with 15.8 GB, 5 GB of RAM free (step 2). The trouble of <see cref="PlanCap"/>
+    /// was not seen there. Not measured on a PC with RAM between: this plan is only given under
+    /// <see cref="PlannedRamNeed"/> free.
+    /// </summary>
+    public const long PlanCapFromDisk = 10 * Gb;
+
+    /// <summary>The free graphics memory a clip by <see cref="PlanCapFromDisk"/> needs: the plan and the reserve, 13 GB.</summary>
+    public const long FromDiskFree = PlanCapFromDisk + PlanReserve;
+
+    /// <summary>
+    /// The most for the model's own decoder (Better) with the model kept on the card
+    /// (<see cref="OnCardPlanTenths"/>): 13, as in M20. Between 12.4 and 13 the engine took 13.6 GB every time.
     /// </summary>
     public const long PlanCapOwnDecoder = 13 * Gb;
 
     /// <summary>
     /// True when the cleared card has too little free for the whole model (something else holds part of it: another
     /// program, or a guest of DOG.ai's that is being used). The clip is still made, with a plan for the engine
-    /// (<see cref="EnginePlan"/>) and without previews: beside a program holding 6.8 GB a Quick clip then took
-    /// 2 min 23 s in the app against an estimate of 2 min 26 s.
+    /// (<see cref="EnginePlan(long?, VideoRequest)"/>) and without previews: beside a program holding 6.8 GB a Quick
+    /// clip then took 2 min 23 s in the app against an estimate of 2 min 26 s.
     /// </summary>
     public static bool Crowded(long? freeBytes) => freeBytes is { } free && free < WholeModelFree;
 
@@ -273,28 +529,51 @@ public static class VideoMemory
     /// The engine cannot be left to measure for itself: it does not see what other programs hold (with 6.8 GB held by
     /// another program it reported 23.0 GB free, filled the card to 23.9 GB, borrowed 2.8 GB of Windows' shared memory,
     /// and a clip of 58 seconds took 222; M20 step 6). So: with the whole card free, or a card that could not be
-    /// measured, <c>-3</c> as in every clip measured in M20 (the engine keeps 3 GB of what it sees); otherwise a plan
-    /// in GiB worked out here, what is free less <see cref="PlanReserve"/> and never over the decoder's cap.
+    /// measured, <c>-3</c> as in every clip measured in M20 (the engine keeps 3 GB of what it sees). Otherwise a plan
+    /// in GiB worked out here. With the room for it (<see cref="OnCardFree"/>), the plan that keeps the model on the
+    /// card (<see cref="OnCardPlanTenths"/>; M24): for Better up to <see cref="PlanCapOwnDecoder"/>, and for a Quick
+    /// clip it suits (<see cref="OnCardPlanSuits"/>) exactly that plan. With less, or for a clip it does not suit,
+    /// what is free less <see cref="PlanReserve"/> with the model in RAM: never over <see cref="PlanCap"/> for Quick
+    /// (<see cref="PlanCapFromDisk"/> when the PC has too little RAM for the model), and within
+    /// <see cref="OwnInRamPlanTenths"/> for Better.
     /// </para>
     /// </summary>
-    /// <param name="decoder">The clip's decoder: each has its own cap (<see cref="PlanCap"/>, <see cref="PlanCapOwnDecoder"/>).</param>
-    public static string EnginePlan(long? freeBytes, VideoDecoder decoder = VideoDecoder.Fast)
+    /// <param name="freeRamBytes">The PC's free RAM, or null when it was not measured: with too little for the model a Quick clip gets <see cref="PlanCapFromDisk"/>.</param>
+    public static string EnginePlan(long? freeBytes, VideoRequest request, long? freeRamBytes = null) =>
+        PlanTenths(freeBytes, freeRamBytes, request) is { } tenths
+            ? (tenths / 10.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
+            : WholeCardPlan;
+
+    /// <summary>The same for a five-second clip of a quality's Wide size: Quick with the fast decoder, Better with the model's own.</summary>
+    public static string EnginePlan(long? freeBytes, VideoDecoder decoder = VideoDecoder.Fast) =>
+        EnginePlan(freeBytes, VideoRequest.For("-", decoder == VideoDecoder.Own ? VideoQuality.Better : VideoQuality.Quick, PictureShape.Wide));
+
+    /// <summary>The plan in tenths of a gigabyte (one decimal, the engine's own unit, rounded down), or null for the whole card.</summary>
+    private static int? PlanTenths(long? freeBytes, long? freeRamBytes, VideoRequest request)
     {
-        if (freeBytes is not { } free || !Crowded(free)) return WholeCardPlan;
-        var plan = Math.Min(free - PlanReserve, decoder == VideoDecoder.Own ? PlanCapOwnDecoder : PlanCap);
-        // One decimal, rounded down, in the engine's own unit; never nothing or less (0 and below mean something else to it).
-        var tenths = Math.Max(10, plan * 10 / Gb);
-        return (tenths / 10.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+        if (freeBytes is not { } free || !Crowded(free)) return null;
+        var own = request.Decoder == VideoDecoder.Own;
+        // Never nothing or less (0 and below mean something else to the engine).
+        var room = (int)Math.Max(10, (free - PlanReserve) * 10 / Gb);
+        if (OnCardPlanSuits(request) && free >= OnCardFree(request.Decoder))
+            return own ? Math.Clamp(room, OnCardPlanTenths, (int)(PlanCapOwnDecoder * 10 / Gb)) : OnCardPlanTenths;
+        // The model in RAM. (A Better clip on a card with too little for even that is refused before it gets here.)
+        if (own) return Math.Clamp(room, OwnInRamPlanTenths.Least, OwnInRamPlanTenths.Most);
+        // Quick: the model in RAM by a small plan, or, with too little RAM for it, by the plan that lets the card hold it.
+        var fromDisk = freeRamBytes is { } ram && ram < PlannedRamNeed;
+        return Math.Min(room, (int)((fromDisk ? PlanCapFromDisk : PlanCap) * 10 / Gb));
     }
 
     /// <summary>The value for a card with nothing else on it: the engine keeps 3 GB of what it measures itself.</summary>
     public const string WholeCardPlan = "-3";
 
-    /// <summary>What the owner is told when a clip that would be made by a plan finds too little free RAM.</summary>
-    /// <param name="alwaysPlanned">The card is one that always gets a plan; else something holds part of a larger card.</param>
-    public static string TooLittleRam(long freeRamBytes, bool alwaysPlanned) =>
-        (alwaysPlanned ? "On a graphics card of this size" : "With part of the graphics card in use") +
-        $" the video model is kept in the PC’s own memory while a clip is made. That takes about {Sizes.Gb(PlannedRamNeed)} of free memory (RAM), and only {Sizes.Gb(freeRamBytes)} is free. Close other programs, then try again.";
+    /// <summary>
+    /// What the owner is told when a clip will be made with the model read from the disk (<see cref="VideoModelPlace.Disk"/>):
+    /// before Draw, and while it is made.
+    /// </summary>
+    public static string FromDiskNote(long freeRamBytes) =>
+        $"Only {Sizes.Gb(freeRamBytes)} of the PC’s memory (RAM) is free, too little to hold the video model, so it is read from the disk while the clip is made: " +
+        $"the clip takes up to twice as long. With about {Sizes.Gb(PlannedRamNeed)} free it is as fast as usual: closing other programs helps.";
 
     /// <summary>Why a card of this size cannot make clips at this quality, in words, or null when it can.</summary>
     public static string? CannotMake(long? cardTotal, VideoQuality quality)

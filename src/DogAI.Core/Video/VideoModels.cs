@@ -105,8 +105,8 @@ public static class VideoDownloads
     /// <summary>
     /// Whether this PC is offered the video model: a graphics card that can make a Quick clip, which is one of
     /// <see cref="VideoMemory.SmallestCard"/> (8 GB) or more since M21 (the page's own rule,
-    /// <see cref="VideoMemory.CardCanMake(long?, VideoQuality)"/>, asked of a card that was found). Cards up to 16 GB
-    /// get Quick only and are told they were not tried for real (<see cref="VideoMemory.SmallCardNote"/>).
+    /// <see cref="VideoMemory.CardCanMake(long?, VideoQuality)"/>, asked of a card that was found). Cards under 16 GB
+    /// get Quick only, and every card under 24 GB is told it was not tried for real (<see cref="VideoMemory.UntriedCardNote"/>).
     /// </summary>
     public static bool Offered(long? cardBytes) => cardBytes is { } total && VideoMemory.CardCanMake(total, VideoQuality.Quick);
 
@@ -116,8 +116,10 @@ public static class VideoDownloads
         : !Offered(total)
             ? $"Needs a graphics card with {VideoMemory.SmallestCard >> 30} GB or more; this one has {Sizes.Gb(total)}."
             : VideoMemory.IsSmallCard(total)
-                ? $"Fits this PC for Quick clips: this card has {Sizes.Gb(total)}, and a Quick clip can be made with {Sizes.Gb(VideoMemory.QuickPlannedNeed)} of it free. Better needs {Sizes.Gb(NeedAt(VideoQuality.Better))} free and is not offered here. {VideoMemory.SmallCardNote}"
-                : $"Fits this PC: a clip needs about {Sizes.Gb(NeedAt(VideoQuality.Quick))} of graphics memory ({Sizes.Gb(NeedAt(VideoQuality.Better))} for Better), and this card has {Sizes.Gb(total)}. The chat model is set aside while a clip is made.";
+                ? $"Fits this PC for Quick clips: this card has {Sizes.Gb(total)}, and a Quick clip can be made with {Sizes.Gb(VideoMemory.QuickPlannedNeed)} of it free. Better needs {Sizes.Gb(VideoMemory.LeastNeed(VideoQuality.Better))} free and is not offered here. {VideoMemory.UntriedCardNote(total)}"
+                : VideoMemory.IsUntriedCard(total)
+                    ? $"Fits this PC: this card has {Sizes.Gb(total)}, and a clip can be made with {Sizes.Gb(VideoMemory.QuickPlannedNeed)} of it free ({Sizes.Gb(VideoMemory.LeastNeed(VideoQuality.Better))} for Better). The chat model is set aside while a clip is made. {VideoMemory.UntriedCardNote(total)}"
+                    : $"Fits this PC: a clip needs about {Sizes.Gb(NeedAt(VideoQuality.Quick))} of graphics memory ({Sizes.Gb(NeedAt(VideoQuality.Better))} for Better), and this card has {Sizes.Gb(total)}. The chat model is set aside while a clip is made.";
 
     private static long NeedAt(VideoQuality quality) => VideoMemory.Need(VideoRequest.For("-", quality, PictureShape.Wide));
 

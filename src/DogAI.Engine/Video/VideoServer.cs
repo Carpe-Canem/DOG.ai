@@ -81,9 +81,10 @@ public sealed class VideoServer : IVideoEngine, IDisposable
     /// <summary>
     /// The program's start arguments for a video model. Public for tests, which pin the list: no checkpoint
     /// (<c>-m</c>), no LoRA or upscaler folder, and never <c>--offload-to-cpu</c> or <c>--mmap</c> (with 32 GB of RAM
-    /// they left 2.7 GB free and were slower).
+    /// they left 2.7 GB free and were slower; measured again in M24 on 64, 32 and 16 GB: neither made a clip faster
+    /// at any size, and with 16 GB the first ended the engine, out of memory).
     /// </summary>
-    /// <param name="plan">The <c>--max-vram</c> value (<see cref="VideoMemory.EnginePlan"/>): <c>-3</c> unless part of the card is in use.</param>
+    /// <param name="plan">The <c>--max-vram</c> value (<see cref="VideoMemory.EnginePlan(long?, VideoRequest)"/>): <c>-3</c> unless part of the card is in use.</param>
     /// <param name="faster">
     /// The clip was asked for with <see cref="VideoRequest.Faster"/>: the engine's sage attention, which only a start
     /// switch can ask for (the program lives for one clip, so it can differ from clip to clip). Without it the list
@@ -125,7 +126,10 @@ public sealed class VideoServer : IVideoEngine, IDisposable
     public Task<VideoResult> MakeAsync(VideoModel model, VideoRequest request, IProgress<VideoProgress>? progress = null, CancellationToken ct = default) =>
         MakeAsync(model, request, null, progress, ct);
 
-    public async Task<VideoResult> MakeAsync(VideoModel model, VideoRequest request, long? cardFreeBytes, IProgress<VideoProgress>? progress, CancellationToken ct)
+    public Task<VideoResult> MakeAsync(VideoModel model, VideoRequest request, long? cardFreeBytes, IProgress<VideoProgress>? progress, CancellationToken ct) =>
+        MakeAsync(model, request, cardFreeBytes, null, progress, ct);
+
+    public async Task<VideoResult> MakeAsync(VideoModel model, VideoRequest request, long? cardFreeBytes, long? freeRamBytes, IProgress<VideoProgress>? progress, CancellationToken ct)
     {
         if (request.Problems() is { Count: > 0 } problems) throw new VideoEngineException(string.Join(" ", problems));
         if (model.Problem() is { } missing) throw new VideoEngineException(missing);
@@ -138,7 +142,7 @@ public sealed class VideoServer : IVideoEngine, IDisposable
             progress?.Report(new VideoProgress(VideoStages.Starting));
             // What showing the last clip left behind goes before the engine takes its share of the PC's memory.
             OwnMemory.GiveBack();
-            var api = await StartAsync(model, request.Decoder, VideoMemory.EnginePlan(cardFreeBytes, request.Decoder), request.Faster, ct).ConfigureAwait(false);
+            var api = await StartAsync(model, request.Decoder, VideoMemory.EnginePlan(cardFreeBytes, request, freeRamBytes), request.Faster, ct).ConfigureAwait(false);
             try
             {
                 var result = await MakeWithAsync(api, request, progress, ct).ConfigureAwait(false);

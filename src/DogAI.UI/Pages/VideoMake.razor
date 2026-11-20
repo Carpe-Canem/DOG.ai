@@ -228,6 +228,12 @@ else
                    said here, the one screen the owner is on meanwhile. *@
                 <p class="small" id="video-guests" role="status">@GuestsLine</p>
             }
+            @if (SlowLine is not null)
+            {
+                @* Too little free RAM for the model on a card that keeps it off the card (M24): said before Draw. A
+                   Quick clip with 13 GB of the card free is still made, up to twice as slowly; any other would be refused. *@
+                <p class="small" id="video-slow" role="status">@SlowLine</p>
+            }
             @if (!Session.IsMaking && FieldProblems.Count > 0)
             {
                 <p class="small bad-text" id="video-problems" role="alert">@string.Join(" ", FieldProblems)</p>
@@ -241,20 +247,20 @@ else
                 @foreach (var q in Enum.GetValues<VideoQuality>())
                 {
                     var quality = q;
-                    var why = VideoMemory.CannotMake(_cardTotal, quality);
+                    var why = VideoMemory.CannotMake(CardTotal, quality);
                     <button type="button" id="@($"video-quality-{quality.ToString().ToLowerInvariant()}")" class="@(Quality == quality ? "active" : "")"
                             aria-pressed="@(Quality == quality ? "true" : "false")" disabled="@(why is not null || Session.IsMaking)"
                             title="@(why ?? VideoPanels.Blurb(quality, Shape, _controls.Faster))" @onclick="() => SetAsync(_controls with { Quality = quality })">@quality</button>
                 }
             </div>
             <p class="small" id="video-quality-about">@VideoPanels.Blurb(Quality, Shape, _controls.Faster)</p>
-            @if (VideoMemory.CannotMake(_cardTotal, VideoQuality.Better) is not null)
+            @if (VideoMemory.CannotMake(CardTotal, VideoQuality.Better) is not null)
             {
-                <p class="small" id="video-better-why">@VideoMemory.CannotMake(_cardTotal, VideoQuality.Better)</p>
+                <p class="small" id="video-better-why">@VideoMemory.CannotMake(CardTotal, VideoQuality.Better)</p>
             }
-            @if (VideoMemory.IsSmallCard(_cardTotal))
+            @if (VideoMemory.IsUntriedCard(CardTotal))
             {
-                <p class="small" id="video-small-card">@VideoMemory.SmallCardNote</p>
+                <p class="small" id="video-small-card">@VideoMemory.UntriedCardNote(CardTotal)</p>
             }
         </Fold>
 
@@ -306,7 +312,82 @@ else
     private bool _ready, _keeping, _picking, _starting, _continuing, _writerOpen;
     private string? _root, _error, _note;
     private VideoLook? _look;
-    private long? _cardTotal;
+
+    /// <summary>
+    /// The card and the PC's memory as last measured (M24): the card's size says which qualities are offered, and what
+    /// is free says whether the next clip starts warm and whether the model will have to be read from the disk. Read
+    /// when the page opens, when the chat model comes or goes, after every clip, and every twenty seconds while the
+    /// Make tab waits; never while a clip is made.
+    /// </summary>
+    private CardMemory? _reading;
+    private int _readingCard, _ticks;
+
+    private long? CardTotal => _reading?.TotalBytes;
+
+    private bool _chatWasIn;
+
+    /// <summary>The engine says "changed" for many things; only a chat model coming or going changes what is free.</summary>
+    private void OnChatModelChanged()
+    {
+        var loaded = Engine.IsLoaded;
+        if (loaded == _chatWasIn) return;
+        _chatWasIn = loaded;
+        ReadCardSoon();
+    }
+
+    private void ReadCardSoon()
+    {
+        // Never beside a clip: the reading would be of the clip's own memory.
+        if (Session.IsMaking || Interlocked.Exchange(ref _readingCard, 1) == 1) return;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                if (await Meter.ReadAsync() is { } read) _reading = read;
+                Refresh();
+            }
+            catch (Exception)
+            {
+                // Unmeasured: both qualities are offered, and the card's own check decides.
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _readingCard, 0);
+            }
+        });
+    }
+
+    /// <summary>
+    /// What will be free on the card once DOG.ai's own models have left it for the clip, and the PC's free memory
+    /// then, as far as can be told before Draw (a chat model set aside gives back about as much RAM as it held on the
+    /// card). The card coordinator measures for real after it cleared the card.
+    /// </summary>
+    private (long Card, long? Ram)? AfterClearing => _reading is { } r
+        ? (r.FreeBytes + r.ChatBytes + r.PictureBytes, r.FreeRamBytes is { } ram ? ram + r.ChatBytes : null)
+        : null;
+
+    /// <summary>True when the clip will be made, with the model read from the disk: the estimate is then longer. (A clip that will be refused is not.)</summary>
+    private bool FromDiskBeforeDraw(VideoRequest request) =>
+        AfterClearing is { } room && VideoMemory.RoomFor(room.Card, request) && !VideoMemory.RamShortFor(room.Card, room.Ram, request)
+        && VideoMemory.Place(room.Card, room.Ram, request) == VideoModelPlace.Disk;
+
+    /// <summary>
+    /// The line before Draw when the PC's free RAM will cost this clip something, or null: a Quick clip made with the
+    /// model read from the disk (up to twice as long), or a clip that will be refused for it.
+    /// </summary>
+    private string? SlowLine
+    {
+        get
+        {
+            if (Session.IsMaking || AfterClearing is not { Ram: { } ram } room) return null;
+            var request = Build();
+            // A card with too little free for the clip at all is another matter: the card's own check says that one.
+            if (!VideoMemory.RoomFor(room.Card, request)) return null;
+            return VideoMemory.RamShortFor(room.Card, ram, request) ? VideoMemory.TooLittleRam(request, room.Card, ram, VideoMemory.AlwaysPlanned(CardTotal))
+                : VideoMemory.Place(room.Card, ram, request) == VideoModelPlace.Disk ? VideoMemory.FromDiskNote(ram)
+                : null;
+        }
+    }
 
     /// <summary>What a guest of the card does on the processor while this clip is made, in words, or null.</summary>
     private string? GuestsLine => CardGuestWords.Meanwhile(Search.OnProcessor, Library.IsIndexing, Dict.IsOn && Dict.Slower is not null);
@@ -379,20 +460,16 @@ else
         await LookAsync();
         _ready = true;
         // The bar runs on the clock while the engine reports nothing (decoding, encoding).
-        _ticker = new System.Threading.Timer(_ => { if (Session.IsMaking) Refresh(); }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
-        // Better is not offered on a card too small for it; measured once, in the background (it can take seconds).
-        _ = Task.Run(async () =>
+        _ticker = new System.Threading.Timer(_ =>
         {
-            try
-            {
-                _cardTotal = (await Meter.ReadAsync())?.TotalBytes;
-                Refresh();
-            }
-            catch (Exception)
-            {
-                // Unmeasured: both qualities are offered, and the card's own check decides.
-            }
-        });
+            if (Session.IsMaking) Refresh();
+            // What is free changes while the page waits (another program, a chat model): looked at again now and then.
+            else if (!_kept && Interlocked.Increment(ref _ticks) % 20 == 0) ReadCardSoon();
+        }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        // Better is not offered on a card too small for it; measured in the background (it can take seconds).
+        _chatWasIn = Engine.IsLoaded;
+        Engine.Changed += OnChatModelChanged;
+        ReadCardSoon();
     }
 
     private async Task LookAsync()
@@ -412,15 +489,26 @@ else
     private void Refresh() => _ = InvokeAsync(StateHasChanged);
 
     /// <summary>The quality used: Better only when this card can make it.</summary>
-    private VideoQuality Quality => VideoMemory.CardCanMake(_cardTotal, _controls.Quality) ? _controls.Quality : VideoQuality.Quick;
+    private VideoQuality Quality => VideoMemory.CardCanMake(CardTotal, _controls.Quality) ? _controls.Quality : VideoQuality.Quick;
 
     /// <summary>The shape used: the first frame's when there is one.</summary>
     private PictureShape Shape => Session.Frame?.Shape ?? _controls.Shape;
 
     private VideoRequest Build() => VideoRequest.For(Session.Sentence, Quality, Shape, _controls.Seed ?? -1, Session.Frame?.Bytes, _controls.Faster);
 
-    private VideoEstimate Estimate() =>
-        VideoEstimate.For(Build(), VideoEstimate.IsWarm(VideoProgram.LastMadeAt, DateTime.UtcNow, Engine.IsLoaded || Coordinator.IsRunning));
+    /// <summary>
+    /// How long the clip will take: warm only when Windows can still have the model's files (M24: by the free RAM,
+    /// beside the chat model and the picture model read since), and longer when the model will be read from the disk.
+    /// </summary>
+    private VideoEstimate Estimate()
+    {
+        var request = Build();
+        // What is in memory besides: by the graphics memory of each; a model the reading does not know yet counts as a large one.
+        var large = (Engine.IsLoaded ? _reading?.ChatBytes is > 0 and var chat ? chat : 8L << 30 : 0)
+            + (Coordinator.IsRunning ? _reading?.PictureBytes is > 0 and var picture ? picture : 7L << 30 : 0);
+        var warm = VideoEstimate.IsWarm(VideoProgram.LastMadeAt, DateTime.UtcNow, request, Coordinator.VideoFilesStayed, _reading?.FreeRamBytes, large);
+        return VideoEstimate.For(request, warm, FromDiskBeforeDraw(request));
+    }
 
     /// <summary>Everything that stops a clip, the empty sentence included.</summary>
     private IReadOnlyList<string> Problems =>
@@ -430,7 +518,7 @@ else
     private IReadOnlyList<string> FieldProblems => [.. Problems.Where(p => !p.StartsWith("Say in a sentence", StringComparison.Ordinal))];
 
     private string StatusText =>
-        Session.IsMaking ? VideoPanels.Doing(Session.Progress, Coordinator.IsVideoCrowded, VideoMemory.AlwaysPlanned(_cardTotal))
+        Session.IsMaking ? VideoPanels.Doing(Session.Progress, Coordinator.IsVideoCrowded, VideoMemory.AlwaysPlanned(CardTotal), Coordinator.IsVideoFromDisk)
         : VideoPanels.Ready(Estimate(), Quality, Shape, _controls.Faster);
 
     // The preview is a full-size PNG (0.5 to 1.4 MB): its address is made once per preview, not on every render.
@@ -563,6 +651,7 @@ else
         {
             _starting = false;
             GiveBackSoon();
+            ReadCardSoon();
         }
     }
 
@@ -774,7 +863,7 @@ else
         _error = null;
         // Shown large is the first frame, when there is one; a clip from a sentence shows whatever was shown.
         Nav.NavigateTo(VideoPanels.Address);
-        _note = VideoPanels.PutBack(like, VideoMemory.CardCanMake(_cardTotal, VideoQuality.Better));
+        _note = VideoPanels.PutBack(like, VideoMemory.CardCanMake(CardTotal, VideoQuality.Better));
         return null;
     }
 
@@ -806,7 +895,7 @@ else
         await SetAsync(next.Controls);
         _seed = SeedChoice.New;
         _error = null;
-        _note = VideoPanels.Continued(next, VideoMemory.CardCanMake(_cardTotal, VideoQuality.Better));
+        _note = VideoPanels.Continued(next, VideoMemory.CardCanMake(CardTotal, VideoQuality.Better));
     }
 
     /// <summary>"Continue the clip" on the try shown.</summary>
@@ -925,6 +1014,7 @@ else
         Engine.Changed -= Refresh;
         Downloads.Completed -= OnDownloaded;
         _ticker?.Dispose();
+        Engine.Changed -= OnChatModelChanged;
         // A clip belongs to the page that started it: leaving stops it (as a Draw in Images).
         Session.Cancel();
         if (_video is not null) _ = ReleaseAsync(_video, _player);

@@ -28,6 +28,13 @@ public sealed record GgufInfo
     public int? ExpertCount { get; init; }
     public int? ExpertUsedCount { get; init; }
 
+    /// <summary>
+    /// For a mixture-of-experts model: the share of the weights that sits in its expert tensors, from the sizes in
+    /// the header's tensor list (M24). Null for any other model, and when the list was not there to read (a header
+    /// fetched from Hugging Face that was cut off inside it).
+    /// </summary>
+    public double? ExpertShare { get; init; }
+
     /// <summary>How the model pools token vectors into one; set only by embedding models.</summary>
     public int? PoolingType { get; init; }
 
@@ -78,6 +85,7 @@ public sealed record GgufInfo
         TrainedContext = ContextLength,
         ExpertCount = ExpertCount,
         ExpertsUsed = ExpertUsedCount,
+        ExpertShare = ExpertShare,
     };
 }
 
@@ -109,7 +117,7 @@ public static class GgufReader
             if (reader.ReadUInt32() != Magic) throw new InvalidDataException("Not a GGUF file.");
             var version = reader.ReadUInt32();
             if (version is < 2 or > 3) throw new InvalidDataException($"Unsupported GGUF version {version}.");
-            reader.ReadUInt64(); // tensor count
+            var tensors = reader.ReadUInt64();
             var pairs = reader.ReadUInt64();
 
             var values = new Dictionary<string, object>(StringComparer.Ordinal);
@@ -121,8 +129,11 @@ public static class GgufReader
             }
 
             var arch = values.GetValueOrDefault("general.architecture") as string;
+            var experts = ToInt(values.GetValueOrDefault($"{arch}.expert_count"));
             return new GgufInfo
             {
+                // Only a mixture-of-experts model is read on into its tensor list.
+                ExpertShare = experts is > 1 ? ExpertShareOf(reader, tensors) : null,
                 Name = values.GetValueOrDefault("general.name") as string,
                 BaseName = values.GetValueOrDefault("general.basename") as string,
                 Architecture = arch,
@@ -135,7 +146,7 @@ public static class GgufReader
                 HeadCountKv = ToInt(values.GetValueOrDefault($"{arch}.attention.head_count_kv")),
                 KeyLength = ToInt(values.GetValueOrDefault($"{arch}.attention.key_length")),
                 ValueLength = ToInt(values.GetValueOrDefault($"{arch}.attention.value_length")),
-                ExpertCount = ToInt(values.GetValueOrDefault($"{arch}.expert_count")),
+                ExpertCount = experts,
                 ExpertUsedCount = ToInt(values.GetValueOrDefault($"{arch}.expert_used_count")),
                 PoolingType = ToInt(values.GetValueOrDefault($"{arch}.pooling_type")),
                 Type = values.GetValueOrDefault("general.type") as string,
@@ -146,6 +157,52 @@ public static class GgufReader
         catch (EndOfStreamException)
         {
             throw new InvalidDataException("The GGUF header is cut short.");
+        }
+    }
+
+    /// <summary>More tensors than any model has: a header that says so is not read on.</summary>
+    private const ulong MaxTensors = 100_000;
+
+    /// <summary>
+    /// The share of the weights in expert tensors (llama.cpp names them "…_exps…": blk.N.ffn_gate_exps.weight and its
+    /// up and down siblings), from the tensor list that follows the header's values. A tensor's size is the distance
+    /// to the next one's place in the file; the last one's is taken from its element count at the others' average.
+    /// Null when there are none, or when the list ends early: everything read before it still counts.
+    /// </summary>
+    private static double? ExpertShareOf(BinaryReader reader, ulong tensors)
+    {
+        if (tensors is 0 or > MaxTensors) return null;
+        try
+        {
+            var list = new List<(bool Expert, ulong Offset, double Elements)>((int)tensors);
+            for (ulong i = 0; i < tensors; i++)
+            {
+                var name = ReadString(reader);
+                var dims = reader.ReadUInt32();
+                if (dims > 8) return null;
+                var elements = 1.0;
+                for (var d = 0; d < dims; d++) elements *= reader.ReadUInt64();
+                reader.ReadUInt32(); // type
+                list.Add((name.Contains("_exps", StringComparison.Ordinal), reader.ReadUInt64(), elements));
+            }
+            list.Sort((a, b) => a.Offset.CompareTo(b.Offset));
+            double expert = 0, all = 0, counted = 0;
+            for (var i = 0; i < list.Count - 1; i++)
+            {
+                var size = (double)(list[i + 1].Offset - list[i].Offset);
+                all += size;
+                counted += list[i].Elements;
+                if (list[i].Expert) expert += size;
+            }
+            if (all <= 0 || counted <= 0) return null;
+            var last = list[^1].Elements * (all / counted);
+            all += last;
+            if (list[^1].Expert) expert += last;
+            return expert > 0 ? Math.Min(1, expert / all) : null;
+        }
+        catch (Exception e) when (e is EndOfStreamException or InvalidDataException or IOException)
+        {
+            return null;
         }
     }
 

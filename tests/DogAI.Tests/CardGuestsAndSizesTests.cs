@@ -565,7 +565,7 @@ public sealed class CardGuestsAndSizesTests : IDisposable
         Assert.Contains("slower", CardGuestWords.IndexingMeanwhile);
         Assert.Contains("by itself", CardGuestWords.IndexingMeanwhile);
         Assert.Contains("id=\"video-small-card\"", page);
-        Assert.Contains("VideoMemory.SmallCardNote", page);
+        Assert.Contains("VideoMemory.UntriedCardNote(CardTotal)", page);
         // The app gives the guests and the coordinator one door.
         var app = File.ReadAllText(Path.Combine(RepoRoot(), "src", "DogAI.App", "App.xaml.cs"));
         Assert.Contains("AddSingleton<DogAI.Core.Images.CardDoor>()", app);
@@ -580,22 +580,26 @@ public sealed class CardGuestsAndSizesTests : IDisposable
     public static TheoryData<int, string, bool, string?> Sizes() => new()
     {
         // GB, the plan a Quick clip gets on the cleared card, whether Better is made, and Better's plan.
+        // Under 16 GB the model is kept in RAM and the plan is what is free less 3, never over 5 (M24: from 5.7 up
+        // the card filled to the brim and a first step hung). From 16 GB the card has the room for the model itself:
+        // the plan that keeps it there, 12.4. Better is made from 16 GB too: on a 16 GB card (15 GB free) with the
+        // model in RAM, which takes a PC with RAM to spare, and from 17 GB with the model on the card.
         { 8, "3.9", false, null },
         { 9, "4.9", false, null },
-        { 10, "5.9", false, null },
-        { 11, "6.9", false, null },
-        { 12, "7.9", false, null },
-        { 13, "8.9", false, null },
-        { 14, "9.9", false, null },
-        { 15, "10.0", false, null },
-        { 16, "10.0", false, null },
-        { 17, "10.0", true, "12.9" },
-        { 18, "10.0", true, "13.0" },
-        { 19, "10.0", true, "13.0" },
-        { 20, "10.0", true, "13.0" },
-        { 21, "10.0", true, "13.0" },
-        { 22, "10.0", true, "13.0" },
-        { 23, "10.0", true, "13.0" },
+        { 10, "5.0", false, null },
+        { 11, "5.0", false, null },
+        { 12, "5.0", false, null },
+        { 13, "5.0", false, null },
+        { 14, "5.0", false, null },
+        { 15, "5.0", false, null },
+        { 16, "12.4", true, "11.9" },
+        { 17, "12.4", true, "12.9" },
+        { 18, "12.4", true, "13.0" },
+        { 19, "12.4", true, "13.0" },
+        { 20, "12.4", true, "13.0" },
+        { 21, "12.4", true, "13.0" },
+        { 22, "12.4", true, "13.0" },
+        { 23, "12.4", true, "13.0" },
         { 24, "-3", true, "-3" },
     };
 
@@ -618,21 +622,35 @@ public sealed class CardGuestsAndSizesTests : IDisposable
         Assert.Equal(better, VideoMemory.RoomFor(free, Better));
         Assert.Equal(quickPlan, VideoMemory.EnginePlan(free));
         if (betterPlan is not null) Assert.Equal(betterPlan, VideoMemory.EnginePlan(free, VideoDecoder.Own));
-        // A plan is never under what the engine was seen to work with at normal speed (3.8), nor over the cap.
-        if (!whole) Assert.InRange(double.Parse(quickPlan, System.Globalization.CultureInfo.InvariantCulture), 3.8, 10.0);
+        // A plan is never under what the engine was seen to work with at normal speed (3.8); with the model in RAM
+        // never over 5, and with it on the card exactly the one plan that keeps it there and still decodes in pieces.
+        var planned = double.Parse(quickPlan, System.Globalization.CultureInfo.InvariantCulture);
+        if (!whole && !better) Assert.InRange(planned, 3.8, 5.0);
+        if (!whole && better) Assert.Equal(12.4, planned);
+        Assert.Equal(whole ? VideoModelPlace.WholeCard : better ? VideoModelPlace.Card : VideoModelPlace.Ram, VideoMemory.Place(free, 16 * Gb, Quick));
+        Assert.Equal(better, VideoMemory.HasOnCardRoom(total));
+        Assert.Equal(!whole, VideoMemory.IsUntriedCard(total));
 
         // Get models › Video offers it, and says what kind of offer it is.
         Assert.True(VideoDownloads.Offered(total));
         var fit = VideoDownloads.FitText(total);
-        if (better)
+        if (whole)
         {
             Assert.StartsWith("Fits this PC: a clip needs about 15.0 GB of graphics memory (16.0 GB for Better)", fit);
             Assert.DoesNotContain("not been tried", fit);
         }
+        else if (better)
+        {
+            Assert.StartsWith($"Fits this PC: this card has {gb}.0 GB, and a clip can be made with 7.0 GB of it free (14.5 GB for Better). The chat model is set aside while a clip is made. DOG.ai has not been tried on a graphics card of this size.", fit);
+            Assert.EndsWith(VideoMemory.UntriedCardNote(total), fit);
+            Assert.Contains("a Better one about 7½", fit);
+            Assert.Contains("With less than 15.5 GB of the card free, Better keeps the video model in the PC’s own memory and needs about 24 GB of that (RAM) free.", fit);
+        }
         else
         {
-            Assert.StartsWith($"Fits this PC for Quick clips: this card has {gb}.0 GB, and a Quick clip can be made with 7.0 GB of it free. Better needs 16.0 GB free and is not offered here.", fit);
-            Assert.EndsWith(VideoMemory.SmallCardNote, fit);
+            Assert.StartsWith($"Fits this PC for Quick clips: this card has {gb}.0 GB, and a Quick clip can be made with 7.0 GB of it free. Better needs 14.5 GB free and is not offered here.", fit);
+            Assert.EndsWith(VideoMemory.UntriedCardNote(total), fit);
+            Assert.Contains("which takes about 12 GB of free memory (RAM)", fit);
             Assert.Contains("Quick works on it.", VideoMemory.CannotMake(total, VideoQuality.Better));
         }
 
@@ -648,22 +666,23 @@ public sealed class CardGuestsAndSizesTests : IDisposable
         Assert.Equal("rest make made", rig.Order());
         Assert.Equal([free], rig.Video.Told);
         Assert.Equal(whole, rig.Video.Made[0].Request.Preview);
-        Assert.Equal(quickPlan, VideoMemory.EnginePlan(rig.Video.Told[0], rig.Video.Made[0].Request.Decoder));
+        Assert.Equal(quickPlan, VideoMemory.EnginePlan(rig.Video.Told[0], rig.Video.Made[0].Request));
         if (whole) Assert.EndsWith("23.0 GB is free.", rig.Notes[^1]);
-        else Assert.EndsWith($"(the card is smaller than that), so the video engine was told to plan with {quickPlan} GB and to send no previews.", rig.Notes[^1]);
+        else Assert.EndsWith($"(the card is smaller than that), so the video engine was told to plan with {quickPlan} GB and to send no previews; " +
+            (better ? "the model stays on the card." : "the model is kept in RAM (16.0 GB of it free)."), rig.Notes[^1]);
 
         // Better: made where the card can, refused before anything is moved where it cannot.
         var other = new Rig(chatLoaded: true, cardTotal: total);
-        other.Card.FreeRam = 16 * Gb;
+        other.Card.FreeRam = 32 * Gb;
         if (better)
         {
             await other.Engine.MakeAsync(_model, Better);
-            Assert.Equal(betterPlan, VideoMemory.EnginePlan(other.Video.Told[0], VideoDecoder.Own));
+            Assert.Equal(betterPlan, VideoMemory.EnginePlan(other.Video.Told[0], other.Video.Made[0].Request));
         }
         else
         {
             var e = await Assert.ThrowsAsync<VideoEngineException>(() => other.Engine.MakeAsync(_model, Better));
-            Assert.Equal($"A video needs about 16.0 GB of graphics memory, and this PC’s graphics card has {gb}.0 GB.", e.Message);
+            Assert.Equal($"A video needs about 14.5 GB of graphics memory, and this PC’s graphics card has {gb}.0 GB.", e.Message);
             Assert.Equal("", other.Order());
             Assert.True(other.Chat.IsLoaded);
         }
@@ -675,14 +694,14 @@ public sealed class CardGuestsAndSizesTests : IDisposable
         const long real = 24_564 * MiB; // as this PC's card reports itself
         Assert.Equal(15 * Gb, VideoMemory.Need(Quick));
         Assert.Equal(16 * Gb, VideoMemory.Need(Better));
-        Assert.Equal(16 * Gb, VideoMemory.LeastNeed(Better));
         Assert.False(VideoMemory.IsSmallCard(real));
+        Assert.False(VideoMemory.IsUntriedCard(real));
         Assert.False(VideoMemory.AlwaysPlanned(real));
         Assert.Equal(VideoMemory.WholeCardPlan, VideoMemory.EnginePlan(real - Gb));
         Assert.Equal(VideoMemory.WholeCardPlan, VideoMemory.EnginePlan(real - Gb, VideoDecoder.Own));
         // No plan, so the model is on the card and RAM is not asked about, however little is free.
-        Assert.True(VideoMemory.RamEnough(Gb, real - Gb));
-        Assert.True(VideoMemory.RamEnough(null, real - Gb));
+        Assert.Equal(VideoModelPlace.WholeCard, VideoMemory.Place(real - Gb, Gb, Quick));
+        Assert.Equal(VideoModelPlace.WholeCard, VideoMemory.Place(real - Gb, null, Better));
 
         foreach (var request in new[] { Quick, Better })
         {
@@ -692,9 +711,13 @@ public sealed class CardGuestsAndSizesTests : IDisposable
             await rig.Engine.MakeAsync(_model, request with { Preview = true });
             Assert.Equal("rest make made", rig.Order());
             Assert.Equal([23 * Gb], rig.Video.Told);
-            Assert.True(rig.Video.Made[0].Request.Preview);
-            Assert.Equal(request with { Preview = true }, rig.Video.Made[0].Request);
+            // A Quick clip is asked for exactly as in M20, previews and all. A Better one without its previews since
+            // M24 (the owner's yes, 2026-11-19): the engine could not make one at that size and read the model again
+            // at each attempt. Nothing else about its request changed.
+            Assert.Equal(request == Quick, rig.Video.Made[0].Request.Preview);
+            Assert.Equal(request with { Preview = request == Quick }, rig.Video.Made[0].Request);
             Assert.False(rig.Coordinator.IsVideoCrowded);
+            Assert.False(rig.Coordinator.IsVideoFromDisk);
             var need = request == Quick ? "15.0" : "16.0";
             Assert.Equal(new CardDecision(CardChoice.SetChatAside, request == Quick ? 15 * Gb : 16 * Gb, 23 * Gb), rig.Coordinator.LastDecision);
             Assert.Equal($"a video needs the whole card (about {need} GB); the chat model (9.0 GB) was set aside. 23.0 GB is free.", rig.Notes[^1]);
@@ -744,10 +767,13 @@ public sealed class CardGuestsAndSizesTests : IDisposable
         Assert.True(VideoMemory.RoomFor(7 * Gb - 256 * MiB, Quick));
         Assert.False(VideoMemory.RoomFor(7 * Gb - 257 * MiB, Quick));
         Assert.False(VideoMemory.RoomFor((long)(6.5 * Gb), Quick));
-        // Better is as in M20: its whole need, within half a gigabyte.
-        Assert.True(VideoMemory.RoomFor(16 * Gb - 512 * MiB, Better));
-        Assert.False(VideoMemory.RoomFor(16 * Gb - 513 * MiB, Better));
-        Assert.False(VideoMemory.RoomFor(15 * Gb, Better));
+        // Better is made from 14.5 GB free since M24 (M20 asked for 16, within half a gigabyte), to the byte.
+        Assert.Equal((long)(14.5 * Gb), VideoMemory.OwnInRamFree);
+        Assert.Equal(VideoMemory.OwnInRamFree, VideoMemory.LeastNeed(Better));
+        Assert.True(VideoMemory.RoomFor(VideoMemory.OwnInRamFree, Better));
+        Assert.False(VideoMemory.RoomFor(VideoMemory.OwnInRamFree - 1, Better));
+        Assert.True(VideoMemory.RoomFor(15 * Gb, Better));
+        Assert.False(VideoMemory.RoomFor(14 * Gb, Better));
 
         // An 8 GB card on which Windows and other programs hold 1.5 GB: 6.5 GB is free once DOG.ai made room.
         var rig = new Rig(chatLoaded: true, cardTotal: 8 * Gb);
@@ -767,68 +793,181 @@ public sealed class CardGuestsAndSizesTests : IDisposable
         await made.Engine.MakeAsync(_model, Quick);
         Assert.Equal("3.8", VideoMemory.EnginePlan(made.Video.Told[0]));
 
-        // A 24 GB card with another program holding 14 GB: 10 GB free. M20 refused it (a clip needed 15); now it is planned.
+        // A 24 GB card with another program holding 14 GB: 10 GB free. M20 refused it (a clip needed 15); it is planned,
+        // with 5 and no longer 7 since M24.
         var crowded = new Rig(chatLoaded: true);
         crowded.Card.Other = 14 * Gb;
         await crowded.Engine.MakeAsync(_model, Quick);
         Assert.Equal([10 * Gb], crowded.Video.Told);
-        Assert.Equal("7.0", VideoMemory.EnginePlan(crowded.Video.Told[0]));
-        Assert.EndsWith("Only 10.0 GB is free (something else holds part of the card), so the video engine was told to plan with 7.0 GB and to send no previews.", crowded.Notes[^1]);
+        Assert.Equal("5.0", VideoMemory.EnginePlan(crowded.Video.Told[0]));
+        Assert.EndsWith("Only 10.0 GB is free (something else holds part of the card), so the video engine was told to plan with 5.0 GB and to send no previews; the model is kept in RAM (not measured).", crowded.Notes[^1]);
         // Better there is still refused: its decoder needs the model kept on the card.
         var better = new Rig(chatLoaded: true);
         better.Card.Other = 14 * Gb;
         e = await Assert.ThrowsAsync<VideoEngineException>(() => better.Engine.MakeAsync(_model, Better));
-        Assert.StartsWith("A video needs about 16.0 GB of graphics memory and only 10.0 GB is free after DOG.ai made room.", e.Message);
+        Assert.StartsWith("A video needs about 14.5 GB of graphics memory and only 10.0 GB is free after DOG.ai made room.", e.Message);
     }
 
     [Fact]
-    public async Task A_clip_made_by_a_plan_needs_free_RAM_and_is_refused_in_words_without_it()
+    public async Task With_too_little_free_RAM_for_the_model_a_clip_is_made_slowly_where_the_card_has_13_GB_free_and_refused_where_not()
     {
-        // The engine keeps the model itself in RAM then: 11.0 GB of its own in every planned clip measured.
+        // With the model kept off the card the engine wants it in RAM: with about 12 GB free a clip ran at its usual
+        // speed (M21). With less it reads the model from the disk. By a plan of 10 the card then holds the model
+        // after one reading (M24: 243 s for 126), so with 13 GB of the card free the clip is made and the owner told;
+        // by a smaller plan the engine read it again at every step (600 s), so there the clip is refused as in M21.
         Assert.Equal(12 * Gb, VideoMemory.PlannedRamNeed);
-        Assert.True(VideoMemory.RamEnough(12 * Gb, 10 * Gb));
-        Assert.False(VideoMemory.RamEnough(12 * Gb - 1, 10 * Gb));
-        Assert.False(VideoMemory.RamEnough(0, 21 * Gb));
-        // Not measured: not held against the clip. The whole card: not asked.
-        Assert.True(VideoMemory.RamEnough(null, 10 * Gb));
-        Assert.True(VideoMemory.RamEnough(Gb, 22 * Gb));
-        Assert.True(VideoMemory.RamEnough(Gb, null));
+        Assert.Equal((10 * Gb, 13 * Gb), (VideoMemory.PlanCapFromDisk, VideoMemory.FromDiskFree));
+        Assert.Equal(VideoModelPlace.Ram, VideoMemory.Place(10 * Gb, 12 * Gb, Quick));
+        Assert.Equal(VideoModelPlace.Disk, VideoMemory.Place(10 * Gb, 12 * Gb - 1, Quick));
+        Assert.Equal(VideoModelPlace.Disk, VideoMemory.Place(21 * Gb, 0, Quick with { Width = 768, Height = 768 }));
+        // Not measured: not held against the clip. The whole card, and the model on the card: not asked.
+        Assert.Equal(VideoModelPlace.Ram, VideoMemory.Place(10 * Gb, null, Quick));
+        Assert.Equal(VideoModelPlace.WholeCard, VideoMemory.Place(22 * Gb, Gb, Quick));
+        Assert.Equal(VideoModelPlace.WholeCard, VideoMemory.Place(null, Gb, Quick));
+        Assert.Equal(VideoModelPlace.Card, VideoMemory.Place(16 * Gb, Gb, Quick));
+        Assert.Equal(VideoModelPlace.Card, VideoMemory.Place(16 * Gb, Gb, Better));
 
-        // A 12 GB card on a PC with 9.3 GB of RAM free.
-        var rig = new Rig(chatLoaded: true, cardTotal: CardOf(12));
-        rig.Card.FreeRam = (long)(9.3 * Gb);
-        var e = await Assert.ThrowsAsync<VideoEngineException>(() => rig.Engine.MakeAsync(_model, Quick));
+        // A 12 GB card on a PC with 9.3 GB of RAM free: refused in words before the engine is started, as in M21.
+        var refused = new Rig(chatLoaded: true, cardTotal: CardOf(12));
+        refused.Card.FreeRam = (long)(9.3 * Gb);
+        var e = await Assert.ThrowsAsync<VideoEngineException>(() => refused.Engine.MakeAsync(_model, Quick));
         Assert.Equal("On a graphics card of this size the video model is kept in the PC’s own memory while a clip is made. That takes about 12.0 GB of free memory (RAM), and only 9.3 GB is free. Close other programs, then try again.", e.Message);
-        Assert.Equal("rest", rig.Order());
-        Assert.Empty(rig.Video.Made);
-        Assert.False(rig.Coordinator.IsBusy);
+        Assert.Equal("rest", refused.Order());
+        Assert.Empty(refused.Video.Made);
+        Assert.False(refused.Coordinator.IsBusy);
+        Assert.False(refused.Door.IsClosed);
+        Assert.Contains("of RAM is free, so the video was not made", refused.Notes[^1]);
+        Assert.True(await refused.Chat.AskAsync());
+        // A 24 GB card with another program leaving 12.9 GB says it the other way.
+        var crowdedShort = new Rig(chatLoaded: true);
+        crowdedShort.Card.Other = (long)(11.1 * Gb);
+        crowdedShort.Card.FreeRam = 8 * Gb;
+        e = await Assert.ThrowsAsync<VideoEngineException>(() => crowdedShort.Engine.MakeAsync(_model, Quick));
+        Assert.StartsWith("With this much of the graphics card in use the video model is kept in the PC’s own memory while a clip is made. That takes about 12.0 GB of free memory (RAM), and only 8.0 GB is free.", e.Message);
+
+        // The same PC with 13.5 GB of the card free: made, by the plan that lets the card hold the model once it is
+        // read, and the coordinator says where the model is meanwhile.
+        var rig = new Rig(chatLoaded: true);
+        rig.Card.Other = (long)(10.5 * Gb);
+        rig.Card.FreeRam = (long)(9.3 * Gb);
+        rig.Video.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var making = rig.Engine.MakeAsync(_model, Quick with { Preview = true });
+        await rig.Video.Held.Task;
+        Assert.True(rig.Coordinator.IsVideoCrowded);
+        Assert.True(rig.Coordinator.IsVideoFromDisk);
+        rig.Video.Hold.SetResult();
+        await making;
+        Assert.Equal("rest make made", rig.Order());
+        Assert.False(rig.Coordinator.IsVideoFromDisk);
+        Assert.False(rig.Video.Made[0].Request.Preview);
+        Assert.Equal([(long)(13.5 * Gb)], rig.Video.Told);
+        Assert.Equal([(long)(9.3 * Gb)], rig.Video.ToldRam);
+        Assert.Equal("10.0", VideoMemory.EnginePlan(rig.Video.Told[0], rig.Video.Made[0].Request, rig.Video.ToldRam[0]));
+        Assert.Equal("5.0", VideoMemory.EnginePlan(rig.Video.Told[0], rig.Video.Made[0].Request, 12 * Gb));
+        Assert.EndsWith("so the video engine was told to plan with 10.0 GB and to send no previews; with only 9.3 GB of RAM free (the model wants about 12.0 GB) the engine reads it from the disk: up to twice as slow.", rig.Notes[^1]);
         Assert.False(rig.Door.IsClosed);
-        Assert.Contains("of RAM is free, so the video was not made", rig.Notes[^1]);
-        Assert.True(await rig.Chat.AskAsync());
 
-        // A 24 GB card with another program on it says it the other way.
-        var crowded = new Rig(chatLoaded: true);
-        crowded.Card.Other = 7 * Gb;
-        crowded.Card.FreeRam = 8 * Gb;
-        e = await Assert.ThrowsAsync<VideoEngineException>(() => crowded.Engine.MakeAsync(_model, Quick));
-        Assert.StartsWith("With part of the graphics card in use the video model is kept in the PC’s own memory while a clip is made. That takes about 12.0 GB of free memory (RAM), and only 8.0 GB is free.", e.Message);
+        // What the owner reads: before Draw, and beside the bar while the clip is made.
+        var note = VideoMemory.FromDiskNote((long)(9.3 * Gb));
+        Assert.StartsWith("Only 9.3 GB of the PC’s memory (RAM) is free, too little to hold the video model, so it is read from the disk while the clip is made:", note);
+        Assert.Contains("up to twice as long", note);
+        Assert.Contains("With about 12.0 GB free it is as fast as usual", note);
+        var drawing = new VideoProgress(VideoStages.Drawing, 3, 20);
+        Assert.Equal("Drawing, step 3 of 20 " + VideoPanels.Crowded + " " + VideoPanels.FromDisk, VideoPanels.Doing(drawing, crowded: true, fromDisk: true));
+        Assert.Contains("up to twice as long", VideoPanels.FromDisk);
+        // And the estimate: never warm, every step 3 seconds longer (a Faster clip's skipped steps read nothing).
+        var (plain, slow) = (VideoEstimate.For(Quick), VideoEstimate.For(Quick, warm: true, fromDisk: true));
+        Assert.Equal(plain.Start, slow.Start);
+        Assert.Equal(plain.Drawing + 20 * 3, slow.Drawing, 6);
+        Assert.Equal((plain.Decoding, plain.Encoding), (slow.Decoding, slow.Encoding));
+        // 190 seconds in the app, 180 to 243 with the engine alone.
+        Assert.InRange(slow.Total, 180, 243);
+        var faster = Quick with { Faster = true };
+        Assert.Equal(20 * 3 * 0.62, VideoEstimate.For(faster, fromDisk: true).Drawing - VideoEstimate.For(faster).Drawing, 3);
 
-        // With the RAM, or with RAM that could not be measured, the clip is made.
-        var enough = new Rig(chatLoaded: true, cardTotal: CardOf(12));
-        enough.Card.FreeRam = 12 * Gb;
-        await enough.Engine.MakeAsync(_model, Quick);
-        var unknown = new Rig(chatLoaded: true, cardTotal: CardOf(12));
-        await unknown.Engine.MakeAsync(_model, Quick);
-        Assert.Equal("rest make made", unknown.Order());
+        // With the RAM, with RAM that could not be measured, and with the model on the card whatever the RAM: as ever.
+        foreach (var (card, other, ram, place) in new (long, long, long?, string)[]
+        {
+            (CardOf(12), Gb, 12 * Gb, "the model is kept in RAM (12.0 GB of it free)."),
+            (CardOf(12), Gb, null, "the model is kept in RAM (not measured)."),
+            (24 * Gb, 8 * Gb, 2 * Gb, "the model stays on the card."),
+        })
+        {
+            var fine = new Rig(chatLoaded: true, cardTotal: card);
+            fine.Card.Other = other;
+            fine.Card.FreeRam = ram;
+            fine.Video.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var made = fine.Engine.MakeAsync(_model, Quick);
+            await fine.Video.Held.Task;
+            Assert.False(fine.Coordinator.IsVideoFromDisk);
+            fine.Video.Hold.SetResult();
+            await made;
+            Assert.EndsWith(place, fine.Notes[^1]);
+        }
+
+        // A 24 GB card with another program on it and little RAM: Square stays off the card, so it is the slow way too.
+        var square = new Rig(chatLoaded: true);
+        square.Card.Other = 7 * Gb;
+        square.Card.FreeRam = 8 * Gb;
+        await square.Engine.MakeAsync(_model, VideoRequest.For("A fox runs through the snow.", VideoQuality.Quick, PictureShape.Square, seed: 9));
+        Assert.Contains("plan with 10.0 GB", square.Notes[^1]);
+        Assert.EndsWith("up to twice as slow.", square.Notes[^1]);
+    }
+
+    [Fact]
+    public async Task On_a_16_GB_card_better_is_made_with_the_model_in_RAM_and_refused_in_words_without_the_RAM()
+    {
+        // 15 GB free once Windows has its part: under the 15.5 the model needs to stay on the card, so the plan keeps
+        // it in RAM, and that takes a PC with about 24 GB of RAM free (M24: 424 s with 51 GB free, 853 with 20.6).
+        var made = new Rig(chatLoaded: true, cardTotal: CardOf(16));
+        made.Card.FreeRam = 30 * Gb;
+        await made.Engine.MakeAsync(_model, Better with { Preview = true });
+        Assert.Equal("rest make made", made.Order());
+        Assert.Equal("11.9", VideoMemory.EnginePlan(made.Video.Told[0], made.Video.Made[0].Request));
+        Assert.False(made.Video.Made[0].Request.Preview);
+        Assert.EndsWith("so the video engine was told to plan with 11.9 GB and to send no previews; the model is kept in RAM (30.0 GB of it free).", made.Notes[^1]);
+
+        var refused = new Rig(chatLoaded: true, cardTotal: CardOf(16));
+        refused.Card.FreeRam = (long)(20.6 * Gb);
+        var e = await Assert.ThrowsAsync<VideoEngineException>(() => refused.Engine.MakeAsync(_model, Better));
+        Assert.Equal(VideoMemory.TooLittleRam(Better, CardOf(16) - Gb, (long)(20.6 * Gb), alwaysPlanned: true), e.Message);
+        Assert.StartsWith("With 15.0 GB of graphics memory free a Better clip keeps the video model in the PC’s own memory while it is made.", e.Message);
+        Assert.Empty(refused.Video.Made);
+        Assert.False(refused.Coordinator.IsBusy);
+        Assert.False(refused.Door.IsClosed);
+        Assert.Contains("of RAM is free, so the video was not made", refused.Notes[^1]);
+        // The chat model comes back with the next message, as after any clip.
+        Assert.True(await refused.Chat.AskAsync());
+        // Quick on the same PC is made: on that card with the model on the card, so RAM is not asked about.
+        await refused.Engine.MakeAsync(_model, Quick);
+        Assert.EndsWith("the model stays on the card.", refused.Notes[^1]);
+
+        // RAM that could not be measured is not held against the clip, and a card with 15.5 GB free does not ask.
+        var unknown = new Rig(chatLoaded: true, cardTotal: CardOf(16));
+        await unknown.Engine.MakeAsync(_model, Better);
+        var roomy = new Rig(chatLoaded: true);
+        roomy.Card.Other = (long)(8.5 * Gb);
+        roomy.Card.FreeRam = 2 * Gb;
+        await roomy.Engine.MakeAsync(_model, Better);
+        Assert.Equal("12.5", VideoMemory.EnginePlan(roomy.Video.Told[0], roomy.Video.Made[0].Request));
+        Assert.EndsWith("the model stays on the card.", roomy.Notes[^1]);
     }
 
     [Fact]
     public void The_page_says_a_smaller_card_was_not_tried_for_real()
     {
-        Assert.Contains("has not been tried on a graphics card of this size", VideoMemory.SmallCardNote);
-        Assert.Contains("24 GB card with another program holding the rest", VideoMemory.SmallCardNote);
-        Assert.Contains("12 GB of free memory (RAM)", VideoMemory.SmallCardNote);
-        Assert.Contains("nothing of the clip shows until it is done", VideoMemory.SmallCardNote);
+        // Two notes since M24: a card with the room for the model itself (16 GB and more), and a smaller one.
+        foreach (var total in new[] { CardOf(8), CardOf(12), CardOf(16), CardOf(20) })
+        {
+            var note = VideoMemory.UntriedCardNote(total);
+            Assert.StartsWith("DOG.ai has not been tried on a graphics card of this size. It was measured on a 24 GB card with another program holding the rest:", note);
+            Assert.EndsWith("othing of the clip shows until it is done.", note);
+        }
+        Assert.Contains("a Quick clip then took about 2½ minutes. Most of the video model is kept in the PC’s own memory meanwhile", VideoMemory.UntriedCardNote(CardOf(12)));
+        Assert.Contains("which takes about 12 GB of free memory (RAM)", VideoMemory.UntriedCardNote(CardOf(12)));
+        Assert.Contains("a Quick clip then took about 2 minutes and a Better one about 7½", VideoMemory.UntriedCardNote(CardOf(16)));
+        Assert.Contains("needs about 24 GB of that (RAM) free", VideoMemory.UntriedCardNote(CardOf(16)));
+        Assert.DoesNotContain("read from the disk", VideoMemory.UntriedCardNote(CardOf(16)));
         // While a clip is made on such a card the line does not blame another program.
         var drawing = new VideoProgress(VideoStages.Drawing, 3, 20);
         Assert.Equal("Drawing, step 3 of 20 On a graphics card of this size nothing of the clip shows until it is done.", VideoPanels.Doing(drawing, crowded: true, alwaysPlanned: true));

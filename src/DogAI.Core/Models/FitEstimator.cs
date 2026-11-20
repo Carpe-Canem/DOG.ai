@@ -42,9 +42,38 @@ public sealed record ModelShape
         KvBytesPerToken is > 0 ? KvBytesPerToken.Value
             : (long)(128 * 1024 * Math.Sqrt(Math.Max(0.1, WeightBytes / (4.5 * Sizes.GiB))));
 
-    /// <summary>Share of the weights read for each generated token.</summary>
-    internal double ActiveShare =>
-        ExpertCount is > 1 && ExpertsUsed is > 0 ? Math.Min(1, 0.2 + 0.8 * ExpertsUsed.Value / ExpertCount.Value) : 1;
+    /// <summary>
+    /// The share of the weights that are expert weights, from the model's own header (the sizes of its expert
+    /// tensors against all of them; M24), or null when the header was not read that far. Qwen3.6 35B-A3B: 0.9.
+    /// </summary>
+    public double? ExpertShare { get; init; }
+
+    /// <summary>
+    /// A mixture-of-experts model gets less speed out of each byte it reads than a dense one (it picks its experts
+    /// anew in every layer for every token). Measured on the one such model on this PC (M24: Qwen3.6 35B-A3B, both
+    /// engines, whole on the card and split four ways): by the header's share alone every guess came out 9 to 54%
+    /// too high; with this none is above what was measured (1 to 30% under, as the guesses for dense models are).
+    /// </summary>
+    public const double ExpertEfficiency = 0.64;
+
+    /// <summary>
+    /// What the speed guess takes as the share of the weights read for each generated token. A mixture-of-experts
+    /// model reads everything that is not an expert, and of the experts only those it uses: counted from the
+    /// header's own share (<see cref="ExpertShare"/>: 11% for the 35B-A3B) and <see cref="ExpertEfficiency"/>.
+    /// Without the header's share it is the guess from before M24 (the experts taken for four fifths of the model),
+    /// which came out 30 to 58% too slow for that model.
+    /// </summary>
+    internal double ActiveShare
+    {
+        get
+        {
+            if (ExpertCount is not > 1 || ExpertsUsed is not > 0) return 1;
+            var used = Math.Min(1.0, ExpertsUsed.Value / (double)ExpertCount.Value);
+            return ExpertShare is > 0 and <= 1 and var experts
+                ? Math.Min(1, (1 - experts + experts * used) / ExpertEfficiency)
+                : Math.Min(1, 0.2 + 0.8 * used);
+        }
+    }
 }
 
 /// <summary>How much memory DOG.ai may plan to use, and how fast it is.</summary>
@@ -64,10 +93,13 @@ public sealed record FitBudget(long VramBytes, long RamBytes, double GpuGBps, do
         var gpu = hw.MainGpu;
         var vram = gpu is null ? 0 : Math.Max(0, gpu.FreeBytes + engineVramBytes - VramMargin);
         var ram = Math.Max(0, hw.RamFreeBytes - RamMargin);
-        return new FitBudget(vram, ram, GpuBandwidth.For(gpu?.Name), RamGbps);
+        return new FitBudget(vram, ram, GpuBandwidth.For(gpu?.Name), RamSpeed.Usable(hw.RamGbps) ?? RamGbps);
     }
 
-    /// <summary>Typical real-world speed of dual-channel DDR5 memory.</summary>
+    /// <summary>
+    /// The speed taken for a PC whose memory was not measured (<see cref="HardwareProfile.RamGbps"/> is null): typical
+    /// dual-channel DDR5. Since M24 DOG.ai measures it once per PC (<see cref="RamSpeed"/>); this PC reads 78 to 82.
+    /// </summary>
     public const double RamGbps = 60;
 }
 

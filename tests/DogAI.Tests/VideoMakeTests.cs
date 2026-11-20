@@ -318,19 +318,23 @@ public class VideoMakeTests : IDisposable
     // ── The card ──
 
     [Fact]
-    public void Better_is_not_offered_on_a_sixteen_gigabyte_card_and_quick_is()
+    public void Better_is_offered_from_a_sixteen_gigabyte_card_up_and_quick_from_eight()
     {
-        // What the cards report: this PC's 24 GB card, and a 16 GB one (about 8 MiB under its size).
-        long sixteen = 16_376 * MiB, twentyFour = 24_564 * MiB;
+        // What the cards report: this PC's 24 GB card, a 16 GB one (about 8 MiB under its size) and a 12 GB one.
+        long twelve = 12_282 * MiB, sixteen = 16_376 * MiB, twentyFour = 24_564 * MiB;
         Assert.True(VideoMemory.CardCanMake(twentyFour, VideoQuality.Quick));
         Assert.True(VideoMemory.CardCanMake(twentyFour, VideoQuality.Better));
         Assert.Null(VideoMemory.CannotMake(twentyFour, VideoQuality.Better));
+        // Since M24 a 16 GB card makes Better (14.5 GB free is the least it is made with; M20 asked for 16).
         Assert.True(VideoMemory.CardCanMake(sixteen, VideoQuality.Quick));
-        Assert.False(VideoMemory.CardCanMake(sixteen, VideoQuality.Better));
-        Assert.Equal("Better needs about 16.0 GB of free graphics memory, more than this card (16.0 GB) has once Windows has its part. Quick works on it.",
-            VideoMemory.CannotMake(sixteen, VideoQuality.Better));
-        // Models offers the model to the 16 GB card, so it can make at least Quick.
+        Assert.True(VideoMemory.CardCanMake(sixteen, VideoQuality.Better));
+        Assert.Null(VideoMemory.CannotMake(sixteen, VideoQuality.Better));
+        Assert.False(VideoMemory.CardCanMake(twelve, VideoQuality.Better));
+        Assert.Equal("Better needs about 14.5 GB of free graphics memory, more than this card (12.0 GB) has once Windows has its part. Quick works on it.",
+            VideoMemory.CannotMake(twelve, VideoQuality.Better));
+        // Models offers the model to both.
         Assert.True(VideoDownloads.Offered(sixteen));
+        Assert.True(VideoDownloads.Offered(twelve));
         // A card that could not be measured is not held back. A 12 GB card makes Quick by a plan since M21 step 5
         // (CardGuestsAndSizesTests has every size); a 6 GB card makes neither.
         Assert.True(VideoMemory.CardCanMake(null, VideoQuality.Better));
@@ -344,19 +348,19 @@ public class VideoMakeTests : IDisposable
     }
 
     [Fact]
-    public async Task On_a_sixteen_gigabyte_card_quick_is_made_and_better_is_refused_before_anything_moves()
+    public async Task On_a_twelve_gigabyte_card_quick_is_made_and_better_is_refused_before_anything_moves()
     {
         var chat = new FakeChatModel();
         chat.Loaded();
         var images = new FakeImageEngine();
         var video = new FakeVideoEngine();
-        // Windows holds 1 GB of a card that reports 16,376 MiB: 15.0 GB free once the chat model is set aside.
-        var card = new FakeCard(chat, images) { Total = 16_376 * MiB, Other = 1 * Gb, ChatBytes = 8 * Gb };
+        // Windows holds 1 GB of a card that reports 12,282 MiB: 11.0 GB free once the chat model is set aside.
+        var card = new FakeCard(chat, images) { Total = 12_282 * MiB, Other = 1 * Gb, ChatBytes = 8 * Gb };
         var coordinator = new CardCoordinator(images, chat, card, _ => (long)(6.5 * Gb), [], video) { PollInterval = TimeSpan.FromMilliseconds(5) };
 
         var better = VideoRequest.For("A fox runs.", VideoQuality.Better, PictureShape.Wide, 3);
         var refused = await Assert.ThrowsAsync<VideoEngineException>(() => ((IVideoEngine)coordinator).MakeAsync(_model, better));
-        Assert.Equal("A video needs about 16.0 GB of graphics memory, and this PC’s graphics card has 16.0 GB.", refused.Message);
+        Assert.Equal("A video needs about 14.5 GB of graphics memory, and this PC’s graphics card has 12.0 GB.", refused.Message);
         Assert.True(chat.IsLoaded);
         Assert.Empty(video.Made);
 
@@ -404,12 +408,14 @@ public class VideoMakeTests : IDisposable
     [Fact]
     public void A_clip_made_a_moment_ago_with_nothing_large_loaded_since_starts_warm()
     {
+        // Without a RAM figure this is the rule of M20; with one, MoreMemoryTests has what M24 measured.
         var now = new DateTime(2026, 11, 17, 12, 0, 0, DateTimeKind.Utc);
-        Assert.True(VideoEstimate.IsWarm(now.AddMinutes(-3), now, somethingLargeInMemory: false));
-        Assert.False(VideoEstimate.IsWarm(now.AddMinutes(-3), now, somethingLargeInMemory: true));
-        Assert.False(VideoEstimate.IsWarm(now.AddMinutes(-11), now, false));
-        Assert.False(VideoEstimate.IsWarm(null, now, false));
-        Assert.False(VideoEstimate.IsWarm(now.AddMinutes(1), now, false));
+        bool Warm(DateTime? last, long large) => VideoEstimate.IsWarm(last, now, Quick(), filesStayed: true, freeRamBytes: null, largeBytesInMemory: large);
+        Assert.True(Warm(now.AddMinutes(-3), 0));
+        Assert.False(Warm(now.AddMinutes(-3), 8 * Gb));
+        Assert.False(Warm(now.AddMinutes(-11), 0));
+        Assert.False(Warm(null, 0));
+        Assert.False(Warm(now.AddMinutes(1), 0));
         Assert.True(VideoEstimate.For(Quick(), warm: true).Total < VideoEstimate.For(Quick()).Total);
     }
 }

@@ -445,6 +445,24 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
     // Written by the clip's thread, read by the page's.
     private volatile bool _videoCrowded;
 
+    /// <summary>
+    /// True while a video is made with the model read from the disk (M24): a card with too little free to keep the
+    /// model on it, on a PC with too little RAM free for it (<see cref="VideoModelPlace.Disk"/>). The clip is still
+    /// made, up to twice as slow; the Video page says so.
+    /// </summary>
+    public bool IsVideoFromDisk => _videoFromDisk;
+
+    private volatile bool _videoFromDisk;
+
+    /// <summary>
+    /// Whether Windows could keep the video model's files in its file cache while the last clip was made
+    /// (<see cref="VideoMemory.FilesStay"/>, asked when that clip started; true until a clip has been made). The
+    /// next clip's estimate asks it (<see cref="VideoEstimate.IsWarm"/>).
+    /// </summary>
+    public bool VideoFilesStayed => _videoFilesStayed;
+
+    private volatile bool _videoFilesStayed = true;
+
     bool IVideoEngine.IsBusy => IsMakingVideo;
 
     bool IVideoEngine.IsRunning => _video is { IsRunning: true };
@@ -639,18 +657,24 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
                 // A guest that was on its way onto the card when the clip was asked for is let in first (seconds),
                 // so the card is measured with it there and not a moment before it arrives.
                 await _door.EmptyAsync(ct).ConfigureAwait(false);
-                var free = await ClearForVideoAsync(request, progress, ct).ConfigureAwait(false);
+                var card = await ClearForVideoAsync(request, progress, ct).ConfigureAwait(false);
+                var free = card?.FreeBytes;
                 // The engine is told what is free: it does not see what other programs hold (VideoMemory.EnginePlan).
+                var place = VideoMemory.Place(free, card?.FreeRamBytes, request);
                 IsVideoCrowded = VideoMemory.Crowded(free);
+                _videoFromDisk = place == VideoModelPlace.Disk;
+                _videoFilesStayed = VideoMemory.FilesStay(card?.FreeRamBytes, place, request);
                 if (IsVideoCrowded) Changed?.Invoke();
                 // On a crowded card the full-size previews are what does not fit: each one took most of a minute
-                // (a clip of 2½ minutes took 4½ with them and 2½ without, beside a program holding 6.8 GB).
-                var asked = IsVideoCrowded ? request with { Preview = false } : request;
-                return await video.MakeAsync(model, asked, free, progress, ct).ConfigureAwait(false);
+                // (a clip of 2½ minutes took 4½ with them and 2½ without, beside a program holding 6.8 GB). And at
+                // Better's size no preview can be made at all (VideoMemory.PreviewsFit, M24).
+                var asked = IsVideoCrowded || !VideoMemory.PreviewsFit(request) ? request with { Preview = false } : request;
+                return await video.MakeAsync(model, asked, free, card?.FreeRamBytes, progress, ct).ConfigureAwait(false);
             }
             finally
             {
                 IsVideoCrowded = false;
+                _videoFromDisk = false;
                 // The engine ends its program with the clip; this only makes sure of it before anything else gets the card.
                 await EndVideoAsync().ConfigureAwait(false);
                 _turn.Release();
@@ -675,9 +699,9 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
 
     /// <summary>
     /// Takes everything off the card for a clip, then checks that the card has the room. Called while holding a turn.
-    /// Returns what is free on the cleared card, or null when the card could not be measured.
+    /// Returns the cleared card as measured (what is free on it, and the PC's free RAM), or null when it could not be measured.
     /// </summary>
-    private async Task<long?> ClearForVideoAsync(VideoRequest request, IProgress<VideoProgress>? progress, CancellationToken ct)
+    private async Task<CardMemory?> ClearForVideoAsync(VideoRequest request, IProgress<VideoProgress>? progress, CancellationToken ct)
     {
         // What the clip takes when the card has it, and the least it is made with at all (a Quick clip by a plan, M21).
         var need = VideoMemory.Need(request);
@@ -757,18 +781,31 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
                 : " Close other programs that use the graphics card, then try again.";
             throw new VideoEngineException($"A video needs about {Gb(least)} of graphics memory and only {Gb(now.FreeBytes)} is free after DOG.ai made room.{why}");
         }
-        // A clip made by a plan keeps the model itself in RAM: without the room there the PC would page and crawl.
-        if (now is not null && !VideoMemory.RamEnough(now.FreeRamBytes, now.FreeBytes))
+        // A clip that can only be made with the model in RAM needs the RAM for it: a Better one RAM to spare (without
+        // it its decoder took three times as long or never ended), a Quick one on a card with too little free for
+        // the plan that reads the model from the disk once (without it: every step, ten minutes a clip). M24.
+        if (now is not null && VideoMemory.RamShortFor(now.FreeBytes, now.FreeRamBytes, request))
         {
-            Noted?.Invoke($"a video made with part of the card needs about {Gb(VideoMemory.PlannedRamNeed)} of free RAM; {moved}, and only {Gb(now.FreeRamBytes ?? 0)} of RAM is free, so the video was not made.");
-            throw new VideoEngineException(VideoMemory.TooLittleRam(now.FreeRamBytes ?? 0, planned));
+            var wants = request.Decoder == VideoDecoder.Own ? VideoMemory.OwnInRamRam : VideoMemory.PlannedRamNeed;
+            Noted?.Invoke($"with {Gb(now.FreeBytes)} of the card free this video keeps the model in RAM and needs about {Gb(wants)} of that free; {moved}, and only {Gb(now.FreeRamBytes ?? 0)} of RAM is free, so the video was not made.");
+            throw new VideoEngineException(VideoMemory.TooLittleRam(request, now.FreeBytes, now.FreeRamBytes ?? 0, planned));
         }
+        // Where the engine will keep the model with that plan (M24). With 13 GB or more of the card free, too little
+        // RAM no longer stops a Quick clip: the engine reads the model from the disk, up to twice as slow, and the
+        // page says so.
+        var place = VideoMemory.Place(now?.FreeBytes, now?.FreeRamBytes, request);
+        var where = place switch
+        {
+            VideoModelPlace.Card => "the model stays on the card",
+            VideoModelPlace.Disk => $"with only {Gb(now?.FreeRamBytes ?? 0)} of RAM free (the model wants about {Gb(VideoMemory.PlannedRamNeed)}) the engine reads it from the disk: up to twice as slow",
+            _ => $"the model is kept in RAM ({(now?.FreeRamBytes is { } ram ? Gb(ram) + " of it free" : "not measured")})",
+        };
         Noted?.Invoke(now is null
             ? $"a video needs the whole card (about {Gb(need)}); {moved}. The card could not be measured."
             : VideoMemory.Crowded(now.FreeBytes)
-                ? $"a video needs the whole card (about {Gb(need)}); {moved}. Only {Gb(now.FreeBytes)} is free ({(planned ? "the card is smaller than that" : "something else holds part of the card")}), so the video engine was told to plan with {VideoMemory.EnginePlan(now.FreeBytes, request.Decoder)} GB and to send no previews."
+                ? $"a video needs the whole card (about {Gb(need)}); {moved}. Only {Gb(now.FreeBytes)} is free ({(planned ? "the card is smaller than that" : "something else holds part of the card")}), so the video engine was told to plan with {VideoMemory.EnginePlan(now.FreeBytes, request, now.FreeRamBytes)} GB and to send no previews; {where}."
                 : $"a video needs the whole card (about {Gb(need)}); {moved}. {Gb(now.FreeBytes)} is free.");
-        return now?.FreeBytes;
+        return now;
     }
 
     /// <summary>

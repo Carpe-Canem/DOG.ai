@@ -218,6 +218,9 @@ function Before-Shot($shot) {
 $work = Join-Path ([IO.Path]::GetTempPath()) ('dogai-guide-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory $work | Out-Null
 foreach ($v in 'DOGAI_MODELS_DIR', 'DOGAI_LLAMA_SERVER', 'DOGAI_SD_SERVER', 'DOGAI_DATA_DIR', 'DOGAI_TEST_CARD_MIB') { Remove-Item "Env:$v" -ErrorAction SilentlyContinue }
+# DOG.ai measures how fast this PC's memory is read (M24) and guesses the speed of models that run partly from it by that.
+# A measurement differs a little from run to run, so every guide run is told the 60 GB a second the pictures were made with.
+$env:DOGAI_TEST_RAM_GBPS = '60'
 $results = @{}
 $groups = $shots | Group-Object { "$($_.folder)|$($_.width)x$($_.height)|$(@($_.links) -join '+')|$($_.lock)|$(($_.env | ConvertTo-Json -Compress) ?? '')" }
 $lastFolder = $null

@@ -8,11 +8,26 @@ namespace DogAI.Engine;
 /// Measures this PC: graphics cards (through nvidia-smi, which comes with the NVIDIA driver),
 /// memory, processor and free disk space. Nothing here touches the network.
 /// </summary>
-public sealed class HardwareProbe
+/// <param name="ram">This PC's measured memory speed (M24), when the app keeps one: it goes into every profile.</param>
+public sealed class HardwareProbe(RamSpeed? ram = null)
 {
     private static readonly TimeSpan SmiTimeout = TimeSpan.FromSeconds(5);
     private string? _smiPath;
     private bool _smiSearched;
+
+    /// <summary>
+    /// For checks only: the speed, in GB a second, DOG.ai is to take this PC's memory for in this run, in place of
+    /// measuring it (<see cref="RamSpeed.Use"/>). The guide's shot script sets it to 60.
+    /// </summary>
+    public const string TestRamVariable = "DOGAI_TEST_RAM_GBPS";
+
+    /// <summary>The speed <see cref="TestRamVariable"/> asks for, or null when it is not set or is no speed.</summary>
+    public static double? TestRamGbps() =>
+        double.TryParse(Environment.GetEnvironmentVariable(TestRamVariable), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var gbps)
+            ? RamSpeed.Usable(gbps) : null;
+
+    /// <summary>What tells this PC from another for a kept measurement (<see cref="RamSpeed.PcOf"/>).</summary>
+    public static string Pc() => RamSpeed.PcOf(CpuName(), Memory().Total);
 
     public async Task<HardwareProfile> ProbeAsync(CancellationToken ct = default)
     {
@@ -27,6 +42,7 @@ public sealed class HardwareProbe
             CpuThreads = Environment.ProcessorCount,
             RamTotalBytes = ramTotal,
             RamFreeBytes = ramFree,
+            RamGbps = ram?.Gbps,
             Drives = Drives(),
         };
     }

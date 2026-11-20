@@ -995,6 +995,15 @@ internal sealed class FakeVideoEngine : IVideoEngine
     /// <summary>What it was told is free on the card, per clip asked for through the card coordinator.</summary>
     public List<long?> Told { get; } = [];
 
+    /// <summary>The PC's free RAM as the coordinator passed it on (M24), one entry per clip told the card's free memory.</summary>
+    public List<long?> ToldRam { get; } = [];
+
+    public Task<VideoResult> MakeAsync(VideoModel model, VideoRequest request, long? cardFreeBytes, long? freeRamBytes, IProgress<VideoProgress>? progress, CancellationToken ct)
+    {
+        ToldRam.Add(freeRamBytes);
+        return MakeAsync(model, request, cardFreeBytes, progress, ct);
+    }
+
     public Task<VideoResult> MakeAsync(VideoModel model, VideoRequest request, long? cardFreeBytes, IProgress<VideoProgress>? progress, CancellationToken ct)
     {
         Told.Add(cardFreeBytes);
@@ -1229,21 +1238,28 @@ public class VideoCardTests : IDisposable
         Assert.False(VideoMemory.Crowded(null));
         Assert.False(VideoMemory.Crowded(22 * Gb));
 
-        // Part of it in use: what is free less 3 GB, in GiB with one decimal, rounded down.
+        // Part of it in use, and too little for the model itself: the model in RAM, with what is free less 3 GB, in
+        // GiB with one decimal, rounded down, and never over 5 (M24; 10 before: MoreMemoryTests has why).
         Assert.True(VideoMemory.Crowded(22 * Gb - 1));
-        Assert.Equal("9.7", VideoMemory.EnginePlan((long)(12.75 * Gb)));
-        Assert.Equal("8.5", VideoMemory.EnginePlan((long)(11.5 * Gb)));
-        Assert.Equal("9.0", VideoMemory.EnginePlan(12 * Gb));
-        // Never over 10 GB: the engine then keeps the model in RAM and takes what it was told and a little; with more
-        // it keeps the model on the card and takes 17 GB while the clip is turned into frames.
-        Assert.Equal("10.0", VideoMemory.EnginePlan((long)(21.9 * Gb)));
-        Assert.Equal("10.0", VideoMemory.EnginePlan(17 * Gb));
-        Assert.Equal("10.0", VideoMemory.EnginePlan((long)(14.5 * Gb)));
-        Assert.Equal("9.9", VideoMemory.EnginePlan((long)(12.95 * Gb)));
-        // The model's own decoder (Better) is the other way round: it needs the model kept on the card, so its cap is
-        // 13 GB (with 10 its decoding did not end in nine minutes).
+        Assert.Equal("4.7", VideoMemory.EnginePlan((long)(7.75 * Gb)));
+        Assert.Equal("4.0", VideoMemory.EnginePlan(7 * Gb));
+        Assert.Equal("5.0", VideoMemory.EnginePlan(8 * Gb));
+        Assert.Equal("5.0", VideoMemory.EnginePlan(12 * Gb));
+        Assert.Equal("5.0", VideoMemory.EnginePlan((long)(14.5 * Gb) - 1));
+        // With 14.5 GB or more free: the one plan that keeps the model on the card and still lets the fast decoder
+        // work in pieces (M24). Never more: with more it turns the whole clip into frames at once beside the model.
+        Assert.Equal("12.4", VideoMemory.EnginePlan((long)(14.5 * Gb)));
+        Assert.Equal("12.4", VideoMemory.EnginePlan(17 * Gb));
+        Assert.Equal("12.4", VideoMemory.EnginePlan((long)(21.9 * Gb)));
+        // The model's own decoder (Better) needs the model kept on the card: from 15.5 GB free, with a plan of 12.4
+        // to 13 (with 10 its decoding did not end in nine minutes). Under that, the model in RAM by a plan just short
+        // of 12.4, which only a PC with RAM to spare makes at the usual speed.
         Assert.Equal("13.0", VideoMemory.EnginePlan((long)(16.1 * Gb), VideoDecoder.Own));
         Assert.Equal("12.5", VideoMemory.EnginePlan((long)(15.5 * Gb), VideoDecoder.Own));
+        Assert.Equal("12.5", VideoMemory.EnginePlan((long)(15.5 * Gb), VideoRequest.For("a fox", VideoQuality.Better, PictureShape.Square)));
+        Assert.Equal("12.3", VideoMemory.EnginePlan((long)(15.5 * Gb) - 1, VideoDecoder.Own));
+        Assert.Equal("12.0", VideoMemory.EnginePlan(15 * Gb, VideoDecoder.Own));
+        Assert.Equal("11.5", VideoMemory.EnginePlan((long)(14.5 * Gb), VideoDecoder.Own));
         Assert.Equal("13.0", VideoMemory.EnginePlan((long)(21.9 * Gb), VideoDecoder.Own));
         Assert.Equal("-3", VideoMemory.EnginePlan(22 * Gb, VideoDecoder.Own));
         Assert.Equal("-3", VideoMemory.EnginePlan(null, VideoDecoder.Own));
@@ -1256,7 +1272,7 @@ public class VideoCardTests : IDisposable
         var whole = VideoServer.Arguments(_model, VideoDecoder.Fast, 1, "b.html");
         var planned = VideoServer.Arguments(_model, VideoDecoder.Fast, 1, "b.html", VideoMemory.EnginePlan(17 * Gb));
         Assert.Equal(["--max-vram", "-3"], whole.TakeLast(2));
-        Assert.Equal(["--max-vram", "10.0"], planned.TakeLast(2));
+        Assert.Equal(["--max-vram", "12.4"], planned.TakeLast(2));
         Assert.Equal(whole.SkipLast(1), planned.SkipLast(1));
         Assert.Contains("--disable-image-metadata", planned);
 
@@ -1290,8 +1306,8 @@ public class VideoCardTests : IDisposable
         crowded.Video.Hold.SetResult();
         await making;
         Assert.Equal([17 * Gb], crowded.Video.Told);
-        Assert.Equal("10.0", VideoMemory.EnginePlan(crowded.Video.Told[0]));
-        Assert.EndsWith("Only 17.0 GB is free (something else holds part of the card), so the video engine was told to plan with 10.0 GB and to send no previews.", crowded.Notes[^1]);
+        Assert.Equal("12.4", VideoMemory.EnginePlan(crowded.Video.Told[0]));
+        Assert.EndsWith("Only 17.0 GB is free (something else holds part of the card), so the video engine was told to plan with 12.4 GB and to send no previews; the model stays on the card.", crowded.Notes[^1]);
         // Full-size previews are what does not fit on a crowded card: none are asked for there.
         Assert.False(crowded.Video.Made[0].Request.Preview);
         Assert.True(rig.Video.Made[0].Request.Preview);
@@ -1301,7 +1317,7 @@ public class VideoCardTests : IDisposable
         var better = new Rig();
         better.Card.Other = 7 * Gb;
         await better.Engine.MakeAsync(_model, VideoRequest.For("A fox runs through the snow.", VideoQuality.Better, PictureShape.Wide, seed: 9));
-        Assert.EndsWith("so the video engine was told to plan with 13.0 GB and to send no previews.", better.Notes[^1]);
+        Assert.EndsWith("so the video engine was told to plan with 13.0 GB and to send no previews; the model stays on the card.", better.Notes[^1]);
 
         // The choice "Faster" (M21) goes through the coordinator untouched, on the whole card and on a crowded one,
         // where it gets the plan any clip gets (by hand in the M21 trial at a plan of 10 GB: 93 s against 140 s).
@@ -1314,8 +1330,8 @@ public class VideoCardTests : IDisposable
         await fasterCrowded.Engine.MakeAsync(_model, Quick with { Faster = true, Preview = true });
         Assert.True(fasterCrowded.Video.Made[0].Request.Faster);
         Assert.False(fasterCrowded.Video.Made[0].Request.Preview);
-        Assert.Equal("10.0", VideoMemory.EnginePlan(fasterCrowded.Video.Told[0], fasterCrowded.Video.Made[0].Request.Decoder));
-        Assert.Equal(["--sage-attn", "--max-vram", "10.0"],
+        Assert.Equal("12.4", VideoMemory.EnginePlan(fasterCrowded.Video.Told[0], fasterCrowded.Video.Made[0].Request));
+        Assert.Equal(["--sage-attn", "--max-vram", "12.4"],
             VideoServer.Arguments(_model, VideoDecoder.Fast, 1, "b.html", VideoMemory.EnginePlan(fasterCrowded.Video.Told[0]), faster: true).TakeLast(3));
         // Plain clips beside it are as they were.
         Assert.False(rig.Video.Made[0].Request.Faster);
