@@ -268,12 +268,15 @@ public static class VideoMemory
     public static long OwnLeastFree(VideoRequest request) => OwnInRamFree + (request.Faster ? FasterInRamExtra : 0);
 
     /// <summary>
-    /// The free RAM a Better clip with the model in RAM needs: about 24 GB. The engine then holds 18.6 GB of RAM
-    /// itself: with 51 GB free a clip took 424 seconds, a free card's time; with 20.6 GB free it took 853 (2.7 GB
-    /// was left, and its decoder went three times as slowly), and with a smaller plan it did not finish at all
-    /// (M24 step 1). Nothing between was measured: this is what the engine holds, and five gigabytes.
+    /// The free RAM a Better clip with the model in RAM needs: about 27 GB (the owner's decision, 2026-11-20, on
+    /// M26 step 2's clips; 24 since M24). The engine then holds 18.6 GB of RAM itself: with 51 GB free a clip took
+    /// 424 seconds, a free card's time; with 20.6 GB free it took 853 (2.7 GB was left, and its decoder went three
+    /// times as slowly), and with a smaller plan it did not finish at all (M24 step 1). In the app with 14.9 to
+    /// 15.0 GB of the card free (M26 step 2): 9 min 58 s and 9 min 18 s with 25.0 and 25.7 GB of RAM free, where
+    /// 7 min 19 s was said (one pause of two minutes while the model is first read, the card at its very top);
+    /// 7 min 36 s, 7 min 46 s and 7 min 46 s with 27.0, 27.1 and 28.1 GB free, 7 min 27 s with 29.9.
     /// </summary>
-    public const long OwnInRamRam = 24 * Gb;
+    public const long OwnInRamRam = 27 * Gb;
 
     /// <summary>
     /// The plans a Better clip with the model in RAM is given, in tenths: 11.5 to 12.3, just under the plan that

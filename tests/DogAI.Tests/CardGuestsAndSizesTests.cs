@@ -644,7 +644,7 @@ public sealed class CardGuestsAndSizesTests : IDisposable
             Assert.StartsWith($"Fits this PC: this card has {gb}.0 GB, and a clip can be made with 7.0 GB of it free (14.5 GB for Better). The chat model is set aside while a clip is made. DOG.ai has not been tried on a graphics card of this size.", fit);
             Assert.EndsWith(VideoMemory.UntriedCardNote(total), fit);
             Assert.Contains("a Better one about 7½", fit);
-            Assert.Contains("With less than 15.5 GB of the card free, Better keeps the video model in the PC’s own memory and needs about 24 GB of that (RAM) free.", fit);
+            Assert.Contains("With less than 15.5 GB of the card free, Better keeps the video model in the PC’s own memory and needs about 27 GB of that (RAM) free.", fit);
         }
         else
         {
@@ -926,7 +926,7 @@ public sealed class CardGuestsAndSizesTests : IDisposable
     public async Task On_a_16_GB_card_better_is_made_with_the_model_in_RAM_and_refused_in_words_without_the_RAM()
     {
         // 15 GB free once Windows has its part: under the 15.5 the model needs to stay on the card, so the plan keeps
-        // it in RAM, and that takes a PC with about 24 GB of RAM free (M24: 424 s with 51 GB free, 853 with 20.6).
+        // it in RAM, and that takes a PC with about 27 GB of RAM free (M24: 424 s with 51 GB free, 853 with 20.6; M26: two minutes late at 25).
         var made = new Rig(chatLoaded: true, cardTotal: CardOf(16));
         made.Card.FreeRam = 30 * Gb;
         await made.Engine.MakeAsync(_model, Better with { Preview = true });
@@ -974,7 +974,7 @@ public sealed class CardGuestsAndSizesTests : IDisposable
         Assert.Contains("a Quick clip then took about 2½ minutes. Most of the video model is kept in the PC’s own memory meanwhile", VideoMemory.UntriedCardNote(CardOf(12)));
         Assert.Contains("which takes about 12 GB of free memory (RAM)", VideoMemory.UntriedCardNote(CardOf(12)));
         Assert.Contains("a Quick clip then took about 2 minutes and a Better one about 7½", VideoMemory.UntriedCardNote(CardOf(16)));
-        Assert.Contains("needs about 24 GB of that (RAM) free", VideoMemory.UntriedCardNote(CardOf(16)));
+        Assert.Contains("needs about 27 GB of that (RAM) free", VideoMemory.UntriedCardNote(CardOf(16)));
         Assert.DoesNotContain("read from the disk", VideoMemory.UntriedCardNote(CardOf(16)));
         // While a clip is made on such a card the line does not blame another program.
         var drawing = new VideoProgress(VideoStages.Drawing, 3, 20);

@@ -436,7 +436,7 @@ public class VideoMoreMemoryTests
     public void A_better_clip_with_the_model_in_ram_needs_ram_to_spare_and_is_refused_in_words_without()
     {
         var better = Clip(VideoQuality.Better);
-        Assert.Equal((Free(14.5), 24 * Gb), (VideoMemory.OwnInRamFree, VideoMemory.OwnInRamRam));
+        Assert.Equal((Free(14.5), 27 * Gb), (VideoMemory.OwnInRamFree, VideoMemory.OwnInRamRam));
         // With Faster its decoder needs a little more of the card: with 14.3 GB free it worked in smaller pieces and
         // took three times as long, with 14.9 it was as fast as ever. So half a gigabyte more is asked for.
         var faster = Clip(VideoQuality.Better, faster: true);
@@ -448,8 +448,10 @@ public class VideoMoreMemoryTests
         // The card's offer is the plain clip's: Faster is a choice made later.
         Assert.Equal(Free(14.5), VideoMemory.LeastNeed(VideoQuality.Better));
         // 14.5 to 15.5 GB of the card free: with 51 GB of RAM free a free card's time (424 s), with 20.6 twice that.
-        Assert.False(VideoMemory.RamShortFor(Free(15), 24 * Gb, better));
-        Assert.True(VideoMemory.RamShortFor(Free(15), 24 * Gb - 1, better));
+        // The line is 27 GB since M26 step 2 (24 before): at 25.0 and 25.7 GB free the clip was two minutes late.
+        Assert.False(VideoMemory.RamShortFor(Free(15), 27 * Gb, better));
+        Assert.True(VideoMemory.RamShortFor(Free(15), 27 * Gb - 1, better));
+        Assert.True(VideoMemory.RamShortFor(Free(15), Free(25.7), better));
         Assert.True(VideoMemory.RamShortFor(Free(14.5), 20 * Gb, better));
         Assert.False(VideoMemory.RamShortFor(Free(15), null, better));
         // With the room for the model on the card, and on the whole card, RAM is not asked about.
@@ -459,7 +461,7 @@ public class VideoMoreMemoryTests
         Assert.False(VideoMemory.RamShortFor(Free(15), Gb, Clip()));
 
         Assert.Equal("With 15.0 GB of graphics memory free a Better clip keeps the video model in the PC’s own memory while it is made. " +
-            "That takes about 24.0 GB of free memory (RAM), and only 20.6 GB is free. With 15.5 GB of graphics memory free it needs none of that. Quick works as things are.",
+            "That takes about 27.0 GB of free memory (RAM), and only 20.6 GB is free. With 15.5 GB of graphics memory free it needs none of that. Quick works as things are.",
             VideoMemory.TooLittleRam(better, Free(15), Free(20.6), alwaysPlanned: true));
     }
 

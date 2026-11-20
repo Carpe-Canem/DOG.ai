@@ -92,7 +92,7 @@ again. Kept videos are inside DOG.ai and are locked with the rest when the lock 
 ## On a smaller graphics card
 
 Quick clips need a card with 8 GB or more. Better needs about 14.5 GB of the card free, which a 16 GB card has; with
-less than 15.5 GB free it also needs about 24 GB of the PC's own memory (RAM) free, and DOG.ai says so when that is
+less than 15.5 GB free it also needs about 27 GB of the PC's own memory (RAM) free, and DOG.ai says so when that is
 missing. On a card that cannot make Better, the Quality part says why and offers Quick only.
 
 On cards under 16 GB most of the video model is kept in the PC's own memory while a clip is made, which takes about
