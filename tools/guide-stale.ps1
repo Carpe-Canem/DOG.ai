@@ -27,7 +27,9 @@ if ($Checked) {
     if (-not (Test-Path (Join-Path $guide "$Checked.md"))) { throw "No page docs/guide/$Checked.md" }
     $folder = Join-Path $guide "img\$Checked"
     New-Item -ItemType Directory -Force $folder | Out-Null
-    Set-Content (Join-Path $folder '.checked') "Read against the app on $(Get-Date -Format yyyy-MM-dd); right as it is."
+    # With the time: a second check on the same day must change the note, or there is nothing to commit and the page
+    # stays stale (M24 step 4: three pages checked after step 3 and again after step 4 on one day).
+    Set-Content (Join-Path $folder '.checked') "Read against the app on $(Get-Date -Format 'yyyy-MM-dd HH:mm'); right as it is."
     "Wrote docs/guide/img/$Checked/.checked: commit it to mark $Checked.md current."
     return
 }
