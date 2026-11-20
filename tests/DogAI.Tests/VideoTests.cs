@@ -992,6 +992,19 @@ internal sealed class FakeVideoEngine : IVideoEngine
     public TaskCompletionSource? Hold { get; set; }
     public TaskCompletionSource Held { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    /// <summary>
+    /// Waits until a clip is held, or fails with whatever ended <paramref name="making"/> first. A clip that is refused
+    /// is never held, and a test that only waited for <see cref="Held"/> then waited for ever and took the whole run
+    /// with it (M24: seen in step 2 and found in step 4, when a rule changed under such a test).
+    /// </summary>
+    public async Task HeldOr(Task making)
+    {
+        var held = Held.Task;
+        if (await Task.WhenAny(held, making) == held) return;
+        await making;
+        throw new InvalidOperationException("The clip ended before it was held.");
+    }
+
     /// <summary>What it was told is free on the card, per clip asked for through the card coordinator.</summary>
     public List<long?> Told { get; } = [];
 
@@ -1194,7 +1207,7 @@ public class VideoCardTests : IDisposable
         await rig.Coordinator.LoadAsync(Checkpoint);
         rig.Video.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var making = rig.Engine.MakeAsync(_model, Quick);
-        await rig.Video.Held.Task;
+        await rig.Video.HeldOr(making);
 
         Assert.True(rig.Coordinator.IsBusy);
         Assert.True(rig.Coordinator.IsMakingVideo);
@@ -1300,7 +1313,7 @@ public class VideoCardTests : IDisposable
         var changes = 0;
         crowded.Coordinator.Changed += () => changes++;
         var making = crowded.Engine.MakeAsync(_model, Quick with { Preview = true });
-        await crowded.Video.Held.Task;
+        await crowded.Video.HeldOr(making);
         Assert.True(crowded.Coordinator.IsVideoCrowded);
         Assert.True(changes >= 2);
         crowded.Video.Hold.SetResult();
@@ -1457,7 +1470,7 @@ public class VideoCardTests : IDisposable
         rig.Video.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var cts = new CancellationTokenSource();
         var making = rig.Engine.MakeAsync(_model, Quick, ct: cts.Token);
-        await rig.Video.Held.Task;
+        await rig.Video.HeldOr(making);
 
         cts.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => making);

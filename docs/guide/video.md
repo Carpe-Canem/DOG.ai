@@ -96,7 +96,7 @@ less than 15.5 GB free it also needs about 24 GB of the PC's own memory (RAM) fr
 missing. On a card that cannot make Better, the Quality part says why and offers Quick only.
 
 On cards under 16 GB most of the video model is kept in the PC's own memory while a clip is made, which takes about
-12 GB of free memory (RAM); with less, DOG.ai says so and makes no clip until other programs are closed. Where 13 GB or
+12 GB of free memory (RAM); with less, DOG.ai says so and makes no clip until other programs are closed. Where 14 GB or
 more of a card is free and the RAM is still short (a larger card shared with other programs), a Quick clip is made
 all the same, up to twice as slowly, with the model read from the disk: a line under the sentence says so before you
 press **Draw**. On any card under 24 GB nothing of the clip shows until it is done.

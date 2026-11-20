@@ -374,8 +374,8 @@ public static class VideoMemory
     /// True when the clip cannot be made for want of RAM (the words: <see cref="TooLittleRam"/>). A Better clip that
     /// the cleared card has room for only with the model in RAM, on a PC with less than <see cref="OwnInRamRam"/>
     /// free. And a Quick clip with too little RAM for the model (<see cref="VideoModelPlace.Disk"/>) on a card with
-    /// less than <see cref="FromDiskFree"/> free: the engine would read the model from the disk at every step, ten
-    /// minutes for a clip. Unmeasured RAM counts as enough.
+    /// less than <see cref="FromDiskFree"/> free: by a small plan the engine would read the model from the disk at
+    /// every step, ten minutes for a clip, and the plan that avoids that needs the room. Unmeasured RAM counts as enough.
     /// </summary>
     public static bool RamShortFor(long cardFreeBytes, long? freeRamBytes, VideoRequest request) =>
         freeRamBytes is { } ram && Place(cardFreeBytes, ram, request) switch
@@ -501,13 +501,23 @@ public static class VideoMemory
     /// to 12.7 GB), where a plan of 5 had it read again at every step (<see cref="PlannedRamNeed"/>). Measured with
     /// RAM locked to leave 16 GB: 243 seconds with 12.8 GB of the card and 8.3 GB of RAM free (M24 step 1); 189
     /// with 13.1 GB and 180 at Square with 15.8 GB, 5 GB of RAM free (step 2). The trouble of <see cref="PlanCap"/>
-    /// was not seen there. Not measured on a PC with RAM between: this plan is only given under
-    /// <see cref="PlannedRamNeed"/> free.
+    /// was not seen there, nor in step 4 with 9.7 and 10.2 GB of RAM free, where the engine keeps the text encoder in
+    /// RAM (3 min 17 s and 18 s in the app, as with 4.6 and 5.0 GB): this plan is given under
+    /// <see cref="PlannedRamNeed"/> free. What it does need is room on the card: <see cref="FromDiskFree"/>.
     /// </summary>
     public const long PlanCapFromDisk = 10 * Gb;
 
-    /// <summary>The free graphics memory a clip by <see cref="PlanCapFromDisk"/> needs: the plan and the reserve, 13 GB.</summary>
-    public const long FromDiskFree = PlanCapFromDisk + PlanReserve;
+    /// <summary>
+    /// The free graphics memory a clip by <see cref="PlanCapFromDisk"/> needs: 14 GB (M24 step 4; in step 2 the plan
+    /// and the reserve, 13 GB). By that plan the engine takes 11.4 to 12.7 GB, most of it the model, which it reads
+    /// onto the card in about thirty pieces. With 13.0 to 13.3 GB free that is the whole room: of seven clips made
+    /// so in the app, four took their usual 2¼ to 3¼ minutes, one 4½, and two were at their second step after
+    /// eight minutes (the card was full before the model was all on it: its pieces came half a second apart, then
+    /// minutes apart). The engine alone never showed it (189 and 243 seconds): the app's own window takes a little
+    /// of the card. With 14.0 to 14.2 GB free: 3 min 14 s to 3 min 18 s, six clips of six, with 4.6 to 10.2 GB
+    /// of RAM free.
+    /// </summary>
+    public const long FromDiskFree = 14 * Gb;
 
     /// <summary>
     /// The most for the model's own decoder (Better) with the model kept on the card

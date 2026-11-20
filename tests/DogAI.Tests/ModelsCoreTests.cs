@@ -292,6 +292,29 @@ public class LoadDecisionTests
         Assert.Contains("about 42", decision.Refusal);
     }
 
+    /// <summary>
+    /// The two memories together can hold more than the model needs and it still does not fit, because it is shared out
+    /// layer by layer (M24 step 4: with RAM locked to leave 16 GB the refusal read "needs about 20.4 GB, but only about
+    /// 20.5 GB of graphics and system memory is free").
+    /// </summary>
+    [Fact]
+    public void A_refusal_never_says_that_more_is_free_than_the_model_needs()
+    {
+        var needed = (long)(20.4 * Sizes.GiB);
+        var budget = new FitBudget((long)(19.6 * Sizes.GiB), (long)(0.9 * Sizes.GiB), 1008, 60);
+        var refusal = LoadDecision.Decide("Experts", 8192, new FitResult(FitKind.TooLarge, 0, 40, needed, 0), budget, null).Refusal;
+        Assert.NotNull(refusal);
+        Assert.Contains("too large for this PC as things are", refusal);
+        Assert.Contains("needs about 20.4 GB", refusal);
+        Assert.Contains("About 19.6 GB of graphics memory and 0.9 GB of system memory can be used", refusal);
+        Assert.Contains("layer by layer", refusal);
+        Assert.DoesNotContain("but only about", refusal);
+
+        // With less than it needs in all, the sentence is the one from before.
+        var less = LoadDecision.Decide("Experts", 8192, new FitResult(FitKind.TooLarge, 0, 40, needed, 0), budget with { VramBytes = 12 * Sizes.GiB }, null).Refusal;
+        Assert.Contains("needs about 20.4 GB, but only about 12.9 GB of graphics and system memory is free", less);
+    }
+
     [Fact]
     public void Partial_fits_load_with_the_estimated_layers_and_full_fits_with_all()
     {

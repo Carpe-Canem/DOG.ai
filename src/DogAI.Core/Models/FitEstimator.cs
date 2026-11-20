@@ -315,6 +315,15 @@ public sealed record LoadDecision(int GpuLayers, string? Refusal, FitKind? Fit =
 
     private static string TooLargeText(string name, int context, FitResult plan, FitBudget? budget)
     {
+        // The two memories together would hold it, but not as a model can be shared out: its working memory and whole
+        // layers (or whole layers' experts) go on the card, and what is left over is more than system memory has.
+        // Without this the sentence below said "needs about 20.4 GB, but only about 20.5 GB … is free" (M24 step 4,
+        // seen with RAM locked to leave 16 GB).
+        if (budget is not null && budget.VramBytes + budget.RamBytes >= plan.NeededBytes)
+            return $"{name} is too large for this PC as things are. With a context of {context:N0} tokens it needs about {Sizes.Gb(plan.NeededBytes)}. " +
+                   $"About {Sizes.Gb(budget.VramBytes)} of graphics memory and {Sizes.Gb(budget.RamBytes)} of system memory can be used, " +
+                   "but a model is shared out between the two layer by layer, and the part left for system memory does not fit there. " +
+                   "Try a smaller context size, a smaller version of the model, or closing other programs.";
         var free = budget is null ? "" : $", but only about {Sizes.Gb(budget.VramBytes + budget.RamBytes)} of graphics and system memory is free";
         return $"{name} is too large for this PC. With a context of {context:N0} tokens it needs about {Sizes.Gb(plan.NeededBytes)}{free}. " +
                "Try a smaller context size, a smaller version of the model, or closing other programs.";

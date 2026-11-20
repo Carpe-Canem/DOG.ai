@@ -409,9 +409,16 @@ public class VideoMoreMemoryTests
         Assert.Equal("10.0", VideoMemory.EnginePlan(Free(20), square, 8 * Gb));
         Assert.Equal("5.0", VideoMemory.EnginePlan(Free(13.5), quick, 12 * Gb));
         Assert.Equal("5.0", VideoMemory.EnginePlan(Free(13.5), quick));
-        // That takes 13 GB of the card free; with less the clip is refused, as before M24.
-        Assert.False(VideoMemory.RamShortFor(Free(13), 8 * Gb, quick));
-        Assert.True(VideoMemory.RamShortFor(Free(13) - 1, 8 * Gb, quick));
+        // That takes 14 GB of the card free (step 4: with 13.0 to 13.3 two clips of eight stalled in the app); with
+        // less the clip is refused, as before M24.
+        Assert.Equal(14 * Gb, VideoMemory.FromDiskFree);
+        Assert.False(VideoMemory.RamShortFor(Free(14), 6 * Gb, quick));
+        Assert.True(VideoMemory.RamShortFor(Free(14) - 1, 6 * Gb, quick));
+        Assert.False(VideoMemory.RamShortFor(Free(20), 6 * Gb, square));
+        // Whatever the RAM under 12 GB: with 9.7 and 10.2 GB free the engine keeps the text encoder in RAM and the clip
+        // took as long as with 4.6 (3 min 17 s in the app).
+        Assert.False(VideoMemory.RamShortFor(Free(14), 10 * Gb, quick));
+        Assert.True(VideoMemory.RamShortFor(Free(14) - 1, 10 * Gb, quick));
         Assert.True(VideoMemory.RamShortFor(Free(7), 11 * Gb, quick));
         Assert.False(VideoMemory.RamShortFor(Free(7), 12 * Gb, quick));
         Assert.False(VideoMemory.RamShortFor(Free(7), null, quick));

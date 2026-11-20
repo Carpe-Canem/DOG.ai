@@ -209,7 +209,7 @@ public sealed class CardGuestsAndSizesTests : IDisposable
         rig.Video.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         var making = rig.Engine.MakeAsync(_model, Quick);
-        await rig.Video.Held.Task;
+        await rig.Video.HeldOr(making);
 
         // The clip cleared the card, the idle guests with it.
         Assert.Equal("rest let-go let-go make", rig.Order());
@@ -373,7 +373,7 @@ public sealed class CardGuestsAndSizesTests : IDisposable
         cancelled.Video.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var cts = new CancellationTokenSource();
         var making = cancelled.Engine.MakeAsync(_model, Quick, ct: cts.Token);
-        await cancelled.Video.Held.Task;
+        await cancelled.Video.HeldOr(making);
         Assert.True(cancelled.Door.IsClosed);
         cts.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => making);
@@ -659,7 +659,7 @@ public sealed class CardGuestsAndSizesTests : IDisposable
         rig.Card.FreeRam = 16 * Gb;
         rig.Video.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var making = rig.Engine.MakeAsync(_model, Quick with { Preview = true });
-        await rig.Video.Held.Task;
+        await rig.Video.HeldOr(making);
         Assert.Equal(!whole, rig.Coordinator.IsVideoCrowded);
         rig.Video.Hold.SetResult();
         await making;
@@ -809,14 +809,14 @@ public sealed class CardGuestsAndSizesTests : IDisposable
     }
 
     [Fact]
-    public async Task With_too_little_free_RAM_for_the_model_a_clip_is_made_slowly_where_the_card_has_13_GB_free_and_refused_where_not()
+    public async Task With_too_little_free_RAM_for_the_model_a_clip_is_made_slowly_where_the_card_has_14_GB_free_and_refused_where_not()
     {
         // With the model kept off the card the engine wants it in RAM: with about 12 GB free a clip ran at its usual
         // speed (M21). With less it reads the model from the disk. By a plan of 10 the card then holds the model
-        // after one reading (M24: 243 s for 126), so with 13 GB of the card free the clip is made and the owner told;
+        // after one reading (M24: 243 s for 126), so with 14 GB of the card free the clip is made and the owner told;
         // by a smaller plan the engine read it again at every step (600 s), so there the clip is refused as in M21.
         Assert.Equal(12 * Gb, VideoMemory.PlannedRamNeed);
-        Assert.Equal((10 * Gb, 13 * Gb), (VideoMemory.PlanCapFromDisk, VideoMemory.FromDiskFree));
+        Assert.Equal((10 * Gb, 14 * Gb), (VideoMemory.PlanCapFromDisk, VideoMemory.FromDiskFree));
         Assert.Equal(VideoModelPlace.Ram, VideoMemory.Place(10 * Gb, 12 * Gb, Quick));
         Assert.Equal(VideoModelPlace.Disk, VideoMemory.Place(10 * Gb, 12 * Gb - 1, Quick));
         Assert.Equal(VideoModelPlace.Disk, VideoMemory.Place(21 * Gb, 0, Quick with { Width = 768, Height = 768 }));
@@ -845,14 +845,22 @@ public sealed class CardGuestsAndSizesTests : IDisposable
         e = await Assert.ThrowsAsync<VideoEngineException>(() => crowdedShort.Engine.MakeAsync(_model, Quick));
         Assert.StartsWith("With this much of the graphics card in use the video model is kept in the PC’s own memory while a clip is made. That takes about 12.0 GB of free memory (RAM), and only 8.0 GB is free.", e.Message);
 
-        // The same PC with 13.5 GB of the card free: made, by the plan that lets the card hold the model once it is
+        // 13.5 GB of the card free and little RAM: refused since step 4 (with 13.0 to 13.3 GB free two clips of eight
+        // stalled in the app, the card full before the model was all on it).
+        var thin = new Rig(chatLoaded: true);
+        thin.Card.Other = (long)(10.5 * Gb);
+        thin.Card.FreeRam = (long)(5.3 * Gb);
+        e = await Assert.ThrowsAsync<VideoEngineException>(() => thin.Engine.MakeAsync(_model, Quick));
+        Assert.Contains("That takes about 12.0 GB of free memory (RAM), and only 5.3 GB is free.", e.Message);
+        Assert.Empty(thin.Video.Made);
+        // A PC with 5.3 GB of RAM free and 14.25 GB of the card: made, by the plan that lets the card hold the model once it is
         // read, and the coordinator says where the model is meanwhile.
         var rig = new Rig(chatLoaded: true);
-        rig.Card.Other = (long)(10.5 * Gb);
-        rig.Card.FreeRam = (long)(9.3 * Gb);
+        rig.Card.Other = (long)(9.75 * Gb);
+        rig.Card.FreeRam = (long)(5.3 * Gb);
         rig.Video.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var making = rig.Engine.MakeAsync(_model, Quick with { Preview = true });
-        await rig.Video.Held.Task;
+        await rig.Video.HeldOr(making);
         Assert.True(rig.Coordinator.IsVideoCrowded);
         Assert.True(rig.Coordinator.IsVideoFromDisk);
         rig.Video.Hold.SetResult();
@@ -860,16 +868,16 @@ public sealed class CardGuestsAndSizesTests : IDisposable
         Assert.Equal("rest make made", rig.Order());
         Assert.False(rig.Coordinator.IsVideoFromDisk);
         Assert.False(rig.Video.Made[0].Request.Preview);
-        Assert.Equal([(long)(13.5 * Gb)], rig.Video.Told);
-        Assert.Equal([(long)(9.3 * Gb)], rig.Video.ToldRam);
+        Assert.Equal([(long)(14.25 * Gb)], rig.Video.Told);
+        Assert.Equal([(long)(5.3 * Gb)], rig.Video.ToldRam);
         Assert.Equal("10.0", VideoMemory.EnginePlan(rig.Video.Told[0], rig.Video.Made[0].Request, rig.Video.ToldRam[0]));
         Assert.Equal("5.0", VideoMemory.EnginePlan(rig.Video.Told[0], rig.Video.Made[0].Request, 12 * Gb));
-        Assert.EndsWith("so the video engine was told to plan with 10.0 GB and to send no previews; with only 9.3 GB of RAM free (the model wants about 12.0 GB) the engine reads it from the disk: up to twice as slow.", rig.Notes[^1]);
+        Assert.EndsWith("so the video engine was told to plan with 10.0 GB and to send no previews; with only 5.3 GB of RAM free (the model wants about 12.0 GB) the engine reads it from the disk: up to twice as slow.", rig.Notes[^1]);
         Assert.False(rig.Door.IsClosed);
 
         // What the owner reads: before Draw, and beside the bar while the clip is made.
-        var note = VideoMemory.FromDiskNote((long)(9.3 * Gb));
-        Assert.StartsWith("Only 9.3 GB of the PC’s memory (RAM) is free, too little to hold the video model, so it is read from the disk while the clip is made:", note);
+        var note = VideoMemory.FromDiskNote((long)(5.3 * Gb));
+        Assert.StartsWith("Only 5.3 GB of the PC’s memory (RAM) is free, too little to hold the video model, so it is read from the disk while the clip is made:", note);
         Assert.Contains("up to twice as long", note);
         Assert.Contains("With about 12.0 GB free it is as fast as usual", note);
         var drawing = new VideoProgress(VideoStages.Drawing, 3, 20);
@@ -898,7 +906,7 @@ public sealed class CardGuestsAndSizesTests : IDisposable
             fine.Card.FreeRam = ram;
             fine.Video.Hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var made = fine.Engine.MakeAsync(_model, Quick);
-            await fine.Video.Held.Task;
+            await fine.Video.HeldOr(made);
             Assert.False(fine.Coordinator.IsVideoFromDisk);
             fine.Video.Hold.SetResult();
             await made;
