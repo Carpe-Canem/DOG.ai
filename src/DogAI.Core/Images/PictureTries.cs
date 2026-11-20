@@ -68,27 +68,48 @@ public sealed class PictureTries(IImageEngine engine)
     /// <summary>The most tries held at once. Each is 100 to 200 KB; the oldest goes first (never a kept one).</summary>
     public const int Max = 12;
 
+    // A try arrives on a pool thread (DrawAsync goes on after the engine with ConfigureAwait(false)) while the picture maker
+    // may be drawing its strip from the list: with a plain List that took DOG.ai down ("Collection was modified", M26 item 8).
+    // So, as ImagesSession.Tries: every change is made under the lock and hands out a new list that never changes afterwards.
     private readonly List<PictureTry> _tries = [];
+    private IReadOnlyList<PictureTry> _shown = [];
+    private readonly Lock _gate = new();
     private int _number;
 
-    public IReadOnlyList<PictureTry> All => _tries;
+    /// <summary>The tries, oldest first: a list that never changes after it is handed out (a new one per change).</summary>
+    public IReadOnlyList<PictureTry> All => _shown;
 
     /// <summary>True when the last <see cref="Add"/> had to let an old try go.</summary>
     public bool Dropped { get; private set; }
 
     public PictureTry Add(PictureTry next)
     {
-        Dropped = false;
-        _tries.Add(next);
-        while (_tries.Count > Max && _tries.FindIndex(t => t.KeptId is null && !ReferenceEquals(t, next)) is var i and >= 0)
+        lock (_gate)
         {
-            _tries.RemoveAt(i);
-            Dropped = true;
+            var dropped = false;
+            _tries.Add(next);
+            while (_tries.Count > Max && _tries.FindIndex(t => t.KeptId is null && !ReferenceEquals(t, next)) is var i and >= 0)
+            {
+                _tries.RemoveAt(i);
+                dropped = true;
+            }
+            Dropped = dropped;
+            _shown = [.. _tries];
+            return next;
         }
-        return next;
     }
 
-    public void Clear() => _tries.Clear();
+    public void Clear()
+    {
+        lock (_gate)
+        {
+            _tries.Clear();
+            _shown = [];
+        }
+    }
+
+    /// <summary>The next try's number (several pictures may arrive at once on pool threads).</summary>
+    private int NextNumber() => Interlocked.Increment(ref _number);
 
     /// <summary>The request sent to the engine: <paramref name="base"/> at a quality, shape and size, drawn as kept pictures are.</summary>
     public static ImageRequest Levelled(ImageRequest @base, PictureQuality quality, PictureShape shape, PictureSize size, double scale = PictureLevels.FineScale) =>
@@ -110,7 +131,7 @@ public sealed class PictureTries(IImageEngine engine)
         var result = await engine.DrawAsync(request, progress, ct).ConfigureAwait(false);
         var image = result.Images[0];
         var pixels = WebpInfo.Read(image);
-        return Add(new PictureTry(++_number, ImageModelCatalog.Normalise(checkpoint), settings, @base with { Seed = result.Seed }, quality, shape, size, scale,
+        return Add(new PictureTry(NextNumber(), ImageModelCatalog.Normalise(checkpoint), settings, @base with { Seed = result.Seed }, quality, shape, size, scale,
             image, pixels?.Width ?? 0, pixels?.Height ?? 0, moment, notes, Place: place));
     }
 
@@ -166,7 +187,7 @@ public sealed class PictureTries(IImageEngine engine)
     {
         var level = BaseOf(kept, card.Steps);
         var settings = card with { Vae = kept.Vae, Prediction = kept.Prediction };
-        return Add(new PictureTry(++_number, kept.Checkpoint, settings, level.Base, level.Quality, level.Shape, level.Size, level.Scale,
+        return Add(new PictureTry(NextNumber(), kept.Checkpoint, settings, level.Base, level.Quality, level.Shape, level.Size, level.Scale,
             kept.Image ?? [], kept.ImageWidth, kept.ImageHeight, null, TagNotes.None, kept.Id));
     }
 

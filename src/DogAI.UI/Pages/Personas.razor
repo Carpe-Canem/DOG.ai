@@ -3,6 +3,8 @@
 @inject IDesktopShell Desktop
 @inject PictureWriter Writer
 @inject IPictureStore Pictures
+@inject UnsavedForms Held
+@implements IDisposable
 
 <SectionContent SectionName="title">
     <div class="head-text">
@@ -14,21 +16,41 @@
 <SectionContent SectionName="list"><CharacterList PersonasActive="true" /></SectionContent>
 
 <div class="editor">
+    @if (_restored)
+    {
+        <div class="notice" id="unsaved-note">
+            <span>Your unsaved changes are back. They are kept only while DOG.ai is open; Save to keep them.</span>
+            <button class="btn" id="unsaved-discard" @onclick="Discard">Discard them</button>
+        </div>
+    }
     <div class="persona-grid">
         @foreach (var p in _personas)
         {
             var persona = p;
-            <button class="persona @(persona.Id == _form.Id ? "active" : "")" @onclick="() => Select(persona)">
+            <button class="persona @(persona.Id == _form.Id ? "active" : "")" data-persona="@persona.Id" @onclick="() => Open(persona)">
                 <CharacterAvatar Persona="persona" />
                 <span class="li-text">
                     <span class="li-title">@persona.Name</span>
-                    <span class="li-sub">@(persona.IsDefault ? "Default for new chats" : Shorten(persona.Description))</span>
+                    @if (persona.Id != _form.Id && HeldIds().Contains(persona.Id.ToString()))
+                    {
+                        <span class="li-sub held-mark">Unsaved changes</span>
+                    }
+                    else
+                    {
+                        <span class="li-sub">@(persona.IsDefault ? "Default for new chats" : Shorten(persona.Description))</span>
+                    }
                 </span>
             </button>
         }
-        <button class="persona add @(_form.Id == 0 ? "active" : "")" @onclick="New">
+        <button class="persona add @(_form.Id == 0 ? "active" : "")" data-persona="new" @onclick="New">
             <span class="avatar" aria-hidden="true">+</span>
-            <span class="li-text"><span class="li-title">New persona</span></span>
+            <span class="li-text">
+                <span class="li-title">New persona</span>
+                @if (_form.Id != 0 && HeldIds().Contains(UnsavedForms.NewItem))
+                {
+                    <span class="li-sub held-mark">Unsaved changes</span>
+                }
+            </span>
         </button>
     </div>
 
@@ -47,7 +69,7 @@
                 <button class="btn" id="generate-picture" title="Plan and draw a picture of you with the picture engine" @onclick="() => _making = true">Generate picture</button>
                 @if (_form.Avatar is not null)
                 {
-                    <AnimateButton Id="portrait-animate" Picture="() => Task.FromResult(_form.Avatar)" From="@VideoPanels.FromPortrait" Blocked="@AnimateBlocked()" />
+                    <AnimateButton Id="portrait-animate" Picture="() => Task.FromResult(_form.Avatar)" From="@VideoPanels.FromPortrait" />
                 }
                 @if (_form.Avatar is not null)
                 {
@@ -162,12 +184,25 @@
     protected override async Task OnInitializedAsync()
     {
         await ReloadAsync();
-        if ((_personas.FirstOrDefault(p => p.IsDefault) ?? _personas.FirstOrDefault()) is { } first) Select(first);
+        // Left with unsaved typing: that persona (or the new one) opens again, with its typing. Else the default, as always.
+        var left = Held.Take<Reopen>(Address);
+        var again = left is null ? null : left.Id == 0 ? new Persona { Name = "" } : _personas.FirstOrDefault(p => p.Id == left.Id);
+        if (again is not null) Load(again, takeHeld: true);
+        else if ((_personas.FirstOrDefault(p => p.IsDefault) ?? _personas.FirstOrDefault()) is { } first) Load(first, takeHeld: true);
+        else Load(new Persona { Name = "" }, takeHeld: true);
     }
 
     private async Task ReloadAsync() => _personas = (await Characters.ListPersonasAsync()).ToList();
 
-    private void Select(Persona persona)
+    /// <summary>Another persona (or New) chosen: what was typed for this one is held first.</summary>
+    private void Open(Persona persona)
+    {
+        if (persona.Id == _form.Id) return;
+        HoldIfChanged();
+        Load(persona, takeHeld: true);
+    }
+
+    private void Load(Persona persona, bool takeHeld)
     {
         _form = new Persona { Id = persona.Id, Name = persona.Name, Description = persona.Description, Avatar = persona.Avatar, IsDefault = persona.IsDefault, CreatedAt = persona.CreatedAt, LooksJson = persona.LooksJson };
         _looks = DogAI.Core.Images.Looks.Of(_form);
@@ -178,18 +213,50 @@
         _portrait = null;
         _portraitReplaced = false;
         _making = false;
+        _loadedPrint = PrintNow();
+        _restored = false;
+        if (takeHeld && Held.Take<Form>(ItemKey) is { } held)
+        {
+            (_form, _looks, _portrait, _portraitReplaced) = (held.Persona, held.Looks, held.Portrait, held.PortraitReplaced);
+            _restored = true;
+        }
     }
 
-    /// <summary>
-    /// Animate… opens Video, and this page keeps nothing that is not saved when it is left (unlike the character
-    /// editor, which holds its typing): so the persona's picture is animated only when nothing here is unsaved.
-    /// </summary>
-    private string? AnimateBlocked()
+    // ---- Unsaved typing (M26 step 1) ----
+    // One address edits every persona, so the form is held per persona (UnsavedForms.ItemKey: the address plus its id, or
+    // "new"); a persona with typing held is marked in the list. Leaving the page with changes also notes which one was open,
+    // so coming back opens it again. Save, Discard and Delete forget it. Memory only: nothing is written anywhere.
+    private const string Address = "characters/personas";
+    private sealed record Form(Persona Persona, DogAI.Core.Images.Looks Looks, DogAI.Core.Images.PictureTry? Portrait, bool PortraitReplaced);
+    private sealed record Reopen(long Id);
+
+    private string _loadedPrint = "";
+    private bool _restored;
+
+    private string ItemKey => KeyOf(_form.Id);
+    private static string KeyOf(long id) => UnsavedForms.ItemKey(Address, "persona", id == 0 ? null : id.ToString());
+    private IReadOnlySet<string> HeldIds() => Held.HeldItems(Address, "persona");
+
+    // The picture maker's try is not printed (its Src would encode the whole picture): a new picture shows in
+    // _portraitReplaced and in the avatar's bytes.
+    private string PrintNow() => UnsavedForms.Print(_form, _looks, _portraitReplaced);
+
+    private bool HoldIfChanged()
     {
-        var saved = _personas.FirstOrDefault(p => p.Id == _form.Id);
-        var unsaved = _form.Id == 0 || saved is null || _portraitReplaced || _form.Name != saved.Name || _form.Description != saved.Description
-            || _form.IsDefault != saved.IsDefault || !ReferenceEquals(_form.Avatar, saved.Avatar) || _looks != DogAI.Core.Images.Looks.Of(saved);
-        return unsaved ? "Save the persona first: leaving this page lets go of what is not saved." : null;
+        if (PrintNow() == _loadedPrint) return false;
+        Held.Hold(ItemKey, new Form(_form, _looks, _portrait, _portraitReplaced));
+        return true;
+    }
+
+    public void Dispose()
+    {
+        if (HoldIfChanged()) Held.Hold(Address, new Reopen(_form.Id));
+    }
+
+    private void Discard()
+    {
+        Held.Forget(ItemKey);
+        Load(_personas.FirstOrDefault(p => p.Id == _form.Id) ?? new Persona { Name = "" }, takeHeld: false);
     }
 
     private void Cropped(byte[] avatar)
@@ -199,7 +266,7 @@
         _picked = null;
     }
 
-    private void New() => Select(new Persona { Name = "" });
+    private void New() => Open(new Persona { Name = "" });
 
     private async Task PickPictureAsync()
     {
@@ -230,6 +297,7 @@
             return;
         }
         _looks.SaveTo(_form);
+        var wasNew = _form.Id == 0;
         var saved = await Characters.SavePersonaAsync(_form);
         string? pictureError = null;
         try
@@ -240,8 +308,10 @@
         {
             pictureError = "Saved, but the picture could not be kept for Edit and redraw: " + e.Message;
         }
+        if (wasNew) Held.Forget(KeyOf(0));
+        Held.Forget(KeyOf(saved.Id));
         await ReloadAsync();
-        Select(_personas.First(p => p.Id == saved.Id));
+        Load(_personas.First(p => p.Id == saved.Id), takeHeld: false);
         _error = pictureError;
         _savedNote = pictureError is null;
     }
@@ -249,9 +319,9 @@
     private async Task DeleteAsync()
     {
         await Characters.DeletePersonaAsync(_form.Id);
+        Held.Forget(ItemKey);
         await ReloadAsync();
-        if (_personas.FirstOrDefault() is { } first) Select(first);
-        else New();
+        Load(_personas.FirstOrDefault() ?? new Persona { Name = "" }, takeHeld: true);
     }
 
     private static string Shorten(string text) => text.Length <= 60 ? text : text[..59].TrimEnd() + "…";

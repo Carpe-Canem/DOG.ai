@@ -2,6 +2,8 @@
 @inject ICharacterStore Characters
 @inject IDesktopShell Desktop
 @inject NavigationManager Nav
+@inject UnsavedForms Held
+@implements IDisposable
 
 <SectionContent SectionName="title">
     <div class="head-row">
@@ -17,6 +19,13 @@
 @if (_c is not null)
 {
     <div class="editor">
+        @if (_restored)
+        {
+            <div class="notice" id="unsaved-note">
+                <span>Your unsaved changes are back. They are kept only while DOG.ai is open; Save to keep them.</span>
+                <button class="btn" id="unsaved-discard" @onclick="DiscardAsync">Discard them</button>
+            </div>
+        }
         <p class="small">
             Text the model is given only when one of its keywords comes up in the latest messages.<InfoButton About="lore">Details about places, people and history are there when they matter without filling every reply.
             Write {{char}} and {{user}} for the names. Lore is saved inside the character card and goes with it on export.</InfoButton>
@@ -46,8 +55,8 @@
         {
             var index = i;
             var e = _book.Entries[index];
-            <details class="card-text lore-entry @(e.Enabled ? "" : "off")" open="@(_open.Contains(e))" @ontoggle="() => Toggle(e)">
-                <summary>
+            <details class="card-text lore-entry @(e.Enabled ? "" : "off")" open="@(_open.Contains(e))">
+                <summary @onclick="() => Toggle(e)" @onclick:preventDefault>
                     <span class="lore-title">@CharacterPrompt.LoreLabel(e)</span>
                     <span class="small">@(e.Constant ? "always included" : e.Keys.Count == 0 ? "no keywords yet" : string.Join(", ", e.Keys))@(e.Enabled ? "" : " · off")</span>
                 </summary>
@@ -100,7 +109,7 @@
         <div class="editor-foot">
             <div class="row">
                 <button class="btn primary" disabled="@_saving" @onclick="SaveAsync">Save lore</button>
-                <a class="btn" href="characters/@CharacterId">Cancel</a>
+                <button class="btn" id="editor-cancel" @onclick="Cancel">Cancel</button>
             </div>
             <span class="small">@_book.Entries.Count entr@(_book.Entries.Count == 1 ? "y" : "ies"), @_book.Entries.Count(x => x.Enabled) on</span>
         </div>
@@ -119,17 +128,71 @@
 
     protected override async Task OnParametersSetAsync()
     {
+        // The same page opened for another character's lore: what was typed for the last one is held first.
+        HoldIfChanged();
+        _done = false;
+        _address = UnsavedForms.Key(Nav.ToBaseRelativePath(Nav.Uri));
+        await LoadAsync(takeHeld: true);
+    }
+
+    /// <summary>Reads the character's lore, then puts back unsaved typing held for this address when asked to.</summary>
+    private async Task LoadAsync(bool takeHeld)
+    {
         _notice = null;
         _c = await Characters.GetAsync(CharacterId);
         if (_c is null)
         {
+            if (_address is not null) Held.Forget(_address);
             Nav.NavigateTo("characters", replace: true);
             return;
         }
         _book = Lorebook.For(_c);
         _open.Clear();
+        _loadedPrint = PrintNow();
+        _restored = false;
+        if (takeHeld && _address is not null && Held.Take<Form>(_address) is { } held)
+        {
+            _book = held.Book;
+            foreach (var entry in held.Open) _open.Add(entry);
+            _restored = true;
+        }
     }
 
+    // ---- Unsaved typing (M26 step 1, as in the character editor) ----
+    // Leaving with changes holds the book in memory (UnsavedForms) under this address; coming back puts it back, with a
+    // note and Discard. Save, Cancel and Discard forget it. Nothing is written anywhere.
+    private sealed record Form(Lorebook Book, List<LoreEntry> Open);
+
+    private string? _address;
+    private string _loadedPrint = "";
+    private bool _done, _restored;
+
+    private string PrintNow() => UnsavedForms.Print(_book);
+
+    private void HoldIfChanged()
+    {
+        if (_c is null || _done || _address is null || PrintNow() == _loadedPrint) return;
+        Held.Hold(_address, new Form(_book, [.. _open]));
+    }
+
+    public void Dispose() => HoldIfChanged();
+
+    private void Cancel()
+    {
+        _done = true;
+        if (_address is not null) Held.Forget(_address);
+        Nav.NavigateTo($"characters/{CharacterId}");
+    }
+
+    private async Task DiscardAsync()
+    {
+        if (_address is not null) Held.Forget(_address);
+        await LoadAsync(takeHeld: false);
+    }
+
+    // The summary opens and closes an entry itself (its default is prevented): with the browser's own toggle reported
+    // back, an entry the page opened (Add an entry, typing taken back) flipped open and shut in a loop and the box being
+    // typed in lost the focus (found in M26 step 1).
     private void Toggle(LoreEntry entry)
     {
         if (!_open.Remove(entry)) _open.Add(entry);
@@ -178,6 +241,8 @@
             var fresh = await Characters.GetAsync(CharacterId) ?? _c;
             _book.SaveTo(fresh);
             await Characters.SaveAsync(fresh);
+            _done = true;
+            if (_address is not null) Held.Forget(_address);
             Nav.NavigateTo($"characters/{CharacterId}");
         }
         finally

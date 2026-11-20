@@ -50,6 +50,7 @@
 #                                                writes is printed
 #   -DataDir  data folder for the run (default: a fresh temp folder, deleted afterwards)
 #   -OutDir   where screenshots are written (default: a temp folder, printed at the end)
+#   -Port     the browser control's debugging port (default: a free one, printed at the start; never 9333 by itself)
 #   -Exe      run this DOG.ai.exe instead of the Debug build (for example publish\win-x64\app\DOG.ai.exe; point at the one
 #             in app\, not the launcher in the root, which exits as soon as it has started the app)
 #   -Keep     keep the data folder, e.g. to restart and check that something persisted
@@ -76,7 +77,7 @@ param(
     [string]$OutDir = (Join-Path ([IO.Path]::GetTempPath()) 'dogai-walkthrough'),
     [int]$Width = 1400,
     [int]$Height = 860,
-    [int]$Port = 9333,
+    [int]$Port = 0,
     [string]$Exe,
     [switch]$Keep,
     [switch]$Portable,
@@ -84,6 +85,15 @@ param(
     [switch]$LockOnly
 )
 $ErrorActionPreference = 'Stop'
+# The browser control's debugging port: a free one unless -Port names it (M26). Port 9333 was the fixed default, and a tool
+# of another session on this PC drives whatever page it finds there; 9400 is taken by another program.
+if ($Port -le 0) {
+    $portFinder = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    $portFinder.Start()
+    $Port = ([Net.IPEndPoint]$portFinder.LocalEndpoint).Port
+    $portFinder.Stop()
+}
+Write-Host "Debug port: $Port"
 $exe = if ($Exe) { $Exe } else { Join-Path (Split-Path $PSScriptRoot -Parent) 'src\DogAI.App\bin\Debug\net9.0-windows10.0.19041.0\DOG.ai.exe' }
 if (-not (Test-Path $exe)) { throw "Build the solution first; $exe does not exist." }
 if ($Portable) {

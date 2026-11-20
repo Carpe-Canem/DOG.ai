@@ -86,6 +86,11 @@ stories** turns that off).
 **Looks** are your words in pictures, just as a character's are; **Draft from the description** writes them from your
 description, and **Draft from the portrait** from your picture.
 
+Changes you have not saved wait for you while DOG.ai is open, in a card, in lore and in your personas: go to Settings
+or to another character and back, and they are there, with a note and **Discard them**. Each persona keeps its own,
+and one with changes waiting says **Unsaved changes** in the list. They are never written anywhere: closing or locking
+DOG.ai lets them go.
+
 ## Group chats
 
 A group chat has several characters in one scene. **New group** in the list starts one: tick two or more characters

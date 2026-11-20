@@ -53,9 +53,18 @@ param(
     [string]$ModelSource = 'D:\DOG.ai\Models',
     [string]$EngineSource = 'D:\DOG.ai\data\engine',
     [string]$Cache = 'D:\Apps\guide-cache',
-    [int]$Port = 9333
+    [int]$Port = 0
 )
 $ErrorActionPreference = 'Stop'
+# The browser control's debugging port: a free one unless -Port names it (M26). Port 9333 was the fixed default, and a tool
+# of another session on this PC drives whatever page it finds there; 9400 is taken by another program.
+if ($Port -le 0) {
+    $portFinder = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    $portFinder.Start()
+    $Port = ([Net.IPEndPoint]$portFinder.LocalEndpoint).Port
+    $portFinder.Stop()
+}
+Write-Host "Debug port: $Port"
 $repo = Split-Path $PSScriptRoot -Parent
 $list = Get-Content (Join-Path $PSScriptRoot 'guide-shots.json') -Raw | ConvertFrom-Json
 # "a,b" given through pwsh -File arrives as one string.

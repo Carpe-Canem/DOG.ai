@@ -4,6 +4,7 @@
 @inject PresetCatalog Presets
 @inject ISettingsStore SettingsStore
 @inject EngineManager Engine
+@inject UnsavedForms Held
 
 <SectionContent SectionName="title">
     <div class="head-row">
@@ -15,14 +16,31 @@
 </SectionContent>
 
 <SectionContent SectionName="list">
-    <div class="list-head"><h3>Assistants</h3><button class="btn" @onclick="NewAssistant">New</button></div>
+    <div class="list-head"><h3>Assistants</h3><button class="btn" id="library-new-assistant" @onclick="NewAssistant">New</button></div>
     @foreach (var a in Catalog.Assistants)
     {
         var assistant = a;
-        <button class="li @(_kind == Kind.Assistant && _assistant.Id == assistant.Id ? "active" : "")" @onclick="() => EditAssistant(assistant)">
+        var open = _kind == Kind.Assistant && _assistant.Id == assistant.Id;
+        <button class="li @(open ? "active" : "")" data-assistant="@assistant.Id" @onclick="() => EditAssistant(assistant)">
             <span class="li-text">
                 <span class="li-title">@assistant.Name</span>
-                <span class="li-sub">@(assistant.Description.Length > 0 ? assistant.Description : "No description")</span>
+                @if (!open && HeldIds(AssistantKind).Contains(assistant.Id))
+                {
+                    <span class="li-sub held-mark">Unsaved changes</span>
+                }
+                else
+                {
+                    <span class="li-sub">@(assistant.Description.Length > 0 ? assistant.Description : "No description")</span>
+                }
+            </span>
+        </button>
+    }
+    @if (!(_kind == Kind.Assistant && _assistant.Id.Length == 0) && HeldIds(AssistantKind).Contains(UnsavedForms.NewItem))
+    {
+        <button class="li" data-assistant="new" @onclick="NewAssistant">
+            <span class="li-text">
+                <span class="li-title">New assistant</span>
+                <span class="li-sub held-mark">Unsaved changes</span>
             </span>
         </button>
     }
@@ -30,14 +48,31 @@
     {
         <p class="list-note">No assistants.</p>
     }
-    <div class="list-head"><h3>Prompts</h3><button class="btn" @onclick="NewPrompt">New</button></div>
+    <div class="list-head"><h3>Prompts</h3><button class="btn" id="library-new-prompt" @onclick="NewPrompt">New</button></div>
     @foreach (var p in Catalog.Prompts)
     {
         var prompt = p;
-        <button class="li @(_kind == Kind.Prompt && _prompt.Id == prompt.Id ? "active" : "")" @onclick="() => EditPrompt(prompt)">
+        var open = _kind == Kind.Prompt && _prompt.Id == prompt.Id;
+        <button class="li @(open ? "active" : "")" data-prompt="@prompt.Id" @onclick="() => EditPrompt(prompt)">
             <span class="li-text">
                 <span class="li-title">@prompt.Name</span>
-                <span class="li-sub">@Blanks(prompt)</span>
+                @if (!open && HeldIds(PromptKind).Contains(prompt.Id))
+                {
+                    <span class="li-sub held-mark">Unsaved changes</span>
+                }
+                else
+                {
+                    <span class="li-sub">@Blanks(prompt)</span>
+                }
+            </span>
+        </button>
+    }
+    @if (!(_kind == Kind.Prompt && _prompt.Id.Length == 0) && HeldIds(PromptKind).Contains(UnsavedForms.NewItem))
+    {
+        <button class="li" data-prompt="new" @onclick="NewPrompt">
+            <span class="li-text">
+                <span class="li-title">New prompt</span>
+                <span class="li-sub held-mark">Unsaved changes</span>
             </span>
         </button>
     }
@@ -62,6 +97,7 @@
 else if (_kind == Kind.Assistant)
 {
     <div class="docs-page">
+        @Restored()
         <section class="group">
             <label class="field-block">
                 <span class="field-label">Name</span>
@@ -107,6 +143,7 @@ else if (_kind == Kind.Assistant)
 else
 {
     <div class="docs-page">
+        @Restored()
         <section class="group">
             <label class="field-block">
                 <span class="field-label">Name</span>
@@ -142,6 +179,17 @@ else
     private bool _saved;
     private bool _confirmDelete;
 
+    private RenderFragment Restored() => __builder =>
+    {
+        if (_restored)
+        {
+            <div class="notice" id="unsaved-note">
+                <span>Your unsaved changes are back. They are kept only while DOG.ai is open; Save to keep them.</span>
+                <button class="btn" id="unsaved-discard" @onclick="Discard">Discard them</button>
+            </div>
+        }
+    };
+
     private RenderFragment Foot(Func<Task> save, bool isNew, Func<Task> delete) => __builder =>
     {
         if (_error is not null)
@@ -174,13 +222,87 @@ else
     protected override async Task OnInitializedAsync()
     {
         Catalog.Changed += OnChanged;
+        // Left with unsaved typing: that assistant or prompt (or the new one) opens again, with its typing.
+        if (Held.Take<Reopen>(Address) is { } left)
+        {
+            if (left.Kind == AssistantKind && (left.Id.Length == 0 ? new Assistant() : Catalog.FindAssistant(left.Id)) is { } a) Load(a, takeHeld: true);
+            else if (left.Kind == PromptKind && (left.Id.Length == 0 ? new PromptEntry() : Catalog.Prompts.FirstOrDefault(x => x.Id == left.Id)) is { } p) Load(p, takeHeld: true);
+        }
         var settings = await SettingsStore.LoadAsync();
         _models = await Task.Run(() => ModelLibrary.ScanAll(new[] { settings.ModelsDirectory }.Concat(settings.ExtraModelFolders))
             .Where(f => GgufReader.TryRead(f.Path)?.IsEmbedding(f.Path) != true).ToList());
     }
 
     private void OnChanged() => InvokeAsync(StateHasChanged);
-    public void Dispose() => Catalog.Changed -= OnChanged;
+    public void Dispose()
+    {
+        Catalog.Changed -= OnChanged;
+        if (HoldIfChanged()) Held.Hold(Address, new Reopen(_kind == Kind.Assistant ? AssistantKind : PromptKind, OpenId));
+    }
+
+    // ---- Unsaved typing (M26 step 1) ----
+    // One address edits every assistant and prompt, so the form is held per item (UnsavedForms.ItemKey: the address plus
+    // the kind and its id, or "new"); an item with typing held is marked in the list. Leaving the page with changes also
+    // notes which one was open, so coming back opens it again. Save, Discard and Delete forget it. Memory only.
+    private const string Address = "general/library";
+    private const string AssistantKind = "assistant";
+    private const string PromptKind = "prompt";
+    private sealed record Reopen(string Kind, string Id);
+
+    private string _loadedPrint = "";
+    private bool _restored;
+
+    private string OpenId => _kind == Kind.Assistant ? _assistant.Id : _kind == Kind.Prompt ? _prompt.Id : "";
+    private string? ItemKey => _kind switch
+    {
+        Kind.Assistant => UnsavedForms.ItemKey(Address, AssistantKind, _assistant.Id),
+        Kind.Prompt => UnsavedForms.ItemKey(Address, PromptKind, _prompt.Id),
+        _ => null,
+    };
+    private IReadOnlySet<string> HeldIds(string kind) => Held.HeldItems(Address, kind);
+
+    private string PrintNow() => _kind switch
+    {
+        Kind.Assistant => UnsavedForms.Print(_assistant),
+        Kind.Prompt => UnsavedForms.Print(_prompt),
+        _ => "",
+    };
+
+    private bool HoldIfChanged()
+    {
+        if (ItemKey is not { } key || PrintNow() == _loadedPrint) return false;
+        Held.Hold(key, _kind == Kind.Assistant ? _assistant : _prompt);
+        return true;
+    }
+
+    private void Load(Assistant a, bool takeHeld)
+    {
+        _assistant = a;
+        Open(Kind.Assistant);
+        if (takeHeld && Held.Take<Assistant>(ItemKey!) is { } held)
+        {
+            _assistant = held;
+            _restored = true;
+        }
+    }
+
+    private void Load(PromptEntry p, bool takeHeld)
+    {
+        _prompt = p;
+        Open(Kind.Prompt);
+        if (takeHeld && Held.Take<PromptEntry>(ItemKey!) is { } held)
+        {
+            _prompt = held;
+            _restored = true;
+        }
+    }
+
+    private void Discard()
+    {
+        if (ItemKey is { } key) Held.Forget(key);
+        if (_kind == Kind.Assistant) Load((_assistant.Id.Length == 0 ? null : Catalog.FindAssistant(_assistant.Id)) ?? new Assistant(), takeHeld: false);
+        else if (_kind == Kind.Prompt) Load((_prompt.Id.Length == 0 ? null : Catalog.Prompts.FirstOrDefault(p => p.Id == _prompt.Id)) ?? new PromptEntry(), takeHeld: false);
+    }
 
     private static string Blanks(PromptEntry p)
     {
@@ -194,6 +316,8 @@ else
         _error = null;
         _saved = false;
         _confirmDelete = false;
+        _loadedPrint = PrintNow();
+        _restored = false;
     }
 
     private void SetAssistant(string field, ChangeEventArgs e)
@@ -216,16 +340,45 @@ else
         _prompt = field == nameof(PromptEntry.Name) ? _prompt with { Name = value } : _prompt with { Text = value };
     }
 
-    private void NewAssistant() { _assistant = new Assistant(); Open(Kind.Assistant); }
-    private void EditAssistant(Assistant a) { _assistant = a; Open(Kind.Assistant); }
-    private void NewPrompt() { _prompt = new PromptEntry(); Open(Kind.Prompt); }
-    private void EditPrompt(PromptEntry p) { _prompt = p; Open(Kind.Prompt); }
+    // Another item chosen: what was typed for the one open is held first.
+    private void NewAssistant()
+    {
+        if (_kind == Kind.Assistant && _assistant.Id.Length == 0) return;
+        HoldIfChanged();
+        Load(new Assistant(), takeHeld: true);
+    }
+
+    private void EditAssistant(Assistant a)
+    {
+        if (_kind == Kind.Assistant && _assistant.Id == a.Id) return;
+        HoldIfChanged();
+        Load(a, takeHeld: true);
+    }
+
+    private void NewPrompt()
+    {
+        if (_kind == Kind.Prompt && _prompt.Id.Length == 0) return;
+        HoldIfChanged();
+        Load(new PromptEntry(), takeHeld: true);
+    }
+
+    private void EditPrompt(PromptEntry p)
+    {
+        if (_kind == Kind.Prompt && _prompt.Id == p.Id) return;
+        HoldIfChanged();
+        Load(p, takeHeld: true);
+    }
 
     private async Task SaveAssistantAsync()
     {
         try
         {
+            var key = ItemKey!;
             _assistant = await Catalog.SaveAsync(_assistant);
+            Held.Forget(key);
+            Held.Forget(ItemKey!);
+            _loadedPrint = PrintNow();
+            _restored = false;
             _error = null;
             _saved = true;
         }
@@ -240,7 +393,12 @@ else
     {
         try
         {
+            var key = ItemKey!;
             _prompt = await Catalog.SaveAsync(_prompt);
+            Held.Forget(key);
+            Held.Forget(ItemKey!);
+            _loadedPrint = PrintNow();
+            _restored = false;
             _error = null;
             _saved = true;
         }
@@ -254,12 +412,14 @@ else
     private async Task DeleteAssistantAsync()
     {
         await Catalog.DeleteAssistantAsync(_assistant.Id);
+        Held.Forget(ItemKey!);
         _kind = Kind.None;
     }
 
     private async Task DeletePromptAsync()
     {
         await Catalog.DeletePromptAsync(_prompt.Id);
+        Held.Forget(ItemKey!);
         _kind = Kind.None;
     }
 }

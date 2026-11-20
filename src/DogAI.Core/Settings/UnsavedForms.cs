@@ -59,6 +59,30 @@ public sealed class UnsavedForms
         return (hash >= 0 ? address[..hash] : address).TrimStart('/');
     }
 
+    /// <summary>What an item that is not saved yet is called in its key.</summary>
+    public const string NewItem = "new";
+
+    /// <summary>
+    /// The key of one item on a page that edits many on one address (M26: Personas, Assistants and prompts): the page's
+    /// address plus the item's kind and id as a query, so another item's typing is never shown for this one
+    /// (<c>characters/personas?persona=7</c>, <c>general/library?prompt=new</c>). A null or empty id is a new item.
+    /// </summary>
+    public static string ItemKey(string address, string kind, string? id)
+    {
+        var page = Key(address);
+        var join = page.Contains('?') ? '&' : '?';
+        return $"{page}{join}{Uri.EscapeDataString(kind)}={Uri.EscapeDataString(string.IsNullOrEmpty(id) ? NewItem : id)}";
+    }
+
+    /// <summary>The ids of the items of one kind on <paramref name="address"/> that have typing held (<see cref="NewItem"/> for a new one), for the list's marks.</summary>
+    public IReadOnlySet<string> HeldItems(string address, string kind)
+    {
+        var prefix = ItemKey(address, kind, "x")[..^1];
+        lock (_gate)
+            return _held.Keys.Where(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                .Select(k => Uri.UnescapeDataString(k[prefix.Length..])).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
     /// <summary>
     /// A fingerprint of a form's parts, to tell whether anything was changed since it was loaded: the parts as JSON,
     /// with pictures (byte arrays, at any depth) counted by a hash of their bytes so a large picture is not copied.

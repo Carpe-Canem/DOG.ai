@@ -218,6 +218,52 @@ public sealed class QuickFixTests
     }
 
     [Fact]
+    public void One_address_that_edits_many_items_holds_a_form_per_item()
+    {
+        var held = new UnsavedForms();
+        var seven = UnsavedForms.ItemKey("/characters/personas", "persona", "7");
+        Assert.Equal("characters/personas?persona=7", seven);
+        Assert.Equal("characters/personas?persona=new", UnsavedForms.ItemKey("characters/personas", "persona", null));
+        Assert.Equal("general/library?prompt=new", UnsavedForms.ItemKey("general/library#x", "prompt", ""));
+        Assert.Equal("story/new?character=3&cast=a%26b", UnsavedForms.ItemKey("story/new?character=3", "cast", "a&b"));
+        // A new assistant and a new prompt on one page are two forms.
+        Assert.NotEqual(UnsavedForms.ItemKey("general/library", "assistant", null), UnsavedForms.ItemKey("general/library", "prompt", null));
+
+        held.Hold(seven, "typed for seven");
+        held.Hold(UnsavedForms.ItemKey("characters/personas", "persona", null), "typed for a new one");
+        held.Hold(UnsavedForms.ItemKey("general/library", "assistant", "a1"), "typed for an assistant");
+        held.Hold("characters/personas", "which one was open"); // the page's own entry is no item
+        Assert.Equal(["7", "new"], held.HeldItems("characters/personas", "persona").Order());
+        Assert.Equal(["a1"], held.HeldItems("general/library", "assistant"));
+        Assert.Empty(held.HeldItems("general/library", "prompt"));
+
+        Assert.Null(held.Take<string>(UnsavedForms.ItemKey("characters/personas", "persona", "70"))); // never another item's
+        Assert.Equal("typed for seven", held.Take<string>(seven));
+        Assert.Equal(["new"], held.HeldItems("characters/personas", "persona"));
+    }
+
+    [Fact]
+    public void Held_forms_are_kept_in_memory_and_nowhere_else()
+    {
+        // The M14 pin, extended to the editors of M26: UnsavedForms has nothing it could write to, and every editor that
+        // holds typing takes it back and forgets it through it alone.
+        var type = typeof(UnsavedForms);
+        Assert.All(type.GetConstructors(), c => Assert.Empty(c.GetParameters()));
+        Assert.All(type.GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public),
+            f => Assert.True(f.FieldType == typeof(Dictionary<string, object>) || f.FieldType == typeof(Lock), f.Name));
+        var pages = Path.Combine(SolutionRoot(), "src", "DogAI.UI", "Pages");
+        foreach (var page in new[] { "CharacterEditor.razor", "StoryEditor.razor", "LoreEditor.razor", "Personas.razor", "Library.razor" })
+        {
+            var text = File.ReadAllText(Path.Combine(pages, page));
+            Assert.Contains("@inject UnsavedForms Held", text);
+            Assert.Contains("Held.Hold(", text);
+            Assert.Contains("Held.Forget(", text);
+            Assert.Contains("id=\"unsaved-discard\"", text);
+            Assert.DoesNotContain("SaveAsync(\"unsaved", text);
+        }
+    }
+
+    [Fact]
     public void A_change_anywhere_in_a_form_changes_its_print_and_pictures_are_hashed()
     {
         var picture = new byte[2_000_000];
@@ -243,6 +289,28 @@ public sealed class QuickFixTests
         var storyBefore = UnsavedForms.Print(story, "Title");
         story.Outline.Add(new StoryChapter { Title = "One" });
         Assert.NotEqual(storyBefore, UnsavedForms.Print(story, "Title"));
+
+        // M26: the lore book (with the fields DOG.ai does not edit), a persona, an assistant and a prompt.
+        var book = Lorebook.For(new Character { Name = "Mara" });
+        book.Entries.Add(new LoreEntry { Name = "Harbour", Keys = ["harbour"], Content = "Grey stone." });
+        var bookBefore = UnsavedForms.Print(book);
+        Assert.Equal(bookBefore, UnsavedForms.Print(book));
+        book.Entries[0].Keys.Add("quay");
+        var keys = UnsavedForms.Print(book);
+        Assert.NotEqual(bookBefore, keys);
+        book.Entries[0].Raw["extensions"] = new System.Text.Json.Nodes.JsonObject { ["depth"] = 4 };
+        Assert.NotEqual(keys, UnsavedForms.Print(book));
+
+        var persona = new Persona { Name = "Alex", Avatar = picture };
+        var personaBefore = UnsavedForms.Print(persona, Looks.None, false);
+        Assert.True(personaBefore.Length < 5_000);
+        persona.Description = "A lighthouse keeper.";
+        Assert.NotEqual(personaBefore, UnsavedForms.Print(persona, Looks.None, false));
+
+        var assistant = new DogAI.Core.Library.Assistant { Name = "Coder" };
+        Assert.NotEqual(UnsavedForms.Print(assistant), UnsavedForms.Print(assistant with { Instructions = "Short answers." }));
+        var prompt = new DogAI.Core.Library.PromptEntry { Name = "Summarise", Text = "[[text]]" };
+        Assert.NotEqual(UnsavedForms.Print(prompt), UnsavedForms.Print(prompt with { Text = "[[text]] in a line" }));
     }
 
     private static string SolutionRoot()

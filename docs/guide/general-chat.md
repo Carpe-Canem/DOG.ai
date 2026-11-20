@@ -77,7 +77,9 @@ to it; nothing is swapped without asking.
 ## Saved prompts
 
 A **prompt** is wording you use again, with blanks you fill in each time. Write a blank as `[[name]]`, or
-`[[name|a default]]` to start it with a suggestion. Make them under **Prompts** in **Assistants and prompts**.
+`[[name|a default]]` to start it with a suggestion. Make them under **Prompts** in **Assistants and prompts**. There,
+changes you have not saved wait while DOG.ai is open: each assistant and prompt keeps its own, one with changes waiting
+says **Unsaved changes** in the list, and opening it again shows them with **Discard them**.
 
 In any chat, press the book button beside the message box (**Use a saved prompt**) and pick one. Fill in its blanks and
 press **Use this prompt**: the finished text goes into the message box for you to read before sending.

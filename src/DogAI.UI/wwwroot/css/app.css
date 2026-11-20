@@ -160,6 +160,7 @@ textarea.field { resize: vertical; line-height: 1.45; display: block; }
 .li-title, .li-sub { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .li-title { font-weight: 600; }
 .li-sub { color: var(--muted); font-size: .85em; }
+.li-sub.held-mark { color: var(--warn); }
 
 /* Chat thread */
 .head-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
