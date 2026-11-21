@@ -11,9 +11,10 @@ public enum SeedMode
 }
 
 /// <summary>
-/// The seed row's choice (M14; the picture maker's Edit and redraw, later the Images section). <see cref="Keep"/> is the
-/// default and draws with the picture's own seed, exactly as before M14. <see cref="New"/> lets the engine pick one
-/// (reported back in <see cref="ImageResult.Seed"/>). A typed number is read with <see cref="Typed"/>; anything that is
+/// The seed row's choice (M14; the picture maker's Edit and redraw, the Images and Video sections). <see cref="New"/> is
+/// where every row starts since M28 (the owner's decision, 2026-11-21: the same seed only when the owner chooses it) and
+/// lets the engine pick one (reported back in <see cref="ImageResult.Seed"/>). <see cref="Keep"/> draws with the picture's
+/// own seed. A typed number is read with <see cref="Typed"/>; anything that is
 /// not a whole number from 0 to <see cref="Highest"/> carries a <see cref="Problem"/> in words and must not be drawn.
 /// </summary>
 public sealed record SeedChoice(SeedMode Mode, long Number = -1, string? Problem = null)

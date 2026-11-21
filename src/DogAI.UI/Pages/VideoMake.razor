@@ -293,7 +293,7 @@ else
 
         <Fold Id="@VideoPanels.Seed" Title="@VideoPanels.Title(VideoPanels.Seed)" Summary="@VideoPanels.SeedSummary(_controls.Seed)" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Seed)" Level="4" Class="panel images-fold video-fold">
             <SeedRow Id="video-seed" Original="@SeedOriginal" Value="@_seed" ValueChanged="SeedChangedAsync" />
-            <p class="small">@(_controls.Seed is null ? "A new seed for every clip. Keep takes the seed of the clip shown." : "Every clip starts from this seed: the same sentence and settings give the same clip.")</p>
+            <p class="small">@(_controls.Seed is null ? SeedAbout() :"Every clip starts from this seed: the same sentence and settings give the same clip.")</p>
         </Fold>
 
         <section class="panel images-about" id="video-about">
@@ -552,8 +552,23 @@ else
 
     // ── Seed ──
 
-    /// <summary>What Keep means in the seed row: the seed set, else the seed of the clip shown.</summary>
-    private long SeedOriginal => _controls.Seed ?? Session.Selected?.Result.Seed ?? -1;
+    /// <summary>
+    /// The seed of the clip put back by Make one like this (M28: put back with a new seed, its own one press on Keep
+    /// away), with the try shown when it was put back. It counts only while that try is still the one shown: a new clip
+    /// or another try picked makes Keep take that clip's seed again.
+    /// </summary>
+    private (long Seed, int? Shown)? _offer;
+
+    /// <summary>The put-back clip's seed while it is offered, else null.</summary>
+    private long? Offered => _offer is { } o && o.Shown == Session.Selected?.Number ? o.Seed : null;
+
+    /// <summary>What Keep means in the seed row: the seed set, else the seed of the clip put back, else of the clip shown.</summary>
+    private long SeedOriginal => _controls.Seed ?? Offered ?? Session.Selected?.Result.Seed ?? -1;
+
+    /// <summary>The line under the seed row while each clip takes a new seed: which seed Keep would take.</summary>
+    private string SeedAbout() =>
+        SeedOriginal < 0 ? "A new seed for every clip."
+        : $"A new seed for every clip. Keep takes {SeedOriginal.ToString(CultureInfo.InvariantCulture)}, the seed of the clip {(Offered is not null ? "put back" : "shown")}.";
 
     private async Task SeedChangedAsync(SeedChoice choice)
     {
@@ -846,8 +861,8 @@ else
         : null;
 
     /// <summary>
-    /// Kept videos › "Make one like this": the clip's sentence, quality, shape, seed and first frame back on the Make tab
-    /// (<see cref="VideoLike"/>), so Draw makes the same clip. Returns what stopped it (said in the large view), or null.
+    /// Kept videos › "Make one like this": the clip's sentence, quality, shape and first frame back on the Make tab with
+    /// a new seed (<see cref="VideoLike"/>; M28), its own seed offered for Keep. Returns what stopped it (said in the large view), or null.
     /// </summary>
     private async Task<string?> LikeFromKeptAsync(Clip kept)
     {
@@ -859,7 +874,8 @@ else
         Session.Type(like.Sentence);
         Session.Hold(like.Frame);
         await SetAsync(like.Controls);
-        _seed = like.Controls.Seed is null ? SeedChoice.New : SeedChoice.Keep;
+        _seed = SeedChoice.New;
+        _offer = like.Seed >= 0 ? (like.Seed, Session.Selected?.Number) : null;
         _error = null;
         // Shown large is the first frame, when there is one; a clip from a sentence shows whatever was shown.
         Nav.NavigateTo(VideoPanels.Address);

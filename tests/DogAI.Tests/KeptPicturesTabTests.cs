@@ -76,9 +76,13 @@ public sealed class KeptPicturesTabTests : IDisposable
         var like = ImagesDraw.Like(opened, now);
         Assert.Equal(Checkpoint, like.Checkpoint);
         Assert.Equal(("  a lighthouse,\n at dusk ", "blurry, "), (like.Prompt, like.NegativePrompt));
-        Assert.Equal(778, like.Controls.Seed); // the second picture of a Draw from 777
+        // A new seed (M28), the picture's own beside it: the second picture of a Draw from 777.
+        Assert.Null(like.Controls.Seed);
+        Assert.Equal(778, like.Seed);
+        Assert.Equal(-1, ImagesDraw.Singles(ImagesDraw.Request(like.Prompt, like.NegativePrompt, like.Controls))[0].Seed);
         Assert.Equal(4, like.Controls.Count);
-        var again = ImagesDraw.Singles(ImagesDraw.Request(like.Prompt, like.NegativePrompt, like.Controls))[0];
+        // Keep pressed: the request it was drawn with.
+        var again = ImagesDraw.Singles(ImagesDraw.Request(like.Prompt, like.NegativePrompt, like.Kept))[0];
         Assert.Equal(second.Request with { Loras = [] }, again with { Loras = [] });
         Assert.Equal(second.Request.Loras, again.Loras);
         Assert.Equal("sdxl/vae.safetensors", like.Controls.Sampling.Vae);

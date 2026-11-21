@@ -197,8 +197,8 @@ public class VideoSecondRoundTests
     [Fact]
     public async Task Faster_is_remembered_with_the_other_controls_and_an_older_document_reads_off()
     {
-        // What is remembered: four controls, never the sentence, the frame or a clip.
-        Assert.Equal(["Faster", "Quality", "Seed", "Shape"], typeof(VideoChoices.VideoDocument).GetProperties().Select(p => p.Name).Order());
+        // What is written: three controls, never the seed (M28), the sentence, the frame or a clip.
+        Assert.Equal(["Faster", "Quality", "Shape"], typeof(VideoChoices.VideoDocument).GetProperties().Select(p => p.Name).Order());
         Assert.Equal(["Faster", "Quality", "Seed", "Shape"], typeof(VideoControls).GetProperties().Select(p => p.Name).Order());
         Assert.False(new VideoControls().Faster);
 
@@ -211,14 +211,16 @@ public class VideoSecondRoundTests
         var again = new VideoChoices(docs);
         await again.LoadAsync();
         Assert.Equal(new VideoControls(VideoQuality.Quick, PictureShape.Wide, null, true), again.Controls);
+        // A seed kept is held while DOG.ai runs and read as New at the next start.
         await again.SaveAsync(again.Controls with { Faster = false, Seed = 9 });
+        Assert.Equal(new VideoControls(VideoQuality.Quick, PictureShape.Wide, 9, false), again.Controls);
         await choices.LoadAsync();
-        Assert.Equal(new VideoControls(VideoQuality.Quick, PictureShape.Wide, 9, false), choices.Controls);
+        Assert.Equal(new VideoControls(VideoQuality.Quick, PictureShape.Wide, null, false), choices.Controls);
 
-        // A document written by M20's build: three controls.
+        // A document written by M20's build: three controls, the seed among them, read as New.
         await docs.SaveAsync(VideoChoices.Key, new { Quality = 1, Shape = 0, Seed = 77L });
         await again.LoadAsync();
-        Assert.Equal(new VideoControls(VideoQuality.Better, PictureShape.Tall, 77, false), again.Controls);
+        Assert.Equal(new VideoControls(VideoQuality.Better, PictureShape.Tall, null, false), again.Controls);
     }
 
     // ── Make one like this, with Faster ──
@@ -248,10 +250,10 @@ public class VideoSecondRoundTests
 
         var (like, problem) = VideoLike.Of(clip);
         Assert.Null(problem);
-        Assert.Equal(new VideoControls(quality, shape, 4321, Faster: true), like!.Controls);
+        Assert.Equal(new VideoControls(quality, shape, null, Faster: true), like!.Controls);
 
-        // What the Make tab builds from it is the request the clip was made with, and so is what is sent.
-        var again = VideoRequest.For(like.Sentence, like.Controls.Quality, like.Controls.Shape, like.Controls.Seed!.Value, like.Frame?.Bytes, like.Controls.Faster);
+        // With Keep pressed (M28), what the Make tab builds from it is the request the clip was made with, and so is what is sent.
+        var again = VideoRequest.For(like.Sentence, like.Kept.Quality, like.Kept.Shape, like.Kept.Seed!.Value, like.Frame?.Bytes, like.Kept.Faster);
         Assert.Equal(clip.ToRequest() with { StartFrame = null }, again with { StartFrame = null });
         Assert.Equal(SdApi.VideoBody(clip.ToRequest(), clip.Seed).ToJsonString(), SdApi.VideoBody(again, 4321).ToJsonString());
         Assert.Contains("\"cache_mode\":\"dbcache\"", SdApi.VideoBody(again, 4321).ToJsonString());
@@ -410,9 +412,9 @@ public class VideoSecondRoundTests
     {
         var fast = VideoLike.Of(Kept(VideoRequest.For("A wolf.", VideoQuality.Better, PictureShape.Wide, 5, faster: true))).Like!;
         Assert.True(fast.Controls.Faster);
-        Assert.Equal("The kept video’s sentence, quality, shape and seed (4321) are back, with Faster: Draw makes the same clip. Press New seed under Seed for new ones.",
+        Assert.Equal("The kept video’s sentence, quality and shape are back, with Faster and a new seed: Draw makes another clip like it. Press Keep under Seed for the same clip (seed 4321).",
             VideoPanels.PutBack(fast, betterOffered: true));
-        Assert.Contains("are back, with Faster: it was made at Better, which this card cannot make, so Draw makes it at Quick", VideoPanels.PutBack(fast, betterOffered: false));
+        Assert.Contains("are back, with Faster and a new seed: it was made at Better, which this card cannot make, so Draw makes a clip like it at Quick", VideoPanels.PutBack(fast, betterOffered: false));
         var plain = VideoLike.Of(Kept(VideoRequest.For("A wolf.", VideoQuality.Quick, PictureShape.Wide, 5))).Like!;
         Assert.DoesNotContain("Faster", VideoPanels.PutBack(plain, true));
     }

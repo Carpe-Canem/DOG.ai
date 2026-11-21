@@ -553,7 +553,7 @@ public sealed class VideoSession
 }
 
 /// <summary>The controls the Video section remembers: never the sentence or the first frame.</summary>
-/// <param name="Seed">Null: a new seed for every clip.</param>
+/// <param name="Seed">Null: a new seed for every clip. Held only while DOG.ai runs (M28): at every start it is new.</param>
 /// <param name="Faster">The choice "Faster" (<see cref="VideoRequest.Faster"/>): off unless the owner chose it.</param>
 public sealed record VideoControls(VideoQuality Quality = VideoQuality.Quick, PictureShape Shape = PictureShape.Wide, long? Seed = null, bool Faster = false);
 
@@ -578,29 +578,39 @@ public sealed class VideoChoices(Models.IDocumentStore? documents = null)
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// Remembers the controls. Quality, shape and Faster are written to the document; the seed is held only while
+    /// DOG.ai runs (M28, the owner's decision 2026-11-21: every start begins on New seed).
+    /// </summary>
     public async Task SaveAsync(VideoControls controls, CancellationToken ct = default)
     {
-        var clean = Clean(new VideoDocument { Quality = controls.Quality, Shape = controls.Shape, Seed = controls.Seed, Faster = controls.Faster });
+        var clean = Clean(new VideoDocument { Quality = controls.Quality, Shape = controls.Shape, Faster = controls.Faster }) with
+        {
+            Seed = controls.Seed is >= 0 and <= SeedChoice.Highest ? controls.Seed : null,
+        };
         if (clean == _controls) return;
+        var written = (clean with { Seed = null }) != (_controls with { Seed = null });
         _controls = clean;
-        if (documents is not null)
-            await documents.SaveAsync(Key, new VideoDocument { Quality = clean.Quality, Shape = clean.Shape, Seed = clean.Seed, Faster = clean.Faster }, ct);
+        if (written && documents is not null)
+            await documents.SaveAsync(Key, new VideoDocument { Quality = clean.Quality, Shape = clean.Shape, Faster = clean.Faster }, ct);
         Changed?.Invoke();
     }
 
-    /// <summary>What was read, with anything this class could not have written left out.</summary>
+    /// <summary>What was read, with anything this class could not have written left out. Never a seed (see <see cref="SaveAsync"/>).</summary>
     private static VideoControls Clean(VideoDocument? doc) => doc is null ? new() : new(
         Enum.IsDefined(doc.Quality) ? doc.Quality : VideoQuality.Quick,
         Enum.IsDefined(doc.Shape) ? doc.Shape : PictureShape.Wide,
-        doc.Seed is >= 0 and <= SeedChoice.Highest ? doc.Seed : null,
+        null,
         doc.Faster);
 
-    /// <summary>What is saved: four controls, no sentence and no picture. A document from before M21 has no Faster and reads off.</summary>
+    /// <summary>
+    /// What is saved: three controls, no seed, no sentence and no picture. A document from before M21 has no Faster and
+    /// reads off; one from before M28 may hold a seed, an unknown field now, left out when read and gone at the next save.
+    /// </summary>
     public sealed class VideoDocument
     {
         public VideoQuality Quality { get; set; }
         public PictureShape Shape { get; set; } = PictureShape.Wide;
-        public long? Seed { get; set; }
         public bool Faster { get; set; }
     }
 }
@@ -685,20 +695,19 @@ public static class VideoPanels
     /// <summary>The note on the Make tab after Make one like this.</summary>
     public static string PutBack(VideoLike like, bool betterOffered)
     {
-        var seed = like.Controls.Seed?.ToString(CultureInfo.InvariantCulture) ?? "?";
-        var what = like.Frame is null ? "sentence, quality, shape and seed" : "sentence, first frame, quality, shape and seed";
-        var faster = like.Controls.Faster ? ", with Faster" : "";
+        var what = like.Frame is null ? "sentence, quality and shape" : "sentence, first frame, quality and shape";
+        var faster = like.Controls.Faster ? ", with Faster and a new seed" : ", with a new seed";
         var quick = like.Controls.Quality == VideoQuality.Better && !betterOffered;
+        // The seed is not put back (M28): it is offered, one press on Keep away.
+        var keep = like.Seed >= 0 ? $" Press Keep under Seed for its own seed ({like.Seed.ToString(CultureInfo.InvariantCulture)})." : "";
         // A joined clip keeps only its last part's request (the owner's decision, 2026-11-18): that is what comes back.
         if (like.Parts > 1)
-            return $"The kept video is {ClipsJoined(like.Parts)}, and only its last clip can be made again. That clip’s {what} ({seed}) are back{faster}: " +
-                (quick ? "it was made at Better, which this card cannot make, so Draw makes the last five seconds again at Quick, not the whole video."
-                    : "Draw makes the last five seconds again, not the whole video.") +
-                " Press New seed under Seed for new ones.";
-        var line = $"The kept video’s {what} ({seed}) are back{faster}: Draw makes the same clip. Press New seed under Seed for new ones.";
-        return quick
-            ? line.Replace("Draw makes the same clip", "it was made at Better, which this card cannot make, so Draw makes it at Quick", StringComparison.Ordinal)
-            : line;
+            return $"The kept video is {ClipsJoined(like.Parts)}, and only its last clip can be made again. That clip’s {what} are back{faster}: " +
+                (quick ? "it was made at Better, which this card cannot make, so Draw makes a last five seconds like it at Quick, not the whole video."
+                    : "Draw makes a last five seconds like it, not the whole video.") + keep;
+        return $"The kept video’s {what} are back{faster}: " +
+            (quick ? "it was made at Better, which this card cannot make, so Draw makes a clip like it at Quick." : "Draw makes another clip like it.") +
+            (quick || like.Seed < 0 ? keep : $" Press Keep under Seed for the same clip (seed {like.Seed.ToString(CultureInfo.InvariantCulture)}).");
     }
 
     // ── Joined clips (M22) ──
@@ -724,8 +733,8 @@ public static class VideoPanels
 
     /// <summary>The title of Make one like this in a kept clip's large view.</summary>
     public static string LikeTitle(int parts) => parts > 1
-        ? $"This video is {ClipsJoined(parts)}: its last clip’s sentence, first frame, quality, shape, Faster and seed go to the Make tab, and Draw makes the last five seconds again"
-        : "Its sentence, first frame, quality, shape, Faster and seed go to the Make tab: Draw makes the same clip";
+        ? $"This video is {ClipsJoined(parts)}: its last clip’s sentence, first frame, quality, shape and Faster go to the Make tab with a new seed, and Draw makes a last five seconds like it (Keep under Seed takes its own)"
+        : "Its sentence, first frame, quality, shape and Faster go to the Make tab with a new seed: Draw makes another clip like it (Keep under Seed takes its own)";
 
     /// <summary>The title of the Join button when it can be pressed.</summary>
     public const string JoinTitle = "Put this clip and the clip before into one video, as a new clip beside them; the two stay as they are";
@@ -906,10 +915,12 @@ public static class VideoPanels
 }
 
 /// <summary>
-/// Kept videos › "Make one like this": what goes back onto the Make tab from a kept clip, so that Draw makes the same
-/// clip again: its sentence, its quality and shape (told from its size), whether it was Faster, its seed and its
-/// first frame.
+/// Kept videos › "Make one like this": what goes back onto the Make tab from a kept clip: its sentence, its quality and
+/// shape (told from its size), whether it was Faster and its first frame, with a new seed (M28: seeds start new
+/// everywhere), so Draw makes another clip like it. The clip's own seed comes back beside the controls
+/// (<see cref="Seed"/>), one press on Keep away; <see cref="Kept"/> is the controls after that press, which make the same clip.
 /// </summary>
+/// <param name="Seed">The clip's own seed, what Keep in the seed row takes; below zero when it is not known.</param>
 /// <param name="Frame">The first frame to hold, or null for a clip made from the sentence alone (any frame held is let go).</param>
 /// <param name="Parts">
 /// How many clips the kept video holds. For a joined one (2 or 3) what goes back is its <b>last part</b> (all the
@@ -917,8 +928,11 @@ public static class VideoPanels
 /// (<see cref="VideoPanels.PutBack"/>). The frame put back is an ordinary first frame: the clip made from it is not
 /// known to continue anything.
 /// </param>
-public sealed record VideoLike(string Sentence, VideoControls Controls, VideoFrame? Frame, int Parts = 1)
+public sealed record VideoLike(string Sentence, VideoControls Controls, VideoFrame? Frame, int Parts = 1, long Seed = -1)
 {
+    /// <summary>The controls after pressing Keep: the clip's own seed, so Draw makes the same clip.</summary>
+    public VideoControls Kept => Seed >= 0 ? Controls with { Seed = Seed } : Controls;
+
     /// <summary>
     /// What a kept clip puts back, or why it cannot. The clip must have been read with its first frame
     /// (<see cref="IClipStore.GetAsync"/>) when it had one.
@@ -936,8 +950,8 @@ public sealed record VideoLike(string Sentence, VideoControls Controls, VideoFra
             frame = held;
             shape = held.Shape;
         }
-        var seed = clip.Seed is >= 0 and <= SeedChoice.Highest ? clip.Seed : (long?)null;
-        return (new VideoLike(clip.Prompt, new VideoControls(quality, shape, seed, clip.Faster), frame, Math.Max(1, clip.Parts)), null);
+        var seed = clip.Seed is >= 0 and <= SeedChoice.Highest ? clip.Seed : -1;
+        return (new VideoLike(clip.Prompt, new VideoControls(quality, shape, null, clip.Faster), frame, Math.Max(1, clip.Parts), seed), null);
     }
 }
 

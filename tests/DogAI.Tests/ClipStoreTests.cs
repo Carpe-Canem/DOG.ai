@@ -455,7 +455,7 @@ public sealed class ClipStoreTests : IDisposable
             Assert.Empty(one.Problems());
             // Make one like this puts back what makes that request.
             var like = VideoLike.Of(one).Like!;
-            var again = VideoRequest.For(like.Sentence, like.Controls.Quality, like.Controls.Shape, like.Controls.Seed!.Value, like.Frame?.Bytes, like.Controls.Faster);
+            var again = VideoRequest.For(like.Sentence, like.Kept.Quality, like.Kept.Shape, like.Kept.Seed!.Value, like.Frame?.Bytes, like.Kept.Faster); // Keep pressed (M28)
             Assert.Equal(asked[0], SdApi.VideoBody(again, one.Seed).ToJsonString());
 
             // The ids go on where the old table stopped: the removed clip's id is not given out again.
@@ -692,10 +692,10 @@ public sealed class ClipStoreTests : IDisposable
             Assert.Empty(two.Problems());
             // Make one like this puts back what makes that request, and says nothing about joined clips.
             var like = VideoLike.Of(one).Like!;
-            var again = VideoRequest.For(like.Sentence, like.Controls.Quality, like.Controls.Shape, like.Controls.Seed!.Value, like.Frame?.Bytes, like.Controls.Faster);
+            var again = VideoRequest.For(like.Sentence, like.Kept.Quality, like.Kept.Shape, like.Kept.Seed!.Value, like.Frame?.Bytes, like.Kept.Faster); // Keep pressed (M28)
             Assert.Equal(asked[0], SdApi.VideoBody(again, one.Seed).ToJsonString());
             Assert.Equal(1, like.Parts);
-            Assert.Contains("Draw makes the same clip", VideoPanels.PutBack(like, true));
+            Assert.Contains("Draw makes another clip like it", VideoPanels.PutBack(like, true));
 
             // The ids go on where the old table stopped: the removed clip's id is not given out again. A joined
             // clip is kept beside the old ones.

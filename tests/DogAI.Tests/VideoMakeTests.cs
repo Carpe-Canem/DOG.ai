@@ -200,8 +200,8 @@ public class VideoMakeTests : IDisposable
     {
         // In memory only: no store is given to it, and no constructor takes one.
         Assert.All(typeof(VideoSession).GetConstructors(), c => Assert.Empty(c.GetParameters()));
-        // What is remembered: four controls (Faster since M21), never the sentence, the frame or a clip.
-        Assert.Equal(["Faster", "Quality", "Seed", "Shape"], typeof(VideoChoices.VideoDocument).GetProperties().Select(p => p.Name).Order());
+        // What is written: three controls (Faster since M21; the seed no more since M28), never the sentence, the frame or a clip.
+        Assert.Equal(["Faster", "Quality", "Shape"], typeof(VideoChoices.VideoDocument).GetProperties().Select(p => p.Name).Order());
         Assert.Equal(["Faster", "Quality", "Seed", "Shape"], typeof(VideoControls).GetProperties().Select(p => p.Name).Order());
     }
 
@@ -214,9 +214,20 @@ public class VideoMakeTests : IDisposable
         Assert.Equal(new VideoControls(VideoQuality.Quick, PictureShape.Wide, null), choices.Controls);
 
         await choices.SaveAsync(new VideoControls(VideoQuality.Better, PictureShape.Tall, 77));
+        Assert.Equal(new VideoControls(VideoQuality.Better, PictureShape.Tall, 77), choices.Controls);
         var again = new VideoChoices(docs);
         await again.LoadAsync();
-        Assert.Equal(new VideoControls(VideoQuality.Better, PictureShape.Tall, 77), again.Controls);
+        // The seed is held only while DOG.ai runs (M28): the next start is on New seed.
+        Assert.Equal(new VideoControls(VideoQuality.Better, PictureShape.Tall, null), again.Controls);
+
+        // A seed alone changed writes nothing.
+        var store = new CountingStore();
+        var counted = new VideoChoices(store);
+        await counted.SaveAsync(new VideoControls(VideoQuality.Better, PictureShape.Tall, null));
+        await counted.SaveAsync(new VideoControls(VideoQuality.Better, PictureShape.Tall, 5));
+        await counted.SaveAsync(new VideoControls(VideoQuality.Better, PictureShape.Tall, null));
+        Assert.Equal(1, store.Saves);
+        Assert.DoesNotContain("Seed", store.Last);
 
         // A damaged document: a quality and shape that do not exist, a seed out of range.
         await docs.SaveAsync(VideoChoices.Key, new { Quality = 7, Shape = -2, Seed = -5L });
@@ -225,6 +236,22 @@ public class VideoMakeTests : IDisposable
         await docs.SaveAsync(VideoChoices.Key, new { Quality = 1, Shape = 1, Seed = SeedChoice.Highest + 1 });
         await again.LoadAsync();
         Assert.Equal(new VideoControls(VideoQuality.Better, PictureShape.Square, null), again.Controls);
+    }
+
+    /// <summary>A document store that counts its writes and keeps the last one as text.</summary>
+    private sealed class CountingStore : DogAI.Core.Models.IDocumentStore
+    {
+        public int Saves;
+        public string Last = "";
+
+        public Task<T?> LoadAsync<T>(string key, CancellationToken ct = default) where T : class => Task.FromResult<T?>(null);
+
+        public Task SaveAsync<T>(string key, T value, CancellationToken ct = default) where T : class
+        {
+            Saves++;
+            Last = System.Text.Json.JsonSerializer.Serialize(value);
+            return Task.CompletedTask;
+        }
     }
 
     // ── The bar ──

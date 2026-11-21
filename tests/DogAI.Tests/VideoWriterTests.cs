@@ -240,7 +240,7 @@ public sealed class VideoWriterTests
 
         Assert.All(typeof(VideoSession).GetConstructors(), c => Assert.Empty(c.GetParameters()));
         Assert.DoesNotContain(typeof(VideoControls).GetProperties(), p => p.PropertyType == typeof(string) || p.PropertyType == typeof(VideoDraft));
-        Assert.Equal(["Faster", "Quality", "Seed", "Shape"], typeof(VideoChoices.VideoDocument).GetProperties().Select(p => p.Name).Order());
+        Assert.Equal(["Faster", "Quality", "Shape"], typeof(VideoChoices.VideoDocument).GetProperties().Select(p => p.Name).Order());
     }
 
     /// <summary>

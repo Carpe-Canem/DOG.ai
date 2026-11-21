@@ -535,15 +535,17 @@ public class JoinedClipCheckTests
 
         Assert.Null(problem);
         Assert.Equal(2, like!.Parts);
-        // What Draw then asks for is the last part's request: its sentence, settings, seed and first frame.
-        var again = VideoRequest.For(like.Sentence, like.Controls.Quality, like.Controls.Shape, like.Controls.Seed!.Value, like.Frame!.Bytes, like.Controls.Faster);
+        // A new seed (M28); with Keep pressed, what Draw then asks for is the last part's request: its sentence,
+        // settings, seed and first frame.
+        Assert.Null(like.Controls.Seed);
+        var again = VideoRequest.For(like.Sentence, like.Kept.Quality, like.Kept.Shape, like.Kept.Seed!.Value, like.Frame!.Bytes, like.Kept.Faster);
         Assert.Equal(request, again);
         Assert.Equal(121, again.Frames);
         // The frame put back is an ordinary first frame: a clip made from it is not known to continue anything.
         Assert.Equal((false, null), (like.Frame.Continues, like.Frame.Ended));
 
-        Assert.Equal("The kept video is 2 clips joined, and only its last clip can be made again. That clip’s sentence, first frame, quality, shape and seed (4321) " +
-            "are back, with Faster: Draw makes the last five seconds again, not the whole video. Press New seed under Seed for new ones.",
+        Assert.Equal("The kept video is 2 clips joined, and only its last clip can be made again. That clip’s sentence, first frame, quality and shape " +
+            "are back, with Faster and a new seed: Draw makes a last five seconds like it, not the whole video. Press Keep under Seed for its own seed (4321).",
             VideoPanels.PutBack(like, betterOffered: true));
         // At Better on a card that cannot make Better.
         var better = VideoRequest.For("The waves roll.", VideoQuality.Better, PictureShape.Wide, 9, TestJpegs.Make(1216, 832));
@@ -552,11 +554,11 @@ public class JoinedClipCheckTests
         Assert.Empty(large.Problems());
         var said = VideoPanels.PutBack(VideoLike.Of(large).Like!, betterOffered: false);
         Assert.StartsWith("The kept video is 3 clips joined, and only its last clip can be made again.", said);
-        Assert.Contains("it was made at Better, which this card cannot make, so Draw makes the last five seconds again at Quick, not the whole video.", said);
-        // A single clip's note is as it was.
+        Assert.Contains("it was made at Better, which this card cannot make, so Draw makes a last five seconds like it at Quick, not the whole video.", said);
+        // A single clip's note.
         var single = Clip.Of(ClipOwners.Video, 0, VideoFiles.Wan22, Request(5), new VideoResult(TestWebm.Make(), 960, 640, 121, 24, 5));
         Assert.Equal(1, VideoLike.Of(single).Like!.Parts);
-        Assert.Equal("The kept video’s sentence, quality, shape and seed (5) are back: Draw makes the same clip. Press New seed under Seed for new ones.",
+        Assert.Equal("The kept video’s sentence, quality and shape are back, with a new seed: Draw makes another clip like it. Press Keep under Seed for the same clip (seed 5).",
             VideoPanels.PutBack(VideoLike.Of(single).Like!, betterOffered: true));
     }
 
@@ -969,10 +971,12 @@ public class JoinedClipScreenTests
 
         Assert.Equal("First frame", VideoPanels.KeptFrameLabel(1));
         Assert.Equal("First frame of its last clip", VideoPanels.KeptFrameLabel(2));
-        Assert.Contains("Draw makes the same clip", VideoPanels.LikeTitle(1));
+        // A new seed since M28: never "the same clip" before Keep is pressed.
+        Assert.Contains("Draw makes another clip like it", VideoPanels.LikeTitle(1));
         Assert.Contains("2 clips joined", VideoPanels.LikeTitle(2));
-        Assert.Contains("Draw makes the last five seconds again", VideoPanels.LikeTitle(2));
-        Assert.DoesNotContain("the same clip", VideoPanels.LikeTitle(3));
+        Assert.Contains("Draw makes a last five seconds like it", VideoPanels.LikeTitle(2));
+        Assert.All([1, 2, 3], parts => Assert.DoesNotContain("the same clip", VideoPanels.LikeTitle(parts)));
+        Assert.All([1, 2, 3], parts => Assert.Contains("new seed", VideoPanels.LikeTitle(parts)));
     }
 
     [Fact]

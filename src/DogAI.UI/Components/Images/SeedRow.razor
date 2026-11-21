@@ -1,6 +1,6 @@
-@* The seed row (M14): the number (editable), Keep (the picture's own seed, the default) and New seed (the engine picks
-   one). Shared: the picture maker's Edit and redraw, and later the Images section. What a typed number means, and whether
-   it can be drawn, is SeedChoice (Core). The box is text, not a number input: seeds are read as whole numbers in C#. *@
+@* The seed row (M14): the number (editable), Keep (the picture's own seed) and New seed (the engine picks one; where
+   every row starts since M28). Shared: the picture maker's Edit and redraw, Images and Video. What a typed number means,
+   and whether it can be drawn, is SeedChoice (Core). The box is text, not a number input: seeds are read as whole numbers in C#. *@
 
 <div class="seed-row" id="@Id">
     <span class="field-label" id="@($"{Id}-label")">Seed</span>
@@ -28,7 +28,7 @@
     /// <summary>The seed of the picture this starts from (what Keep means); below zero when there is none.</summary>
     [Parameter] public long Original { get; set; } = -1;
 
-    [Parameter] public SeedChoice Value { get; set; } = SeedChoice.Keep;
+    [Parameter] public SeedChoice Value { get; set; } = SeedChoice.New;
     [Parameter] public EventCallback<SeedChoice> ValueChanged { get; set; }
 
     private string _text = "";

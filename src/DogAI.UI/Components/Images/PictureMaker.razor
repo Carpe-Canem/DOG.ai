@@ -1,5 +1,5 @@
 @* The picture maker: plan a picture with the chat model, draw it, try again with a new seed, redraw with things changed
-   (the seed kept unless the seed row says otherwise), and hand the chosen one back with "Use this picture". Every try lives in memory only; nothing is written
+   (a new seed unless Keep is pressed in the seed row, M28), and hand the chosen one back with "Use this picture". Every try lives in memory only; nothing is written
    anywhere here. The page that opens it keeps the chosen one (IPictureStore) when the owner saves.
    Shared: portraits (character editor, personas) and story illustrations (StoryThread). *@
 @using DogAI.Engine.Images
@@ -164,7 +164,7 @@
             @if (_editing && !Busy)
             {
                 <div class="maker-edit" id="maker-edit-box">
-                    <p class="small">Change what you like and draw it again as a new try. Keep the seed to keep the picture close.<InfoButton About="edit and redraw">With the seed kept, a different quality alone keeps the picture and draws it faster or finer; a different shape or prompt changes more. A new seed gives another take on it. The picture you started from stays as it is until you use another one.</InfoButton></p>
+                    <p class="small">Change what you like and draw it again as a new try. Press Keep under Seed to keep the picture close.<InfoButton About="edit and redraw">With the seed kept, a different quality alone keeps the picture and draws it faster or finer; a different shape or prompt changes more. A new seed gives another take on it. The picture you started from stays as it is until you use another one.</InfoButton></p>
                     <label class="field-block">
                         <span class="field-label">Prompt</span>
                         <textarea class="field" id="maker-edit-prompt" rows="4" @bind="_editPrompt"></textarea>
@@ -293,7 +293,7 @@
     }
 
     private List<EditLora> _editLoras = [];
-    private SeedChoice _editSeed = SeedChoice.Keep;
+    private SeedChoice _editSeed = SeedChoice.New;
 
     private PictureTries _tries = default!;
     private PictureTry? _selected;
@@ -621,7 +621,8 @@
         _editShape = shown.Shape;
         _editSize = shown.Size;
         _editLoras = (shown.Base.Loras ?? []).Select(l => new EditLora(l.Path, l.Strength)).ToList();
-        _editSeed = SeedChoice.Keep;
+        // A new seed, as every seed row starts (M28); the try's own is one press on Keep away.
+        _editSeed = SeedChoice.New;
     }
 
     private async Task RedrawAsync(PictureTry from)

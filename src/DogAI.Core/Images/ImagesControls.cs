@@ -158,8 +158,11 @@ public static class ImagesDraw
 
     /// <summary>
     /// "Use these settings" and "Make one like this": a kept picture (or a try made into one) as the checkpoint, the two
-    /// prompt boxes and the controls that draw it again, seed included. <paramref name="now"/> gives what a picture does
-    /// not record (the hires numbers while it is off, how many pictures per Draw).
+    /// prompt boxes and the controls that draw it again, all but the seed: seeds start new everywhere (M28, the owner's
+    /// decision 2026-11-21), so Draw gives another picture like it. The picture's own seed comes back beside the controls
+    /// (<see cref="ImagesLike.Seed"/>), one press on Keep away; <see cref="ImagesLike.Kept"/> is the controls after that
+    /// press, which draw the same picture. <paramref name="now"/> gives what a picture does not record (the hires numbers
+    /// while it is off, how many pictures per Draw).
     /// </summary>
     public static ImagesLike Like(Picture picture, ImagesControls now) => new(
         picture.Checkpoint,
@@ -171,14 +174,21 @@ public static class ImagesDraw
             Width = picture.Width,
             Height = picture.Height,
             Loras = [.. picture.Loras],
-            Seed = picture.Seed is >= 0 and <= SeedChoice.Highest ? picture.Seed : null,
+            Seed = null,
             HiresOn = picture.Hires is not null,
             Hires = picture.Hires ?? now.Hires,
-        });
+        },
+        picture.Seed is >= 0 and <= SeedChoice.Highest ? picture.Seed : -1);
 }
 
-/// <summary>What "Make one like this" puts on the Make tab.</summary>
-public sealed record ImagesLike(string Checkpoint, string Prompt, string NegativePrompt, ImagesControls Controls);
+/// <summary>What "Use these settings" and "Make one like this" put on the Make tab.</summary>
+/// <param name="Controls">Every control as the picture was drawn, with a new seed (<see cref="ImagesControls.Seed"/> null).</param>
+/// <param name="Seed">The picture's own seed, what Keep in the seed row takes; below zero when it is not known.</param>
+public sealed record ImagesLike(string Checkpoint, string Prompt, string NegativePrompt, ImagesControls Controls, long Seed = -1)
+{
+    /// <summary>The controls after pressing Keep: the picture's own seed, so Draw gives the same picture.</summary>
+    public ImagesControls Kept => Seed >= 0 ? Controls with { Seed = Seed } : Controls;
+}
 
 /// <summary>
 /// What the Images section remembers between runs: its checkpoint and its controls. One JSON document of its own in
@@ -198,6 +208,9 @@ public sealed class ImagesMemory(IDocumentStore? documents = null)
     public const int MaxCheckpoints = 200;
 
     private ImagesDocument _doc = new();
+
+    /// <summary>The seed the owner kept or typed in this run; null for a new one at every Draw. Never written anywhere.</summary>
+    private long? _seed;
 
     public event Action? Changed;
 
@@ -234,7 +247,8 @@ public sealed class ImagesMemory(IDocumentStore? documents = null)
     /// <summary>
     /// The controls for a checkpoint: each one as the owner left it, else as <see cref="ImagesControls.StartFor"/>
     /// gives it from the checkpoint's card. The sampling numbers and the VAE are remembered per checkpoint (a card
-    /// differs from checkpoint to checkpoint); size, LoRAs, seed, hires fix and the count are shared.
+    /// differs from checkpoint to checkpoint); size, LoRAs, seed, hires fix and the count are shared. The seed is held
+    /// only while DOG.ai runs (M28): at every start it is new.
     /// </summary>
     /// <param name="start">Settings › Pictures, "Start pictures at": the size until the owner picks another one here.</param>
     public ImagesControls For(string checkpoint, CheckpointSettings card, PictureSize startSize)
@@ -246,7 +260,7 @@ public sealed class ImagesMemory(IDocumentStore? documents = null)
             _doc.Width ?? start.Width,
             _doc.Height ?? start.Height,
             [.. _doc.Loras ?? []],
-            _doc.Seed,
+            _seed,
             _doc.HiresOn,
             _doc.Hires ?? PictureLevels.FineHires(sampling.Steps),
             _doc.Count ?? start.Count);
@@ -285,7 +299,7 @@ public sealed class ImagesMemory(IDocumentStore? documents = null)
         _doc.Height = chosen ? controls.Height : null;
         _doc.SizeChosen = true;
         _doc.Loras = controls.Loras.Count == 0 ? null : [.. controls.Loras.Select(l => l with { Path = ImageModelCatalog.Normalise(l.Path) })];
-        _doc.Seed = controls.Seed;
+        _seed = controls.Seed;
         _doc.HiresOn = controls.HiresOn;
         _doc.Hires = following || controls.Hires == PictureLevels.FineHires(sampling.Steps) ? null : controls.Hires;
         _doc.Count = controls.Count;
@@ -321,7 +335,7 @@ public sealed class ImagesMemory(IDocumentStore? documents = null)
             .DistinctBy(l => l.Path, StringComparer.OrdinalIgnoreCase)
             .Take(ImagesControls.MaxLoras).ToList();
         clean.Loras = loras.Count == 0 ? null : loras;
-        clean.Seed = doc.Seed is >= 0 and <= SeedChoice.Highest ? doc.Seed : null;
+        // A seed written before M28 is not read: every start begins on New seed (the owner's decision, 2026-11-21).
         clean.Count = doc.Count is >= 1 and <= ImageRequest.MaxCount ? doc.Count : null;
         // A hires fix the request would refuse at the remembered size is dropped, and with it the switch.
         if (doc.Hires is { } hires && hires.Upscaler is not null &&
@@ -351,7 +365,9 @@ public sealed class ImagesMemory(IDocumentStore? documents = null)
         /// </summary>
         public bool SizeChosen { get; set; }
         public List<LoraUse>? Loras { get; set; }
-        public long? Seed { get; set; }
+
+        // No seed since M28: a seed is held only while DOG.ai runs (ImagesMemory._seed). One in a document from
+        // before is an unknown field now, left out when it is read and gone at the next save.
         public bool HiresOn { get; set; }
         public HiresFix? Hires { get; set; }
         public int? Count { get; set; }

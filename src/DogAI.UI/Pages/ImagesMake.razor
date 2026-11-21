@@ -110,7 +110,7 @@ else
                 {
                     <button class="btn" id="images-keep" disabled title="This picture is kept">Kept</button>
                 }
-                <button class="btn" id="images-use" disabled="@Session.IsDrawing" title="Put this picture’s prompt, checkpoint and settings back, seed included"
+                <button class="btn" id="images-use" disabled="@Session.IsDrawing" title="Put this picture’s prompt, checkpoint and settings back, with a new seed (Keep under Seed takes its own)"
                         @onclick="() => UseSettingsAsync(shown)">Use these settings</button>
                 <button class="btn" id="images-upscale" disabled="@Session.IsDrawing" title="Make a larger picture from this one, as a new try beside it"
                         @onclick="() => OpenUpscale(UpscaleSource.Of(shown), kept: false)">Upscale…</button>
@@ -354,7 +354,7 @@ else
 
         <Fold Id="@ImagesPanels.Seed" IconName="seed" Title="@ImagesPanels.Title(ImagesPanels.Seed)" Summary="@ImagesPanels.SeedSummary(controls.Seed)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Seed)" Level="4" Class="panel images-fold">
             <SeedRow Id="images-seed" Original="@SeedOriginal" Value="@_seed" ValueChanged="SeedChangedAsync" />
-            <p class="small">@(controls.Seed is null ? "A new seed for every picture. Keep takes the seed of the picture shown." : controls.Count > 1 ? "The pictures of one Draw take this seed, then the next numbers." : "Every Draw starts from this seed: the same settings give the same picture.")</p>
+            <p class="small">@(controls.Seed is null ? SeedAbout() : controls.Count > 1 ? "The pictures of one Draw take this seed, then the next numbers." : "Every Draw starts from this seed: the same settings give the same picture.")</p>
         </Fold>
 
         <Fold Id="@ImagesPanels.Hires" IconName="enlarge" Title="@ImagesPanels.Title(ImagesPanels.Hires)" Summary="@ImagesPanels.HiresSummary(controls.HiresOn, controls.Hires)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Hires)" Level="4" Class="panel images-fold">
@@ -700,8 +700,23 @@ else
 
     // ── Seed ──
 
-    /// <summary>What Keep means in the seed row: the seed set, else the seed of the picture shown.</summary>
-    private long SeedOriginal => _controls?.Seed ?? Session.Selected?.Request.Seed ?? -1;
+    /// <summary>
+    /// The seed of the picture put back by Use these settings or Make one like this (M28: put back with a new seed, its
+    /// own one press on Keep away), with the try shown when it was put back. It counts only while that try is still the
+    /// one shown: a new picture drawn or another try picked makes Keep take that picture's seed again.
+    /// </summary>
+    private (long Seed, int? Shown)? _offer;
+
+    /// <summary>The put-back picture's seed while it is offered, else null.</summary>
+    private long? Offered => _offer is { } o && o.Shown == Session.Selected?.Number ? o.Seed : null;
+
+    /// <summary>What Keep means in the seed row: the seed set, else the seed of the picture put back, else of the picture shown.</summary>
+    private long SeedOriginal => _controls?.Seed ?? Offered ?? Session.Selected?.Request.Seed ?? -1;
+
+    /// <summary>The line under the seed row while each Draw takes a new seed: which seed Keep would take.</summary>
+    private string SeedAbout() =>
+        SeedOriginal < 0 ? "A new seed for every picture."
+        : $"A new seed for every picture. Keep takes {SeedOriginal.ToString(CultureInfo.InvariantCulture)}, the seed of the picture {(Offered is not null ? "put back" : "shown")}.";
 
     private async Task SeedChangedAsync(SeedChoice choice)
     {
@@ -857,7 +872,7 @@ else
         }
     }
 
-    /// <summary>"Use these settings": the picture's checkpoint, prompts and every control (its seed too) back on the Make tab.</summary>
+    /// <summary>"Use these settings": the picture's checkpoint, prompts and every control but its seed back on the Make tab.</summary>
     private async Task UseSettingsAsync(ImagesTry shown)
     {
         _error = null;
@@ -866,7 +881,7 @@ else
             _error = problem;
             return;
         }
-        _note = $"The boxes and the side panel now hold the settings of try {shown.Number}, its seed ({shown.Request.Seed}) too: Draw gives the same picture. Press New seed under Seed for new ones.";
+        _note = $"The boxes and the side panel now hold the settings of try {shown.Number}, with a new seed: Draw gives another picture like it. Press Keep under Seed for the same picture (seed {shown.Request.Seed.ToString(CultureInfo.InvariantCulture)}).";
     }
 
     /// <summary>
@@ -879,14 +894,15 @@ else
         if (_engine is null || _root is null) return Missing();
         if (await PutBackAsync(picture) is { } problem) return problem;
         _error = null;
-        _note = $"The boxes and the side panel now hold the kept picture’s settings, its seed ({picture.Seed.ToString(CultureInfo.InvariantCulture)}) too: Draw gives the same picture. Press New seed under Seed for new ones.";
+        _note = $"The boxes and the side panel now hold the kept picture’s settings, with a new seed: Draw gives another picture like it. Press Keep under Seed for the same picture (seed {picture.Seed.ToString(CultureInfo.InvariantCulture)}).";
         Nav.NavigateTo(ImagesPanels.Address);
         return null;
     }
 
     /// <summary>
-    /// A picture's checkpoint, both prompts and every control (seed included) onto the Make tab. The checkpoint is
-    /// chosen first, so what the picture does not record comes from that checkpoint's controls. Null when done.
+    /// A picture's checkpoint, both prompts and every control but the seed onto the Make tab (M28: a new seed; the
+    /// picture's own is offered for Keep). The checkpoint is chosen first, so what the picture does not record comes
+    /// from that checkpoint's controls. Null when done.
     /// </summary>
     private async Task<string?> PutBackAsync(Picture picture)
     {
@@ -901,7 +917,8 @@ else
         var like = ImagesDraw.Like(picture, _controls);
         Session.Type(like.Prompt, like.NegativePrompt);
         await SetAsync(like.Controls);
-        _seed = like.Controls.Seed is null ? SeedChoice.New : SeedChoice.Keep;
+        _seed = SeedChoice.New;
+        _offer = like.Seed >= 0 ? (like.Seed, Session.Selected?.Number) : null;
         return null;
     }
 

@@ -390,7 +390,8 @@ public sealed class UpscaleTests : IDisposable
         Assert.Null(PictureUpscale.EnlargedBy(row));
         var like = ImagesDraw.Like(row, ImagesControls.StartFor(Card, PictureSize.Normal));
         Assert.True(like.Controls.HiresOn);
-        Assert.Equal(made.Request with { Loras = [] }, ImagesDraw.Singles(ImagesDraw.Request(like.Prompt, like.NegativePrompt, like.Controls))[0] with { Loras = [] });
+        // With Keep pressed (M28: it comes back with a new seed).
+        Assert.Equal(made.Request with { Loras = [] }, ImagesDraw.Singles(ImagesDraw.Request(like.Prompt, like.NegativePrompt, like.Kept))[0] with { Loras = [] });
         Assert.StartsWith("Upscaled to 1664 × 2432 in ", PictureUpscale.Done(made), StringComparison.Ordinal);
     }
 
@@ -424,7 +425,8 @@ public sealed class UpscaleTests : IDisposable
         Assert.Null(row.Hires);
         Assert.Contains(" · enlarged ×4 · ", ImagesPanels.KeptMeta(row, new DateTime(2026, 11, 15, 14, 3, 0)), StringComparison.Ordinal);
         var like = ImagesDraw.Like(row, ImagesControls.StartFor(Card, PictureSize.Normal));
-        Assert.Equal((832, 1216, false, 42L), (like.Controls.Width, like.Controls.Height, like.Controls.HiresOn, like.Controls.Seed!.Value));
+        Assert.Equal((832, 1216, false, 42L), (like.Controls.Width, like.Controls.Height, like.Controls.HiresOn, like.Kept.Seed!.Value));
+        Assert.Null(like.Controls.Seed);
         // The enlarged picture cannot be enlarged four times again (the engine stops at 8192), and says so first.
         Assert.NotNull(PictureUpscale.EnlargeProblem(made.ImageWidth, made.ImageHeight, 4));
     }

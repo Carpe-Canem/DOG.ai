@@ -92,9 +92,12 @@ public sealed class ImagesMakeTests
         Assert.Equal(new HiresFix(1.25, 10, 0.4, "Latent"), kept.Hires);
         Assert.Empty(kept.Problems());
 
+        // Use these settings: everything but the seed (M28); Keep gives the try's own.
         var like = ImagesDraw.Like(kept, now);
         Assert.Equal(("a lighthouse at dusk", "blurry", Checkpoint), (like.Prompt, like.NegativePrompt, like.Checkpoint));
-        Assert.Equal(drawn with { Count = 4 }, like.Controls with { Loras = drawn.Loras });
+        Assert.Equal(drawn with { Count = 4, Seed = null }, like.Controls with { Loras = drawn.Loras });
+        Assert.Equal(42L, like.Seed);
+        Assert.Equal(drawn with { Count = 4 }, like.Kept with { Loras = drawn.Loras });
         Assert.Equal(drawn.Loras, like.Controls.Loras);
 
         var marked = session.Kept(shown, 9);

@@ -179,13 +179,17 @@ public sealed class ImagesCoreTests : IDisposable
         Assert.Equal(("sdxl-fix.safetensors", Card.Prediction), (picture.Vae, picture.Prediction));
         Assert.Equal((1248, 1824, 832, 1216), (picture.ImageWidth, picture.ImageHeight, picture.Width, picture.Height));
 
-        // Make one like this: the picture's settings and seed go back into the boxes and controls; what a picture does
-        // not record (how many per Draw) stays as it is now.
+        // Make one like this: the picture's settings go back into the boxes and controls with a new seed (M28), its own
+        // seed beside them; what a picture does not record (how many per Draw) stays as it is now.
         var now = ImagesControls.StartFor(Card, PictureSize.Normal) with { Count = 5 };
         var like = ImagesDraw.Like(picture, now);
         Assert.Equal((Checkpoint, " 1girl,\nforest ", "blurry"), (like.Checkpoint, like.Prompt, like.NegativePrompt));
-        Assert.Equal((9002L, 5, true), (like.Controls.Seed, like.Controls.Count, like.Controls.HiresOn));
-        var again = ImagesDraw.Singles(ImagesDraw.Request(like.Prompt, like.NegativePrompt, like.Controls))[0];
+        Assert.Equal(((long?)null, 9002L, 5, true), (like.Controls.Seed, like.Seed, like.Controls.Count, like.Controls.HiresOn));
+        var fresh = ImagesDraw.Singles(ImagesDraw.Request(like.Prompt, like.NegativePrompt, like.Controls))[0];
+        Assert.Equal(-1, fresh.Seed);
+        Assert.Equal(SdApi.Body(picture.ToRequest() with { Seed = -1 }, -1).ToJsonString(), SdApi.Body(fresh, fresh.Seed).ToJsonString());
+        // After Keep: the same request, byte for byte.
+        var again = ImagesDraw.Singles(ImagesDraw.Request(like.Prompt, like.NegativePrompt, like.Kept))[0];
         Assert.Equal(SdApi.Body(picture.ToRequest(), picture.Seed).ToJsonString(), SdApi.Body(again, again.Seed).ToJsonString());
 
         // A picture without a hires fix switches it off and leaves the numbers that were set.
@@ -219,14 +223,17 @@ public sealed class ImagesCoreTests : IDisposable
         await memory.SaveAsync(Checkpoint, Card, changed, PictureSize.Normal);
         Assert.Equal(1, events);
 
-        // A new start of DOG.ai reads the same back.
+        // While DOG.ai runs the seed kept stays with the rest.
+        Assert.Equal(4_000_000_000L, memory.For(Checkpoint, Card, PictureSize.Normal).Seed);
+
+        // A new start of DOG.ai reads the same back, but for the seed: every start is on New seed (M28).
         var again = new ImagesMemory(documents);
         await again.LoadAsync();
         var read = again.For(Checkpoint, Card, PictureSize.Normal);
         Assert.Equal(changed.Sampling, read.Sampling);
         Assert.Equal((1024, 640, (PictureShape?)null), (read.Width, read.Height, read.Shape));
         Assert.Equal([new LoraUse("style/ink.safetensors", 0.7)], read.Loras);
-        Assert.Equal((4_000_000_000L, true, new HiresFix(2, 10, 0.25, "Lanczos"), 6), (read.Seed, read.HiresOn, read.Hires, read.Count));
+        Assert.Equal(((long?)null, true, new HiresFix(2, 10, 0.25, "Lanczos"), 6), (read.Seed, read.HiresOn, read.Hires, read.Count));
         Assert.True(again.SamplingChanged(Checkpoint));
     }
 
@@ -300,9 +307,9 @@ public sealed class ImagesCoreTests : IDisposable
             Hires = new HiresFix(2, 10, 0.25), Count = 2,
         }, PictureSize.Normal);
 
-        // The document's fields are the controls and nothing else: there is nowhere a prompt could be.
+        // The document's fields are the controls and nothing else: there is nowhere a prompt could be, and no seed (M28).
         var saved = (await documents.LoadAsync<JsonObject>(ImagesMemory.Key))!;
-        Assert.Equal(["Checkpoint", "Count", "Height", "Hires", "HiresOn", "Loras", "Sampling", "Seed", "SizeChosen", "Width"], saved.Select(p => p.Key).Order());
+        Assert.Equal(["Checkpoint", "Count", "Height", "Hires", "HiresOn", "Loras", "Sampling", "SizeChosen", "Width"], saved.Select(p => p.Key).Order());
         Assert.DoesNotContain("rompt", saved.ToJsonString(), StringComparison.OrdinalIgnoreCase);
 
         var before = saved.ToJsonString();
@@ -311,6 +318,34 @@ public sealed class ImagesCoreTests : IDisposable
         Assert.Contains("Between 1 and 8", e.Message);
         await Assert.ThrowsAsync<InvalidOperationException>(() => memory.SaveAsync(@"C:\x.safetensors", Card, memory.For(Checkpoint, Card, PictureSize.Normal), PictureSize.Normal));
         Assert.Equal(before, (await documents.LoadAsync<JsonObject>(ImagesMemory.Key))!.ToJsonString());
+    }
+
+    [Fact]
+    public async Task A_seed_remembered_before_m28_is_read_as_new_and_is_gone_at_the_next_save()
+    {
+        // What a build before M28 wrote: the size chosen, a seed kept.
+        var documents = new MemoryDocumentStore();
+        await documents.SaveAsync(ImagesMemory.Key, new JsonObject
+        {
+            ["Width"] = 1216, ["Height"] = 832, ["SizeChosen"] = true, ["Seed"] = 123456789L, ["Count"] = 2,
+        });
+        var memory = new ImagesMemory(documents);
+        await memory.LoadAsync();
+
+        var controls = memory.For(Checkpoint, Card, PictureSize.Normal);
+        Assert.Null(controls.Seed);
+        Assert.Equal((1216, 832, 2), (controls.Width, controls.Height, controls.Count));
+
+        // Keep pressed: held while DOG.ai runs, never written.
+        await memory.SaveAsync(Checkpoint, Card, controls with { Seed = 987654321 }, PictureSize.Normal);
+        Assert.Equal(987654321L, memory.For(Checkpoint, Card, PictureSize.Normal).Seed);
+        var saved = (await documents.LoadAsync<JsonObject>(ImagesMemory.Key))!;
+        Assert.False(saved.ContainsKey("Seed"));
+        Assert.DoesNotContain("987654321", saved.ToJsonString());
+
+        var next = new ImagesMemory(documents);
+        await next.LoadAsync();
+        Assert.Null(next.For(Checkpoint, Card, PictureSize.Normal).Seed);
     }
 
     [Fact]

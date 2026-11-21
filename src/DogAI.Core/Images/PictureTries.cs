@@ -153,8 +153,8 @@ public sealed class PictureTries(IImageEngine engine)
     }
 
     /// <summary>
-    /// The same picture with things changed: the prompt, the quality, the shape, the LoRAs, and the seed when the owner
-    /// asks (Keep is the default). With the seed kept, a changed quality alone gives the same picture drawn faster or finer
+    /// The same picture with things changed: the prompt, the quality, the shape, the LoRAs, and the seed as the seed row
+    /// says (null here keeps it; the maker's Edit and redraw starts on New seed since M28). With the seed kept, a changed quality alone gives the same picture drawn faster or finer
     /// (with the Euler sampler); anything else changes more. It is always a new try: the one it came from is not touched.
     /// </summary>
     /// <param name="loras">The LoRAs and strengths to draw with; null keeps the try's own. A LoRA's trigger words stay in the

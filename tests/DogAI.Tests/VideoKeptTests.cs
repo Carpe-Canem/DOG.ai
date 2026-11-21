@@ -43,11 +43,15 @@ public class VideoKeptTests
 
         var (like, problem) = VideoLike.Of(clip);
         Assert.Null(problem);
-        Assert.Equal(new VideoControls(quality, shape, 4321), like!.Controls);
+        // A new seed (M28), the clip's own beside it for Keep.
+        Assert.Equal(new VideoControls(quality, shape, null), like!.Controls);
+        Assert.Equal(4321, like.Seed);
+        Assert.Equal(new VideoControls(quality, shape, 4321), like.Kept);
         Assert.Equal(clip.Prompt, like.Sentence);
+        Assert.Equal(-1, VideoRequest.For(like.Sentence, like.Controls.Quality, like.Controls.Shape, like.Controls.Seed ?? -1, like.Frame?.Bytes).Seed);
 
-        // What the Make tab builds from it is the request the clip was made with.
-        var again = VideoRequest.For(like.Sentence, like.Controls.Quality, like.Controls.Shape, like.Controls.Seed!.Value, like.Frame?.Bytes);
+        // With Keep pressed, what the Make tab builds from it is the request the clip was made with.
+        var again = VideoRequest.For(like.Sentence, like.Kept.Quality, like.Kept.Shape, like.Kept.Seed!.Value, like.Frame?.Bytes);
         var was = clip.ToRequest();
         Assert.Equal(was with { StartFrame = null }, again with { StartFrame = null });
         if (frame is null)
@@ -78,10 +82,13 @@ public class VideoKeptTests
     public void Putting_a_better_clip_back_on_a_card_that_cannot_make_better_says_it_will_be_quick()
     {
         var (like, _) = VideoLike.Of(Kept(VideoQuality.Better, PictureShape.Wide));
-        Assert.Contains("Draw makes the same clip", VideoPanels.PutBack(like!, betterOffered: true));
+        var offered = VideoPanels.PutBack(like!, betterOffered: true);
+        Assert.Contains("with a new seed: Draw makes another clip like it.", offered);
+        Assert.Contains("Press Keep under Seed for the same clip (seed 4321).", offered);
         var said = VideoPanels.PutBack(like!, betterOffered: false);
-        Assert.Contains("which this card cannot make, so Draw makes it at Quick", said);
-        Assert.Contains("(4321)", said);
+        Assert.Contains("which this card cannot make, so Draw makes a clip like it at Quick", said);
+        Assert.Contains("Press Keep under Seed for its own seed (4321).", said);
+        Assert.DoesNotContain("same clip", said);
         Assert.Contains("first frame", VideoPanels.PutBack(VideoLike.Of(Kept(VideoQuality.Quick, PictureShape.Tall, FrameFor(PictureShape.Tall, true))).Like!, true));
     }
 
