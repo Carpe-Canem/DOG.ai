@@ -7,6 +7,7 @@
 @inject IImageEngine Card
 @inject CardCoordinator Coordinator
 @inject ImageModelCatalog Catalog
+@inject MakerCheckpoint MakerChoice
 @inject IPictureStore Pictures
 @inject EngineManager Engine
 @inject ChatService Chat
@@ -32,9 +33,16 @@
     else
     {
         <div class="maker-bar">
-            <span class="small" id="maker-with">
-                @_checkpoint!.Name · rating @PictureRatings.Title(_prefs.Rating)@(_styleLoras.Count > 0 ? " · " + string.Join(", ", _styleLoras.Select(l => Catalog.NameOf(l.Path))) : "")
-            </span>
+            <label class="inline-field maker-checkpoint">
+                Checkpoint
+                <select class="field" id="maker-checkpoint" @onchange="ChooseCheckpoint" disabled="@(Busy || _review is not null)"
+                        title="The checkpoint the next Draw or New idea draws with, until DOG.ai closes or is locked. Tries already made keep their own.">
+                    @foreach (var c in _checkpoints)
+                    {
+                        <option value="@c.RelativePath" selected="@(c.RelativePath == _checkpoint!.RelativePath)">@c.Name</option>
+                    }
+                </select>
+            </label>
             <label class="inline-field">
                 Quality
                 <select class="field" id="maker-quality" @bind="_quality" disabled="@Busy">
@@ -63,6 +71,7 @@
                 </select>
             </label>
         </div>
+        <p class="small" id="maker-with">@WithLine()</p>
 
         <div class="row">
             @if (Busy)
@@ -293,6 +302,7 @@
     private ImageFile? _checkpoint;
     private CheckpointSettings? _settings;
     private IReadOnlyList<ImageFile> _files = [];
+    private IReadOnlyList<ImageFile> _checkpoints = [];
     private List<(string Path, LoraSettings Settings)> _styleLoras = [];
     private PicturePreferences _prefs = PicturePreferences.Default;
     private PictureQuality _quality, _editQuality;
@@ -337,15 +347,10 @@
         // The tag check follows the image folder in use now (it may have been changed since DOG.ai started).
         await ExtraTagList.FollowAsync(root);
         _files = await Task.Run(() => ImageLibrary.Scan(root));
-        var checkpoints = _files.Where(f => f.Usable && f.Kind == ImageFileKind.Checkpoint).ToList();
-        if (Catalog.ChosenAmong(checkpoints.Select(c => c.RelativePath).ToList()) is { } chosen)
-        {
-            _checkpoint = checkpoints.First(c => c.RelativePath == chosen);
-            _settings = Catalog.CheckpointFor(chosen, _checkpoint.Verdict);
-            var styles = Catalog.StyleLorasFor(chosen);
-            _styleLoras = Loras().Where(l => styles.Contains(ImageModelCatalog.Normalise(l.RelativePath), StringComparer.OrdinalIgnoreCase))
-                .Select(l => (ImageModelCatalog.Normalise(l.RelativePath), Catalog.LoraToDraw(l.RelativePath, l.Verdict.Lora))).ToList();
-        }
+        // Read once at open, on the page's thread (M27: never a list another thread changes).
+        _checkpoints = _files.Where(f => f.Usable && f.Kind == ImageFileKind.Checkpoint).ToList();
+        // The checkpoint picked in a maker earlier in this run, else the Settings › Pictures one (also when the picked one's file is gone).
+        if (MakerChoice.Among(CheckpointPaths(), Catalog) is { } chosen) UseCheckpoint(_checkpoints.First(c => c.RelativePath == chosen));
 
         // The picture chosen earlier in this editor, else the one kept for this owner: it can be redrawn from its seed.
         if (Pending is { } pending) _selected = _tries.Add(pending);
@@ -356,6 +361,43 @@
     }
 
     private IEnumerable<ImageFile> Loras() => _files.Where(f => f.Usable && f.Kind == ImageFileKind.Lora);
+
+    private IReadOnlyList<string> CheckpointPaths() => _checkpoints.Select(c => c.RelativePath).ToList();
+
+    /// <summary>The checkpoint the next Draw, New idea and the review's Draw use: its card, its style LoRAs, its line.</summary>
+    private void UseCheckpoint(ImageFile file)
+    {
+        _checkpoint = file;
+        _settings = Catalog.CheckpointFor(file.RelativePath, file.Verdict);
+        var styles = Catalog.StyleLorasFor(file.RelativePath);
+        _styleLoras = Loras().Where(l => styles.Contains(ImageModelCatalog.Normalise(l.RelativePath), StringComparer.OrdinalIgnoreCase))
+            .Select(l => (ImageModelCatalog.Normalise(l.RelativePath), Catalog.LoraToDraw(l.RelativePath, l.Verdict.Lora))).ToList();
+    }
+
+    /// <summary>
+    /// Another checkpoint picked in the header: used from the next Draw or New idea (the planner's form depends on its
+    /// prompt style, so a new plan is made), held in memory until DOG.ai closes. Off while a picture is planned or drawn
+    /// and while a plan waits in the review (that plan was built from the other checkpoint's card).
+    /// </summary>
+    private void ChooseCheckpoint(ChangeEventArgs e)
+    {
+        if (Busy || _review is not null) return;
+        if (e.Value?.ToString() is not { Length: > 0 } value || _checkpoints.FirstOrDefault(c => c.RelativePath == value) is not { } file) return;
+        UseCheckpoint(file);
+        MakerChoice.Hold(file.RelativePath, CheckpointPaths(), Catalog);
+        _error = null;
+    }
+
+    /// <summary>The line under the header: the rating and the checkpoint's style LoRAs, and when the checkpoint is not Settings' one, that it is held only until DOG.ai closes.</summary>
+    private string WithLine()
+    {
+        var line = "Rating " + PictureRatings.Title(_prefs.Rating) +
+                   (_styleLoras.Count > 0 ? " · style LoRAs: " + string.Join(", ", _styleLoras.Select(l => Catalog.NameOf(l.Path))) : "");
+        if (_checkpoint is { } c && MakerCheckpoint.DiffersFromSettings(c.RelativePath, CheckpointPaths(), Catalog)
+            && Catalog.ChosenAmong(CheckpointPaths()) is { } settings)
+            line += $" · Picked here until DOG.ai closes or is locked; Settings › Pictures keeps {Path.GetFileNameWithoutExtension(settings)}.";
+        return line;
+    }
 
     private CheckpointSettings? CardOf(string checkpoint) =>
         _files.FirstOrDefault(f => f.Usable && f.Kind == ImageFileKind.Checkpoint && ImageModelCatalog.Normalise(f.RelativePath).Equals(checkpoint, StringComparison.OrdinalIgnoreCase))

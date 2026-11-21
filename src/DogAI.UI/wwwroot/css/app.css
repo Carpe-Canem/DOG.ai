@@ -1066,7 +1066,9 @@ div.math[data-math] { margin: .6em 0; text-align: center; }
 /* The picture maker (portraits and story illustrations). */
 .picture-maker .modal-body { gap: 10px; }
 .maker-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.maker-bar #maker-with { flex: 1 1 220px; margin: 0; }
+.maker-bar .maker-checkpoint { flex: 1 1 220px; min-width: 0; }
+.maker-bar .maker-checkpoint .field { flex: 1 1 auto; min-width: 0; max-width: 100%; }
+#maker-with { margin: 0; overflow-wrap: anywhere; }
 .maker-bar .inline-field { display: flex; align-items: center; gap: 6px; font-size: .9em; color: var(--muted); }
 .maker-bar .inline-field .field { width: auto; }
 .maker-picture { display: block; max-width: 100%; max-height: 56vh; margin: 0 auto; border-radius: min(var(--r), 12px); border: 1px solid var(--line); background: var(--surface2); }
