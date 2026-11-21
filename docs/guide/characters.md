@@ -70,7 +70,7 @@ stories** turns that off).
 - **Write mine** beside **Send** has the model write your next message in the box, for you to change before sending.
 - **Illustrate** under a reply draws a picture of that moment with the characters' looks (1). Click the picture to see
   it large; **Redraw picture** draws another. Drawing needs the picture model (see [Images](images.md)); the picture
-  maker's **Checkpoint** list draws the next picture with another checkpoint until DOG.ai closes.
+  maker's **Checkpoint** list draws the next picture with another checkpoint until DOG.ai closes or is locked.
 - **Memory** (3): when a chat grows past what the model can see at once, DOG.ai writes a summary of the older messages
   and sends it instead of them. The summary is shown here and you can correct it; **Forget summary** throws it away.
   The second tick also finds older messages that matter to the newest one and sends them along.
