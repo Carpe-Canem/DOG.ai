@@ -35,6 +35,8 @@ This part is for whoever changes DOG.ai.
 - **Every page starts with hidden lines.** `<!-- covers: … -->` names the app's addresses the page explains, and
   `<!-- sources: … -->` names the source files it describes (globs: `**` any folders, `*` part of a name, `{a,b}`
   either). Every page is written: a page marked `<!-- stub -->` fails the test.
+- **When:** only when the owner asks (since 2026-11-21). Until then a change that touches a screen adds a line to
+  `docs/PLAN.md`'s "Guide changes waiting" and leaves the guide as it is.
 - **Which pages to update:** `pwsh tools/guide-stale.ps1` lists every page whose source files changed since the page
   was last committed, and every picture that shows a screen whose page's sources changed since the picture was last
   committed (a picture's `address`, and its `shows` in the shot list, say which pages' screens it shows), with the
