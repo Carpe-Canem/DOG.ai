@@ -35,16 +35,6 @@
         <PageTabs Class="images-tabs" Label="Images" Current="@(_kept ? ImagesPanels.KeptAddress : ImagesPanels.Address)"
                   Items="@ImagesPanels.Tabs" Href="@(id => id)" />
         <div class="head-tools">
-            @if (!_kept && _checkpoints.Count > 0 && _checkpoint is not null)
-            {
-                <select class="field head-select" id="images-checkpoint" aria-label="Checkpoint" title="The checkpoint pictures are drawn with here"
-                        disabled="@Session.IsDrawing" @onchange="ChooseCheckpointAsync">
-                    @foreach (var c in _checkpoints)
-                    {
-                        <option value="@c.RelativePath" selected="@(c.RelativePath == _checkpoint.RelativePath)">@c.Name</option>
-                    }
-                </select>
-            }
             <AsideToggle Place="images" Hideable="false" Label="@(_kept ? "About kept pictures" : "Open the picture settings")" />
         </div>
     </div>
@@ -187,8 +177,19 @@ else
     var controls = _controls;
     var card = _card;
     <AsideRegion Place="images" Hideable="false" Title="Picture settings">
-        <Fold Id="@ImagesPanels.Model" Title="@ImagesPanels.Title(ImagesPanels.Model)" Summary="@_checkpoint?.Name" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Model)" Level="4" Class="panel images-fold">
-            <div class="kv"><span>Checkpoint</span><span id="images-model-name">@_checkpoint?.Name</span></div>
+        <Fold Id="@ImagesPanels.Model" IconName="checkpoint" Title="@ImagesPanels.Title(ImagesPanels.Model)" Summary="@_checkpoint?.Name" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Model)" Level="4" Class="panel images-fold">
+            @* The section's own checkpoint (M28 step 1: moved here from the page header, where it stood apart from every
+               other picture setting). Off while drawing; choosing one never changes Settings › Pictures. *@
+            <label class="field-block">
+                <span class="field-label">Checkpoint</span>
+                <select class="field" id="images-checkpoint" title="The checkpoint pictures are drawn with here"
+                        disabled="@Session.IsDrawing" @onchange="ChooseCheckpointAsync">
+                    @foreach (var c in _checkpoints)
+                    {
+                        <option value="@c.RelativePath" selected="@(c.RelativePath == _checkpoint?.RelativePath)">@c.Name</option>
+                    }
+                </select>
+            </label>
             <label class="field-block">
                 <span class="field-label">VAE</span>
                 <select class="field" id="images-vae" @onchange="e => SetAsync(controls with { Sampling = controls.Sampling with { Vae = Text(e) is { Length: > 0 } v ? v : null } })">
@@ -211,7 +212,7 @@ else
             }
         </Fold>
 
-        <Fold Id="@ImagesPanels.Loras" Title="@ImagesPanels.Title(ImagesPanels.Loras)" Summary="@ImagesPanels.LorasSummary(LoraNames(controls))" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Loras)" Level="4" Class="panel images-fold images-loras">
+        <Fold Id="@ImagesPanels.Loras" IconName="layers" Title="@ImagesPanels.Title(ImagesPanels.Loras)" Summary="@ImagesPanels.LorasSummary(LoraNames(controls))" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Loras)" Level="4" Class="panel images-fold images-loras">
             @if (_loraFiles.Count == 0 && controls.Loras.Count == 0)
             {
                 <p class="small" id="images-no-loras">No LoRAs in the loras folder. Get some in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.GetPictures)">@ModelsPlaces.GetPicturesName</a>.</p>
@@ -221,7 +222,7 @@ else
                 @* In use, on top (M25 item 1): each with its whole name, its strength, its trigger words and a way out. *@
                 <div class="images-inuse" id="images-loras-inuse">
                     <div class="images-inuse-head">
-                        <span class="field-label" id="images-loras-count">@ImagesPanels.LorasInUse(controls.Loras.Count)</span>
+                        <span class="field-label part-label" id="images-loras-count">@ImagesPanels.LorasInUse(controls.Loras.Count)</span>
                         <button type="button" class="link-text" id="images-loras-clear" title="Stop using every LoRA" @onclick="() => SetAsync(controls with { Loras = [] })">@ImagesPanels.LorasClear</button>
                     </div>
                     @foreach (var l in LoraRows(controls))
@@ -291,7 +292,7 @@ else
             <p class="small" id="images-loras-about">@ImagesPanels.LorasAbout</p>
         </Fold>
 
-        <Fold Id="@ImagesPanels.Size" Title="@ImagesPanels.Title(ImagesPanels.Size)" Summary="@ImagesPanels.SizeSummary(controls.Width, controls.Height)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Size)" Level="4" Class="panel images-fold">
+        <Fold Id="@ImagesPanels.Size" IconName="size" Title="@ImagesPanels.Title(ImagesPanels.Size)" Summary="@ImagesPanels.SizeSummary(controls.Width, controls.Height)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Size)" Level="4" Class="panel images-fold">
             <div class="seg images-sizes" role="group" aria-label="Size">
                 @foreach (var z in Enum.GetValues<PictureSize>())
                 {
@@ -319,7 +320,7 @@ else
             <p class="small">Multiples of 8, from @ImageRequest.MinSide to @ImageRequest.MaxSide pixels. Small is about 0.6 million pixels and faster; Normal is SDXL’s own size, about 1024 × 1024 in all. To make a picture you like larger, use Upscale under it.</p>
         </Fold>
 
-        <Fold Id="@ImagesPanels.Sampling" Title="@ImagesPanels.Title(ImagesPanels.Sampling)" Summary="@ImagesPanels.SamplingSummary(controls.Sampling)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Sampling)" Level="4" Class="panel images-fold">
+        <Fold Id="@ImagesPanels.Sampling" IconName="settings" Title="@ImagesPanels.Title(ImagesPanels.Sampling)" Summary="@ImagesPanels.SamplingSummary(controls.Sampling)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Sampling)" Level="4" Class="panel images-fold">
             <div class="two">
                 <label class="field-block"><span class="field-label">Sampler</span>
                     <select class="field" id="images-sampler" @onchange="e => SetAsync(controls with { Sampling = controls.Sampling with { Sampler = Text(e) } })">
@@ -351,12 +352,12 @@ else
             </div>
         </Fold>
 
-        <Fold Id="@ImagesPanels.Seed" Title="@ImagesPanels.Title(ImagesPanels.Seed)" Summary="@ImagesPanels.SeedSummary(controls.Seed)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Seed)" Level="4" Class="panel images-fold">
+        <Fold Id="@ImagesPanels.Seed" IconName="seed" Title="@ImagesPanels.Title(ImagesPanels.Seed)" Summary="@ImagesPanels.SeedSummary(controls.Seed)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Seed)" Level="4" Class="panel images-fold">
             <SeedRow Id="images-seed" Original="@SeedOriginal" Value="@_seed" ValueChanged="SeedChangedAsync" />
             <p class="small">@(controls.Seed is null ? "A new seed for every picture. Keep takes the seed of the picture shown." : controls.Count > 1 ? "The pictures of one Draw take this seed, then the next numbers." : "Every Draw starts from this seed: the same settings give the same picture.")</p>
         </Fold>
 
-        <Fold Id="@ImagesPanels.Hires" Title="@ImagesPanels.Title(ImagesPanels.Hires)" Summary="@ImagesPanels.HiresSummary(controls.HiresOn, controls.Hires)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Hires)" Level="4" Class="panel images-fold">
+        <Fold Id="@ImagesPanels.Hires" IconName="enlarge" Title="@ImagesPanels.Title(ImagesPanels.Hires)" Summary="@ImagesPanels.HiresSummary(controls.HiresOn, controls.Hires)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Hires)" Level="4" Class="panel images-fold">
             <label class="check"><input type="checkbox" id="images-hires-on" checked="@controls.HiresOn" @onchange="e => SetAsync(controls with { HiresOn = e.Value is true })" /> Draw it larger, then refine it</label>
             <div class="two">
                 <label class="field-block"><span class="field-label">Enlarge by</span>
@@ -386,7 +387,7 @@ else
             }
         </Fold>
 
-        <Fold Id="@ImagesPanels.Count" Title="@ImagesPanels.Title(ImagesPanels.Count)" Summary="@ImagesPanels.CountSummary(controls.Count)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Count)" Level="4" Class="panel images-fold">
+        <Fold Id="@ImagesPanels.Count" IconName="count" Title="@ImagesPanels.Title(ImagesPanels.Count)" Summary="@ImagesPanels.CountSummary(controls.Count)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Count)" Level="4" Class="panel images-fold">
             <select class="field" id="images-count" aria-label="Pictures per Draw" @onchange="e => SetAsync(controls with { Count = Int(e, controls.Count) })">
                 @for (var n = 1; n <= ImageRequest.MaxCount; n++)
                 {

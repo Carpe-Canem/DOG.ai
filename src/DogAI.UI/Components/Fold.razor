@@ -26,6 +26,8 @@
     /// <summary>The heading level: 3 on pages, 4 for side panels.</summary>
     [Parameter] public int Level { get; set; } = 3;
     [Parameter] public RenderFragment? ChildContent { get; set; }
+    /// <summary>An icon before the heading's name (M28: side panels' groups). None when not set, so other folds are as before.</summary>
+    [Parameter] public string? IconName { get; set; }
 
     private bool Open => Memory.IsOpen(Id, OpenByDefault);
 
@@ -33,6 +35,10 @@
     {
         <button type="button" class="fold-head" id="@($"fold-{Id}")" aria-expanded="@(Open ? "true" : "false")" aria-controls="@($"fold-{Id}-body")" @onclick="ToggleAsync">
             <span class="fold-chevron"><Icon Name="chevron" Size="14" /></span>
+            @if (!string.IsNullOrEmpty(IconName))
+            {
+                <span class="fold-icon"><Icon Name="@IconName" Size="16" /></span>
+            }
             <span class="fold-name">@Title</span>
             @if (!string.IsNullOrEmpty(Summary))
             {

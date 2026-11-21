@@ -663,11 +663,8 @@ button.cite:hover { border-color: var(--accent); }
 .images-send { display: flex; gap: 8px; align-items: center; }
 .images-status { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #images-problems { margin: 0; }
-.head-select { max-width: 220px; min-width: 0; text-overflow: ellipsis; }
 .images-fold .field-block + .field-block, .images-fold .two + .small, .images-fold .seg + .two { margin-top: 8px; }
 .images-fold .two { gap: 8px; }
-.images-fold .kv { padding-top: 0; }
-.images-fold .kv > :last-child { overflow-wrap: anywhere; }
 .images-shapes { display: flex; }
 .images-shapes button { flex: 1; padding-left: 6px; padding-right: 6px; }
 /* LoRAs (M25 step 2). A LoRA's name is never cut: it wraps, at "_", "-" and "." first (LoraName puts the places in),
@@ -842,7 +839,6 @@ button.lora-head:hover, button.lora-head:focus-visible { color: var(--text); }
   .images-status { white-space: normal; }
   .saved-item { flex-direction: column; align-items: stretch; }
   .tagcheck-item { flex-direction: column; align-items: stretch; }
-  .head-select { max-width: 150px; }
   .kept-tools .kept-find { flex-basis: 100%; }
   .kept-tools select { flex: 1 1 0; }
 }
@@ -1160,3 +1156,29 @@ kbd { display: inline-block; padding: 0 5px; border: 1px solid var(--line); bord
 .attached-view .row .small { margin-left: auto; }
 .skin-fireside .composer-pictures, .skin-fireside .ctx.composer-pictures-help { max-width: 680px; padding-left: 18px; }
 .skin-playhouse .composer-pictures { padding-left: 18px; }
+
+/* ───────── 4. Group headings in side panels (M28 step 1: Images' side panel only; step 3 takes the pick app-wide) ─────────
+   Three levels, each a look of its own: a group (the fold's heading: normal case, full text colour, an icon, a closed
+   group's summary as a pill on the right), a part of a group ("In use", the finder's sections: small capitals) and a
+   field label. The group is a card (the owner's pick of three, 2026-11-21: "A, cards"), drawn with each look's tokens. */
+.aside .images-fold.fold.panel { margin: 0 0 10px; }
+.aside .images-fold.fold.panel > .fold-title { margin: 0; }
+.images-fold > .fold-title > .fold-head { gap: 8px; padding: 8px 10px; }
+.images-fold .fold-icon { display: inline-flex; flex: none; color: var(--accent); }
+.shell .images-fold .fold-name { flex: 1 1 auto; min-width: 0; font-size: 1.05em; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); }
+.shell.skin-fireside .images-fold .fold-name { font: italic 1.12em var(--read); }
+.images-fold .fold-head:hover .fold-name { color: var(--accent); }
+.images-fold .fold-chevron { order: 3; }
+.images-fold .fold-sum { order: 2; flex: 0 1 auto; max-width: 58%; padding: 1px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--muted); font-size: .8em; }
+.images-loras .fold-sum { border-radius: min(var(--r), 10px); }
+.images-fold > .fold-body { padding: 0 10px 12px; }
+/* A part of a group. */
+.images-fold .lora-head, .images-fold .part-label { font-size: .72em; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+/* A field label. */
+.images-fold .field-label:not(.part-label), .images-fold .images-lora-strength > .small { font-size: .86em; font-weight: 400; color: color-mix(in srgb, var(--text) 78%, var(--muted)); }
+.images-fold select.field { min-width: 0; text-overflow: ellipsis; }
+
+/* A card per group, a stripe on the left of an open one. */
+.aside .images-fold.fold.panel { padding: 0; border: 1px solid var(--line); border-radius: min(var(--r), 12px); background: color-mix(in srgb, var(--surface2) 50%, var(--surface)); }
+.aside .images-fold.fold.panel.open { box-shadow: inset 3px 0 0 var(--accent); }
+.aside .images-fold.fold.panel.closed { padding-top: 0; }
