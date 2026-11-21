@@ -629,6 +629,9 @@ button.cite:hover { border-color: var(--accent); }
 .drawer-title { font-size: .78em; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .skin-fireside .drawer-title { font: italic 1.15em var(--read); text-transform: none; letter-spacing: 0; }
 @media (max-width: 760px) { .shell .list { display: none; } .choice-grid { grid-template-columns: 1fr; } }
+/* Assistants and prompts below 760 px: a picker in the page stands in for the hidden list (M26 step 4). */
+.library-narrow { display: none; }
+@media (max-width: 760px) { .library-narrow { display: grid; gap: 4px; max-width: 980px; margin-bottom: 16px; } }
 
 /* Images section, Make tab (M16 step 2): the picture fills the page, the tries strip beside it, the two prompt boxes
    where the chat box is. The picture box needs a min-height, or a short window squeezes it to nothing. */

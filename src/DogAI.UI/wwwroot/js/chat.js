@@ -69,6 +69,14 @@ export function unwatchCitations(dotnet) {
   if (citeTarget === dotnet) citeTarget = null;
 }
 
+// Another page opened: it starts at its top (M26 step 4). The shell's main region is one element for every page, so a
+// page opened as far down as the page before it was scrolled (Personas after a long chat, at 700 px). Chats and stories
+// scroll to their end themselves afterwards (followThread, forced for a newly shown chat).
+export function pageTop() {
+  const el = document.querySelector('.shell .main');
+  if (el) el.scrollTop = 0;
+}
+
 // Scrolls to the end if the reader is already there (or always, when forced).
 export function followThread(force) {
   const el = scroller();

@@ -83,6 +83,28 @@
     <p class="list-note"><a class="link-text" href="general">Back to chats</a></p>
 </SectionContent>
 
+@* Below 760 px the list region is hidden, and assistants and prompts are not in Ctrl+K: this picker stands in for it. *@
+<label class="field-block library-narrow">
+    <span class="field-label">Open</span>
+    <select class="field" id="library-pick" aria-label="Open an assistant or a prompt" @onchange="Pick">
+        <option value="" selected="@(_kind == Kind.None)">Choose an assistant or a prompt…</option>
+        <optgroup label="Assistants">
+            @foreach (var a in Catalog.Assistants)
+            {
+                <option value="a:@a.Id" selected="@(_kind == Kind.Assistant && _assistant.Id == a.Id)">@a.Name@(HeldIds(AssistantKind).Contains(a.Id) ? " (unsaved changes)" : "")</option>
+            }
+            <option value="a:" selected="@(_kind == Kind.Assistant && _assistant.Id.Length == 0)">New assistant@(HeldIds(AssistantKind).Contains(UnsavedForms.NewItem) ? " (unsaved changes)" : "")</option>
+        </optgroup>
+        <optgroup label="Prompts">
+            @foreach (var p in Catalog.Prompts)
+            {
+                <option value="p:@p.Id" selected="@(_kind == Kind.Prompt && _prompt.Id == p.Id)">@p.Name@(HeldIds(PromptKind).Contains(p.Id) ? " (unsaved changes)" : "")</option>
+            }
+            <option value="p:" selected="@(_kind == Kind.Prompt && _prompt.Id.Length == 0)">New prompt@(HeldIds(PromptKind).Contains(UnsavedForms.NewItem) ? " (unsaved changes)" : "")</option>
+        </optgroup>
+    </select>
+</label>
+
 @if (_kind == Kind.None)
 {
     <EmptyState IconName="general" Title="Assistants and prompts">
@@ -338,6 +360,24 @@ else
     {
         var value = e.Value?.ToString() ?? "";
         _prompt = field == nameof(PromptEntry.Name) ? _prompt with { Name = value } : _prompt with { Text = value };
+    }
+
+    // The narrow picker: "a:<id>" or "p:<id>", an empty id for a new one.
+    private void Pick(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString() ?? "";
+        if (value.Length < 2) return;
+        var id = value[2..];
+        if (value.StartsWith("a:"))
+        {
+            if (id.Length == 0) NewAssistant();
+            else if (Catalog.Assistants.FirstOrDefault(a => a.Id == id) is { } a) EditAssistant(a);
+        }
+        else if (value.StartsWith("p:"))
+        {
+            if (id.Length == 0) NewPrompt();
+            else if (Catalog.Prompts.FirstOrDefault(p => p.Id == id) is { } p) EditPrompt(p);
+        }
     }
 
     // Another item chosen: what was typed for the one open is held first.

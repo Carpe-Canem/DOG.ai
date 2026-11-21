@@ -80,6 +80,7 @@ window.W = {
     Screen 'general-chat-prompts' 'await W.go("general/library", ".list .li"); await W.item("Summarise text")'
     Screen 'characters-page' 'await W.go("characters", ".list .li"); await W.item("Biscuit")'
     Screen 'characters-editor' 'await W.go("characters", ".list .li"); await W.item("Biscuit"); await W.click("a[href$=\"/edit\"]"); await W.wait(".editor-tabs")'
+    Screen 'characters-looks' 'await W.go("characters", ".list .li"); await W.item("Biscuit"); await W.click("a[href$=\"/edit\"]"); await W.wait(".editor-tabs"); await W.click(".editor-tabs [data-tab=looks]")'
     Screen 'characters-new' 'await W.go("characters/new", ".editor-tabs")'
     Screen 'characters-lore' 'await W.go("characters", ".list .li"); await W.item("Biscuit"); await W.click("a[href$=\"/lore\"]"); await W.sleep(1500)'
     Screen 'characters-chat' 'await W.go("characters", ".list .li"); await W.item("Mara"); await W.click("a.li[href^=\"characters/chat/\"]"); await W.sleep(1500)'
@@ -104,6 +105,7 @@ window.W = {
     foreach ($a in 'models', 'models/browse', 'models/get-pictures', 'models/get-video', 'models/get-voice', 'models/library', 'models/pictures', 'models/pictures/loras', 'models/pictures/tags', 'models/video', 'models/voice', 'models/engines') {
         Screen ("models-" + ($a -replace '/', '-')) "await W.go(`"$a`", `"#downloads-tray`"); for (let i = 0; i < 80 && document.querySelector(`"#models-measuring`"); i++) await W.sleep(250); await W.sleep(800)"
     }
+    Screen 'models-lora-settings' 'await W.go("models/pictures/loras", "#loras-find"); await W.sleep(1000); const s = document.querySelector(".lora-item button[aria-expanded]"); s?.click(); await W.sleep(1200)'
     Screen 'models-downloads' 'await W.go("models", "#downloads-tray"); await W.click("#downloads-tray")'
     Screen 'models-library-menu' 'await W.go("models/library", "#default-general"); await W.click("[data-model] .more-btn")'
     Screen 'settings-all' 'await W.go("settings/chats", "#settings-search")'

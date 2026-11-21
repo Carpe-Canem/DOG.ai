@@ -4,6 +4,7 @@
 @inject NavigationManager Nav
 @inject SidePanelDrawer Drawer
 @inject ReturnPlace Return
+@inject IJSRuntime JS
 
 @* Pages fill named regions (title, list, composer, aside) plus the body; the active skin decides where they go. *@
 <div class="@ShellClass" data-theme="@Appearance.EffectiveTheme" data-screen="@Screen">
@@ -47,14 +48,43 @@
         Nav.LocationChanged += OnLocationChanged;
         // The first address raises no LocationChanged: remember it too, so Settings can go back to it.
         Return.Visited(Nav.ToBaseRelativePath(Nav.Uri));
+        _path = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0];
+    }
+
+    // The module is fetched at the start, so the first page change's pageTop is not late (after a chat's own scroll).
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try { _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/DogAI.UI/js/chat.js"); }
+        catch (JSDisconnectedException) { }
     }
 
     private void Refresh() => InvokeAsync(StateHasChanged);
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
-        Return.Visited(Nav.ToBaseRelativePath(e.Location));
+        var address = Nav.ToBaseRelativePath(e.Location);
+        Return.Visited(address);
+        // Another page starts at its top (pageTop in chat.js). Sent before the new page renders, so a chat's own scroll
+        // to its end comes after it.
+        var path = address.Split('?', '#')[0];
+        if (path != _path) _ = PageTopAsync();
+        _path = path;
         Refresh();
+    }
+
+    private string _path = "";
+    private IJSObjectReference? _module;
+
+    private async Task PageTopAsync()
+    {
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/DogAI.UI/js/chat.js");
+            await _module.InvokeVoidAsync("pageTop");
+        }
+        catch (JSDisconnectedException) { }
+        catch (TaskCanceledException) { }
     }
 
     public void Dispose()

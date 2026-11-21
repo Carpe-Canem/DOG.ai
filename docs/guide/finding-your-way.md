@@ -30,7 +30,8 @@ over the page, with the button at the top right, and closes with its × (1), Esc
 ![The side panel as a drawer in a narrow window](img/finding-your-way/narrow-drawer.png)
 
 Where the list holds the parts of a place, as in Models and Settings, a narrow window shows them as a row of tabs
-above the page. Chats, characters and stories are then opened with Ctrl+K.
+above the page. Chats, characters and stories are then opened with Ctrl+K; assistants and prompts from the **Open** list
+at the top of their page.
 
 ## Jump anywhere: Ctrl+K
 
