@@ -38,7 +38,9 @@ public sealed record PlannedPicture(ImageRequest Request, string Subject, TagNot
 public static partial class PicturePrompt
 {
     /// <summary>Most tags kept per slot, for one or two people, and for three (the prompt must stay short).</summary>
-    private static readonly (int Looks, int Clothing, int Expression, int Pose) Few = (8, 5, 2, 3), Many = (6, 3, 1, 2);
+    /// <remarks><c>Added</c> is what the planner may add to a person's own Looks (M27).</remarks>
+    private static readonly (int Looks, int Added, int Clothing, int Expression, int Pose)
+        Few = (8, PictureWriter.MaxAddedToLooks, 5, 2, 3), Many = (6, PictureWriter.MaxAddedToLooksOfThree, 3, 1, 2);
     private const int MaxPlace = PicturePlace.MaxPlace, MaxLight = PicturePlace.MaxLight;
 
     [GeneratedRegex(@"^1\s?(girl|boy|other)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -106,6 +108,14 @@ public static partial class PicturePrompt
                     if (CountTag().Match(piece) is { Success: true } m) kind = m.Groups[1].Value.ToLowerInvariant();
                     else if (seen.Add(TagList.Normalise(piece))) mine.Add(piece);
                 }
+                // M27: after them, what the planner read in their card about their body that the Looks do not say: checked,
+                // a few at most, never a tag the Looks hold, as written or as the tag check reads it ("blond hair" is
+                // "blonde hair"). The Looks themselves stay as typed.
+                foreach (var piece in own.Looks.Pieces())
+                    foreach (var tag in list.Resolve(piece))
+                        seen.Add(tag);
+                var settled = ColouredParts(own.Looks.Pieces());
+                mine.AddRange(Checked(person.Looks.Where(t => !IsCountTag(t) && !PictureWriter.IsPersonCount(t) && !Recolours(t, settled)), limit.Added));
             }
             else
             {
@@ -147,6 +157,34 @@ public static partial class PicturePrompt
         return (string.Join(", ", pieces), notes, place);
     }
 
+    private static readonly HashSet<string> Colours = new(StringComparer.Ordinal)
+    {
+        "red", "orange", "yellow", "green", "blue", "aqua", "teal", "purple", "violet", "pink", "brown", "black", "white", "grey", "gray",
+        "silver", "blonde", "blond", "platinum", "amber", "golden", "gold", "auburn", "ginger", "dark", "light", "pale", "tan", "tanned",
+        "multicolored", "multicoloured", "two-tone", "streaked", "gradient",
+    };
+
+    private static readonly string[] ColouredPartNames = ["hair", "eyes", "fur", "skin"];
+
+    /// <summary>
+    /// The parts whose colour some words give: "red hair" gives hair, "a woman with long silver hair and grey eyes" hair and
+    /// eyes ("long hair" gives none). A colour counts up to three words before its part.
+    /// </summary>
+    public static HashSet<string> ColouredParts(IEnumerable<string> looks)
+    {
+        var parts = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var text in looks)
+        {
+            var words = TagList.Normalise(text).Split([' ', ',', '.', ';'], StringSplitOptions.RemoveEmptyEntries);
+            for (var i = 1; i < words.Length; i++)
+                if (ColouredPartNames.Contains(words[i]) && words[Math.Max(0, i - 3)..i].Any(Colours.Contains)) parts.Add(words[i]);
+        }
+        return parts;
+    }
+
+    /// <summary>True when an addition would give a part another colour than the Looks give it (M27: the Looks win).</summary>
+    public static bool Recolours(string written, HashSet<string> settled) => ColouredParts([written]).Overlaps(settled);
+
     /// <summary>
     /// Place words that are two tags in one ("forest floor", "kitchen table") become both: the tag check would keep only
     /// the last word as "the thing" and lose the place (seen in step 3: "forest floor" became "floor"). Only for the
@@ -178,10 +216,14 @@ public static partial class PicturePrompt
         static string Phrase(string s) => s.Trim().Trim(',', '.').Trim();
         var pieces = new List<string>();
         pieces.AddRange(scene.FramingForPrompt());
+        var added = people.Count >= 3 ? Many.Added : Few.Added;
         foreach (var (person, own) in people)
         {
+            // Own Looks as typed, then (M27) a few phrases the planner read in their card that the Looks do not hold already.
             var looks = own is { Looks.Tags.Length: > 0 }
-                ? own.Looks.Tags.Trim()
+                ? string.Join(", ", new[] { own.Looks.Tags.Trim() }.Concat(person.Looks.Select(Phrase)
+                    .Where(p => p.Length > 0 && !own.Looks.Tags.Contains(p, StringComparison.OrdinalIgnoreCase) && !Recolours(p, ColouredParts([own.Looks.Tags])))
+                    .Distinct(StringComparer.OrdinalIgnoreCase).Take(added)))
                 : string.Join(", ", person.Looks.Select(Phrase).Where(p => p.Length > 0).Take(Few.Looks));
             if (looks.Length == 0) looks = person.Kind switch { "girl" => "a woman", "boy" => "a man", _ => "a person" };
             pieces.Add(looks);

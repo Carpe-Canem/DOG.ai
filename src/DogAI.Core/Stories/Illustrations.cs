@@ -141,9 +141,10 @@ public static class Illustrations
         return -1;
     }
 
-    /// <summary>The people as the planner is told about them.</summary>
+    /// <summary>The people as the planner is told about them: a person with Looks has them shown as known (M27), so the
+    /// planner adds only what their card says about their body that the Looks do not.</summary>
     public static IReadOnlyList<CastEntry> CastFor(IReadOnlyList<IllustrationPerson> people) =>
-        people.Select(p => new CastEntry(p.Name, p.HasLooks, p.About)).ToList();
+        people.Select(p => new CastEntry(p.Name, p.HasLooks, p.About, p.HasLooks ? p.Looks.Tags.Trim() : null)).ToList();
 
     /// <summary>
     /// The chat model plans a picture of one moment of <paramref name="passage"/>: at most <see cref="MaxPeople"/> people,

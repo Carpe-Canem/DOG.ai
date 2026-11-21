@@ -100,7 +100,7 @@ public class PicturePlaceSmokeTests(ITestOutputHelper output)
             Personality = "calm, wry, protective",
             Scenario = "{{char}} meets {{user}} on the beach below the lighthouse at dawn, the tide going out.",
         };
-        Assert.True(PictureWriter.About(nell).Length > PictureWriter.MaxCastAboutLength);
+        Assert.True(PictureWriter.About(nell).Length > 500); // past the cut before M27
         var people = ChatPictures.People([nell], new Persona { Name = "Sam" });
         var chat = new[] { Passage(1, "Morning. You're up early."), Turn(2, "Couldn't sleep. What's that you're carrying?"), Passage(3, "Nell lifts the basket so you can see. \"Mussels. Breakfast, if you help me pick the rest.\"") };
         var beach = await RunAsync("CHAT, LONG CARD", () => ChatPictures.PlanAsync(writer, people, null, chat, chat[2], m => m.Role == ChatRole.User ? "Sam" : "Nell", PromptStyle.Tags, PictureRating.General),

@@ -146,9 +146,12 @@ the dialog, with **Keep it** and **Discard**.
 ## Pictures in chats and stories
 
 **Illustrate** under a reply or a story passage, and **Generate picture** in a character's editor, draw with the
-picture maker. There the chat model plans the picture from what is written and from the people's **Looks** (see
-[Characters](characters.md)), DOG.ai builds the prompt from that plan, and the picture model draws it. Here it is
-opened with **Redraw picture** on a story's picture:
+picture maker. There the chat model plans the picture from what is written, from what each character's card says
+about them (how they are built, how tall, what they are when not human) and from the people's **Looks** (see
+[Characters](characters.md)), DOG.ai builds the prompt from that plan, and the picture model draws it. A person's
+**Looks** go in first, exactly as you wrote them; the plan may add a few lasting features their card describes that
+the **Looks** do not say (never another hair or eye colour). Here it is opened with **Redraw picture** on a story's
+picture:
 
 ![The picture maker, holding the picture in use](img/images/picture-maker.png)
 

@@ -76,7 +76,8 @@ public sealed class ChatPictureTests
         Assert.Contains("What was said just before (it tells where they are):\nRex: Woof.\nSam: Guard the gate.", engine.User);
         Assert.Contains("Rex: A loyal dog.", engine.User);
         Assert.Contains("at most 2", engine.System);
-        Assert.Contains("Leave it empty for Rex", engine.System);
+        Assert.Contains(PictureWriter.AddToLooks(["Rex"]), engine.System);
+        Assert.Contains("  Their known looks, added to the picture for you as they are: dog, brown fur\n", engine.User);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => ChatPictures.PlanAsync(new PictureWriter(engine), people, null, path,
             Said(4, ChatRole.Assistant, "  "), _ => "Rex", PromptStyle.Tags, PictureRating.General));

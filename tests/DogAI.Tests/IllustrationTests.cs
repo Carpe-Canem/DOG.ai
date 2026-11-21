@@ -86,7 +86,10 @@ public sealed class IllustrationTests
         Assert.Contains("Premise: A courier crosses a flooded city.", engine.User);
         Assert.Contains("Elara Kaine: a cartographer", engine.User);
         Assert.Contains("at most 2", engine.System);
-        Assert.Contains("Leave it empty for Mara", engine.System);
+        // M27: her Looks are shown as known, and the planner may add only what her card says beyond them.
+        Assert.Contains(PictureWriter.AddToLooks(["Mara"]), engine.System);
+        Assert.Contains("  Their known looks, added to the picture for you as they are: 1girl, grey hair\n", engine.User);
+        Assert.DoesNotContain("Leave it empty for", engine.System);
     }
 
     // ---- Try again under the rating chosen now ----

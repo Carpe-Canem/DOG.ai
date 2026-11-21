@@ -144,7 +144,7 @@ public sealed class PicturePlaceTests
     {
         var engine = new Answer("""{"moment":"Nell on the sand.","people":[],"place":["beach"],"light":["dawn"],"framing":"wide shot","view":"straight on"}""");
         var nell = new Character { Id = 1, Name = "Nell", Description = LongDescription, Scenario = "{{char}} meets {{user}} on the beach below the lighthouse at dawn, the tide going out." };
-        Assert.True(PictureWriter.About(nell).Length > PictureWriter.MaxCastAboutLength + 100);
+        Assert.True(PictureWriter.About(nell).Length > 600 /* past the cut before M27, 500 */);
         var people = ChatPictures.People([nell], new Persona { Name = "Sam" });
 
         Assert.Equal("Nell meets Sam on the beach below the lighthouse at dawn, the tide going out.", people[0].Setting);

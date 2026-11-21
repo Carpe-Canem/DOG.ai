@@ -8,8 +8,10 @@ namespace DogAI.Core.Images;
 
 /// <summary>Someone who may appear in a picture, as the chat model is told about them.</summary>
 /// <param name="HasLooks">True when their looks come from their card, so the model must not describe them.</param>
-/// <param name="About">A few words on who they are and what they usually wear (from their card), so the model does not invent it.</param>
-public sealed record CastEntry(string Name, bool HasLooks, string? About = null);
+/// <param name="About">What their card says about them (how they look, who they are, what they usually wear), so the model does not invent it.</param>
+/// <param name="Looks">In a scene, their Looks as typed (M27): shown to the planner as known, so it adds only what their
+/// card says about their body that the Looks do not. Null for a portrait, whose planner leaves a person with Looks alone.</param>
+public sealed record CastEntry(string Name, bool HasLooks, string? About = null, string? Looks = null);
 
 /// <summary>Where the picture's words come from: a story or a chat (only the headings' words differ).</summary>
 public enum SceneSource { Story, Chat }
@@ -43,7 +45,14 @@ public sealed partial class PictureWriter(IChatEngine engine)
 
     public const int MaxAboutLength = 6000;
     public const int MaxPassageLength = 8000;
-    public const int MaxCastAboutLength = 500;
+    /// <summary>
+    /// Room for each person's card in a scene (M27; 500 before): cards often describe the body only after their first few
+    /// hundred characters, and what was cut off never reached the picture.
+    /// </summary>
+    public const int MaxCastAboutLength = 2000;
+
+    /// <summary>The most features the planner may add to a person's Looks (M27 default 3), and with three people.</summary>
+    public const int MaxAddedToLooks = 4, MaxAddedToLooksOfThree = 3;
 
     /// <summary>The longest the setting block and the "just before" block may be (each has room of its own).</summary>
     public const int MaxSettingLength = 2500, MaxBeforeLength = 1500;
@@ -77,6 +86,9 @@ public sealed partial class PictureWriter(IChatEngine engine)
         var scene = PictureScene.Parse(answer);
         // A portrait always shows its person, under their own name, whatever the model answered.
         var person = scene.People.FirstOrDefault() ?? new ScenePerson(name, "other", [], [], [], []);
+        // A portrait of someone with Looks uses the Looks alone, as before M27: whatever the model wrote for them is not
+        // added (in a scene it is: PicturePrompt adds a few checked features after the Looks).
+        if (hasLooks) person = person with { Looks = [] };
         return scene with { People = [person with { Name = name }] };
     }
 
@@ -93,13 +105,7 @@ public sealed partial class PictureWriter(IChatEngine engine)
         maxPeople = Math.Clamp(maxPeople, 1, PictureScene.MaxPeople);
         var names = cast.Select(c => c.Name.Trim()).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var user = new StringBuilder(SceneBlocks(context ?? new SceneContext()));
-        var known = cast.Where(c => !string.IsNullOrWhiteSpace(c.About)).ToList();
-        if (known.Count > 0)
-        {
-            user.Append("Who these people are (use it for what they wear when the passage does not say):\n");
-            foreach (var c in known) user.Append("- ").Append(c.Name.Trim()).Append(": ").Append(Cut(c.About, MaxCastAboutLength).ReplaceLineEndings(" ")).Append('\n');
-            user.Append('\n');
-        }
+        user.Append(CastBlock(cast));
         user.Append("Passage:\n").Append(passage);
         var answer = await AskAsync(SceneInstruction(style, cast, maxPeople, portrait: false, rating), user.ToString(),
             PictureScene.Schema(names, maxPeople), 0.7, ct).ConfigureAwait(false);
@@ -108,6 +114,8 @@ public sealed partial class PictureWriter(IChatEngine engine)
         {
             People = scene.People.Take(maxPeople)
                 .Select(p => p with { Name = names.FirstOrDefault(n => n.Equals(p.Name, StringComparison.OrdinalIgnoreCase)) ?? PictureScene.SomeoneElse })
+                // Someone with Looks the planner was not shown was to be left alone: nothing it wrote for them is added.
+                .Select(p => cast.Any(c => c.HasLooks && string.IsNullOrWhiteSpace(c.Looks) && c.Name.Trim().Equals(p.Name, StringComparison.OrdinalIgnoreCase)) ? p with { Looks = [] } : p)
                 .ToList(),
         };
         if (!scene.HasContent) throw new InvalidOperationException("The model's picture description was empty. Try again.");
@@ -302,10 +310,14 @@ public sealed partial class PictureWriter(IChatEngine engine)
         "Only a human face with animal ears or a tail gets \"wolf ears\", \"fox tail\" and the like, and never \"anthro\". ";
 
     /// <summary>What the Looks form needs on top of <see cref="AnthroPerson"/>: where those tags go, and an animal on four legs.</summary>
-    public const string AnthroLooks =
-        "In this form such a character's kind is \"boy\" or \"girl\", and \"anthro\", their animal, their fur colour and \"furry male\" or \"furry female\" go in looks. " +
-        "A character with fur has no skin colour: write the colour of the fur (\"grey fur\", \"white fur\"), never \"grey skin\". " +
+    public const string AnthroLooks = AnthroLooksKind +
         "An animal that stands on four legs, a pet or a wild animal, has the kind \"other\", and its looks start with its animal (\"dog\", \"cat\", \"horse\") and \"feral\".\n";
+
+    /// <summary>The first two sentences of <see cref="AnthroLooks"/>: where an animal-like character's tags go, and fur for skin.</summary>
+    public const string AnthroLooksKind =
+        "In this form such a character's kind is \"boy\" or \"girl\", and \"anthro\", their animal, their fur colour and \"furry male\" or \"furry female\" go in looks. " +
+        "A character with fur has no skin colour: write the colour of the fur (\"grey fur\", \"white fur\"), never \"grey skin\". ";
+
 
     /// <summary>What a picture shows that is not part of how someone looks (the Looks form from a picture names it all).</summary>
     public const string NotLooks =
@@ -390,6 +402,37 @@ public sealed partial class PictureWriter(IChatEngine engine)
         return text.ToString();
     }
 
+    /// <summary>
+    /// The people block of a scene (M27): each person's card text with room of its own (<see cref="MaxCastAboutLength"/>,
+    /// description first, personality after, on one line), and for a person with Looks those Looks as known. Empty when
+    /// nobody has either.
+    /// </summary>
+    public static string CastBlock(IReadOnlyList<CastEntry> cast)
+    {
+        var listed = cast.Where(c => c.Name.Trim().Length > 0 && (!string.IsNullOrWhiteSpace(c.About) || !string.IsNullOrWhiteSpace(c.Looks))).ToList();
+        if (listed.Count == 0) return "";
+        var text = new StringBuilder("Who these people are (use it for how they look, and for what they wear when the passage does not say):\n");
+        foreach (var c in listed)
+        {
+            text.Append("- ").Append(c.Name.Trim()).Append(": ");
+            var about = CutAtWord(c.About, MaxCastAboutLength).ReplaceLineEndings(" ");
+            text.Append(about.Length > 0 ? about : "(Nothing is written about them.)").Append('\n');
+            if (!string.IsNullOrWhiteSpace(c.Looks))
+                text.Append("  Their known looks, added to the picture for you as they are: ").Append(c.Looks.Trim().ReplaceLineEndings(" ")).Append('\n');
+        }
+        return text.Append('\n').ToString();
+    }
+
+    /// <summary><paramref name="text"/> cut to <paramref name="max"/> characters, at a space when one is near the end.</summary>
+    private static string CutAtWord(string? text, int max)
+    {
+        text = (text ?? "").Trim();
+        if (text.Length <= max) return text;
+        var cut = text[..max];
+        var space = cut.LastIndexOfAny([' ', '\n', '\r', '\t']);
+        return (space > max - 60 ? cut[..space] : cut).TrimEnd();
+    }
+
     // ---- The instructions ----
 
     public static string SceneInstruction(PromptStyle style, IReadOnlyList<CastEntry> cast, int maxPeople, bool portrait,
@@ -426,13 +469,8 @@ public sealed partial class PictureWriter(IChatEngine engine)
             text.Append("  For each person:\n");
         }
         text.Append("  - kind: \"girl\" for anyone female, \"boy\" for anyone male, human or not; \"other\" only when they are neither.\n");
-        var withLooks = cast.Where(c => c.HasLooks).Select(c => c.Name.Trim()).ToList();
-        text.Append("  - looks: hair, eyes, skin and other lasting features");
-        text.Append(withLooks.Count == 0
-            ? ".\n"
-            : withLooks.Count == cast.Count && portrait
-                ? $". Leave it empty: {withLooks[0]}'s looks are already known and are added for you.\n"
-                : $". Leave it empty for {string.Join(", ", withLooks)}: their looks are already known and are added for you. Fill it in for everyone else.\n");
+        if (portrait) PortraitLooksLine(text, cast);
+        else SceneLooksLines(text, cast, tags);
         text.Append("  - clothing: what they wear at this moment.\n");
         text.Append(tags
             ? "  - expression: their face (\"smile\", \"frown\", \"closed eyes\", \"blush\", \"open mouth\").\n" +
@@ -458,6 +496,51 @@ public sealed partial class PictureWriter(IChatEngine engine)
         text.Append(PictureRatings.ForPlanner(rating)).Append('\n');
         text.Append("Reply with the JSON object only.");
         return text.ToString();
+    }
+
+    /// <summary>A portrait's looks line, as before M27 (a portrait reads the whole card already).</summary>
+    private static void PortraitLooksLine(StringBuilder text, IReadOnlyList<CastEntry> cast)
+    {
+        var withLooks = cast.Where(c => c.HasLooks).Select(c => c.Name.Trim()).ToList();
+        text.Append("  - looks: hair, eyes, skin and other lasting features");
+        text.Append(withLooks.Count == 0
+            ? ".\n"
+            : withLooks.Count == cast.Count
+                ? $". Leave it empty: {withLooks[0]}'s looks are already known and are added for you.\n"
+                : $". Leave it empty for {string.Join(", ", withLooks)}: their looks are already known and are added for you. Fill it in for everyone else.\n");
+    }
+
+    /// <summary>The scene's looks field (M27): what the Looks drafts ask for, build and height early, with the anthro rule.</summary>
+    public const string SceneLooksTags =
+        "  - looks: lasting, visible features, taken from who they are when the passage does not say. In this order: what they are when not human (\"elf\", \"anthro\", \"wolf\", \"robot\"); " +
+        "build, height and apparent age (\"muscular\", \"tall\", \"petite\", \"slim\", \"mature female\", \"old man\"); hair colour, length and style; eye colour; skin or fur colour; " +
+        "ears, tail, horns, wings; marks (\"scar on cheek\", \"freckles\", \"tattoo\"). Never give anyone another person's features.\n";
+
+    /// <summary><see cref="SceneLooksTags"/> for a checkpoint that reads sentences.</summary>
+    public const string SceneLooksSentences =
+        "  - looks: lasting, visible features as short phrases, taken from who they are when the passage does not say: what they are when not human, " +
+        "their build, height and apparent age, hair, eyes, skin or fur, ears, tail, horns, wings, marks. Never give anyone another person's features.\n" +
+        "    An animal-like character (an animal's head and fur, standing or dressed like a person) is written as what they are, \"an anthropomorphic wolf\", never as a person with animal ears.\n";
+
+    /// <summary>What the planner is told about a person whose Looks are known (M27 default 3): only what their card adds.</summary>
+    public static string AddToLooks(IReadOnlyList<string> names) =>
+        $"    For {string.Join(", ", names)}: their known looks are given with who they are, and are added to the picture for you as they are. " +
+        $"In looks write only what their card says about their body that the known looks do not already say, at most {MaxAddedToLooks}, what they are and their build and height first. " +
+        "Nothing the known looks already say, not even in other words, and no other hair or eye colour. Leave it empty when the card says nothing more.\n";
+
+    private static void SceneLooksLines(StringBuilder text, IReadOnlyList<CastEntry> cast, bool tags)
+    {
+        text.Append(tags ? SceneLooksTags : SceneLooksSentences);
+        // The anthro rule without the Looks form's sentence on animals on four legs: with it (or a line of the scene's own on
+        // animals) a sleeping cat in the passage became a person ("1other, cat") 4 to 6 times in 40, against 1 in 40 before
+        // M27 and 1 in 79 without it.
+        if (tags) text.Append("    ").Append(AnthroPerson).Append(AnthroLooksKind).Append('\n');
+        var adding = cast.Where(c => c.HasLooks && !string.IsNullOrWhiteSpace(c.Looks)).Select(c => c.Name.Trim()).ToList();
+        if (adding.Count > 0) text.Append(AddToLooks(adding));
+        // An entry with Looks but without their words (as before M27): the planner leaves them alone.
+        var leftAlone = cast.Where(c => c.HasLooks && string.IsNullOrWhiteSpace(c.Looks)).Select(c => c.Name.Trim()).ToList();
+        if (leftAlone.Count > 0)
+            text.Append($"    Leave it empty for {string.Join(", ", leftAlone)}: their looks are already known and are added for you.\n");
     }
 
     public static string LooksInstruction(PromptStyle style) => style == PromptStyle.Tags
