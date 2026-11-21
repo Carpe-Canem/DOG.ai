@@ -206,6 +206,18 @@ public sealed class TagList
     /// <summary>A tag as it is written into a prompt: brackets escaped, because the engine reads bare ones as emphasis.</summary>
     public static string ForPrompt(string tag) => tag.Replace("(", "\\(").Replace(")", "\\)");
 
+    /// <summary>
+    /// A LoRA's trigger word as it goes into a prompt (M26 step 3): a bracket inside the word ("watercolor (medium)") is
+    /// part of the tag and is escaped, or the engine reads it as emphasis on "medium". A word that starts with a bracket
+    /// ("(style:1.2)") is weight syntax someone wrote on purpose and stays as it is; so does a word without brackets.
+    /// </summary>
+    public static string Literal(string word)
+    {
+        var w = word.Trim();
+        if (w.Length == 0 || w[0] is '(' or '[' or '{' || w.IndexOfAny(['(', ')']) < 0) return word;
+        return ForPrompt(w.Replace("\\(", "(").Replace("\\)", ")"));
+    }
+
     public bool Contains(string tag) => _tags.ContainsKey(Normalise(tag));
 
     /// <summary>

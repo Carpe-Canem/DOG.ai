@@ -184,7 +184,7 @@ public sealed class LoraFinderScreenTests
     public void A_chip_is_a_switch_and_the_prompt_changes_only_through_the_session()
     {
         var page = Read("Pages", "ImagesMake.razor");
-        Assert.Contains("PromptPieces.Has(Session.Prompt, chip) ? PromptPieces.Remove(Session.Prompt, chip) : PromptPieces.Insert(Session.Prompt, chip)", page);
+        Assert.Contains("PromptPieces.Has(Session.Prompt, chip) ? PromptPieces.Remove(Session.Prompt, chip) : PromptPieces.Insert(Session.Prompt, TagList.Literal(chip))", page);
         Assert.Contains("private void ToggleChip(string chip) => Session.Type(", page);
         Assert.Contains("aria-pressed=\"@(inPrompt ? \"true\" : \"false\")\"", page);
         // A chip is never switched off for being in the prompt: that was the only way out of it.

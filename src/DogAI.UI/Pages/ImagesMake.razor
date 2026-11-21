@@ -630,10 +630,11 @@ else
 
     /// <summary>
     /// A chip is a switch (M25 item 11): pressed, its word goes after what is typed (never twice); pressed again, every
-    /// piece that is that word leaves, and nothing else changes. The only way a trigger word reaches the prompt.
+    /// piece that is that word leaves, and nothing else changes. The only way a trigger word reaches the prompt. A bracket
+    /// inside the word goes in escaped (<see cref="TagList.Literal"/>); the chip shows it plain.
     /// </summary>
     private void ToggleChip(string chip) => Session.Type(
-        PromptPieces.Has(Session.Prompt, chip) ? PromptPieces.Remove(Session.Prompt, chip) : PromptPieces.Insert(Session.Prompt, chip), Session.Negative);
+        PromptPieces.Has(Session.Prompt, chip) ? PromptPieces.Remove(Session.Prompt, chip) : PromptPieces.Insert(Session.Prompt, TagList.Literal(chip)), Session.Negative);
 
     /// <summary>The finder picked a LoRA: in use from now on, after the others, at its card's strength (default 8).</summary>
     private Task UseLoraAsync(LoraEntry entry)

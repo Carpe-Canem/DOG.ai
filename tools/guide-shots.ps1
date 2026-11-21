@@ -310,6 +310,25 @@ foreach ($group in $groups) {
 
 # --- Write what changed ------------------------------------------------------------------------------------------------
 Add-Type -AssemblyName System.Drawing
+Add-Type @"
+public static class GuideBlocks {
+    /// <summary>How far the mean colour of the most changed 16 x 16 block moved (0 to 255).</summary>
+    public static double MostMoved(byte[] a, byte[] b, int width, int height, int stride) {
+        double most = 0;
+        for (int by = 0; by < height; by += 16)
+            for (int bx = 0; bx < width; bx += 16) {
+                long sa = 0, sb = 0, n = 0;
+                for (int y = by; y < System.Math.Min(by + 16, height); y++)
+                    for (int x = bx, i = y * stride + bx * 4; x < System.Math.Min(bx + 16, width); x++, i += 4) {
+                        sa += a[i] + a[i + 1] + a[i + 2]; sb += b[i] + b[i + 1] + b[i + 2]; n += 3;
+                    }
+                most = System.Math.Max(most, System.Math.Abs(sa - sb) / (double)n);
+            }
+        return most;
+    }
+}
+"@
+$script:nearlySame = 0
 function Same-Pixels($a, $b, $skip) {
     $x = [Drawing.Bitmap]::new($a); $y = [Drawing.Bitmap]::new($b)
     try {
@@ -328,7 +347,13 @@ function Same-Pixels($a, $b, $skip) {
                 if ($len -gt 0) { [Array]::Clear($px, $start, $len); [Array]::Clear($py, $start, $len) }
             }
         }
-        return [Linq.Enumerable]::SequenceEqual($px, $py)
+        if ([Linq.Enumerable]::SequenceEqual($px, $py)) { return $true }
+        # The browser control anti-aliases text a little differently from one run to the next since WebView2 158 (M26
+        # step 3): a few hundred pixels, invisible. So a picture is also the same when no 16 x 16 block's mean colour moved
+        # by more than 6 of 255: that noise moved one by 4 at most; a changed digit moves one by about 15.
+        if ([GuideBlocks]::MostMoved($px, $py, $x.Width, $x.Height, $dx.Stride) -gt 6) { return $false }
+        $script:nearlySame++
+        return $true
     } finally { $x.Dispose(); $y.Dispose() }
 }
 
@@ -375,4 +400,5 @@ foreach ($shot in $shots) {
     "written     $($shot.name) -> docs/guide/img/$($shot.page)/$($shot.name).png"
 }
 Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
+if ($script:nearlySame) { "$($script:nearlySame) of the pictures called same differed only by anti-aliasing (no 16 x 16 block moved by more than 6 of 255)." }
 if ($failed) { "$failed shot(s) not written."; exit 1 }

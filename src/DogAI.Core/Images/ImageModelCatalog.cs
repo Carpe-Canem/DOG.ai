@@ -169,7 +169,8 @@ public sealed class ImageModelCatalog(IDocumentStore? documents = null)
     /// file's maker, and nothing the owner cannot see goes into a prompt (owner's decision, 2026-11-15).
     /// </summary>
     public LoraSettings LoraToDraw(string lora, LoraFacts? facts, TagList? tags = null) =>
-        _doc.Loras.TryGetValue(Normalise(lora), out var saved) ? saved : new LoraSettings(string.Join(", ", LoraChips.FromFile(facts?.Triggers, tags).Words));
+        _doc.Loras.TryGetValue(Normalise(lora), out var saved) ? saved
+            : new LoraSettings(string.Join(", ", LoraChips.FromFile(facts?.Triggers, tags).Words.Select(TagList.Literal)));
 
     public bool IsLoraChanged(string lora) => _doc.Loras.ContainsKey(Normalise(lora));
 

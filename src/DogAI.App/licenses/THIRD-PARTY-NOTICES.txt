@@ -29,7 +29,7 @@ each comes with its own licence, shown where it is downloaded.
   whisper.cpp and ggml (in Whisper.net)                  MIT                runtimes\...\whisper.dll, ggml*.dll
   sherpa-onnx                             1.13.8         Apache-2.0         sherpa-onnx.dll, sherpa-onnx-c-api.dll
   espeak-ng (compiled into sherpa-onnx)                  GPL-3.0-or-later   sherpa-onnx-c-api.dll
-  ONNX Runtime (shipped with sherpa-onnx)                MIT                onnxruntime.dll
+  ONNX Runtime (shipped with sherpa-onnx) 1.28.2         MIT                onnxruntime.dll
   highlight.js                            11.10.0        BSD-3-Clause       wwwroot\...\vendor\highlight
   KaTeX                                   0.16.11        MIT                wwwroot\...\vendor\katex
   a1111-sd-webui-tagcomplete tag lists                   MIT                inside DogAI.Core.dll (picture tags)
@@ -556,7 +556,7 @@ Apache License
    limitations under the License.
 
 ==============================================================================
-GNU General Public License, version 3 (espeak-ng: Copyright (C) 2005 to 2015 Jonathan Duddington; Copyright (C) 2015 to 2024 Reece H. Dunn and the espeak-ng contributors)
+GNU General Public License, version 3 (espeak-ng: Copyright (C) Jonathan Duddington, Reece H. Dunn and the espeak-ng contributors, as its source files say)
 ==============================================================================
 
 GNU GENERAL PUBLIC LICENSE

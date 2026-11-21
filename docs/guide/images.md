@@ -51,7 +51,7 @@ The picture above shows the Make tab after **Make one like this** on a kept pict
 that picture's prompt and settings, its seed too, so **Draw** would give the same picture. Then a LoRA was taken from
 the find box (7), so **Draw** would now draw it with that LoRA. The LoRAs in the guide's pictures are made up for it:
 "Saltmere watercolour" is its own name, given in Models, with the file name small under it; the star makes it a
-favourite; under the find box are the **Detail** group, shut, and **All**, where "Made for Pony" marks a LoRA made for
+favourite; under the find box are the group "Detail", shut, and "All", where "Made for Pony" marks a LoRA made for
 another family than this checkpoint's.
 
 ### While it draws

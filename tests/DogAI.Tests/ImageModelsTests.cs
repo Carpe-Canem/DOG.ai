@@ -178,6 +178,31 @@ public sealed class ImageModelsTests : IDisposable
         // M26 step 3: "watercolor (medium)" came out "watercolor (medium" on a LoRA's row and chips.
         Assert.Equal(clean, ImageFileRecognizer.CleanTag(raw));
 
+    [Theory]
+    [InlineData("watercolor (medium)", @"watercolor \(medium\)")]
+    [InlineData(@"watercolor \(medium\)", @"watercolor \(medium\)")]
+    [InlineData("(style:1.2)", "(style:1.2)")]
+    [InlineData("[soft]", "[soft]")]
+    [InlineData("inkstyle", "inkstyle")]
+    public void A_trigger_word_with_a_bracket_inside_goes_into_a_prompt_escaped(string word, string written) =>
+        Assert.Equal(written, TagList.Literal(word));
+
+    [Fact]
+    public void A_file_word_with_brackets_is_drawn_escaped_and_its_chip_still_finds_and_removes_it()
+    {
+        // M26 step 3: before, "watercolor (medium)" reached the prompt as "watercolor (medium" (a bracket never closed);
+        // written plain it would be emphasis on "medium". The tag is "watercolor \(medium\)".
+        var catalog = new ImageModelCatalog(new MemoryDocumentStore());
+        var facts = new LoraFacts(["saltmere watercolour", "watercolor (medium)"], [], ImageFamily.Illustrious, false);
+        Assert.Equal(@"saltmere watercolour, watercolor \(medium\)", catalog.LoraToDraw("a.safetensors", facts).TriggerWords);
+
+        const string typed = "scenery, harbor, ";
+        var with = PromptPieces.Insert(typed, TagList.Literal("watercolor (medium)"));
+        Assert.Equal(@"scenery, harbor, watercolor \(medium\), ", with);
+        Assert.True(PromptPieces.Has(with, "watercolor (medium)"));
+        Assert.Equal(typed, PromptPieces.Remove(with, "watercolor (medium)"));
+    }
+
     [Fact]
     public void Declared_trigger_phrase_comes_first_and_damaged_metadata_is_ignored()
     {
