@@ -377,16 +377,24 @@ function Run-LockSteps($steps) {
             if (-not $lockWindow) { $lockWindow = $A::RootElement.FindAll('Children', (ByPid)) | Where-Object { $_.FindFirst('Descendants', [Windows.Automation.PropertyCondition]::new($A::AutomationIdProperty, 'Password')) } | Select-Object -First 1 }
             if (-not $lockWindow) { "LOCK SCREEN NOT ON SCREEN for shot $($step.shot)"; continue }
             $handle = [IntPtr]$lockWindow.Current.NativeWindowHandle
-            $rect = New-Object DogWalk.Win+RECT
-            [DogWalk.Win]::GetWindowRect($handle, [ref]$rect) | Out-Null
-            $bitmap = [Drawing.Bitmap]::new([Math]::Max(1, $rect.Right - $rect.Left), [Math]::Max(1, $rect.Bottom - $rect.Top))
-            $graphics = [Drawing.Graphics]::FromImage($bitmap)
-            $hdc = $graphics.GetHdc()
-            [DogWalk.Win]::PrintWindow($handle, $hdc, 2) | Out-Null   # 2 = also what the graphics card drew
-            $graphics.ReleaseHdc($hdc); $graphics.Dispose()
             $file = Join-Path $OutDir "$($step.shot).png"
-            $bitmap.Save($file, [Drawing.Imaging.ImageFormat]::Png); $bitmap.Dispose()
-            "shot: $file"
+            # The window can be on screen with its controls before it has drawn them: PrintWindow then gives the title bar
+            # over white (M25 twice, M26 step 3). Taken again until the middle of the window is not all white.
+            foreach ($try in 1..30) {
+                $rect = New-Object DogWalk.Win+RECT
+                [DogWalk.Win]::GetWindowRect($handle, [ref]$rect) | Out-Null
+                $bitmap = [Drawing.Bitmap]::new([Math]::Max(1, $rect.Right - $rect.Left), [Math]::Max(1, $rect.Bottom - $rect.Top))
+                $graphics = [Drawing.Graphics]::FromImage($bitmap)
+                $hdc = $graphics.GetHdc()
+                [DogWalk.Win]::PrintWindow($handle, $hdc, 2) | Out-Null   # 2 = also what the graphics card drew
+                $graphics.ReleaseHdc($hdc); $graphics.Dispose()
+                $white = 0; $y = [int]($bitmap.Height / 2)
+                for ($x = 0; $x -lt $bitmap.Width; $x += 4) { $c = $bitmap.GetPixel($x, $y); if ($c.R -gt 245 -and $c.G -gt 245 -and $c.B -gt 245) { $white++ } }
+                $blank = $white -gt ($bitmap.Width / 4) * 0.9
+                if (-not $blank -or $try -eq 30) { $bitmap.Save($file, [Drawing.Imaging.ImageFormat]::Png); $bitmap.Dispose(); break }
+                $bitmap.Dispose(); Start-Sleep -Milliseconds 500
+            }
+            "shot: $file$(if ($blank) { ' (STILL BLANK after 15 s)' } elseif ($try -gt 1) { " (drawn at try $try)" })"
         }
     }
 }

@@ -127,6 +127,16 @@ static class Fill
         new Looks(Content.BiscuitLooks).SaveTo(biscuit);
         await characters.SaveAsync(biscuit);
 
+        // The made-up LoRAs (M26 step 3), with what the owner gave them in DOG.ai. Only notes: no card, no request.
+        var loras = Path.Combine(models, "image", "loras");
+        foreach (var l in Content.Loras)
+        {
+            MadeUpLora.Write(Path.Combine(loras, l.File), l.Rank, l.Pictures, l.Tags);
+            if (l.Name is not null) await catalog.SetLoraNameAsync(l.File, l.Name);
+            if (l.Starred) await catalog.SetLoraStarAsync(l.File, true);
+            if (l.Group is not null) await catalog.SetLoraGroupAsync([l.File], l.Group);
+        }
+
         await SettleTimesAsync(services, first);
     }
 
@@ -411,6 +421,101 @@ static class Fill
         using var ms = new MemoryStream();
         png.Save(ms);
         return ms.ToArray();
+    }
+}
+
+/// <summary>
+/// A made-up SDXL LoRA as kohya's trainer lays one out: every attention and feed-forward layer of both text encoders and
+/// of the picture model's transformer blocks, a down and an up matrix of the given rank and an alpha each, in fp16, and
+/// its training tags in the metadata. The weights are zero (the file is extended, not written: NTFS fills it lazily), so it
+/// draws nothing; it is never drawn with. The same file, byte for byte and date, every time.
+/// </summary>
+static class MadeUpLora
+{
+    public static void Write(string path, int rank, int pictures, (string Tag, int Count)[] tags)
+    {
+        var layers = new List<(string Name, int In, int Out)>();
+        void Encoder(string prefix, int count, int width)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                var p = $"{prefix}_text_model_encoder_layers_{i}_";
+                foreach (var a in new[] { "q_proj", "k_proj", "v_proj", "out_proj" }) layers.Add((p + "self_attn_" + a, width, width));
+                layers.Add((p + "mlp_fc1", width, width * 4));
+                layers.Add((p + "mlp_fc2", width * 4, width));
+            }
+        }
+        Encoder("lora_te1", 12, 768);
+        Encoder("lora_te2", 32, 1280);
+        void Transformer(string block, int width, int depth)
+        {
+            var p = $"lora_unet_{block}_1_";
+            layers.Add((p + "proj_in", width, width));
+            for (var d = 0; d < depth; d++)
+            {
+                var t = $"{p}transformer_blocks_{d}_";
+                foreach (var a in new[] { "to_q", "to_k", "to_v", "to_out_0" }) layers.Add((t + "attn1_" + a, width, width));
+                layers.Add((t + "attn2_to_q", width, width));
+                layers.Add((t + "attn2_to_k", 2048, width));
+                layers.Add((t + "attn2_to_v", 2048, width));
+                layers.Add((t + "attn2_to_out_0", width, width));
+                layers.Add((t + "ff_net_0_proj", width, width * 8));
+                layers.Add((t + "ff_net_2", width * 4, width));
+            }
+            layers.Add((p + "proj_out", width, width));
+        }
+        foreach (var b in new[] { "input_blocks_4", "input_blocks_5" }) Transformer(b, 640, 2);
+        foreach (var b in new[] { "input_blocks_7", "input_blocks_8", "middle_block" }) Transformer(b, 1280, 10);
+        foreach (var b in new[] { "output_blocks_0", "output_blocks_1", "output_blocks_2" }) Transformer(b, 1280, 10);
+        foreach (var b in new[] { "output_blocks_3", "output_blocks_4", "output_blocks_5" }) Transformer(b, 640, 2);
+
+        var name = Path.GetFileNameWithoutExtension(path);
+        var folder = $"10_{tags[0].Tag}";
+        var meta = new SortedDictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["modelspec.architecture"] = "stable-diffusion-xl-v1-base/lora",
+            ["modelspec.title"] = name,
+            ["ss_base_model_version"] = "sdxl_base_v1-0",
+            ["ss_network_module"] = "networks.lora",
+            ["ss_network_dim"] = rank.ToString(),
+            ["ss_network_alpha"] = (rank / 2).ToString(),
+            ["ss_output_name"] = name,
+            ["ss_dataset_dirs"] = JsonSerializer.Serialize(new Dictionary<string, object> { [folder] = new { n_repeats = 10, img_count = pictures } }),
+            ["ss_tag_frequency"] = JsonSerializer.Serialize(new Dictionary<string, Dictionary<string, int>> { [folder] = tags.ToDictionary(t => t.Tag, t => t.Count) }),
+        };
+
+        // The header: tensors in name order (as safetensors writes them), each fp16 with its place in the data.
+        var tensors = new SortedDictionary<string, (long[] Shape, long Bytes)>(StringComparer.Ordinal);
+        foreach (var (layer, input, output) in layers)
+        {
+            tensors[layer + ".alpha"] = ([], 2);
+            tensors[layer + ".lora_down.weight"] = ([rank, input], 2L * rank * input);
+            tensors[layer + ".lora_up.weight"] = ([output, rank], 2L * output * rank);
+        }
+        var header = new System.Text.Json.Nodes.JsonObject { ["__metadata__"] = new System.Text.Json.Nodes.JsonObject(meta.Select(m => KeyValuePair.Create(m.Key, (System.Text.Json.Nodes.JsonNode?)m.Value))) };
+        long at = 0;
+        foreach (var (key, (shape, bytes)) in tensors)
+        {
+            header[key] = new System.Text.Json.Nodes.JsonObject
+            {
+                ["dtype"] = "F16",
+                ["shape"] = new System.Text.Json.Nodes.JsonArray(shape.Select(d => (System.Text.Json.Nodes.JsonNode?)d).ToArray()),
+                ["data_offsets"] = new System.Text.Json.Nodes.JsonArray(at, at + bytes),
+            };
+            at += bytes;
+        }
+        var json = System.Text.Encoding.UTF8.GetBytes(header.ToJsonString());
+        var padded = (json.Length + 7) / 8 * 8;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using (var f = new FileStream(path, FileMode.CreateNew))
+        {
+            f.Write(BitConverter.GetBytes((long)padded));
+            f.Write(json);
+            for (var i = json.Length; i < padded; i++) f.WriteByte((byte)' ');
+            f.SetLength(8 + padded + at);
+        }
+        File.SetLastWriteTime(path, DateTime.Today.AddHours(9));
+        Console.WriteLine($"lora {name}: {tensors.Count} tensors, {(8 + padded + at) / 1048576.0:0} MB");
     }
 }
 

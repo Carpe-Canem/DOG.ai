@@ -35,8 +35,9 @@ The card is in five parts (1):
   and **Scenario** (where and when the chat takes place).
 - **Messages:** the **First message** the character opens a chat with, **Other greetings** to choose from with the
   arrows, greetings for group chats only, and **Example dialogue** that shows how the character talks.
-- **Looks and voice:** the words that go into every picture of the character, and the voice that reads its replies
-  aloud.
+- **Looks and voice:** the words that go into every picture of the character, a **Character LoRA** if you have one
+  trained on it (picked with the same find box as in Images, shown when there are LoRAs in the loras folder), and the
+  voice that reads its replies aloud.
 - **Advanced:** instructions that replace or follow DOG.ai's own, and the creator's notes (never sent to the model).
 
 Write `{{char}}` for the character's name and `{{user}}` for yours; they are filled in during the chat. **Save** (3)
@@ -84,7 +85,8 @@ stories** turns that off).
 
 **Use for new chats** makes one the persona every new chat starts with; any chat can change it under **You are**.
 **Looks** are your words in pictures, just as a character's are; **Draft from the description** writes them from your
-description, and **Draft from the portrait** from your picture.
+description, and **Draft from the portrait** from your picture. **Your LoRA**, under them, is a LoRA trained on how
+you look, if you have one, picked with the same find box as in Images.
 
 Changes you have not saved wait for you while DOG.ai is open, in a card, in lore and in your personas: go to Settings
 or to another character and back, and they are there, with a note and **Discard them**. Each persona keeps its own,

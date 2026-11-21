@@ -14,6 +14,25 @@ static class Content
     public const string SearchModel = "Qwen3-Embedding-0.6B-Q8_0.gguf";
     public const string Checkpoint = "illustrious_novaCartoonXL_v60.safetensors";
 
+    /// <summary>
+    /// The made-up LoRAs (M26 step 3): files the filler writes into models\image\loras with a real SDXL LoRA header and
+    /// weights of zero, only to be listed in the finder and Models. Never drawn with in a guide picture. Each: the file,
+    /// its rank (sets its size), the training folder's picture count and tags (the ones in nearly every picture become its
+    /// trigger words), and what the owner gave it in DOG.ai (own name, star, group).
+    /// </summary>
+    public static readonly (string File, int Rank, int Pictures, (string Tag, int Count)[] Tags, string? Name, bool Starred, string? Group)[] Loras =
+    [
+        ("saltmere_watercolour_ilxl.safetensors", 16, 40,
+            [("saltmere watercolour", 40), ("watercolor (medium)", 39), ("traditional media", 38), ("scenery", 31), ("harbor", 22), ("boat", 17), ("sky", 15)],
+            "Saltmere watercolour", true, "Style"),
+        ("harbour_lanterns_detail_v2.safetensors", 8, 24,
+            [("paper lantern", 24), ("glowing", 23), ("night", 18), ("harbor", 12), ("string of lights", 9)],
+            null, false, "Detail"),
+        ("cosy_bakery_interior_pdxl.safetensors", 32, 60,
+            [("bakery", 60), ("bread", 58), ("indoors", 57), ("shelf", 41), ("wooden floor", 33), ("window", 20)],
+            "Cosy bakery", false, null),
+    ];
+
     public static Persona Sam() => new()
     {
         Name = "Sam",

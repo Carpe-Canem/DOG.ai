@@ -43,6 +43,8 @@
   -->
   <ItemGroup>
     <None Include="portable.txt" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+    <!-- The licences of what app\ carries from others (M26 step 3): published into app\licenses. Check them when a package changes. -->
+    <None Update="licenses\**" CopyToOutputDirectory="Never" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!--

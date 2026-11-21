@@ -10,7 +10,7 @@ Drawing needs the picture engine and a checkpoint (the model that draws). When o
 
 ## Make a picture
 
-![The Make tab, holding a kept picture's prompt and settings](img/images/images-make.png)
+![The Make tab, holding a kept picture's prompt and settings, with a LoRA in use](img/images/images-make.png)
 
 1. **Make** draws; **Kept pictures** holds the pictures you kept.
 2. The checkpoint pictures are drawn with here. Choosing another one here changes nothing elsewhere in DOG.ai.
@@ -19,6 +19,8 @@ Drawing needs the picture engine and a checkpoint (the model that draws). When o
 4. **Write it for me…** and the two helpers beside it, **Saved prompts** and **Check my tags** (see below).
 5. **Draw** draws what is typed. With more than one picture per Draw it says how many ("Draw 3").
 6. **Seed**, in the side panel.
+7. A LoRA in use: its star and name, a × to stop using it, its strength, and its trigger words as buttons.
+8. The find box for the other LoRAs, with the ones it lists under it.
 
 Every setting is in the side panel, each part folding open and shut:
 
@@ -46,7 +48,11 @@ Every setting is in the side panel, each part folding open and shut:
 - **Pictures per Draw:** up to 8, drawn one after another.
 
 The picture above shows the Make tab after **Make one like this** on a kept picture: the boxes and the side panel hold
-that picture's prompt and settings, its seed too, so **Draw** gives the same picture.
+that picture's prompt and settings, its seed too, so **Draw** would give the same picture. Then a LoRA was taken from
+the find box (7), so **Draw** would now draw it with that LoRA. The LoRAs in the guide's pictures are made up for it:
+"Saltmere watercolour" is its own name, given in Models, with the file name small under it; the star makes it a
+favourite; under the find box are the **Detail** group, shut, and **All**, where "Made for Pony" marks a LoRA made for
+another family than this checkpoint's.
 
 ### While it draws
 

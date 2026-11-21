@@ -292,14 +292,26 @@ public static class ImageFileRecognizer
         return result;
     }
 
-    /// <summary>"(yellow highlights:1.2)" → "yellow highlights". Null for empty or overlong tags.</summary>
-    private static string? CleanTag(string raw)
+    /// <summary>
+    /// "(yellow highlights:1.2)" → "yellow highlights", "watercolor \(medium\)" → "watercolor (medium)". Only brackets round
+    /// the whole tag are weight syntax: a tag's own "(medium)" stays whole (M26 step 3: it lost its last bracket). Null for
+    /// empty or overlong tags.
+    /// </summary>
+    public static string? CleanTag(string raw)
     {
-        var tag = raw.Trim().Trim('(', ')', '[', ']', '{', '}').Trim();
-        var colon = tag.LastIndexOf(':');
-        if (colon > 0 && double.TryParse(tag[(colon + 1)..], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _))
-            tag = tag[..colon].Trim();
-        return tag.Length is 0 or > 80 ? null : tag;
+        var tag = Unweighted(raw.Trim().Replace(@"\(", "\u0001").Replace(@"\)", "\u0002"));
+        while (tag.Length >= 2 && Closing(tag[0]) is { } close && tag[^1] == close) tag = Unweighted(tag[1..^1]);
+        tag = tag.Replace('\u0001', '(').Replace('\u0002', ')').Trim();
+        return tag.Length > 80 || !tag.Any(char.IsLetterOrDigit) ? null : tag;
+
+        static char? Closing(char open) => open switch { '(' => ')', '[' => ']', '{' => '}', _ => null };
+        static string Unweighted(string t)
+        {
+            t = t.Trim();
+            var colon = t.LastIndexOf(':');
+            return colon > 0 && double.TryParse(t[(colon + 1)..], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _)
+                ? t[..colon].Trim() : t;
+        }
     }
 
     /// <summary>The trigger words: those the maker declared, else training tags found in nearly every picture (minus counts and plain kinds of figure).</summary>

@@ -23,8 +23,10 @@ engines. Your chats, characters, stories, pictures and clips never leave your PC
 
 ## Quick start
 
-1. Download `DOG.ai-win-x64.zip` from [Releases](https://github.com/Carpe-Canem/DOG.ai/releases), unblock it
-   (right-click, Properties, Unblock), and unzip it wherever you like.
+1. No release is published yet: build the portable folder (see [Building](#building) below) and copy its
+   `DOG.ai.exe`, `portable.txt` and `app` folder wherever you like. Once a release is published, download
+   `DOG.ai-win-x64.zip` from [Releases](https://github.com/Carpe-Canem/DOG.ai/releases), unblock it (right-click,
+   Properties, Unblock), and unzip it wherever you like.
 2. Start `DOG.ai.exe`.
 3. In **Models** › **Engines**, press **Go online**, then **Check for updates** and **Install**.
 4. In **Models** › **Get models**, download a recommended model, and make it the **General** default under

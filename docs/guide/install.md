@@ -14,7 +14,10 @@ This page takes you from the download to your first reply. It takes about ten mi
 
 ## 1. Download and unzip
 
-1. Download `DOG.ai-win-x64.zip` from the project's [Releases page](https://github.com/Carpe-Canem/DOG.ai/releases).
+1. Get `DOG.ai-win-x64.zip`. **No release is published yet**, so the project's
+   [Releases page](https://github.com/Carpe-Canem/DOG.ai/releases) is empty for now: until it has one, build the
+   portable folder yourself (see [Building it yourself](#building-it-yourself) at the end of this page) and go on from
+   [2. Start DOG.ai](#2-start-dogai). Once a release is published, the zip is on that page.
 2. **Before you unzip it**, right-click the zip, choose **Properties**, tick **Unblock** at the bottom of the General
    tab, and press **OK**. Windows marks every file that comes from the internet; unblocking the zip first means it does
    not ask about each program inside.

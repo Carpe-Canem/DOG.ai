@@ -81,7 +81,15 @@ public sealed class LockWindow : Window
         Background = (Brush)Resources["Bg"];
         Foreground = (Brush)Resources["Text"];
         Icon = AppIcon();
-        SourceInitialized += (_, _) => ApplyTitleBar();
+        SourceInitialized += (_, _) =>
+        {
+            ApplyTitleBar();
+            // Drawn by the processor, not the graphics card (M26 step 3): on this PC with the graphics driver of
+            // 2026-10-26, every WPF window the card draws stayed white, so the lock screen showed nothing but its title
+            // bar. A window this small costs nothing to draw this way, and the card is never needed to unlock.
+            if (PresentationSource.FromVisual(this) is HwndSource source && source.CompositionTarget is { } target)
+                target.RenderMode = RenderMode.SoftwareOnly;
+        };
 
         Content = Build();
         ShowState();

@@ -164,6 +164,20 @@ public sealed class ImageModelsTests : IDisposable
         Assert.Equal(["maid_marian"], verdict.Lora!.Triggers);
     }
 
+    [Theory]
+    [InlineData("(yellow highlights:1.2)", "yellow highlights")]
+    [InlineData("[[soft light]]", "soft light")]
+    [InlineData("{bold lines}", "bold lines")]
+    [InlineData("watercolor (medium)", "watercolor (medium)")]
+    [InlineData(@"watercolor \(medium\)", "watercolor (medium)")]
+    [InlineData("(watercolor (medium):1.1)", "watercolor (medium)")]
+    [InlineData("hat:1.3", "hat")]
+    [InlineData("(", null)]
+    [InlineData("  ", null)]
+    public void A_training_tag_keeps_its_own_brackets_and_loses_only_weight_syntax(string raw, string? clean) =>
+        // M26 step 3: "watercolor (medium)" came out "watercolor (medium" on a LoRA's row and chips.
+        Assert.Equal(clean, ImageFileRecognizer.CleanTag(raw));
+
     [Fact]
     public void Declared_trigger_phrase_comes_first_and_damaged_metadata_is_ignored()
     {

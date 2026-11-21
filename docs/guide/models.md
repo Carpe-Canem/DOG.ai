@@ -114,6 +114,12 @@ put it in the image models folder.
   group, the family it was made for, its size, its strength and its trigger words. The find box above finds by a
   name, a group or a trigger word, the list beside it sorts **By name**, **Newest file first** or **Largest first**
   (starred ones always first), and the count says how many there are, or how many were found ("12 of 89").
+
+  ![On this PC › Pictures › LoRAs](img/models/loras.png)
+
+  The find box (1) and the order (2); the star (3) makes a LoRA a favourite; **Settings** (4) opens it. The tick box
+  left of the star chooses a LoRA for a group. The three LoRAs in the picture are made up for the guide: the first has its own name
+  and a star, the second its own name and no group, the third only its file name.
   **Settings** opens a LoRA:
   - **Your name for it:** the name shown wherever the LoRA is named, with the file name small under it. Empty, the
     file name is used. It is never put in a prompt, and the LoRA is still found by its file name.
