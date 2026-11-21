@@ -38,7 +38,7 @@
                 }
                 else
                 {
-                    <p class="small writer-picture-none" id="writer-picture-none">No picture chosen yet.</p>
+                    <Hint Class="writer-picture-none" id="writer-picture-none">No picture chosen yet.</Hint>
                 }
             </div>
             <div class="row">
@@ -47,9 +47,10 @@
                 <button type="button" class="btn" id="writer-use-file" disabled="@(Working || _picking)" title="Open a picture file (@ComposerPictures.Kinds)" @onclick="UseFileAsync">Choose a file…</button>
                 <input type="file" class="writer-file" accept="@ComposerPictures.Accept" hidden @ref="_file" />
             </div>
-            <p class="small" id="writer-picture-about">
-                @FromPicture.About A kept picture: open it in <a class="link-text" href="@ImagesPanels.KeptAddress">Kept pictures</a> and press Write a prompt from it.
-            </p>
+            <Hint id="writer-picture-about" About="the picture">
+                <ChildContent>@FromPicture.About</ChildContent>
+                <More>@FromPicture.AboutMore A kept picture: open it in <a class="link-text" href="@ImagesPanels.KeptAddress">Kept pictures</a> and press Write a prompt from it.</More>
+            </Hint>
             @if (_pickNote is { } pickNote)
             {
                 <p class="small bad-text" id="writer-picture-note" role="alert">@pickNote</p>
@@ -68,11 +69,11 @@
                           value="@Session.Sentence" @oninput="e => Session.Describe(e.Value?.ToString() ?? string.Empty)" @onkeydown="KeyAsync"></textarea>
             </label>
         }
-        <p class="small" id="writer-about">
-            The chat model writes @(Style == PromptStyle.Tags ? "tags for this checkpoint, each looked up in the tag list" : "a prompt in plain words for this checkpoint"),
-            keeping to the rating in Settings › Pictures (@PictureRatings.Title(Rating)). It adds no quality words. It uses the chat model in memory, else the default for General
-            (<a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName</a>).
-        </p>
+        <Hint id="writer-about" About="what the model writes">
+            <ChildContent>@(Style == PromptStyle.Tags ? "Tags, each looked up in the tag list" : "Plain words"), rated @PictureRatings.Title(Rating), with no quality words.</ChildContent>
+            <More>The chat model writes @(Style == PromptStyle.Tags ? "tags for this checkpoint" : "a prompt in plain words for this checkpoint"), keeping to the rating in Settings › Pictures.
+                It uses the chat model in memory, else the default for General (<a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName</a>).</More>
+        </Hint>
         <div class="row writer-row">
             @if (Working)
             {
@@ -106,7 +107,7 @@
                             @onclick="() => PutAsync(replace: false)">Add after the prompt</button>
                     <button class="btn" id="writer-replace" title="In place of what is in the prompt box" @onclick="() => PutAsync(replace: true)">Replace the prompt</button>
                 </div>
-                <p class="small">You can change it in the prompt box before you draw. The negative prompt is not touched.</p>
+                <Hint>The negative prompt is not touched.</Hint>
             </div>
         }
     </div>

@@ -23,7 +23,6 @@
     <div class="head-row">
         <div class="head-text">
             <h2>Models</h2>
-            <p>@Group.Title · @Place.Subtitle</p>
         </div>
         <div class="online-switch">
             @if (HasAside)
@@ -123,7 +122,7 @@ else
                 <GroupHead Title="Your hardware" IconName="chip" />
                 @if (!Ctx.Measured)
                 {
-                    <div class="small">Measuring…</div>
+                    <div class="small" role="status">Measuring…</div>
                 }
                 else
                 {
@@ -160,7 +159,7 @@ else
                 }
                 else
                 {
-                    <div class="small" id="unload-all-help">Frees graphics memory for other programs. Models load again when you next use them; the chat model waits until you pick one.</div>
+                    <Hint id="unload-all-help" About="unloading" Tip="Models load again when you next use them; the chat model waits until you pick one.">Frees graphics memory for other programs.</Hint>
                 }
             </div>
         }
@@ -168,10 +167,10 @@ else
         {
             <div class="panel" id="fit-panel">
                 <GroupHead Title="How fit is judged" IconName="info" />
-                <div class="small" id="fit-context-note">For a @Ctx.Context.ToString("N0")-token conversation, the context size models load with. Change it in <a href="@ModelsPlaces.Address(ModelsPlaces.Library)">On this PC › Chat models › Default models</a>.</div>
+                <Hint id="fit-context-note" About="the context size"><ChildContent>Judged for @Ctx.Context.ToString("N0") tokens of context.</ChildContent><More>The context size models load with. Change it in <a href="@ModelsPlaces.Address(ModelsPlaces.Library)">On this PC › Chat models › Default models</a>.</More></Hint>
                 @if (Ctx.PictureNeed is { } pictureNeed && Ctx.PictureCheckpoint is { } checkpoint)
                 {
-                    <div class="small" id="fit-pictures-note">@BesidePictures.Rule(checkpoint, pictureNeed)<InfoButton About="the Fits beside pictures mark">@BesidePictures.RuleMore</InfoButton></div>
+                    <Hint id="fit-pictures-note" About="the Fits beside pictures mark" Tip="@(BesidePictures.Rule(checkpoint, pictureNeed) + " " + BesidePictures.RuleMore)">@BesidePictures.Short</Hint>
                 }
             </div>
         }

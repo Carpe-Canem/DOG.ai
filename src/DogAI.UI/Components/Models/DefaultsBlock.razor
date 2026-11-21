@@ -69,13 +69,13 @@
                     <option value="@size" selected="@(size == Ctx.Context.ToString())">@int.Parse(size).ToString("N0") tokens</option>
                 }
             </select>
-            <span class="small">How much of a conversation a model sees at once. Models load with it.</span>
+            <Hint Inline>How much of a conversation a model sees at once.</Hint>
         </label>
     </div>
-    <p class="small">A mode with no default loads nothing when it opens, until you pick a model there.</p>
+    <Hint>With no default, a mode loads nothing until you pick a model there.</Hint>
     @if (GeneralBlind is not null)
     {
-        <p class="small" id="default-general-sees">@PictureInput.GeneralCannotSee(GeneralBlind.Name)</p>
+        <Warn id="default-general-sees">@PictureInput.GeneralCannotSee(GeneralBlind.Name)</Warn>
     }
 </Fold>
 

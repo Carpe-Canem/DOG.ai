@@ -45,10 +45,10 @@
 {
     <div class="notice bad"><span>@_error</span></div>
 }
-<p class="note">
-    Voice models are in <b>@(_folder ?? "the models folder")</b>; Windows’ own voices work without one.
-    Default voice, microphone and speakers: <a href="settings/voice">Settings › Voice</a>.<InfoButton About="voices">A character’s own voice is chosen in its editor (Looks and voice), and a story’s narrator in the story’s setup (World and style).</InfoButton>
-</p>
+<Hint Class="note" About="voices">
+    <ChildContent>Voice models are in <b>@(_folder ?? "the models folder")</b>; Windows’ own voices work without one.</ChildContent>
+    <More>Default voice, microphone and speakers: <a href="settings/voice">Settings › Voice</a>. A character’s own voice is chosen in its editor (Looks and voice), and a story’s narrator in the story’s setup (World and style).</More>
+</Hint>
 
 @if (_confirmDelete is { } doomed)
 {

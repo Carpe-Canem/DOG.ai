@@ -5,7 +5,7 @@
 @* The list of downloads, shown in the tray that opens from the Models header (DownloadsTray). *@
 @if (Downloads.Jobs.Count == 0)
 {
-    <p class="note" id="downloads-none">No downloads. Models you download from Get models appear here. Each file is checked against its published checksum before it is used.</p>
+    <Hint Class="note" id="downloads-none" About="downloads" Tip="Models you download from Get models appear here. Each file is checked against its published checksum before it is used.">No downloads.</Hint>
 }
 else
 {
@@ -53,7 +53,7 @@ else
     {
         <div class="row"><button class="btn" @onclick="Downloads.ClearFinishedAsync">Clear finished</button></div>
     }
-    <p class="note">Downloads continue while you use the rest of DOG.ai, and the connection closes when the last one finishes. Cancelling deletes the partial file.</p>
+    <Hint Class="note" About="downloads" Tip="Downloads go on while you use the rest of DOG.ai.">Cancelling deletes the partial file.</Hint>
 }
 
 @code {

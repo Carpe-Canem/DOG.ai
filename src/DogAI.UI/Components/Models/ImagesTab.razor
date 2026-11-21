@@ -27,10 +27,10 @@
 <div class="pictures-part" data-part="@ModelsPlaces.Checkpoints" hidden="@(Part != ModelsPlaces.Checkpoints)">
 <section class="group">
     <h3 class="group-title">Checkpoints</h3>
-    <p class="note">A checkpoint is the model that draws. DOG.ai fills in its settings for the families it recognises (Illustrious, NoobAI, Pony, SDXL).</p>
+    <Hint Class="note" About="checkpoints" Tip="DOG.ai fills in its settings for the families it recognises (Illustrious, NoobAI, Pony, SDXL).">A checkpoint is the model that draws.</Hint>
     @if (_scanned && Checkpoints.Count == 0)
     {
-        <div class="notice" id="no-checkpoint"><span>No checkpoint yet. Download one in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.GetPictures)">Get models › Pictures</a>, or put a .safetensors checkpoint from Civitai in the checkpoints folder with <b>Open folder</b>, then <b>Look again</b>.</span></div>
+        <div class="notice" id="no-checkpoint"><span>No checkpoint yet. Download one in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.GetPictures)">Get models › Pictures</a>, or put a .safetensors checkpoint in the checkpoints folder (<b>Open folder</b>, then <b>Look again</b>).</span></div>
     }
     <div class="models" id="checkpoints">
         @foreach (var file in Checkpoints)
@@ -62,7 +62,7 @@
                         {
                             var styleList = Catalog.StyleLorasFor(c.RelativePath);
                             <div class="field-block style-loras" id="style-loras">
-                                <span class="field-label">Style LoRAs <span class="small">They go into every picture drawn with this checkpoint, at the strength on the LoRA’s own card. Saved as you pick.</span></span>
+                                <span class="field-label">Style LoRAs <Hint Inline About="style LoRAs" Tip="At the strength on the LoRA’s own card. Saved as you pick.">In every picture drawn with this checkpoint.</Hint></span>
                                 @if (styleList.Count > 0)
                                 {
                                     <div class="lora-chosen-list" id="style-loras-inuse">
@@ -118,7 +118,7 @@
                         <option value="@q">@PictureLevels.Title(q)</option>
                     }
                 </select>
-                <span class="small">@PictureLevels.Blurb(_quality)</span>
+                <Hint Inline>@PictureLevels.Blurb(_quality)</Hint>
             </label>
             <label>
                 Size
@@ -128,7 +128,7 @@
                         <option value="@z">@PictureLevels.Title(z)</option>
                     }
                 </select>
-                <span class="small">@PictureLevels.Blurb(TestSize)</span>
+                <Hint Inline>@PictureLevels.Blurb(TestSize)</Hint>
             </label>
             <label>
                 Shape
@@ -142,7 +142,7 @@
             @if (_loraFiles.Count > 0 || _testLora.Length > 0)
             {
                 <div class="field-block wide-field test-lora">
-                    <span class="field-label">LoRA for the test picture <span class="small">One, or none. The checkpoint’s style LoRAs are used too.</span></span>
+                    <span class="field-label">LoRA for the test picture <Hint Inline>One, or none; the style LoRAs are used too.</Hint></span>
                     @if (_testLora.Length > 0)
                     {
                         <LoraChosen Path="@_testLora" Missing="@(!_loraPaths.Contains(_testLora))" id="test-lora-chosen" Disabled="@_drawing"
@@ -156,7 +156,7 @@
                 </div>
             }
         </div>
-        <p class="note">Pictures in DOG.ai are drawn with this checkpoint, its settings and its style LoRAs. The test picture draws a fixed subject (a woman with silver hair in a forest).</p>
+        <Hint Class="note" About="the test picture" Tip="Pictures in DOG.ai are drawn with this checkpoint, its settings and its style LoRAs.">A fixed subject: a woman with silver hair in a forest.</Hint>
         <div class="row">
             @if (_drawing)
             {
@@ -212,11 +212,11 @@
 <div class="pictures-part" data-part="@ModelsPlaces.Loras" hidden="@(Part != ModelsPlaces.Loras)">
 <section class="group">
     <h3 class="group-title">LoRAs</h3>
-    <p class="note">A LoRA adds a style, a character or more detail on top of a checkpoint. Its trigger words are put in the prompt whenever it is used.</p>
+    <Hint Class="note" About="LoRAs" Tip="Its trigger words are put in the prompt whenever it is used.">A LoRA adds a style, a character or more detail on top of a checkpoint.</Hint>
     @{ var shelf = ShelfRows(); }
     @if (Loras.Count == 0)
     {
-        <p class="note" id="no-lora">None yet. LoRAs go in the loras folder: <b>Open folder</b> below, then <b>Look again</b>.</p>
+        <Hint Class="note" id="no-lora">None yet. LoRAs go in the loras folder: <b>Open folder</b> below, then <b>Look again</b>.</Hint>
     }
     else
     {
@@ -247,7 +247,7 @@
         }
         else
         {
-            <p class="small" id="loras-choose-about">Tick LoRAs to put several into a group at once.@if (LoraFinder.Typed(_shelfTyped).Count > 0 && shelf.Count > 1)
+            <p class="small hint" id="loras-choose-about">Tick several to group them at once.@if (LoraFinder.Typed(_shelfTyped).Count > 0 && shelf.Count > 1)
             {<text> </text><button type="button" class="link-text" id="loras-choose-shown" @onclick="() => _picked.UnionWith(shelf.Select(r => r.Entry.Path))">Choose all @shelf.Count found</button>}</p>
         }
         @if (_groupNote is not null)
@@ -287,26 +287,26 @@
                         <label>
                             Your name for it
                             <input class="field" id="lora-own-name" maxlength="@LoraNotes.MaxName" placeholder="@entry.FileName" @bind="ld.Name" />
-                            <span class="small">Shown wherever the LoRA is named, with the file name small under it. Empty: the file name. It is never put in a prompt.</span>
+                            <Hint Inline About="its own name" Tip="Shown wherever the LoRA is named, with the file name small under it.">Empty: the file name. Never put in a prompt.</Hint>
                         </label>
                         <label>
                             Group
                             <input class="field" id="lora-group" list="lora-groups" maxlength="@LoraNotes.MaxGroup" placeholder="@(LoraNotes.FolderGroup(entry.Path) is { } folder ? $"{folder} (its folder)" : "No group")" @bind="ld.Group" />
-                            <span class="small">Pick one or type a new one. Only a label in DOG.ai: the file stays where it is.</span>
+                            <Hint Inline>Only a label in DOG.ai: the file stays where it is.</Hint>
                         </label>
                         <div class="field-block wide-field lora-fav">
                             <LoraStar Path="@entry.Path" Starred="@entry.Starred" Name="@entry.Shown" />
-                            <span class="small">@(entry.Starred ? "A favourite: listed first in every finder." : "Not a favourite. The star makes it one: favourites are listed first in every finder.")</span>
+                            <Hint Inline>@(entry.Starred ? "A favourite: listed first in every finder." : "Starred, it is listed first in every finder.")</Hint>
                         </div>
                         <label class="wide-field">
                             Trigger words
                             <input class="field" id="lora-words" @bind="ld.TriggerWords" />
-                            <span class="small">@TriggerSource(l)</span>
+                            <Hint Inline>@TriggerSource(l)</Hint>
                         </label>
                         <label>
                             Default strength
                             <input class="field" id="lora-strength" type="number" step="0.05" min="-5" max="5" @bind="ld.Strength" />
-                            <span class="small">1 is the LoRA as trained. Detail and style LoRAs often look best between 0.4 and 0.8.</span>
+                            <Hint Inline About="the strength" Tip="Detail and style LoRAs often look best between 0.4 and 0.8.">1 is the LoRA as trained.</Hint>
                         </label>
                         @if (l.Verdict.Lora is { CommonTags.Count: > 0 } facts && LoraChips.FromFile(facts.CommonTags) is { Words.Count: > 0 } common)
                         {
@@ -626,7 +626,7 @@
 
     private static string TriggerSource(ImageFile lora) => lora.Verdict.Lora switch
     {
-        { Triggers.Count: > 0 } => "Guessed from the file: words in nearly every one of its training pictures. Check them against the LoRA’s page.",
+        { Triggers.Count: > 0 } => "Guessed from its training pictures: check them against the LoRA’s page.",
         _ => "The file names no trigger words. Copy them from the LoRA’s page if it has any.",
     };
 

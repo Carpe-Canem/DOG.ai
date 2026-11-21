@@ -32,17 +32,17 @@ public static class VoiceCatalog
     public static IReadOnlyList<VoiceDownload> All { get; } =
     [
         new(VoiceModelUse.Listening, WhisperRepo, "Whisper large-v3 turbo",
-            "Understands 99 languages with very few mistakes. Fast on a graphics card (a third of a second for a sentence here).",
+            "99 languages with very few mistakes; fast on a graphics card.",
             574_041_195, "MIT", File: "ggml-large-v3-turbo-q5_0.bin", Recommended: true),
         new(VoiceModelUse.Listening, WhisperRepo, "Whisper small",
-            "A lighter model for many languages; good with clear speech and quick enough without a graphics card.",
+            "Lighter, for many languages; quick enough without a graphics card.",
             190_085_487, "MIT", File: "ggml-small-q5_1.bin"),
         new(VoiceModelUse.Listening, WhisperRepo, "Whisper base (English only)",
             "The smallest useful model. English only.",
             59_721_011, "MIT", File: "ggml-base.en-q5_1.bin"),
 
         new(VoiceModelUse.Speaking, "csukuangfj/kokoro-multi-lang-v1_0", "Kokoro v1.0",
-            "54 natural voices in one pack: American and British English, plus Spanish, French, Hindi, Italian, Japanese, Portuguese and Chinese.",
+            "54 natural voices: English, Spanish, French, Hindi, Italian, Japanese, Portuguese, Chinese.",
             401_000_000, "Apache 2.0", Folder: "kokoro-multi-lang-v1_0", Recommended: true),
         new(VoiceModelUse.Speaking, "csukuangfj/vits-piper-en_US-joe-medium", "Piper: Joe (US English, male)",
             "A small, very quick voice.", 81_000_000, "CC0", Folder: "vits-piper-en_US-joe-medium"),

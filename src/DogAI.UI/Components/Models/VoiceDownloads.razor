@@ -10,7 +10,7 @@
 {
     <section class="group">
         <h3 class="group-title">@heading</h3>
-        <p class="note">@intro</p>
+        <Hint Class="note">@intro</Hint>
         <div class="models">
             @foreach (var item in VoiceCatalog.All.Where(d => d.Use == use))
             {
@@ -52,16 +52,16 @@
 {
     <div class="notice bad"><span>@_error</span></div>
 }
-<p class="note">
-    Listening and speaking run on this PC; nothing you say or hear leaves it. What is installed: <a href="@ModelsPlaces.Address(ModelsPlaces.Voice)">On this PC › Voice</a>.
-    Voice, microphone and speakers: <a href="settings/voice">Settings › Voice</a>.
-</p>
+<Hint Class="note" About="voices">
+    <ChildContent>Listening and speaking run on this PC; nothing you say or hear leaves it.</ChildContent>
+    <More>What is installed: <a href="@ModelsPlaces.Address(ModelsPlaces.Voice)">On this PC › Voice</a>. Voice, microphone and speakers: <a href="settings/voice">Settings › Voice</a>.</More>
+</Hint>
 
 @code {
     private static readonly (VoiceModelUse, string, string)[] Sections =
     [
-        (VoiceModelUse.Listening, "Listening", "Speech recognition turns what you say into text, for the microphone button under the message box."),
-        (VoiceModelUse.Speaking, "Voices", "Voices read replies aloud. Windows' own voices always work; these sound far more natural. They run on the processor."),
+        (VoiceModelUse.Listening, "Listening", "Turns what you say into text, for the microphone button."),
+        (VoiceModelUse.Speaking, "Voices", "Read replies aloud. Windows' own voices always work; these sound far more natural."),
     ];
 
     private string? _folder, _error;

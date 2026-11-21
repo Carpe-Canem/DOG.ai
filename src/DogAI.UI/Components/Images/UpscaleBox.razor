@@ -26,7 +26,7 @@
                 <button class="btn primary" id="upscale-keep" disabled="@_keeping" title="Keep it inside DOG.ai as a new picture; the original stays" @onclick="KeepAsync">Keep it</button>
                 <button class="btn" id="upscale-discard" disabled="@_keeping" title="Let it go; nothing was written anywhere" @onclick="OnClose">Discard</button>
             </div>
-            <p class="small">It is in memory only until you keep it. The original picture is not changed.</p>
+            <Hint>In memory until you keep it; the original is not changed.</Hint>
         }
         else
         {
@@ -40,7 +40,7 @@
                         <button type="button" id="upscale-way-enlarge" class="@(_way == UpscaleWay.Enlarge ? "active" : "")" aria-pressed="@(_way == UpscaleWay.Enlarge ? "true" : "false")"
                                 disabled="@Working" @onclick="() => Choose(UpscaleWay.Enlarge)">@PictureUpscale.EnlargeTitle</button>
                     </div>
-                    <p class="small" id="upscale-about">@(_way == UpscaleWay.Redraw ? PictureUpscale.RedrawAbout : PictureUpscale.EnlargeAbout)</p>
+                    <Hint id="upscale-about" About="this way" Tip="@(_way == UpscaleWay.Redraw ? PictureUpscale.RedrawAbout : PictureUpscale.EnlargeAbout)">@(_way == UpscaleWay.Redraw ? PictureUpscale.RedrawShort : PictureUpscale.EnlargeShort)</Hint>
                 </div>
             </div>
 
@@ -59,11 +59,11 @@
                     </label>
                     @if (_fellBack && _scale == PictureLevels.LargerFallbackScale)
                     {
-                        <p class="small" id="upscale-size-note">×1.25 is chosen: at ×1.5 the chat model would be set aside to make room.</p>
+                        <Hint id="upscale-size-note">×1.25 is chosen: at ×1.5 the chat model would be set aside.</Hint>
                     }
                     @if (Source.Request.Hires is not null)
                     {
-                        <p class="small" id="upscale-from">× is counted from the size it was first drawn at (@Source.Request.Width × @Source.Request.Height).</p>
+                        <Hint id="upscale-from">× counts from the size it was first drawn at, @Source.Request.Width × @Source.Request.Height.</Hint>
                     }
                 }
             }
@@ -86,7 +86,7 @@
             }
             else if (_ready)
             {
-                <p class="small" id="upscale-none">@PictureUpscale.NoUpscaler</p>
+                <Hint id="upscale-none">@PictureUpscale.NoUpscaler</Hint>
                 <div class="row upscale-row">
                     <button class="btn" id="upscale-folder" disabled="@(Root is null)" @onclick="OpenFolder">Open the upscalers folder</button>
                     <button class="btn" id="upscale-look" @onclick="LookAsync">Look again</button>
@@ -95,7 +95,7 @@
             }
             @if (!_ready)
             {
-                <p class="small" id="upscale-looking">Looking at the image models…</p>
+                <p class="small" id="upscale-looking" role="status">Looking at the image models…</p>
             }
 
             @if (Why is { Length: > 0 } why && !Working)

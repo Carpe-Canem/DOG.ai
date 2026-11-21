@@ -53,7 +53,7 @@
 {
     <section class="group">
         <h3 class="group-title">Other files in the video folder</h3>
-        <p class="note">DOG.ai uses only the four files above; these are not used.</p>
+        <Hint Class="note">DOG.ai uses only the four files above; these are not used.</Hint>
         <div class="models" id="video-others">
             @foreach (var o in look.Others)
             {
@@ -62,7 +62,7 @@
                     <div class="li-text">
                         <div class="model-name">@Path.GetFileName(other.RelativePath)</div>
                         <div class="model-meta">@(other.Folder.Length == 0 ? "video" : other.Folder) · @Sizes.Gb(other.Size)</div>
-                        <div class="small">@other.Verdict.Note</div>
+                        <div class="small model-fact">@other.Verdict.Note</div>
                     </div>
                     <div class="actions">
                         <button class="btn danger" data-act="delete" disabled="@(DeleteBlocked is not null || _busy)" @onclick="() => _confirm = new Doomed(other.FullPath, Path.GetFileName(other.RelativePath), other.Size)">Delete</button>
@@ -77,10 +77,10 @@
 {
     <div class="notice bad" id="video-error"><span>@_error</span></div>
 }
-<p class="note">
-    Video models are in <b>@(_root ?? "the models folder")</b>, in the folders the picture engine expects (diffusion_models, text_encoders, vae).
-    Get them in <a href="@ModelsPlaces.Address(ModelsPlaces.GetVideo)">Get models › Video</a>.
-</p>
+<Hint Class="note" About="the video models folder">
+    <ChildContent>Video models are in <b>@(_root ?? "the models folder")</b>.</ChildContent>
+    <More>In the folders the picture engine expects (diffusion_models, text_encoders, vae). Get them in <a href="@ModelsPlaces.Address(ModelsPlaces.GetVideo)">Get models › Video</a>.</More>
+</Hint>
 
 @if (_confirm is { } doomed)
 {

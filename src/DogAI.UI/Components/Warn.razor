@@ -1,0 +1,23 @@
+@* A warning or a requirement (M28 step 4): always visible, never behind an ⓘ, and told apart from help by its colour and
+   its mark. It has no More on purpose. Errors after an action keep their own look (.notice.bad, role=alert). *@
+
+@if (Inline)
+{
+    <span class="small warn @Class" @attributes="Attributes"><Icon Name="warn" Size="14" />@ChildContent</span>
+}
+else
+{
+    <p class="small warn @Class" @attributes="Attributes"><Icon Name="warn" Size="14" />@ChildContent</p>
+}
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>A span inside a label or a row, in place of a paragraph.</summary>
+    [Parameter] public bool Inline { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Anything else (an id, a data- attribute) goes onto the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? Attributes { get; set; }
+}

@@ -172,7 +172,7 @@ public static class PictureLevels
     /// <summary>One line for the owner on what a size is for.</summary>
     public static string Blurb(PictureSize size) => size switch
     {
-        PictureSize.Small => "Faster, and leaves more room for the chat model. Make larger on a picture you like.",
+        PictureSize.Small => "Faster, and leaves the chat model more room.",
         _ => "SDXL’s own size, about a million pixels.",
     };
 
@@ -191,7 +191,7 @@ public static class PictureLevels
     public static string Blurb(PictureQuality quality) => quality switch
     {
         PictureQuality.Draft => "Fast, for trying ideas.",
-        PictureQuality.Fine => "Enlarged and refined. Slower, and it can change small details, so use it on a picture you already like.",
+        PictureQuality.Fine => "Enlarged and refined: slower, and small details can change.",
         _ => "The checkpoint’s normal quality.",
     };
 

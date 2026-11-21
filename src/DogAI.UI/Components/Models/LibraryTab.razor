@@ -50,7 +50,7 @@
     }
     else if (_models.Count == 0)
     {
-        <p class="note">No .gguf files in these folders yet. Download one in <a href="@ModelsPlaces.Address(ModelsPlaces.Recommended)">Get models</a>, or add a folder that already has some.</p>
+        <Hint Class="note">No .gguf files here yet: download one in <a href="@ModelsPlaces.Address(ModelsPlaces.Recommended)">Get models</a>, or add a folder that has some.</Hint>
     }
     <div class="models">
         @foreach (var item in _models ?? [])
@@ -63,7 +63,7 @@
             <div class="model has-fit lib" data-model="@m.File.Name" data-sees="@(m.Projector is not null ? "true" : null)">
                 <div class="li-text">
                     <div class="model-name">@(m.Info?.DisplayName(m.File.Path) ?? m.File.Name)@if (loaded) {<span class="rec">Loaded</span>}@if (Same(_searchModel, m.File.Path)) {<span class="rec">Used for document search</span>}</div>
-                    <div class="model-meta">@Describe(m)@(search ? " · document search model (finds passages, does not chat)" : "")</div>
+                    <div class="model-meta">@Describe(m)@(search ? " · finds passages, does not chat" : "")</div>
                     @if (record?.BenchTokensPerSecond is > 0 and var tps)
                     {
                         <div class="model-meta">Measured @tps.ToString("0") tok/s writing, @((record.BenchReadPerSecond ?? 0).ToString("N0")) tok/s reading@(record.TunedGpuLayers is >= 0 and var l ? $", {l} layers on the graphics card" : ExpertPlacement.Measured(record.TunedExpertLayers))</div>
@@ -137,7 +137,7 @@
         }
         @if (_deleteInput.Keep.Count > 0)
         {
-            <p class="small" id="delete-input-kept">@PictureInput.KeptOnDelete(_deleteInput.Keep.Select(p => p.Name).ToList(), _deleteInput.Users)</p>
+            <Hint id="delete-input-kept">@PictureInput.KeptOnDelete(_deleteInput.Keep.Select(p => p.Name).ToList(), _deleteInput.Users)</Hint>
         }
         <div class="modal-foot">
             <span></span>
@@ -168,7 +168,7 @@
             else if (_getFile is not null)
             {
                 <p id="picture-input-offer">@PictureInput.Offer(_getFile.Path.Split('/')[^1], _getFile.Size, _getFor.Repo, _getFor.Folder, _getFor.Model)</p>
-                <p class="small">@PictureInput.OfferMore(_getFile.Size)</p>
+                <Hint>@PictureInput.OfferMore(_getFile.Size)</Hint>
             }
             @if (_getError is not null)
             {
@@ -200,7 +200,7 @@
         {
             <p id="picture-input-remove-shared">@PictureInput.AlsoLoses(_removeFor.Users)</p>
         }
-        <p class="small">@PictureInput.RemoveMore(_removeFor.Item.Projector?.SizeBytes ?? _removeFor.Item.Belonging.Max(p => p.SizeBytes))</p>
+        <Hint>@PictureInput.RemoveMore(_removeFor.Item.Projector?.SizeBytes ?? _removeFor.Item.Belonging.Max(p => p.SizeBytes))</Hint>
         <div class="modal-foot">
             <span></span>
             <div class="row">

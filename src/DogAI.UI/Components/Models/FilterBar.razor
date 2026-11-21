@@ -17,7 +17,7 @@
     <label class="check"><input type="checkbox" checked="@Ctx.ShowAll" @onchange="e => Ctx.SetShowAllAsync(e.Value is true)" /> Show models too large for this PC</label>
     @if (Hidden > 0 && !Ctx.ShowAll)
     {
-        <span class="small">@Hidden hidden</span>
+        <span class="small filter-count">@Hidden hidden</span>
     }
 </div>
 

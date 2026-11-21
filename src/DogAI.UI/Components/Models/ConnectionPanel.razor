@@ -7,12 +7,10 @@
 
 <div class="panel" id="connection">
     <GroupHead Title="Connection" IconName="globe" />
-    <div class="small"><b id="connection-state">@(Gate.IsOnline ? "Online." : "Offline.")</b> Only Models goes online, and only to Hugging Face and GitHub.<InfoButton About="going online">Never Civitai. Leaving Models goes offline again, unless a download is still running.</InfoButton></div>
+    <Hint About="going online" Tip="Never Civitai. Leaving Models goes offline again, unless a download is still running."><b id="connection-state">@(Gate.IsOnline ? "Online." : "Offline.")</b> Only Models goes online, and only to Hugging Face and GitHub.</Hint>
     @if (WithToken)
     {
-        <div class="small" id="hf-token">
-            <b>Hugging Face token:</b> @(Token.IsSet ? "saved" : "none")<InfoButton About="the Hugging Face token">Only needed for gated models. Accept the model’s terms on huggingface.co, create a read token there, and paste it here. It is kept encrypted for your Windows account and sent only to Hugging Face.</InfoButton>
-        </div>
+        <Hint id="hf-token" About="the Hugging Face token" Tip="Only needed for gated models. Accept the model’s terms on huggingface.co, create a read token there, and paste it here. It is kept encrypted for your Windows account and sent only to Hugging Face."><b>Hugging Face token:</b> @(Token.IsSet ? "saved" : "none")</Hint>
         @if (Token.IsSet)
         {
             <div class="row"><button class="btn" id="hf-token-remove" @onclick="() => SaveTokenAsync(null)">Remove token</button></div>

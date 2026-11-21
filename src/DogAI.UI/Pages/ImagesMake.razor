@@ -30,7 +30,6 @@
     <div class="head-row">
         <div class="head-text">
             <h2>Images</h2>
-            <p>@(_kept ? "The pictures you kept" : "Make pictures from a prompt")</p>
         </div>
         <PageTabs Class="images-tabs" Label="Images" Current="@(_kept ? ImagesPanels.KeptAddress : ImagesPanels.Address)"
                   Items="@ImagesPanels.Tabs" Href="@(id => id)" />
@@ -47,7 +46,7 @@
     <AsideRegion Place="images" Hideable="false" Title="Images">
         <section class="panel images-about" id="images-kept-about">
             <GroupHead Title="Kept pictures" IconName="info" />
-            <p class="small">@ImagesPanels.KeptAbout</p>
+            <Hint>@ImagesPanels.KeptAbout</Hint>
         </section>
     </AsideRegion>
 }
@@ -79,8 +78,8 @@ else
                 {
                     <div class="images-empty" id="images-empty">
                         <Icon Name="images" Size="40" />
-                        <p>@(Session.IsDrawing ? "Drawing…" : "Type a prompt below and press Draw.")</p>
-                        <p class="small">It is sent exactly as typed. Every setting is in the side panel. Pictures stay in memory until you keep one.</p>
+                        <p>@(Session.IsDrawing ? "Drawing…" : "Type a prompt below and press Draw.")@if (!Session.IsDrawing)
+                            {<InfoButton About="drawing">@ImagesPanels.EmptyMore</InfoButton>}</p>
                     </div>
                 }
             </div>
@@ -205,7 +204,7 @@ else
                     }
                 </select>
             </label>
-            <p class="small">The numbers start from the checkpoint’s settings card in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Pictures)">@ModelsPlaces.PicturesName</a>; what you change here is kept for this checkpoint.</p>
+            <Hint About="the settings card"><ChildContent>Changes are kept for this checkpoint.</ChildContent><More>The numbers start from the checkpoint’s settings card in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Pictures)">@ModelsPlaces.PicturesName</a>.</More></Hint>
             @if (_checkpoint is not null && Memory.SamplingChanged(_checkpoint.RelativePath))
             {
                 <button class="btn" id="images-reset-sampling" title="Sampler, steps, guidance, clip skip and VAE as the settings card says" @onclick="ResetSamplingAsync">Back to the card’s numbers</button>
@@ -215,7 +214,7 @@ else
         <Fold Id="@ImagesPanels.Loras" IconName="layers" Title="@ImagesPanels.Title(ImagesPanels.Loras)" Summary="@ImagesPanels.LorasSummary(LoraNames(controls))" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Loras)" Level="4" Class="panel images-fold images-loras">
             @if (_loraFiles.Count == 0 && controls.Loras.Count == 0)
             {
-                <p class="small" id="images-no-loras">No LoRAs in the loras folder. Get some in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.GetPictures)">@ModelsPlaces.GetPicturesName</a>.</p>
+                <Hint id="images-no-loras">No LoRAs yet: get some in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.GetPictures)">@ModelsPlaces.GetPicturesName</a>.</Hint>
             }
             @if (controls.Loras.Count > 0)
             {
@@ -239,7 +238,7 @@ else
                                     @if (row.Missing)
                                     {
                                         @* Its own piece, so these words stay whole whatever the name does. *@
-                                        <span class="images-lora-gone small bad-text">(not found)</span>
+                                        <Warn Inline Class="images-lora-gone">(not found)</Warn>
                                     }
                                 </span>
                                 <button type="button" class="icon-btn images-lora-remove" data-act="remove" aria-label="@($"Stop using {row.Name}")" title="Stop using it"
@@ -247,7 +246,7 @@ else
                             </div>
                             @* The strength has a line of its own, so the name above it has the whole width. *@
                             <div class="images-lora-set">
-                                <label class="images-lora-strength"><span class="small">Strength</span>
+                                <label class="images-lora-strength"><span class="small strength-label">Strength</span>
                                     <input class="field" type="number" step="0.05" min="-5" max="5" aria-label="@($"Strength of {row.Name}")" title="How strongly it is used"
                                            value="@row.Strength.ToString(CultureInfo.InvariantCulture)" @onchange="e => StrengthAsync(controls, row, Dbl(e, row.Strength))" /></label>
                                 @if (!row.Missing && ImagesPanels.StrengthDiffers(row.Strength, row.OwnStrength))
@@ -258,7 +257,7 @@ else
                             </div>
                             @if (row.Mark is not null)
                             {
-                                <p class="small images-lora-mark" data-mark="@row.Path"><span class="chip lora-mark">@row.Mark.Short</span> @row.Mark.About</p>
+                                <Warn Class="images-lora-mark" data-mark="@row.Path"><span class="chip lora-mark">@row.Mark.Short</span> @row.Mark.About</Warn>
                             }
                             @if (!row.Missing)
                             {
@@ -273,11 +272,11 @@ else
                                     }
                                     @if (chips.Count == 0)
                                     {
-                                        <span class="small images-chips-none">No trigger words are known for it.</span>
+                                        <Hint Inline Class="images-chips-none">No trigger words known.</Hint>
                                     }
                                     @if (hidden > 0)
                                     {
-                                        <span class="small images-chips-hidden">@LoraChips.HiddenNote(hidden)</span>
+                                        <Hint Inline Class="images-chips-hidden">@LoraChips.HiddenNote(hidden)</Hint>
                                     }
                                 </div>
                             }
@@ -289,7 +288,7 @@ else
             {
                 <LoraFinderBox Id="images-finder" Loras="@_loraFiles" InUse="@LoraPaths(controls)" Family="@card.Family" OnPick="e => UseLoraAsync(e)" />
             }
-            <p class="small" id="images-loras-about">@ImagesPanels.LorasAbout</p>
+            <Hint id="images-loras-about" About="LoRAs" Tip="@ImagesPanels.LorasMore">@ImagesPanels.LorasAbout</Hint>
         </Fold>
 
         <Fold Id="@ImagesPanels.Size" IconName="size" ChangedFrom="@(ChangedMark.Size(controls, card, Catalog.Preferences.Size) ? ChangedMark.SizeDefault(card, Catalog.Preferences.Size) : null)" Title="@ImagesPanels.Title(ImagesPanels.Size)" Summary="@ImagesPanels.SizeSummary(controls.Width, controls.Height)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Size)" Level="4" Class="panel images-fold">
@@ -317,7 +316,7 @@ else
                     <input class="field" id="images-height" type="number" step="8" min="@ImageRequest.MinSide" max="@ImageRequest.MaxSide" value="@controls.Height"
                            @onchange="e => SetAsync(controls with { Height = Int(e, controls.Height) })" /></label>
             </div>
-            <p class="small">Multiples of 8, from @ImageRequest.MinSide to @ImageRequest.MaxSide pixels. Small is about 0.6 million pixels and faster; Normal is SDXL’s own size, about 1024 × 1024 in all. To make a picture you like larger, use Upscale under it.</p>
+            <Hint About="sizes" Tip="@ImagesPanels.SizeMore">Multiples of 8, from @ImageRequest.MinSide to @ImageRequest.MaxSide pixels.</Hint>
         </Fold>
 
         <Fold Id="@ImagesPanels.Sampling" IconName="settings" ChangedFrom="@(ChangedMark.Sampling(controls.Sampling, card) ? ChangedMark.SamplingDefault : null)" Title="@ImagesPanels.Title(ImagesPanels.Sampling)" Summary="@ImagesPanels.SamplingSummary(controls.Sampling)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Sampling)" Level="4" Class="panel images-fold">
@@ -354,7 +353,10 @@ else
 
         <Fold Id="@ImagesPanels.Seed" IconName="seed" Title="@ImagesPanels.Title(ImagesPanels.Seed)" Summary="@ImagesPanels.SeedSummary(controls.Seed)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Seed)" Level="4" Class="panel images-fold">
             <SeedRow Id="images-seed" Original="@SeedOriginal" Value="@_seed" ValueChanged="SeedChangedAsync" />
-            <p class="small">@(controls.Seed is null ? SeedAbout() : controls.Count > 1 ? "The pictures of one Draw take this seed, then the next numbers." : "Every Draw starts from this seed: the same settings give the same picture.")</p>
+            @if (SeedLine(controls) is not null)
+            {
+                <Hint>@SeedLine(controls)</Hint>
+            }
         </Fold>
 
         <Fold Id="@ImagesPanels.Hires" IconName="enlarge" ChangedFrom="@(ChangedMark.Hires(controls) ? ChangedMark.HiresDefault : null)" Title="@ImagesPanels.Title(ImagesPanels.Hires)" Summary="@ImagesPanels.HiresSummary(controls.HiresOn, controls.Hires)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Hires)" Level="4" Class="panel images-fold">
@@ -379,11 +381,11 @@ else
             </div>
             @if (controls.HiresOn)
             {
-                <p class="small" id="images-hires-size">Drawn at @controls.Width × @controls.Height, then refined at about @Larger(controls.Width, controls.Hires.Scale) × @Larger(controls.Height, controls.Hires.Scale). It takes about twice as long.</p>
+                <Hint id="images-hires-size" About="the hires fix" Tip="@ImagesPanels.HiresMore">@controls.Width × @controls.Height, refined at about @Larger(controls.Width, controls.Hires.Scale) × @Larger(controls.Height, controls.Hires.Scale); about twice as long.</Hint>
             }
             else
             {
-                <p class="small">Strength is how much the second pass may change. Lanczos keeps faces and hair as drawn; Latent redraws more.</p>
+                <Hint About="the hires fix" Tip="@ImagesPanels.HiresMore" />
             }
         </Fold>
 
@@ -395,7 +397,7 @@ else
                     <option value="@count" selected="@(count == controls.Count)">@count</option>
                 }
             </select>
-            <p class="small">Drawn one after another into the strip. Cancel keeps the ones already drawn.</p>
+            <Hint>Cancel keeps the pictures already drawn.</Hint>
         </Fold>
     </AsideRegion>
 }
@@ -714,9 +716,11 @@ else
     private long SeedOriginal => _controls?.Seed ?? Offered ?? Session.Selected?.Request.Seed ?? -1;
 
     /// <summary>The line under the seed row while each Draw takes a new seed: which seed Keep would take.</summary>
-    private string SeedAbout() =>
-        SeedOriginal < 0 ? "A new seed for every picture."
-        : $"A new seed for every picture. Keep takes {SeedOriginal.ToString(CultureInfo.InvariantCulture)}, the seed of the picture {(Offered is not null ? "put back" : "shown")}.";
+    // The line under the seed row (M28 step 4: "a new seed for every picture" went, New seed says it).
+    private string? SeedLine(ImagesControls controls) =>
+        controls.Seed is not null ? (controls.Count > 1 ? "One Draw counts up from this seed." : "The same settings give the same picture.")
+        : SeedOriginal < 0 ? null
+        : $"Keep takes {SeedOriginal.ToString(CultureInfo.InvariantCulture)}, the seed of the picture {(Offered is not null ? "put back" : "shown")}.";
 
     private async Task SeedChangedAsync(SeedChoice choice)
     {

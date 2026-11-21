@@ -16,7 +16,7 @@
 
 <section class="group">
     <h3 class="group-title">Recommended downloads</h3>
-    <p class="note">From Hugging Face, checked against their published checksums. Checkpoints are about 7 GB each.</p>
+    <Hint Class="note">Each checked against its published checksum. Checkpoints are about 7 GB.</Hint>
     <div class="models" id="picture-downloads">
         @foreach (var item in ImageDownloads.All)
         {
@@ -58,10 +58,10 @@
     <div class="notice bad"><span>@_error</span></div>
 }
 
-<p class="note">
-    DOG.ai never goes to Civitai: download its files in your browser and put them in the image models folder
-    (<a href="@ModelsPlaces.Address(ModelsPlaces.Pictures)">On this PC › Pictures</a> opens it).<InfoButton About="these downloads">Pony Diffusion V6 comes from its author’s own Hugging Face page. The settings for each checkpoint and LoRA are in On this PC › Pictures too.</InfoButton>
-</p>
+<Hint Class="note" About="these downloads">
+    <ChildContent>DOG.ai never goes to Civitai: put its files in the image models folder yourself.</ChildContent>
+    <More><a href="@ModelsPlaces.Address(ModelsPlaces.Pictures)">On this PC › Pictures</a> opens the folder, and has the settings for each checkpoint and LoRA. Pony Diffusion V6 comes from its author’s own Hugging Face page.</More>
+</Hint>
 
 @code {
     private string? _root, _error;

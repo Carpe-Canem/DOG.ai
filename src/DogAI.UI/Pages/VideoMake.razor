@@ -31,7 +31,6 @@
     <div class="head-row">
         <div class="head-text">
             <h2>Video</h2>
-            <p>@(_kept ? "The videos you kept" : "Make a short clip from a sentence or a picture")</p>
         </div>
         <PageTabs Class="images-tabs" Label="Video" Current="@(_kept ? VideoPanels.KeptAddress : VideoPanels.Address)"
                   Items="@VideoPanels.Tabs" Href="@(id => id)" />
@@ -51,7 +50,7 @@
     <AsideRegion Place="video" Hideable="false" Title="Video">
         <section class="panel images-about" id="video-kept-about">
             <GroupHead Title="Kept videos" IconName="info" />
-            <p class="small">@VideoPanels.KeptAbout</p>
+            <Hint>@VideoPanels.KeptAbout</Hint>
         </section>
     </AsideRegion>
 }
@@ -95,8 +94,7 @@ else
                 {
                     <div class="images-empty" id="video-empty">
                         <Icon Name="video" Size="40" />
-                        <p>Say below what the clip shows and what moves, then press Draw.</p>
-                        <p class="small">Five seconds, no sound. Add a picture to start from, if you like. Clips stay in memory until you keep one.</p>
+                        <p>Say below what the clip shows and what moves, then press Draw.<InfoButton About="clips">@VideoPanels.EmptyMore</InfoButton></p>
                     </div>
                 }
             </div>
@@ -199,14 +197,13 @@ else
                     {
                         <button type="button" class="btn" id="video-frame-add" disabled="@(Session.IsMaking || _picking)" title="@($"Open a picture file ({ComposerPictures.Kinds}); the clip begins with it")"
                                 @onclick="ChooseFrameAsync">Start from a picture…</button>
-                        <span class="small video-frame-from">Optional: the clip then begins with that picture.</span>
                     }
                     <input type="file" class="video-file" accept="@ComposerPictures.Accept" hidden @ref="_file" />
                 </div>
             </div>
             @if (Session.Frame is not null)
             {
-                <p class="small video-loose" id="video-loose">@VideoPanels.AboutFrame(Session.Frame)</p>
+                <Warn Class="video-loose" id="video-loose">@VideoPanels.AboutFrame(Session.Frame)</Warn>
             }
             <div class="images-send">
                 <button class="btn" id="video-write" disabled="@Session.IsMaking" title="@(Session.IsMaking ? VideoWriting.WhileMaking : VideoWriting.ButtonTitle)"
@@ -232,7 +229,7 @@ else
             {
                 @* Too little free RAM for the model on a card that keeps it off the card (M24): said before Draw. A
                    Quick clip with 14 GB of the card free is still made, up to twice as slowly; any other would be refused. *@
-                <p class="small" id="video-slow" role="status">@SlowLine</p>
+                <Warn id="video-slow" role="status">@SlowLine</Warn>
             }
             @if (!Session.IsMaking && FieldProblems.Count > 0)
             {
@@ -253,14 +250,14 @@ else
                             title="@(why ?? VideoPanels.Blurb(quality, Shape, _controls.Faster))" @onclick="() => SetAsync(_controls with { Quality = quality })">@quality</button>
                 }
             </div>
-            <p class="small" id="video-quality-about">@VideoPanels.Blurb(Quality, Shape, _controls.Faster)</p>
+            <Hint id="video-quality-about">@VideoPanels.Blurb(Quality, Shape, _controls.Faster)</Hint>
             @if (VideoMemory.CannotMake(CardTotal, VideoQuality.Better) is not null)
             {
-                <p class="small" id="video-better-why">@VideoMemory.CannotMake(CardTotal, VideoQuality.Better)</p>
+                <Warn id="video-better-why">@VideoMemory.CannotMake(CardTotal, VideoQuality.Better)</Warn>
             }
             @if (VideoMemory.IsUntriedCard(CardTotal))
             {
-                <p class="small" id="video-small-card">@VideoMemory.UntriedCardNote(CardTotal)</p>
+                <Warn id="video-small-card">@VideoMemory.UntriedCardNote(CardTotal)</Warn>
             }
         </Fold>
 
@@ -277,28 +274,31 @@ else
             </div>
             @if (Session.Frame is not null)
             {
-                <p class="small" id="video-shape-frame">The shape follows the first frame (@Session.Frame.Shape). Remove the picture to choose another.</p>
+                <Hint id="video-shape-frame">It follows the first frame (@Session.Frame.Shape); remove it to choose another.</Hint>
             }
             else
             {
-                <p class="small">@VideoPanels.QualitySummary(Quality, Shape) pixels. DOG.ai’s own picture sizes, so a picture drawn here can start a clip without being cut.</p>
+                <Hint About="the shapes" Tip="@VideoPanels.ShapeMore">@VideoPanels.QualitySummary(Quality, Shape) pixels.</Hint>
             }
         </Fold>
 
         <Fold Id="@VideoPanels.Faster" IconName="bolt" ChangedFrom="@(ChangedMark.Faster(_controls.Faster) ? ChangedMark.FasterDefault : null)" Title="@VideoPanels.Title(VideoPanels.Faster)" Summary="@VideoPanels.FasterSummary(_controls.Faster)" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Faster)" Level="4" Class="panel images-fold video-fold">
             <label class="check"><input type="checkbox" id="video-faster-on" checked="@_controls.Faster" disabled="@Session.IsMaking"
                                         @onchange="e => SetAsync(_controls with { Faster = e.Value is true })" /> Make clips faster</label>
-            <p class="small" id="video-faster-about">@VideoPanels.FasterAbout</p>
+            <Hint id="video-faster-about" About="Faster" Tip="@VideoPanels.FasterMore">@VideoPanels.FasterAbout</Hint>
         </Fold>
 
         <Fold Id="@VideoPanels.Seed" IconName="seed" Title="@VideoPanels.Title(VideoPanels.Seed)" Summary="@VideoPanels.SeedSummary(_controls.Seed)" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Seed)" Level="4" Class="panel images-fold video-fold">
             <SeedRow Id="video-seed" Original="@SeedOriginal" Value="@_seed" ValueChanged="SeedChangedAsync" />
-            <p class="small">@(_controls.Seed is null ? SeedAbout() :"Every clip starts from this seed: the same sentence and settings give the same clip.")</p>
+            @if (SeedLine() is not null)
+            {
+                <Hint>@SeedLine()</Hint>
+            }
         </Fold>
 
         <section class="panel images-about" id="video-about">
             <GroupHead Title="About clips" IconName="info" />
-            <p class="small">Five seconds at 24 frames a second, without sound. The chat model is set aside while a clip is made and comes back with your next message. Clips stay in memory until you keep one; kept clips are inside DOG.ai, locked with the rest when the lock is on.</p>
+            <Hint About="clips" Tip="@VideoPanels.AboutClipsMore">@VideoPanels.AboutClips</Hint>
         </section>
     </AsideRegion>
 }
@@ -566,9 +566,11 @@ else
     private long SeedOriginal => _controls.Seed ?? Offered ?? Session.Selected?.Result.Seed ?? -1;
 
     /// <summary>The line under the seed row while each clip takes a new seed: which seed Keep would take.</summary>
-    private string SeedAbout() =>
-        SeedOriginal < 0 ? "A new seed for every clip."
-        : $"A new seed for every clip. Keep takes {SeedOriginal.ToString(CultureInfo.InvariantCulture)}, the seed of the clip {(Offered is not null ? "put back" : "shown")}.";
+    // The line under the seed row (M28 step 4: "a new seed for every clip" went, New seed says it).
+    private string? SeedLine() =>
+        _controls?.Seed is not null ? "The same sentence and settings give the same clip."
+        : SeedOriginal < 0 ? null
+        : $"Keep takes {SeedOriginal.ToString(CultureInfo.InvariantCulture)}, the seed of the clip {(Offered is not null ? "put back" : "shown")}.";
 
     private async Task SeedChangedAsync(SeedChoice choice)
     {

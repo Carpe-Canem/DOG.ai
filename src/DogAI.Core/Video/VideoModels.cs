@@ -56,7 +56,7 @@ public static class VideoDownloads
     public const string UseCase = "video";
 
     public const string Title = "Wan 2.2 TI2V-5B";
-    public const string Blurb = "Makes five-second clips from a sentence, or from a sentence and a picture as the first frame. Reads sentences, not tags.";
+    public const string Blurb = "Five-second clips from a sentence, or a sentence and a first frame. Reads sentences, not tags.";
 
     public const string TaehvRepo = "madebyollin/taehv";
     public const string TaehvCommit = "fa579a9a726b0a55951998d73e309bfdf0abd342";

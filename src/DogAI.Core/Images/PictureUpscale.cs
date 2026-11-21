@@ -59,6 +59,11 @@ public static class PictureUpscale
     public const string RedrawTitle = "Redraw larger";
     public const string EnlargeTitle = "Enlarge only";
 
+    /// <summary>The one line under each way (M28 step 4); <see cref="RedrawAbout"/> and <see cref="EnlargeAbout"/> are behind its ⓘ.</summary>
+    public const string RedrawShort = "Drawn again from its seed, larger and refined: more detail, small changes.";
+
+    public const string EnlargeShort = "Made larger as it is by an upscaler file: nothing in it changes.";
+
     public const string RedrawAbout =
         "DOG.ai draws the picture again from its seed, with its own checkpoint and settings, enlarges it and refines the enlarged picture. It adds detail; small things can change.";
 
@@ -67,7 +72,7 @@ public static class PictureUpscale
 
     /// <summary>What the Enlarge only part says when no upscaler file can be used.</summary>
     public const string NoUpscaler =
-        "No upscaler file is in the upscalers folder. Put an ESRGAN upscaler (.safetensors) at the top of that folder, then press Look again.";
+        "No upscaler file found: put an ESRGAN .safetensors at the top of the upscalers folder.";
 
     /// <summary>
     /// The request that draws <paramref name="request"/>'s picture again at <paramref name="scale"/> times its first

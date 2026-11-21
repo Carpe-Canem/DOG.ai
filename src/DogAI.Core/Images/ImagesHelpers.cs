@@ -417,9 +417,12 @@ public static class FromPicture
     /// <summary>The source of a try: "Try 3".</summary>
     public static string Try(int number) => "Try " + number.ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>The one line under the choice of picture.</summary>
-    public const string About =
-        "The chat model looks at the picture at 1,024 pixels and writes a prompt for a picture like it. Nothing is drawn from it, and it is kept nowhere: it stays in memory until DOG.ai closes.";
+    /// <summary>The one line under the choice of picture (M28 step 4: the rest is <see cref="AboutMore"/>, behind its ⓘ).</summary>
+    public const string About = "The model only looks at it: nothing is drawn from it, and it is kept nowhere.";
+
+    /// <summary>Behind the ⓘ of <see cref="About"/>.</summary>
+    public const string AboutMore =
+        "The chat model looks at the picture at 1,024 pixels and writes a prompt for a picture like it. The picture stays in memory until DOG.ai closes.";
 
     public const string NotAPicture = "That file could not be used: only " + ComposerPictures.Kinds + " pictures can be.";
 

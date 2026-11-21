@@ -11,7 +11,7 @@
                 <option value="@f" selected="@(f == Draft.Family)">@FamilyNames.Title(f)</option>
             }
         </select>
-        <span class="small">Changing it fills in that family’s starting settings below.</span>
+        <Hint Inline>Changing it fills in that family’s starting settings below.</Hint>
     </label>
     <label>
         Prompt style
@@ -31,10 +31,9 @@
     <label class="wide-field">
         Negative prompt
         <textarea class="field" rows="2" name="negative" value="@Draft.Negative" @onchange="e => Set(Draft with { Negative = Text(e) })"></textarea>
-        <span class="small">What pictures should avoid.</span>
     </label>
     <div class="field-block wide-field">
-        <span class="field-label">Rating words <span class="small">The words this checkpoint knows for each rating.<InfoButton About="rating words">The rating chosen in Settings › Pictures goes into the prompt; the ones above it go into the negative prompt. Leave a level empty if the checkpoint has no word for it.</InfoButton></span></span>
+        <span class="field-label">Rating words <Hint Inline About="rating words" Tip="The rating chosen in Settings › Pictures goes into the prompt; the ones above it go into the negative prompt. Leave a level empty if the checkpoint has no word for it.">The words this checkpoint knows for each rating.</Hint></span>
         <div class="rating-words">
             @foreach (var r in Enum.GetValues<PictureRating>())
             {
@@ -46,7 +45,7 @@
                 </label>
             }
         </div>
-        <span class="small">@RatingSource(Draft.Family)</span>
+        <Hint Inline>@RatingSource(Draft.Family)</Hint>
     </div>
     <label>
         Sampler
@@ -74,13 +73,13 @@
         Steps
         <input class="field" type="number" name="steps" min="@CheckpointSettings.MinSteps" max="@CheckpointSettings.MaxSteps" value="@Draft.Steps"
                @onchange="e => { if (int.TryParse(Text(e), out var n)) Set(Draft with { Steps = n }); }" />
-        <span class="small">More steps take longer; 25 to 30 is usual.</span>
+        <Hint Inline>More steps take longer; 25 to 30 is usual.</Hint>
     </label>
     <label>
         Guidance
         <input class="field" type="number" name="guidance" step="0.5" min="0" max="30" value="@Draft.Guidance.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                @onchange="e => { if (double.TryParse(Text(e), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var g)) Set(Draft with { Guidance = g }); }" />
-        <span class="small">How closely the picture follows the prompt.</span>
+        <Hint Inline>How closely the picture follows the prompt.</Hint>
     </label>
     <label>
         Clip skip
@@ -92,7 +91,7 @@
                 <option value="@n" selected="@(Draft.ClipSkip == n)">@n</option>
             }
         </select>
-        <span class="small">2 for most anime-style checkpoints.</span>
+        <Hint Inline>2 for most anime-style checkpoints.</Hint>
     </label>
     <label>
         Prediction
@@ -100,7 +99,7 @@
             <option value="@ImagePrediction.Auto" selected="@(Draft.Prediction == ImagePrediction.Auto)">Normal</option>
             <option value="@ImagePrediction.V" selected="@(Draft.Prediction == ImagePrediction.V)">V-prediction</option>
         </select>
-        <span class="small">@(VPrediction ? "The file says it is v-prediction." : "Almost every checkpoint is normal; only some NoobAI versions are v-prediction.")</span>
+        <Hint Inline>@(VPrediction ? "The file says it is v-prediction." : "Almost every checkpoint is normal; only some NoobAI versions are v-prediction.")</Hint>
     </label>
     <label class="wide-field">
         VAE
@@ -115,7 +114,7 @@
                 <option value="@missing" selected>@Path.GetFileNameWithoutExtension(missing) (not found)</option>
             }
         </select>
-        <span class="small">Only needed when pictures come out black or washed out. VAE files go in the vae folder.</span>
+        <Hint Inline About="the VAE" Tip="VAE files go in the vae folder.">Only for pictures that come out black or washed out.</Hint>
     </label>
 </div>
 
@@ -130,8 +129,8 @@
     private static string RatingSource(ImageFamily family) => family switch
     {
         ImageFamily.NoobAI => "These follow NoobAI’s model card and Danbooru’s own rating names.",
-        ImageFamily.Pony => "These are the three rating words Pony’s author names; Pony has no word for Sensitive.",
-        ImageFamily.Illustrious => "Illustrious’ model cards name no rating words; these are Danbooru’s own rating names, which its pictures were tagged with.",
+        ImageFamily.Pony => "The three rating words Pony’s author names; Pony has none for Sensitive.",
+        ImageFamily.Illustrious => "Danbooru’s own rating names, which Illustrious’ pictures were tagged with.",
         _ => "Plain SDXL was not trained with rating words.",
     };
 

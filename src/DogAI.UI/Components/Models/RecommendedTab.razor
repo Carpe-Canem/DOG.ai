@@ -17,7 +17,7 @@
     <label class="check"><input type="checkbox" checked="@Uncensored" @onchange="e => Ctx.SetFilterAsync(e.Value is true ? ModelFilters.Uncensored : ModelFilters.Usable)" /> Uncensored versions</label>
     @if (Uncensored)
     {
-        <span class="small">Community edits with refusals removed. They may be a little less accurate than the originals.</span>
+        <Hint Inline>Community edits with refusals removed; a little less accurate, maybe.</Hint>
     }
 </div>
 
@@ -57,7 +57,7 @@
 }
 
 <p class="note">
-    Picks were researched on @CuratedPicks.Updated. Sizes marked ≈ are estimates until DOG.ai is online.
+    Picks from @CuratedPicks.Updated. Sizes marked ≈ are estimates until DOG.ai is online.
     @if (_error is not null) { <span> Could not fetch file lists: @_error</span> }
 </p>
 

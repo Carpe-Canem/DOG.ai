@@ -392,7 +392,7 @@ public static class ImagesPanels
     public static readonly IReadOnlyList<(string Id, string Title)> Tabs = [(Address, "Make"), (KeptAddress, "Kept pictures")];
 
     /// <summary>The short note in the side panel of the Kept pictures tab (in place of the controls).</summary>
-    public const string KeptAbout = "Kept inside DOG.ai, and locked with the rest when the lock is on. A picture leaves only through Save as a file.";
+    public const string KeptAbout = "Kept inside DOG.ai and locked with the rest. Only Save as a file takes one out.";
 
     /// <summary>
     /// The line under the boxes while the file of a LoRA in use is not found (Draw waits): the engine would refuse the
@@ -484,7 +484,19 @@ public static class ImagesPanels
         inPrompt ? $"“{word}” is in the prompt. Press to take it out." : $"Put “{word}” into the prompt";
 
     /// <summary>The line at the end of the LoRAs fold.</summary>
-    public const string LorasAbout = "A LoRA in use is drawn with at the strength beside it. Its trigger words are never added by themselves: press one to put it into the prompt, and again to take it out.";
+    public const string LorasAbout = "Trigger words go into the prompt only when you press one.";
+
+    /// <summary>The rest of the LoRAs' line, behind its ⓘ (M28 step 4).</summary>
+    public const string LorasMore = "A LoRA in use is drawn with at the strength beside it. Its trigger words are never added by themselves: press one to put it into the prompt, and again to take it out.";
+
+    /// <summary>Behind the ⓘ of the empty Make tab (M28 step 4: the empty screen is one line).</summary>
+    public const string EmptyMore = "It is sent exactly as typed. Every setting is in the side panel. Pictures stay in memory until you keep one.";
+
+    /// <summary>Behind the ⓘ of the Size group.</summary>
+    public const string SizeMore = "Small is about 0.6 million pixels and faster; Normal is SDXL’s own size, about 1024 × 1024 in all. To make a picture you like larger, use Upscale under it.";
+
+    /// <summary>Behind the ⓘ of the Hires fix group.</summary>
+    public const string HiresMore = "Strength is how much the second pass may change. Lanczos keeps faces and hair as drawn; Latent redraws more.";
 
     /// <summary>"Small · 640 × 960", or the pixels alone for a size typed by hand.</summary>
     public static string SizeSummary(int width, int height) =>

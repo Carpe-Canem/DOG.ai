@@ -30,7 +30,7 @@
                 {
                     @if (_confirmDelete)
                     {
-                        <span class="small">Delete “@edit.Name”?</span>
+                        <span class="small confirm-text">Delete “@edit.Name”?</span>
                         <button class="btn danger" id="saved-edit-delete-yes" @onclick="() => DeleteAsync(edit.Id)">Delete</button>
                         <button class="btn" @onclick="() => _confirmDelete = false">Keep</button>
                     }
@@ -46,7 +46,7 @@
     {
         <div class="saved-save">
             <label class="field-block">
-                <span class="field-label">Save these as… <span class="small">What is in the two boxes now, under a name. The same name replaces.</span></span>
+                <span class="field-label">Save these as… <Hint Inline>The same name replaces.</Hint></span>
                 <span class="saved-save-row">
                     <input class="field" id="saved-name" maxlength="@SavedPicturePrompts.MaxNameLength" placeholder="A name, e.g. Watercolour landscape"
                            @bind="_name" @bind:event="oninput" @onkeydown="NameKeyAsync" />
@@ -62,7 +62,7 @@
 
         @if (Saved.All.Count == 0)
         {
-            <p class="small" id="saved-none">No saved prompts yet. Type what you use often in the boxes, then save it here under a name.</p>
+            <Hint id="saved-none">No saved prompts yet.</Hint>
         }
         else
         {
@@ -100,7 +100,7 @@
                 }
             </div>
         }
-        <p class="small">Marked “Start with this”, a saved prompt fills the boxes when DOG.ai starts; with none marked they start with the checkpoint’s own quality words and negative prompt. Saved prompts are kept inside DOG.ai, locked with the rest when the lock is on.</p>
+        <Hint About="saved prompts" Tip="With none marked “Start with this”, the boxes start with the checkpoint’s own quality words and negative prompt. Saved prompts are kept inside DOG.ai, locked with the rest when the lock is on.">One marked “Start with this” fills the boxes when DOG.ai starts.</Hint>
     }
 </Modal>
 

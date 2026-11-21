@@ -628,7 +628,7 @@ public static class VideoPanels
     public static readonly IReadOnlyList<(string Id, string Title)> Tabs = [(Address, "Make"), (KeptAddress, "Kept videos")];
 
     /// <summary>The short note in the side panel of the Kept videos tab (in place of the controls).</summary>
-    public const string KeptAbout = "Kept inside DOG.ai, and locked with the rest when the lock is on. A video leaves only through Save as a file.";
+    public const string KeptAbout = "Kept inside DOG.ai and locked with the rest. Only Save as a file takes one out.";
 
     // Where a first frame came from, as the Make tab says it ("From a kept picture · Wide · 1216 × 832").
     public const string FromFile = "a file", FromTry = "a picture in Images", FromKeptPicture = "a kept picture",
@@ -784,7 +784,7 @@ public static class VideoPanels
     public const string FasterName = "Faster";
 
     /// <summary>Said where the first frame is chosen and shown (the M20 trial: a closed smile became a grin by the middle).</summary>
-    public const string FollowsLoosely = "A clip follows its first frame only loosely: a face in particular can change as it moves.";
+    public const string FollowsLoosely = "A clip follows its first frame loosely: a face can change as it moves.";
 
     public const string Quality = "video-quality", Shape = "video-shape", Faster = "video-faster", Seed = "video-seed";
 
@@ -799,8 +799,23 @@ public static class VideoPanels
     /// The line under the Faster tick. The M21 trial: a whole Quick clip 32 to 39% faster, a Better one 23 to 26%
     /// (decoding cannot be made faster); side by side the same clip, the finest hair lines a little softer at Quick.
     /// </summary>
-    public const string FasterAbout =
-        "About a third faster at Quick and a quarter at Better; the same clip to the eye, fine lines a little softer. A clip made with it records it, so Make one like this makes it again.";
+    public const string FasterAbout = "About a third faster at Quick and a quarter at Better; a little softer.";
+
+    /// <summary>Behind the ⓘ of <see cref="FasterAbout"/> (M28 step 4).</summary>
+    public const string FasterMore =
+        "The same clip to the eye, fine lines a little softer. A clip made with it records it, and Make one like this puts Faster back on.";
+
+    /// <summary>Behind the ⓘ of the empty Make tab (M28 step 4: the empty screen is one line).</summary>
+    public const string EmptyMore = "Five seconds, no sound. Add a picture to start from, if you like. Clips stay in memory until you keep one.";
+
+    /// <summary>The About clips group's line, and the rest behind its ⓘ.</summary>
+    public const string AboutClips = "Five seconds at 24 frames a second, without sound.";
+
+    public const string AboutClipsMore =
+        "The chat model is set aside while a clip is made and comes back with your next message. Clips stay in memory until you keep one; kept clips are inside DOG.ai, locked with the rest when the lock is on.";
+
+    /// <summary>Behind the ⓘ of the Shape group.</summary>
+    public const string ShapeMore = "DOG.ai’s own picture sizes, so a picture drawn in Images can start a clip without being cut.";
 
     /// <summary>
     /// The note on the Make tab after Continue the clip: where the next clip starts, and, for a kept clip made at

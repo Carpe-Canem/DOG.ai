@@ -599,6 +599,13 @@ button.cite:hover { border-color: var(--accent); }
 .info-btn:hover, .info-btn[aria-expanded=true] { color: var(--accent); }
 .info-text { display: block; margin-top: 4px; max-width: 72ch; font-size: .85em; font-weight: 400; color: var(--muted); }
 .small .info-text, .info-text .small, .note .info-text { font-size: 1em; margin-top: 3px; }
+/* Hint (help) and Warn (a warning that stays visible), M28 step 4: both keep "small", so rules placing help lines hold. */
+.hint-tail { white-space: nowrap; }
+.hint-tail > .info-btn { margin-left: 1px; }
+.hint-tail > .info-text { white-space: normal; }
+.warn { color: var(--warn); }
+.warn > .icon { display: inline-block; vertical-align: -2px; margin-right: 5px; flex: none; }
+span.warn > .icon { margin-right: 4px; }
 .page-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
 .page-tab { padding: 7px 12px; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--muted); white-space: nowrap; }
 .page-tab:hover { color: var(--text); }

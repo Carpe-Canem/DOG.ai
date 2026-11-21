@@ -20,7 +20,7 @@
 <Modal Title="@Title" Class="wide picture-maker" OnClose="CloseAsync">
     @if (!_ready)
     {
-        <p class="small">Looking at the image models…</p>
+        <p class="small" role="status">Looking at the image models…</p>
     }
     else if (Missing() is { } missing)
     {
@@ -102,7 +102,7 @@
             }
             else if (!Busy && Chat.IsBusy)
             {
-                <span class="small">Waiting for a chat reply to finish.</span>
+                <span class="small" role="status">Waiting for a chat reply to finish.</span>
             }
         </div>
 
@@ -117,11 +117,11 @@
                 <p><b>The picture:</b> <span id="maker-moment">@review.Moment</span></p>
                 <div class="two maker-place" id="maker-place-row">
                     <label class="field-block">
-                        <span class="field-label">Place <span class="small">Where it is: the place first, then indoors or outdoors, then what is seen there.</span></span>
+                        <span class="field-label">Place <Hint Inline>The place, then indoors or outdoors, then what is seen.</Hint></span>
                         <input class="field" id="maker-place" @bind="_reviewPlace" @bind:after="PlaceChangedAsync" placeholder="forest, outdoors, campfire" />
                     </label>
                     <label class="field-block">
-                        <span class="field-label">Light <span class="small">Time of day, light and weather.</span></span>
+                        <span class="field-label">Light <Hint Inline>Time of day, light and weather.</Hint></span>
                         <input class="field" id="maker-light" @bind="_reviewLight" @bind:after="PlaceChangedAsync" placeholder="night, moonlight" />
                     </label>
                 </div>
@@ -131,10 +131,10 @@
                 }
                 @NotesLine(review.Planned.Notes, "maker-notes")
                 <label class="field-block">
-                    <span class="field-label">Prompt <span class="small">Change it if you like. The negative prompt and the numbers come from the checkpoint’s settings.</span></span>
+                    <span class="field-label">Prompt <Hint Inline>The negative prompt and the numbers come from the checkpoint’s card.</Hint></span>
                     <textarea class="field" id="maker-prompt" rows="4" @bind="_reviewPrompt"></textarea>
                 </label>
-                <p class="small">Negative prompt: @review.Base.NegativePrompt</p>
+                <p class="small maker-fact">Negative prompt: @review.Base.NegativePrompt</p>
                 <div class="row">
                     <button class="btn primary" id="maker-review-draw" @onclick="DrawReviewedAsync">Draw this</button>
                     <button class="btn" id="maker-review-cancel" @onclick="() => _review = null">Don’t draw</button>
@@ -156,15 +156,15 @@
             }
             <details class="maker-details" id="maker-details">
                 <summary>How it was drawn</summary>
-                <p class="small">@shown.Request.Prompt</p>
-                <p class="small">Not wanted: @shown.Request.NegativePrompt</p>
+                <p class="small maker-fact">@shown.Request.Prompt</p>
+                <p class="small maker-fact">Not wanted: @shown.Request.NegativePrompt</p>
                 @NotesLine(shown.Notes, "maker-shown-notes")
             </details>
 
             @if (_editing && !Busy)
             {
                 <div class="maker-edit" id="maker-edit-box">
-                    <p class="small">Change what you like and draw it again as a new try. Press Keep under Seed to keep the picture close.<InfoButton About="edit and redraw">With the seed kept, a different quality alone keeps the picture and draws it faster or finer; a different shape or prompt changes more. A new seed gives another take on it. The picture you started from stays as it is until you use another one.</InfoButton></p>
+                    <Hint About="edit and redraw" Tip="With the seed kept, a different quality alone keeps the picture and draws it faster or finer; a different shape or prompt changes more. A new seed gives another take on it. The picture you started from stays as it is until you use another one.">Drawn as a new try. Keep under Seed keeps the picture close.</Hint>
                     <label class="field-block">
                         <span class="field-label">Prompt</span>
                         <textarea class="field" id="maker-edit-prompt" rows="4" @bind="_editPrompt"></textarea>
@@ -178,7 +178,7 @@
                                     <option value="@q">@PictureLevels.Title(q)</option>
                                 }
                             </select>
-                            <span class="small">@PictureLevels.Blurb(_editQuality)</span>
+                            <Hint Inline>@PictureLevels.Blurb(_editQuality)</Hint>
                         </label>
                         <label>
                             Size
@@ -188,7 +188,7 @@
                                     <option value="@z">@PictureLevels.Title(z)</option>
                                 }
                             </select>
-                            <span class="small">@PictureLevels.Blurb(_editSize)</span>
+                            <Hint Inline>@PictureLevels.Blurb(_editSize)</Hint>
                         </label>
                         <label>
                             Shape
@@ -204,7 +204,7 @@
                     @if (_editLoras.Count > 0)
                     {
                         <div class="field-block">
-                            <span class="field-label">LoRAs <span class="small">Untick one to draw without it. Its trigger words stay in the prompt until you take them out.</span></span>
+                            <span class="field-label">LoRAs <Hint Inline>Trigger words stay in the prompt until you take them out.</Hint></span>
                             @foreach (var l in _editLoras)
                             {
                                 var lora = l;
@@ -238,14 +238,14 @@
         }
         else if (!Busy && _review is null)
         {
-            <p class="small">@Intro</p>
+            <Hint>@Intro</Hint>
         }
 
         @if (_tries.All.Count > 1 || (_tries.All.Count == 1 && Busy))
         {
             @Strip()
         }
-        <p class="small">Tries stay in memory only until you use one. SDXL can get details wrong: hands, who holds what, one person’s features on another.</p>
+        <Hint About="tries" Tip="SDXL can get details wrong: hands, who holds what, one person’s features on another.">Tries stay in memory until you use one.</Hint>
     }
 </Modal>
 
@@ -273,7 +273,7 @@
     /// <summary>The mode whose default chat model is loaded when none is (as the Looks box does).</summary>
     [Parameter] public string ChatMode { get; set; } = "characters";
 
-    [Parameter] public string Intro { get; set; } = "Draw asks the chat model to plan a picture from what is written here, then draws it.";
+    [Parameter] public string Intro { get; set; } = "The chat model plans a picture from what is written here.";
 
     /// <summary>True when <see cref="Used.Png"/> is wanted (portraits go to the cropper as PNG); false leaves it empty.</summary>
     [Parameter] public bool Png { get; set; } = true;

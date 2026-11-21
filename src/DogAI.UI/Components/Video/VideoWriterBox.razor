@@ -33,10 +33,10 @@
                 }
                 else
                 {
-                    <p class="small writer-picture-none" id="video-writer-frame-none">@VideoWriting.NoFrame</p>
+                    <Hint Class="writer-picture-none" id="video-writer-frame-none">@VideoWriting.NoFrame</Hint>
                 }
             </div>
-            <p class="small" id="video-writer-frame-about">@VideoWriting.FrameAbout</p>
+            <Hint id="video-writer-frame-about">@VideoWriting.FrameAbout</Hint>
             @if (Session.Frame is not null && CannotSee() is { } blind)
             {
                 <div class="notice" id="video-writer-sees"><span>@blind.Text <a class="link-text" href="@blind.Address">@blind.PlaceName</a>.</span></div>
@@ -48,9 +48,10 @@
                       placeholder="@(Session.HelperFromFrame ? "e.g. he turns his head to the fire" : "e.g. a lighthouse on a cliff in a storm, big waves")"
                       value="@Session.HelperWords" @oninput="e => Session.HelperSay(e.Value?.ToString() ?? string.Empty)" @onkeydown="KeyAsync"></textarea>
         </label>
-        <p class="small" id="video-writer-about">
-            @VideoWriting.About (<a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName</a>)
-        </p>
+        <Hint id="video-writer-about" About="the helper">
+            <ChildContent>@VideoWriting.About</ChildContent>
+            <More>@VideoWriting.AboutMore (<a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName</a>)</More>
+        </Hint>
         <div class="row writer-row">
             @if (Working)
             {
@@ -71,11 +72,11 @@
         {
             <div class="writer-result">
                 <p class="writer-text" id="video-writer-result">@draft.Sentence</p>
-                <p class="small" id="video-writer-parts">Seen: @draft.Seen · Moves: @draft.Moves · Camera: @draft.Camera</p>
+                <p class="small writer-fact" id="video-writer-parts">Seen: @draft.Seen · Moves: @draft.Moves · Camera: @draft.Camera</p>
                 <div class="row">
                     <button class="btn primary" id="video-writer-use" disabled="@(Blocked is not null)" title="In place of the sentence in the box" @onclick="UseAsync">Use this sentence</button>
                 </div>
-                <p class="small">It replaces the sentence in the box, where you can change it before you press Draw.</p>
+                <Hint>It replaces the sentence in the box.</Hint>
             </div>
         }
     </div>

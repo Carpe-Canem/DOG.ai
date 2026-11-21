@@ -31,8 +31,8 @@ public static class ChatPictures
 
     /// <summary>The picture maker's first line for a reply or a passage; the Looks sentence only where someone has a card.</summary>
     public static string MakerIntro(string what, bool withCards) =>
-        $"Draw asks the chat model to pick one moment of this {what} and plan a picture of it, with at most {Illustrations.MaxPeople} people, then draws it." +
-        (withCards ? " People whose card has Looks keep them exactly as written." : "");
+        $"The chat model picks one moment of this {what} (at most {Illustrations.MaxPeople} people) to draw." +
+        (withCards ? " Looks are kept as written." : "");
 
     /// <summary>
     /// Who may be in a picture of this chat: the characters in the order given (one for a character chat, the members

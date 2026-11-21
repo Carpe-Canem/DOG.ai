@@ -14,7 +14,7 @@
         <LoraName Path="@Path" Own="@Note.Name" />
         @if (Missing)
         {
-            <span class="lora-chosen-gone small bad-text">@MissingText</span>
+            <Warn Inline Class="lora-chosen-gone">@MissingText</Warn>
         }
     </span>
     @ChildContent

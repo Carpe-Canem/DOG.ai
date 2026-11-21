@@ -1,0 +1,48 @@
+@* One help line (M28 step 4): at most one short line (about 80 characters) under a control; anything longer goes behind
+   the ⓘ (InfoButton): Tip for plain words, More for markup (then the line itself goes in <ChildContent>). Warnings are
+   never a Hint: they are a Warn and stay visible. It keeps the "small" class, so the rules placing help lines hold. *@
+
+@if (Inline)
+{
+    <span class="small hint @Class" @attributes="Attributes">@ChildContent@Info</span>
+}
+else
+{
+    <p class="small hint @Class" @attributes="Attributes">@ChildContent@Info</p>
+}
+
+@code {
+    /// <summary>The one short line.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>The rest as plain words, behind the ⓘ (closed until pressed; always on the page).</summary>
+    [Parameter] public string? Tip { get; set; }
+
+    /// <summary>The rest with markup (a link), behind the ⓘ.</summary>
+    [Parameter] public RenderFragment? More { get; set; }
+
+    /// <summary>What the ⓘ is about ("More about …").</summary>
+    [Parameter] public string About { get; set; } = "this";
+
+    /// <summary>A span inside a label or a row, in place of a paragraph.</summary>
+    [Parameter] public bool Inline { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Anything else (an id, a data- attribute) goes onto the element.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? Attributes { get; set; }
+
+    private RenderFragment? Info => More is null && string.IsNullOrEmpty(Tip) ? null : builder =>
+    {
+        // The ⓘ and a no-break space before it, in a span that never breaks (.hint-tail), so the ⓘ stays on the line's
+        // last word and never wraps onto a line of its own (a no-break space alone did not hold it in Chrome).
+        builder.OpenElement(0, "span");
+        builder.AddAttribute(1, "class", "hint-tail");
+        if (ChildContent is not null) builder.AddContent(2, " ");
+        builder.OpenComponent<InfoButton>(3);
+        builder.AddAttribute(4, nameof(InfoButton.About), About);
+        builder.AddAttribute(5, nameof(InfoButton.ChildContent), More ?? (RenderFragment)(b => b.AddContent(0, Tip)));
+        builder.CloseComponent();
+        builder.CloseElement();
+    };
+}

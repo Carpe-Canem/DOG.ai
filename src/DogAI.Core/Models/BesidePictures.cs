@@ -56,6 +56,9 @@ public static class BesidePictures
         $"{Label}: the model, plus about {Sizes.Gb(pictureNeed)} for a Standard picture with {checkpoint}, fits in graphics memory together. " +
         "Other models are set aside while a picture is drawn.";
 
+    /// <summary>The rule's one line in How fit is judged (M28 step 4); <see cref="Rule"/> and <see cref="RuleMore"/> are behind its ⓘ.</summary>
+    public const string Short = Label + ": the model and a Standard picture fit in graphics memory together.";
+
     /// <summary>The rest of the rule, behind its ⓘ.</summary>
     public const string RuleMore =
         "It is judged from a model’s size until the model has been loaded once at this context size, then from the graphics memory it really took, which is often less. " +
@@ -72,5 +75,5 @@ public static class TooLargeDownload
         $"{name} is a {Sizes.Gb(downloadBytes)} download. With a context of {context:N0} tokens it needs about {Sizes.Gb(fit.NeededBytes)} of memory, " +
         $"and this PC has about {Sizes.Gb(budget.VramBytes + budget.RamBytes)} of graphics and system memory free, so DOG.ai will not load it here.";
 
-    public const string Advice = "Download it only if you want the file anyway: for another PC, or for when this one has more memory.";
+    public const string Advice = "Worth it only for another PC, or for when this one has more memory.";
 }
