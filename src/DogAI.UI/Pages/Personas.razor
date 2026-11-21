@@ -9,7 +9,6 @@
 <SectionContent SectionName="title">
     <div class="head-text">
         <h2>Your personas</h2>
-        <p>Who you are in character chats. The character sees the name and description.</p>
     </div>
 </SectionContent>
 
@@ -80,7 +79,7 @@
         <div class="editor-fields">
             <label>Name<input class="field" @bind="_form.Name" placeholder="What characters call you" /></label>
             <label class="field-block">
-                <span class="field-label">Description <span class="small">Optional. Who you are in the story: looks, role, anything the character should know.</span></span>
+                <span class="field-label">Description <Hint Inline Tip="Who you are: looks, role, anything the character should know." About="the description">Optional; the character sees it.</Hint></span>
                 <textarea class="field" rows="6" @bind="_form.Description"></textarea>
             </label>
             <label class="check"><input type="checkbox" @bind="_form.IsDefault" /> Use for new chats</label>
@@ -111,7 +110,7 @@
         </div>
         @if (_savedNote)
         {
-            <span class="small">Saved.</span>
+            <span class="small" role="status">Saved.</span>
         }
     </div>
 </div>

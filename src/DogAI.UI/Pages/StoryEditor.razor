@@ -15,7 +15,10 @@
     <div class="head-row">
         <div class="head-text">
             <h2>@(StoryId is null ? "New story" : $"Story bible: {_title}")</h2>
-            <p>@(StoryId is null ? "Choose the kind of story, then describe it" : "The model follows this in every passage. Changes apply from the next one.")</p>
+            @if (StoryId is not null)
+            {
+                <p>Changes apply from the next passage.</p>
+            }
         </div>
         @if (StoryId is null)
         {
@@ -48,18 +51,18 @@
                 <label class="choice-card @(_s.Kind == StoryKind.Interactive ? "active" : "")">
                     <input type="radio" name="story-kind" checked="@(_s.Kind == StoryKind.Interactive)" @onchange="() => SetKind(StoryKind.Interactive)" />
                     <b>Interactive adventure</b>
-                    <span class="desc">You are the main character. The model narrates, then offers choices; pick one or type your own. Every path is kept on a map.</span>
+                    <span class="desc">You play the main character and choose what happens; every path is kept.</span>
                 </label>
                 <label class="choice-card @(_s.Kind == StoryKind.Authored ? "active" : "")">
                     <input type="radio" name="story-kind" checked="@(_s.Kind == StoryKind.Authored)" @onchange="() => SetKind(StoryKind.Authored)" />
                     <b>Written story</b>
-                    <span class="desc">You are the author. The model writes passage by passage along your outline; steer each one and rewrite any part.</span>
+                    <span class="desc">You are the author; the model writes along your outline, passage by passage.</span>
                 </label>
             </div>
 
             <div class="card-text builder">
                 <label class="field-block">
-                    <span class="field-label">Let the model draft it <span class="small">A sentence or two about the story; the loaded model fills in the story bible@(_s.Kind == StoryKind.Authored ? " and an outline" : "") for you to change.@(Cast.Count > 0 ? $" It is built around {CastNames}, so this can stay empty." : "")</span></span>
+                    <span class="field-label">Let the model draft it <Hint Inline Tip="@(Cast.Count > 0 ? $"It is built around {CastNames}, so this can stay empty." : null)" About="drafting">A sentence or two; the loaded model fills in the bible@(_s.Kind == StoryKind.Authored ? " and an outline" : "").</Hint></span>
                     <textarea class="field" rows="2" @bind="_idea" @bind:event="oninput" disabled="@(_draftCts is not null)"
                               placeholder="For example: a lighthouse keeper's daughter finds a door under the lamp room that was not there yesterday"></textarea>
                 </label>
@@ -67,22 +70,22 @@
                     @if (_draftCts is not null)
                     {
                         <button class="btn" @onclick="() => _draftCts?.Cancel()">Stop</button>
-                        <span class="small">Planning the story… @_draftLength.ToString("N0") characters so far</span>
+                        <span class="small" role="status">Planning the story… @_draftLength.ToString("N0") characters so far</span>
                     }
                     else
                     {
                         <button class="btn primary" disabled="@(!Engine.IsReady || Chat.IsBusy || (string.IsNullOrWhiteSpace(_idea) && Cast.Count == 0))" @onclick="DraftAsync">Draft the story bible</button>
                         @if (!Engine.IsReady)
                         {
-                            <span class="small">Load a model first, with the model button at the top. Or fill in the fields yourself.</span>
+                            <Warn Inline>Load a model first, or fill in the fields yourself.</Warn>
                         }
                         else if (Chat.IsBusy)
                         {
-                            <span class="small">Waiting for other writing to finish.</span>
+                            <span class="small" role="status">Waiting for other writing to finish.</span>
                         }
                         else if (_drafted)
                         {
-                            <span class="small">Drafted into the tabs below. Read them through, change what you like, then create the story.</span>
+                            <span class="small" role="status">Drafted into the tabs below: read them through, then create the story.</span>
                         }
                     }
                 </div>
@@ -93,7 +96,7 @@
 
         <div class="editor-tab" data-tab="@EditorTabs.Basics" hidden="@(_tab != EditorTabs.Basics)">
             <label>Title<input class="field" @bind="_title" placeholder="Untitled story" /></label>
-            @Area("Premise", "What the story is about: who, what they want, what stands in the way.", () => _s.Bible.Premise, v => _s.Bible.Premise = v, 3)
+            @Area("Premise", "Who, what they want, what stands in the way.", () => _s.Bible.Premise, v => _s.Bible.Premise = v, 3)
             <div class="two">
                 <label>Genre<input class="field" @bind="_s.Bible.Genre" placeholder="For example: gothic mystery" /></label>
                 <label>Tone<input class="field" @bind="_s.Bible.Tone" placeholder="For example: eerie, slow-burning, dry humour" /></label>
@@ -122,7 +125,7 @@
 
         <div class="editor-tab" data-tab="@EditorTabs.Cast" hidden="@(_tab != EditorTabs.Cast)">
             <div class="field-block">
-                <div class="field-label">Character cards <span class="small">People from your Characters list, given to the model with every passage.<InfoButton About="character cards in a story">A card's lore is sent when it comes up. Editing a card later changes the story too.</InfoButton></span></div>
+                <div class="field-label">Character cards <Hint Inline Tip="From your Characters list. A card's lore is sent when it comes up. Editing a card later changes the story too." About="character cards in a story">Sent with every passage.</Hint></div>
                 @foreach (var link in _s.Characters)
                 {
                     var character = Card(link.CharacterId);
@@ -157,25 +160,25 @@
                 }
                 else if (_all.Count == 0)
                 {
-                    <p class="small">You have no characters yet. Make or import one in Characters, then add it here.</p>
+                    <Hint>No characters yet: make or import one in Characters.</Hint>
                 }
                 @if (Cast.Count > 1)
                 {
-                    <p class="small">With several cards, each one's description is cut to about @(StoryPrompt.CastCardLength / 6) words so the story keeps its room. A single card is sent whole.</p>
+                    <Hint Tip="So the story keeps its room. A single card is sent whole." About="the cut">Each card's description is cut to about @(StoryPrompt.CastCardLength / 6) words.</Hint>
                 }
                 @if (GreetingCard is { } greeter)
                 {
-                    <label class="check"><input type="checkbox" @bind="_openWithGreeting" /> Open with @greeter.Name's first message <span class="small">The card's greeting becomes the opening passage, instead of one the model writes.</span></label>
+                    <label class="check"><input type="checkbox" @bind="_openWithGreeting" /> Open with @greeter.Name's first message <Hint Inline Tip="The card's greeting becomes the opening passage, instead of one the model writes." About="the greeting" /></label>
                 }
             </div>
-            @Area("Cast", Cast.Count > 0 ? "Anyone else in the story, one per line. The cards above need no line here."
-                : _s.Kind == StoryKind.Interactive ? "The people in the story, one per line. Start with the main character, whom you play."
-                : "The people in the story, one per line: who they are and what they want.", () => _s.Bible.Cast, v => _s.Bible.Cast = v, 5)
+            @Area("Cast", Cast.Count > 0 ? "Anyone else, one per line; the cards above need none."
+                : _s.Kind == StoryKind.Interactive ? "One per line, the main character (you) first."
+                : "One per line: who they are and what they want.", () => _s.Bible.Cast, v => _s.Bible.Cast = v, 5)
         </div>
 
         <div class="editor-tab" data-tab="@EditorTabs.WorldAndStyle" hidden="@(_tab != EditorTabs.WorldAndStyle)">
             @Area("World", "The setting, and the facts and rules that matter.", () => _s.Bible.World, v => _s.Bible.World = v, 4)
-            @Area("Style guide", "Rules for the prose: sentence length, how much dialogue, what to avoid.", () => _s.Bible.StyleGuide, v => _s.Bible.StyleGuide = v, 3)
+            @Area("Style guide", "Rules for the prose.", () => _s.Bible.StyleGuide, v => _s.Bible.StyleGuide = v, 3, more: "Sentence length, how much dialogue, what to avoid.")
             <label>
                 Passage length
                 <select class="field" @bind="_s.PassageWords">
@@ -187,7 +190,7 @@
             </label>
 
             <div class="label-like">
-                Narrator's voice <span class="small">for reading passages aloud</span>
+                Narrator's voice <Hint Inline>for reading passages aloud</Hint>
                 <VoicePicker @bind-Value="_s.NarratorVoice" Label="Narrator's voice" Sample="Once upon a time, in a land far from here, a story began." />
             </div>
         </div>
@@ -196,14 +199,14 @@
             @if (_s.Kind == StoryKind.Authored)
             {
                 <div class="field-block">
-                    <div class="field-label">Outline <span class="small">Chapters in order; the model writes towards the current one and does not run ahead.</span></div>
+                    <div class="field-label">Outline <Hint Inline Tip="Chapters in order; it does not run ahead." About="the outline">The model writes towards the current chapter.</Hint></div>
                     @for (var i = 0; i < _s.Outline.Count; i++)
                     {
                         var index = i;
                         var chapter = _s.Outline[i];
                         <div class="chapter-edit">
                             <div class="chapter-edit-head">
-                                <span class="small">Chapter @(index + 1)</span>
+                                <span class="small chapter-no">Chapter @(index + 1)</span>
                                 <input class="field" aria-label="@($"Chapter {index + 1} title")" placeholder="Title" @bind="chapter.Title" />
                                 <span class="member-tools">
                                     <button class="icon-btn" disabled="@(index == 0)" aria-label="Move up" title="Move up" @onclick="() => Move(index, -1)">↑</button>
@@ -217,7 +220,7 @@
                     <div class="row"><button class="btn" @onclick="() => _s.Outline.Add(new StoryChapter())">Add a chapter</button></div>
                     @if (StoryId is not null && _s.Outline.Count > 0)
                     {
-                        <p class="small">Passages already written stay with their chapter number. Moving or removing chapters changes which heading they appear under.</p>
+                        <Hint Tip="Moving or removing chapters changes which heading they appear under." About="chapter numbers">Written passages keep their chapter number.</Hint>
                     }
                 </div>
             }
@@ -225,8 +228,8 @@
             {
                 <div class="field-block">
                     <div class="field-label">Adventure rules</div>
-                    <label class="check"><input type="checkbox" @bind="_s.TrackState" /> Keep track of location, inventory, stats and facts <span class="small">The model updates them after each passage; you can correct them.</span></label>
-                    <label class="check"><input type="checkbox" @bind="_s.Dice" /> Decide risky actions with a dice roll <span class="small">A 20-sided dice: low fails, high succeeds, and the narrator follows the result.</span></label>
+                    <label class="check"><input type="checkbox" @bind="_s.TrackState" /> Keep track of location, inventory, stats and facts <Hint Inline>Updated after each passage; you can correct them.</Hint></label>
+                    <label class="check"><input type="checkbox" @bind="_s.Dice" /> Decide risky actions with a dice roll <Hint Inline>A 20-sided dice: low fails, high succeeds.</Hint></label>
                 </div>
             }
         </div>
@@ -513,10 +516,10 @@
         }
     }
 
-    private RenderFragment Area(string label, string hint, Func<string> get, Action<string> set, int rows) => __builder =>
+    private RenderFragment Area(string label, string hint, Func<string> get, Action<string> set, int rows, string? more = null) => __builder =>
     {
         <label class="field-block">
-            <span class="field-label">@label <span class="small">@hint</span></span>
+            <span class="field-label">@label <Hint Inline Tip="@more" About="@label">@hint</Hint></span>
             <textarea class="field" rows="@rows" value="@get()" @onchange="e => set(e.Value?.ToString() ?? string.Empty)"></textarea>
         </label>
     };

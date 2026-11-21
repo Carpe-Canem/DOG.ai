@@ -17,7 +17,7 @@
 
 <SectionContent SectionName="title">
     <h2>Settings</h2>
-    <p>@Current.Title · changes apply immediately</p>
+    <p>@Current.Title</p>
 </SectionContent>
 
 <SectionContent SectionName="list">
@@ -99,7 +99,7 @@
                     <input type="checkbox" name="speech-colours" checked="@Appearance.SpeechColours" @onchange="e => Appearance.SetSpeechColoursAsync(e.Value is true)" />
                     Colour spoken lines and actions
                 </label>
-                <p class="small">In character chats, group chats and stories.<InfoButton About="speech colours">"Quoted speech" takes a colour and *actions* are toned down. In a group chat each member speaks in their own colour. General chats are never coloured.</InfoButton></p>
+                <Hint Tip='"Quoted speech" takes a colour and *actions* are toned down. In a group chat each member speaks in their own colour. General chats are never coloured.' About="speech colours">In character chats, group chats and stories.</Hint>
             </div>
         </div>
     </section>
@@ -136,7 +136,7 @@
                 </select>
                 <span class="small" id="story-thinking-blurb">@ThinkingLevels.Blurb(StoryOptions.Level)</span>
             </label>
-            <p class="small">Each level is for its own kind of chat. While a reply thinks, Answer now (beside Stop) ends the thinking and makes the model answer.<InfoButton About="thinking">Some models think silently before they write. Off, they answer at once. With a limit, the thinking is cut when it reaches the limit and the model goes on to its answer; the reply says so in small type. With no limit they may plan as long as they like, which is slower, and a long think can fill the whole context and leave no answer at all; a reply like that says so. A story's choices, rewrites and the story plan draft never think for longer than their answer may be. Models that do not think, or cannot be told, are not affected. Memory summaries and DOG.ai's own jobs (the character draft, picture planning) never think.</InfoButton></p>
+            <Hint About="thinking"><ChildContent>Answer now (beside Stop) ends the thinking and makes the model answer.</ChildContent><More>Each level is for its own kind of chat. Some models think silently before they write. Off, they answer at once. With a limit, the thinking is cut when it reaches the limit and the model goes on to its answer; the reply says so in small type. With no limit they may plan as long as they like, which is slower, and a long think can fill the whole context and leave no answer at all; a reply like that says so. A story's choices, rewrites and the story plan draft never think for longer than their answer may be. Models that do not think, or cannot be told, are not affected. Memory summaries and DOG.ai's own jobs (the character draft, picture planning) never think.</More></Hint>
         </div>
     </section>
 </div>

@@ -9,7 +9,6 @@
     <div class="head-row">
         <div class="head-text">
             <h2>@(_collection?.Name ?? "Documents")</h2>
-            <p>Collections of files that chats and stories can search</p>
         </div>
         <div class="head-tools"><AsideToggle Place="documents" Hideable="false" Label="Open the search model panel" /></div>
     </div>
@@ -36,8 +35,8 @@
 @if (_collection is not { } collection)
 {
     <EmptyState IconName="general" Title="Collections">
-        A collection is a set of files, such as manuals, notes or a story's world, that any chat or story can search.
-        Make one here, then tick it under Documents in a chat's side panel. For files only one chat needs, use Add files in that chat.
+        A set of files that any chat or story can search.<span class="hint-tail"> <InfoButton About="collections">Such as manuals, notes or a story's world. Make one here, then tick it under Documents in a chat's side panel.
+        For files only one chat needs, use Add files in that chat.</InfoButton></span>
         <span class="row center-row empty-action"><button class="btn primary" @onclick="CreateAsync">New collection</button></span>
     </EmptyState>
 }
@@ -64,7 +63,7 @@ else
             }
             @if (_documents.Count == 0)
             {
-                <p class="note">No files yet. PDF, Word (.docx), markdown, text and code files can be added. Their text is copied into DOG.ai, so they can be moved or deleted afterwards.</p>
+                <Hint Class="note" Tip="Their text is copied into DOG.ai, so the files can be moved or deleted afterwards." About="adding files">No files yet: PDF, Word (.docx), markdown, text and code files can be added.</Hint>
             }
             <div class="models">
                 @foreach (var doc in _documents)
@@ -90,7 +89,7 @@ else
 
         <section class="group">
             <h3 class="group-title">Try a search</h3>
-            <p class="note">See which passages a question would find. This is what chats are given.</p>
+            <Hint Class="note" Tip="This is what chats are given." About="trying a search">See which passages a question would find.</Hint>
             <div class="search-row">
                 <input class="field" aria-label="Search question" placeholder="Ask something these files answer" @bind="_query" @bind:event="oninput" @onkeydown="SearchKeyAsync" />
                 <button class="btn" disabled="@(_searching || string.IsNullOrWhiteSpace(_query))" @onclick="SearchAsync">@(_searching ? "Searching…" : "Search")</button>
@@ -109,7 +108,7 @@ else
                 {
                     var h = hit;
                     <button class="hit" @onclick="() => _open = h">
-                        <span class="hit-head"><b>@(i + 1)</b> @(new SourcePassage(i + 1, h.Chunk.Id, h.Chunk.DocumentId, h.FileName, h.Chunk.Page, h.Chunk.Heading, h.Similarity).Label)<span class="small"> · match @h.Similarity.ToString("0.00")</span></span>
+                        <span class="hit-head"><b>@(i + 1)</b> @(new SourcePassage(i + 1, h.Chunk.Id, h.Chunk.DocumentId, h.FileName, h.Chunk.Page, h.Chunk.Heading, h.Similarity).Label)<span class="small hit-match"> · match @h.Similarity.ToString("0.00")</span></span>
                         <span class="hit-text">@Snippet(h.Chunk.Text)</span>
                     </button>
                 }
@@ -140,9 +139,9 @@ else
 <AsideRegion Place="documents" Hideable="false" Title="Documents">
     <SearchModelPanel />
     <Fold Id="documents-how" IconName="info" Title="How it works" Summary="Everything stays on this PC" OpenByDefault="false" Level="4" Class="panel side-panel">
-        <p class="small">Each file is cut into passages of a few hundred words. The document search model turns every passage into numbers that capture its meaning, once.</p>
-        <p class="small">When you send a message, the passages closest to it in meaning, or sharing its rare words, are sent to the model with your message. General chats cite them as [1], [2]; press a number to see the passage in its file.</p>
-        <p class="small">Everything stays on this PC.</p>
+        <p class="small how-text">Each file is cut into passages of a few hundred words. The document search model turns every passage into numbers that capture its meaning, once.</p>
+        <p class="small how-text">When you send a message, the passages closest to it in meaning, or sharing its rare words, are sent to the model with your message. General chats cite them as [1], [2]; press a number to see the passage in its file.</p>
+        <p class="small how-text">Everything stays on this PC.</p>
     </Fold>
 </AsideRegion>
 

@@ -73,10 +73,10 @@ public static class ThinkingLevels
     public static string Blurb(ThinkingLevel level) => level switch
     {
         ThinkingLevel.Off => "Models that think answer at once.",
-        ThinkingLevel.Short => "A model that thinks plans briefly, then answers: a few seconds more.",
-        ThinkingLevel.Normal => "A model that thinks gets room to plan; the answer starts later.",
-        ThinkingLevel.Long => "A model that thinks may plan at length; the answer can take most of a minute to start.",
-        _ => "A model that thinks plans as long as it likes. Slower, and a long think can leave no room to answer.",
+        ThinkingLevel.Short => "Plans briefly, then answers: a few seconds more.",
+        ThinkingLevel.Normal => "Room to plan; the answer starts later.",
+        ThinkingLevel.Long => "May plan at length; the answer can take most of a minute.",
+        _ => "Plans as long as it likes: slower, and a long think can leave no room to answer.",
     };
 
     /// <summary>A saved value that is one of the levels; anything else (a number from a damaged or newer file) is none.</summary>

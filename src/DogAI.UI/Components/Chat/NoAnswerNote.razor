@@ -10,27 +10,27 @@
         <p>@note.Text</p>
         @if (note.Reason == ThinkingOnlyReason.Stopped)
         {
-            <p class="small">Press @Again to write it again.</p>
+            <Hint>Press @Again to write it again.</Hint>
         }
         else if (note.Reason == ThinkingOnlyReason.Cut)
         {
-            <p class="small">Press @Again to try again.</p>
+            <Hint>Press @Again to try again.</Hint>
         }
         else if (Allowed && note.MoreRoomHelps)
         {
-            <p class="small">To get an answer, choose a shorter level for <a href="settings/chats">@ChatOptions.SwitchFor(Mode)</a> in Settings › Chats and stories (it is @ThinkingLevels.Name(Level) now), or set a larger context size in <a href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName</a>. Then press @Again.</p>
+            <Hint About="getting an answer"><ChildContent>Choose a shorter level or a larger context, then press @Again.</ChildContent><More>The level is <a href="settings/chats">@ChatOptions.SwitchFor(Mode)</a> in Settings › Chats and stories (it is @ThinkingLevels.Name(Level) now); the context size is in <a href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName</a>.</More></Hint>
         }
         else if (Allowed)
         {
-            <p class="small">Press @Again to try again, or choose Off for <a href="settings/chats">@ChatOptions.SwitchFor(Mode)</a> in Settings › Chats and stories.</p>
+            <Hint>Press @Again, or choose Off for <a href="settings/chats">@ChatOptions.SwitchFor(Mode)</a>.</Hint>
         }
         else if (note.MoreRoomHelps)
         {
-            <p class="small">Thinking is off here now. If this keeps happening, the model cannot be told not to think: set a larger context size in <a href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName</a>, then press @Again.</p>
+            <Hint About="a model that thinks anyway"><ChildContent>Set a larger context in <a href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName</a>, then press @Again.</ChildContent><More>Thinking is off here now. If this keeps happening, the model cannot be told not to think.</More></Hint>
         }
         else
         {
-            <p class="small">Press @Again to try again.</p>
+            <Hint>Press @Again to try again.</Hint>
         }
     </div>
 }

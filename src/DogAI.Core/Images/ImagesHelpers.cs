@@ -454,8 +454,8 @@ public static class PortraitLooks
 
     /// <summary>Said beside the buttons when neither draft can start.</summary>
     public static string NeitherYet(bool persona) => persona
-        ? "Write a description or add a picture of you first; the looks are drafted from either."
-        : "Write a description or add a picture first; the looks are drafted from either.";
+        ? "Write a description or add a picture of you first."
+        : "Write a description or add a picture first.";
 
     /// <summary>
     /// Said before the button is pressed when the model that would look cannot see: the one in memory, or the default for

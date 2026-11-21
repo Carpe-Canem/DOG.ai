@@ -15,13 +15,20 @@
     </select>
     @if (Library.FindAssistant(_applied) is { } current)
     {
-        <p class="small">@(current.Description.Length > 0 ? current.Description : "Its instructions and style were copied into this chat.")</p>
+        @if (current.Description.Length > 0)
+        {
+            <p class="small assistant-about">@current.Description</p>
+        }
+        else
+        {
+            <Hint>Its instructions and style were copied into this chat.</Hint>
+        }
         @if (current.ModelPath is { } model && !Loaded(model))
         {
             <div class="notice"><span>Prefers @System.IO.Path.GetFileNameWithoutExtension(model).@(Engine.IsReady ? " Another model is loaded now." : "")</span>
                 @if (!File.Exists(model))
                 {
-                    <span class="small">That file is not on this PC any more.</span>
+                    <Warn Inline>That file is not on this PC any more.</Warn>
                 }
                 else
                 {
@@ -34,7 +41,7 @@
     {
         <div class="notice bad"><span>@_problem</span></div>
     }
-    <p class="small"><a class="link-text" href="general/library">Assistants and prompts</a></p>
+    <p class="small panel-link"><a class="link-text" href="general/library">Assistants and prompts</a></p>
 </SidePanel>
 
 @code {

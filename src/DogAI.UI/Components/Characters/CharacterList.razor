@@ -35,7 +35,7 @@
 }
 @if (_all.Count == 0 && _loaded)
 {
-    <p class="list-note">No characters yet. Import a card or make a new one.</p>
+    <p class="list-note">No characters yet: import a card or make one.</p>
 }
 <div class="list-head list-sub">
     <h3>Group chats</h3>
@@ -65,11 +65,11 @@
 }
 @if (_groups.Count == 0 && _loaded)
 {
-    <p class="list-note">@(_all.Count >= 2 ? "None yet. Start one to put several characters in one scene." : "Make or import at least two characters to start a group chat.")</p>
+    <p class="list-note">@(_all.Count >= 2 ? "None yet." : "Group chats need two characters or more.")</p>
 }
 <a class="li li-foot @(PersonasActive ? "active" : "")" href="characters/personas">
     <span class="avatar you" aria-hidden="true">You</span>
-    <span class="li-text"><span class="li-title">Your personas</span><span class="li-sub">Who you are in chats</span></span>
+    <span class="li-text"><span class="li-title">Your personas</span></span>
 </a>
 
 @code {

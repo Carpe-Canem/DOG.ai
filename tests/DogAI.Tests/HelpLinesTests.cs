@@ -9,7 +9,7 @@ namespace DogAI.Tests;
 /// <summary>
 /// M28 step 4: help is a Hint and a warning a Warn (item D), and a help line is at most one short line, the rest behind
 /// the ⓘ (item C, default 3: about 80 characters). M13's rule was applied once and did not hold; this keeps it. Step 4
-/// covers Images, Video and Models; step 5 adds the rest of the app to <see cref="Converted"/>.
+/// covered Images, Video and Models; step 5 the rest of the app, so every file with a help line is in <see cref="Converted"/>.
 /// </summary>
 public class HelpLinesTests
 {
@@ -33,7 +33,36 @@ public class HelpLinesTests
         "Components/Models/ImagesTab.razor", "Components/Models/LibraryTab.razor", "Components/Models/PictureDownloads.razor",
         "Components/Models/PictureEngineBox.razor", "Components/Models/RecommendedTab.razor", "Components/Models/RepoView.razor",
         "Components/Models/VideoTab.razor", "Components/Models/VoiceDownloads.razor", "Components/Models/VoiceTab.razor",
+        // Step 5: chats, characters, stories, the editors, Personas, Assistants and prompts, Documents, Search, Settings.
+        "Pages/General.razor", "Pages/Characters.razor", "Pages/GroupChat.razor", "Pages/CharacterEditor.razor",
+        "Pages/LoreEditor.razor", "Pages/Personas.razor", "Pages/Library.razor", "Pages/Documents.razor", "Pages/Search.razor",
+        "Pages/Settings.razor", "Pages/Story.razor", "Pages/StoryEditor.razor",
+        "Components/Chat/AttachedPictureView.razor", "Components/Chat/ChatThread.razor", "Components/Chat/MemoryPanel.razor",
+        "Components/Chat/NoAnswerNote.razor", "Components/Chat/RoleplayPanels.razor", "Components/Chat/StyleEditor.razor",
+        "Components/Chat/StylePanel.razor",
+        "Components/Characters/AvatarCropper.razor", "Components/Characters/CharacterList.razor",
+        "Components/Documents/DocumentsPanel.razor", "Components/Documents/PassageViewer.razor", "Components/Documents/SearchModelPanel.razor",
+        "Components/Images/LooksBox.razor", "Components/Images/MessagePictures.razor", "Components/Images/PictureSettings.razor",
+        "Components/Library/AssistantPanel.razor", "Components/Library/BackupSettings.razor", "Components/Library/PrivacySettings.razor",
+        "Components/Library/PromptPicker.razor", "Components/Library/WindowsSettings.razor",
+        "Components/Stories/BranchMapView.razor", "Components/Stories/StoryStatePanel.razor", "Components/Stories/StoryThread.razor",
+        "Components/Voice/VoiceSettings.razor",
+        "Components/JumpBox.razor", "Components/LinkGuard.razor", "Components/ModelPicker.razor",
     ];
+
+    [Fact]
+    public void Every_file_with_a_help_line_is_held_to_the_rule()
+    {
+        // Step 5 finished the app: a new file with a small line, a Hint, a Warn or an ⓘ joins Converted.
+        var ui = Path.Combine(Root, "src", "DogAI.UI");
+        var own = new[] { "Components/Hint.razor", "Components/Warn.razor", "Components/InfoButton.razor" };
+        var missing = Directory.GetFiles(ui, "*.razor", SearchOption.AllDirectories)
+            .Select(f => Path.GetRelativePath(ui, f).Replace('\\', '/'))
+            .Where(f => !f.StartsWith("bin/") && !f.StartsWith("obj/") && !own.Contains(f) && !Converted.Contains(f))
+            .Where(f => Regex.IsMatch(Ui(f), @"class=""small|<Hint|<Warn|<InfoButton"))
+            .ToList();
+        Assert.True(missing.Count == 0, "Add to Converted:\n" + string.Join("\n", missing));
+    }
 
     /// <summary>A loose help line: an element whose class is "small" and nothing else, with no id or role to say what it is.</summary>
     private static readonly Regex Loose = new(@"<(p|span|div) class=""small""(?![^>]*\b(id|role)=)[^>]*>", RegexOptions.CultureInvariant);
@@ -92,6 +121,13 @@ public class HelpLinesTests
         { "Blurb(Standard)", PictureLevels.Blurb(PictureQuality.Standard) },
         { "Blurb(Fine)", PictureLevels.Blurb(PictureQuality.Fine) },
         { "MakerIntro", ChatPictures.MakerIntro("passage", withCards: true) },
+        { "Thinking Off", ThinkingLevels.Blurb(ThinkingLevel.Off) },
+        { "Thinking Short", ThinkingLevels.Blurb(ThinkingLevel.Short) },
+        { "Thinking Normal", ThinkingLevels.Blurb(ThinkingLevel.Normal) },
+        { "Thinking Long", ThinkingLevels.Blurb(ThinkingLevel.Long) },
+        { "Thinking NoLimit", ThinkingLevels.Blurb(ThinkingLevel.NoLimit) },
+        { "NeitherYet", PortraitLooks.NeitherYet(persona: true) },
+        { "NoPortrait", PortraitLooks.NoPortrait(persona: true) },
     };
 
     [Theory]
@@ -125,6 +161,42 @@ public class HelpLinesTests
         Assert.Contains("<Warn id=\"kept-clip-remove-note\"", Ui("Components/Video/KeptVideos.razor"));
         Assert.Contains("<Warn id=\"default-general-sees\"", Ui("Components/Models/DefaultsBlock.razor"));
         Assert.Contains("It needs an NVIDIA graphics card.", Ui("Components/Models/PictureEngineBox.razor"));
+    }
+
+    [Fact]
+    public void Warnings_found_in_step_5_stay_visible_as_warns()
+    {
+        // The standing warnings of the rest of the app (default 2: every warning stays visible).
+        var privacy = Ui("Components/Library/PrivacySettings.razor");
+        Assert.Equal(4, Regex.Matches(privacy, @"<Warn>@LostSentence").Count);
+        Assert.Contains("<Warn>Your data will be stored as plain files again", privacy);
+        Assert.Contains("<Warn>A new recovery key replaces the old one", privacy);
+        Assert.Contains("<Warn>Links written by a model or found in a model card can point anywhere.</Warn>", Ui("Components/LinkGuard.razor"));
+        Assert.Contains("<Warn>No model files in", Ui("Components/ModelPicker.razor"));
+        Assert.Contains("<Warn Inline>That file is not on this PC any more.</Warn>", Ui("Components/Library/AssistantPanel.razor"));
+        Assert.Contains("<Warn Inline>The original file has moved or been deleted", Ui("Components/Documents/PassageViewer.razor"));
+        Assert.Contains("<Warn>None yet: documents are searched only once there is one.</Warn>", Ui("Components/Documents/SearchModelPanel.razor"));
+        Assert.Contains("<Warn Inline>No model yet, so the microphone cannot be used.", Ui("Components/Voice/VoiceSettings.razor"));
+        Assert.Contains("<Warn Inline>Load a model first", Ui("Pages/CharacterEditor.razor"));
+        Assert.Contains("<Warn Inline>Load a model first", Ui("Pages/StoryEditor.razor"));
+        // A chat whose documents cannot be searched says so in its panel, open or closed.
+        Assert.Contains("Documents cannot be searched until there is a document search model.", Ui("Components/Documents/DocumentsPanel.razor"));
+    }
+
+    [Fact]
+    public void Step_5s_page_subtitles_are_gone()
+    {
+        // Item G: a subtitle that said what the page is for went; a fact (a chat's name, a story's kind) stays.
+        foreach (var (file, words) in new[]
+        {
+            ("Pages/General.razor", "Questions, code and writing"), ("Pages/Characters.razor", "Personality chat driven"),
+            ("Pages/GroupChat.razor", "Several characters in one scene"), ("Pages/CharacterEditor.razor", "Everything here is sent"),
+            ("Pages/LoreEditor.razor", "Facts that are added"), ("Pages/Personas.razor", "Who you are in character chats"),
+            ("Pages/Library.razor", "Ways to start a chat"), ("Pages/Documents.razor", "Collections of files that"),
+            ("Pages/Search.razor", "Every chat, character chat and story on this PC"), ("Pages/Settings.razor", "changes apply immediately"),
+            ("Pages/Story.razor", "Authored stories and interactive adventures"), ("Pages/StoryEditor.razor", "Choose the kind of story"),
+        })
+            Assert.DoesNotContain(words, Ui(file));
     }
 
     [Fact]

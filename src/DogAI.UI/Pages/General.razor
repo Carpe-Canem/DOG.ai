@@ -11,7 +11,6 @@
     <div class="head-row">
         <div class="head-text">
             <h2>@(_conversation.Id == 0 ? "General" : _conversation.Title)</h2>
-            <p>Questions, code and writing</p>
         </div>
         <div class="head-tools"><ModelPicker /><AsideToggle Place="@ChatPanels.General" Label="Open chat settings" /></div>
     </div>
@@ -86,11 +85,11 @@
                     }
                     @if (filed == 0)
                     {
-                        <p class="list-note">Empty. Choose this folder in a chat's side panel to file it here.</p>
+                        <p class="list-note">Empty: file chats here from a chat's side panel.</p>
                     }
                     else if (group.Chats.Count == 0)
                     {
-                        <p class="list-note">Its chats are pinned, so they are at the top.</p>
+                        <p class="list-note">Its chats are pinned at the top.</p>
                     }
                 </div>
             }
@@ -111,7 +110,7 @@
     @if (Engine.IsReady)
     {
         <EmptyState IconName="general" Title="Ask anything">
-            Type below to start. Everything stays on this PC.
+            Everything stays on this PC.
         </EmptyState>
     }
     else

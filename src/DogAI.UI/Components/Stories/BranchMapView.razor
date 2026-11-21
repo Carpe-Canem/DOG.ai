@@ -2,7 +2,7 @@
    goes back to it (or over to another branch); what the player does next starts a new branch from there. *@
 
 <Modal Title="Branch map" Class="wide" OnClose="OnClose">
-    <p class="small">Every path this story has taken. Pick a point to go to it. Whatever you do next from there starts a new branch; nothing is lost.</p>
+    <Hint Tip="Every path this story has taken. Whatever you do next from a point starts a new branch." About="the branch map">Pick a point to go to it; nothing is lost.</Hint>
     <div class="map-scroll">
         <div class="map" style="width:@(Width)px;height:@(Height)px" role="tree" aria-label="@($"{_map.Nodes.Count} passages on {_map.Rows} branch{(_map.Rows == 1 ? "" : "es")}")">
             <svg width="@Width" height="@Height" viewBox="0 0 @Width @Height" aria-hidden="true">
@@ -24,7 +24,7 @@
             }
         </div>
     </div>
-    <p class="small">The highlighted line is the branch you are reading; the filled point is where the story stands now.</p>
+    <Hint>Highlighted: the branch you are reading. Filled: where the story stands now.</Hint>
 </Modal>
 
 @code {

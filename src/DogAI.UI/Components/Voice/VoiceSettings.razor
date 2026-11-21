@@ -11,11 +11,11 @@
     <div class="voice-settings">
         <div class="two">
             <div class="label-like" id="set-voice">
-                Default voice <span class="small">for General chats, and characters and stories without a voice of their own</span>
+                Default voice <Hint Inline>for General chats, and characters and stories without their own</Hint>
                 <VoicePicker Value="@s.Voice" ValueChanged="v => SaveAsync(s with { Voice = v })" DefaultLabel="Pick one automatically" />
             </div>
             <label id="set-voice-speed">
-                <span>Speed <span class="small">@s.VoiceSpeed.ToString("0.0#")×</span></span>
+                <span>Speed <span class="small speed-value">@s.VoiceSpeed.ToString("0.0#")×</span></span>
                 <input type="range" min="0.5" max="2" step="0.05" value="@s.VoiceSpeed.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                        @onchange="e => SaveAsync(s with { VoiceSpeed = Parse(e.Value, 1) })" aria-label="Speaking speed" />
             </label>
@@ -44,7 +44,7 @@
         </div>
         <label class="check" id="set-auto-read">
             <input type="checkbox" checked="@Voice.AutoRead" @onchange="e => Voice.SetAutoReadAsync(e.Value is true)" />
-            <span>Read replies aloud as they are written <span class="small">The speaker button under the message box does the same.</span></span>
+            <span>Read replies aloud as they are written <Hint Inline>The speaker button under the message box does the same.</Hint></span>
         </label>
         <div class="two">
             <label id="set-speech-language">
@@ -69,11 +69,11 @@
             Speech recognition
             @if (_speechModel is null)
             {
-                <span class="small">No model is downloaded yet, so the microphone cannot be used. Get one in <a href="@ModelsPlaces.Address(ModelsPlaces.GetVoice)">@ModelsPlaces.GetVoiceName</a>.</span>
+                <Warn Inline>No model yet, so the microphone cannot be used. Get one in <a href="@ModelsPlaces.Address(ModelsPlaces.GetVoice)">@ModelsPlaces.GetVoiceName</a>.</Warn>
             }
             else
             {
-                <span class="small">@VoiceCatalog.Title(_speechModel)@(Recognizer.RunsOn is { } where ? $", running on the {where}" : ""). Change it in <a href="@ModelsPlaces.Address(ModelsPlaces.Voice)">@ModelsPlaces.VoiceName</a>.</span>
+                <span class="small speech-model">@VoiceCatalog.Title(_speechModel)@(Recognizer.RunsOn is { } where ? $", running on the {where}" : ""). Change it in <a href="@ModelsPlaces.Address(ModelsPlaces.Voice)">@ModelsPlaces.VoiceName</a>.</span>
                 <span class="row">
                     <button class="btn" @onclick="TryListeningAsync">@(Dict.IsOn && !Dict.HandsFree ? "Done: write it down" : Dict.State == DictationState.Writing ? "Writing…" : "Try listening")</button>
                     @if (Dict.IsOn)

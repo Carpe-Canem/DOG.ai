@@ -29,7 +29,6 @@
         {
             <div class="head-text">
                 <h2>New group chat</h2>
-                <p>Several characters in one scene</p>
             </div>
         }
         <div class="head-tools">
@@ -51,10 +50,10 @@ else if (ChatId is null)
 {
     <div class="editor">
         <h3>Who is in the group?</h3>
-        <p class="small">Tick two or more characters. They speak in the order you tick them when everyone answers in turn; you can change the order later.</p>
+        <Hint Tip="That order is used when everyone answers in turn; you can change it later." About="the order">Tick two or more; they speak in the order you tick them.</Hint>
         @if (_all.Count == 0)
         {
-            <p class="small">There are no characters yet. <a class="link-text" href="characters">Import or make some</a> first.</p>
+            <Hint>No characters yet: <a class="link-text" href="characters">import or make some</a>.</Hint>
         }
         <div class="persona-grid pick-grid">
             @foreach (var c in _all)
@@ -78,7 +77,7 @@ else if (ChatId is null)
                 var o = order;
                 <label class="check">
                     <input type="radio" name="turn-order" checked="@(_newOrder == o)" @onchange="() => _newOrder = o" />
-                    <span><strong>@text.Short.</strong> <span class="small">@text.Long</span></span>
+                    <span><strong>@text.Short.</strong> <span class="small order-about">@text.Long</span></span>
                 </label>
             }
         </div>
@@ -98,7 +97,7 @@ else
     @if (_path.Count == 0 && !Streaming)
     {
         <EmptyState IconName="characters" Title="Nobody has said anything yet">
-            None of the members has a greeting. Write the first message below, or pick someone to start under the message box.
+            Write the first message, or pick who starts under the message box.
         </EmptyState>
     }
     else
@@ -113,7 +112,7 @@ else
 {
     <SectionContent SectionName="composer">
         <div class="speak-row" role="group" aria-label="Who speaks next">
-            <span class="small">Next:</span>
+            <span class="small next-label">Next:</span>
             @foreach (var c in Members)
             {
                 var character = c;
@@ -173,7 +172,7 @@ else
                     <button class="btn" disabled="@(_addId == 0)" @onclick="AddAsync">Add</button>
                 </div>
             }
-            <p class="small">Removing someone keeps what they already said in the chat.</p>
+            <Hint>Removing someone keeps what they said.</Hint>
         </SidePanel>
         <SidePanel Place="@ChatPanels.Group" Panel="@ChatPanels.TurnOrder" Title="Turn order" Summary="@OrderNames[_conversation.TurnOrder].Short">
             <select class="field" aria-label="Turn order" value="@((int)_conversation.TurnOrder)" @onchange="SetOrderAsync">
@@ -182,7 +181,7 @@ else
                     <option value="@((int)order)">@text.Short</option>
                 }
             </select>
-            <p class="small">@OrderNames[_conversation.TurnOrder].Long</p>
+            <p class="small order-about">@OrderNames[_conversation.TurnOrder].Long</p>
         </SidePanel>
         <RoleplayPanels Conversation="@_conversation" Path="@_path" Personas="@_personas" Persona="@_persona" PersonaChanged="p => _persona = p"
                         CharacterName="@Everyone" Group="true" Streaming="@Streaming" />
@@ -209,9 +208,9 @@ else
 
     private static readonly Dictionary<TurnOrder, (string Short, string Long)> OrderNames = new()
     {
-        [TurnOrder.Natural] = ("Natural", "Whoever your message names answers. If you name nobody, whoever has been quiet longest does."),
-        [TurnOrder.InTurn] = ("Everyone in turn", "Every member who is not muted answers once, in list order. Stop ends the round."),
-        [TurnOrder.Manual] = ("You choose", "Nobody answers on their own. Pick who speaks under the message box."),
+        [TurnOrder.Natural] = ("Natural", "Whoever your message names answers; else whoever has been quiet longest."),
+        [TurnOrder.InTurn] = ("Everyone in turn", "Every member not muted answers once, in list order."),
+        [TurnOrder.Manual] = ("You choose", "You pick who speaks, under the message box."),
     };
 
     private List<Character> _all = [];

@@ -9,7 +9,6 @@
     <div class="head-row">
         <div class="head-text">
             <h2>@(_c?.Name is { Length: > 0 } name ? $"{name}'s lore" : "Lore")</h2>
-            <p>Facts that are added to the prompt only when their keywords come up in the chat</p>
         </div>
     </div>
 </SectionContent>
@@ -26,10 +25,8 @@
                 <button class="btn" id="unsaved-discard" @onclick="DiscardAsync">Discard them</button>
             </div>
         }
-        <p class="small">
-            Text the model is given only when one of its keywords comes up in the latest messages.<InfoButton About="lore">Details about places, people and history are there when they matter without filling every reply.
-            Write {{char}} and {{user}} for the names. Lore is saved inside the character card and goes with it on export.</InfoButton>
-        </p>
+        <Hint About="lore"><ChildContent>Given to the model only when a keyword comes up in the latest messages.</ChildContent><More>Details about places, people and history are there when they matter without filling every reply.
+            Write {{char}} and {{user}} for the names. Lore is saved inside the character card and goes with it on export.</More></Hint>
 
         <div class="lore-settings">
             <label>
@@ -49,7 +46,7 @@
 
         @if (_book.Entries.Count == 0)
         {
-            <p class="small">No entries yet. Add one, or import lore from a World Info file or another character card.</p>
+            <Hint Tip="Import takes a World Info file or another character card." About="importing lore">No entries yet: add one, or import lore.</Hint>
         }
         @for (var i = 0; i < _book.Entries.Count; i++)
         {
@@ -58,11 +55,11 @@
             <details class="card-text lore-entry @(e.Enabled ? "" : "off")" open="@(_open.Contains(e))">
                 <summary @onclick="() => Toggle(e)" @onclick:preventDefault>
                     <span class="lore-title">@CharacterPrompt.LoreLabel(e)</span>
-                    <span class="small">@(e.Constant ? "always included" : e.Keys.Count == 0 ? "no keywords yet" : string.Join(", ", e.Keys))@(e.Enabled ? "" : " · off")</span>
+                    <span class="small lore-keys">@(e.Constant ? "always included" : e.Keys.Count == 0 ? "no keywords yet" : string.Join(", ", e.Keys))@(e.Enabled ? "" : " · off")</span>
                 </summary>
                 <div class="two">
-                    <label>Name <span class="small">For you; not sent to the model.</span><input class="field" @bind="e.Name" /></label>
-                    <label>Keywords <span class="small">Separate with commas. /like this/ for a pattern.</span>
+                    <label>Name <Hint Inline>For you; not sent to the model.</Hint><input class="field" @bind="e.Name" /></label>
+                    <label>Keywords <Hint Inline Tip="Write /like this/ for a pattern." About="keywords">Separated by commas.</Hint>
                         <input class="field" value="@string.Join(", ", e.Keys)" @onchange="ev => e.Keys = SplitKeys(ev)" />
                     </label>
                 </div>
@@ -78,7 +75,7 @@
                 </div>
                 @if (e.Selective)
                 {
-                    <label>Second keywords <span class="small">At least one of these must appear too.</span>
+                    <label>Second keywords <Hint Inline>At least one must appear too.</Hint>
                         <input class="field" value="@string.Join(", ", e.SecondaryKeys)" @onchange="ev => e.SecondaryKeys = SplitKeys(ev)" />
                     </label>
                 }
@@ -111,7 +108,7 @@
                 <button class="btn primary" disabled="@_saving" @onclick="SaveAsync">Save lore</button>
                 <button class="btn" id="editor-cancel" @onclick="Cancel">Cancel</button>
             </div>
-            <span class="small">@_book.Entries.Count entr@(_book.Entries.Count == 1 ? "y" : "ies"), @_book.Entries.Count(x => x.Enabled) on</span>
+            <span class="small lore-count">@_book.Entries.Count entr@(_book.Entries.Count == 1 ? "y" : "ies"), @_book.Entries.Count(x => x.Enabled) on</span>
         </div>
     </div>
 }

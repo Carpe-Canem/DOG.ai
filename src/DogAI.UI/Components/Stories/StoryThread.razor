@@ -148,7 +148,7 @@
             }
             <div class="row">
                 <button class="btn" disabled="@(Chat.IsBusy || !Engine.IsReady)" @onclick="() => Run(() => Chat.SuggestChoicesAsync(last.ConversationId, last.Id))">@(choices.Count > 0 ? "Other choices" : "Suggest choices")</button>
-                <span class="small">Or type what you do in the box below.</span>
+                <Hint Inline>Or type your own in the box below.</Hint>
             </div>
         </div>
     }
@@ -159,7 +159,7 @@
     @if (!Interactive && _selection is { } selected && !Chat.IsBusy && _revise is null)
     {
         <div class="select-bar" @onmousedown:preventDefault="true">
-            <span class="small">@Words(selected.Text) selected</span>
+            <span class="small select-count">@Words(selected.Text) selected</span>
             <button class="btn" disabled="@(!Engine.IsReady)" @onclick="() => OpenRevise(ReviseKind.Rewrite)">Rewrite</button>
             <button class="btn" disabled="@(!Engine.IsReady)" @onclick="() => OpenRevise(ReviseKind.Expand)">Expand</button>
             <button class="btn" disabled="@(!Engine.IsReady)" @onclick="() => OpenRevise(ReviseKind.Shorten)">Shorten</button>
@@ -224,7 +224,7 @@
                     <button class="btn" @onclick="CloseRevise">Cancel</button>
                 }
             </div>
-            <span class="small">Nothing changes in the story until you press Use this.</span>
+            <Hint Inline>Nothing changes in the story until you press Use this.</Hint>
         </div>
     </Modal>
 }

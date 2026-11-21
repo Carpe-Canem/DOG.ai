@@ -5,7 +5,7 @@
 @inject IDesktopShell Desktop
 
 <SidePanel Place="@Place" Panel="@ChatPanels.Documents" Title="@(Kind == "general" ? "Documents" : "Reference documents")" Summary="@Summary" Class="docs-panel">
-    <p class="small">@Explain</p>
+    <Hint Tip="@(Kind == "general" ? "PDF, Word, text and code files." : null)" About="documents">@Explain</Hint>
     @if (_files.Count > 0)
     {
         <ul class="doc-list">
@@ -25,7 +25,7 @@
     <div class="row"><button class="btn" disabled="@_adding" @onclick="AddFilesAsync">@(_adding ? "Adding…" : "Add files…")</button></div>
     @foreach (var problem in _problems)
     {
-        <p class="small bad-text">@problem</p>
+        <p class="small bad-text" role="alert">@problem</p>
     }
 
     @if (_collections.Count > 0)
@@ -34,10 +34,10 @@
         @foreach (var collection in _collections)
         {
             var c = collection;
-            <label class="check"><input type="checkbox" checked="@_attached.Contains(c.Id)" @onchange="e => ToggleAsync(c.Id, e.Value is true)" /> @c.Name <span class="small">(@Count(c.Id))</span></label>
+            <label class="check"><input type="checkbox" checked="@_attached.Contains(c.Id)" @onchange="e => ToggleAsync(c.Id, e.Value is true)" /> @c.Name <span class="small doc-count">(@Count(c.Id))</span></label>
         }
     }
-    <p class="small"><a class="link-text" href="general/documents">@(_collections.Count > 0 ? "Manage collections" : "Make a collection")</a> to use the same documents in several chats.</p>
+    <p class="small panel-link"><a class="link-text" href="general/documents">@(_collections.Count > 0 ? "Manage collections" : "Make a collection")</a>@(_collections.Count > 0 ? "" : " to share documents between chats.")</p>
 
     @if (HasDocuments && _model is null)
     {
@@ -78,9 +78,9 @@
 
     private string Explain => Kind switch
     {
-        "general" => "Add files and the model answers from them, citing what it uses. PDF, Word, text and code files.",
-        "story" => "Notes on the world, characters or history. Passages that fit what is happening are given to the narrator.",
-        _ => "Background facts the character can draw on. Passages that fit the conversation are sent with each reply.",
+        "general" => "The model answers from them and cites what it uses.",
+        "story" => "Passages that fit what is happening go to the narrator.",
+        _ => "Passages that fit the conversation are sent with each reply.",
     };
 
     protected override void OnInitialized() => Library.Changed += OnLibraryChanged;

@@ -25,7 +25,6 @@
         {
             <div class="head-text">
                 <h2>Characters</h2>
-                <p>Personality chat driven by character cards</p>
             </div>
         }
         <div class="head-tools">
@@ -46,7 +45,7 @@
 else if (_character is null)
 {
     <EmptyState IconName="characters" Title="Pick a character">
-        Choose one from the list, import a character card (PNG or JSON) from another app, or make a new one.
+        Choose one, import a card (PNG or JSON), or make a new one.
     </EmptyState>
 }
 else if (_conversation.Id == 0)
@@ -62,7 +61,7 @@ else if (_conversation.Id == 0)
                 <h3>@c.Name</h3>
                 @if (c.Creator.Length > 0 || c.CharacterVersion.Length > 0)
                 {
-                    <p class="small">@(c.Creator.Length > 0 ? $"by {c.Creator}" : "")@(c.CharacterVersion.Length > 0 ? $" · version {c.CharacterVersion}" : "")</p>
+                    <p class="small card-by">@(c.Creator.Length > 0 ? $"by {c.Creator}" : "")@(c.CharacterVersion.Length > 0 ? $" · version {c.CharacterVersion}" : "")</p>
                 }
                 @if (c.Tags.Count > 0)
                 {
@@ -87,7 +86,7 @@ else if (_conversation.Id == 0)
                 </div>
                 @if (_saved is not null)
                 {
-                    <p class="small">Saved to @_saved</p>
+                    <p class="small" role="status">Saved to @_saved</p>
                 }
             </div>
         </div>
@@ -99,7 +98,7 @@ else if (_conversation.Id == 0)
         <h4 class="group-title">Chats</h4>
         @if (_chats.Count == 0)
         {
-            <p class="small">No chats with @c.Name yet. Press New chat to start one.</p>
+            <p class="small" role="status">No chats with @c.Name yet.</p>
         }
         else
         {
@@ -134,7 +133,7 @@ else
     @if (_path.Count == 0 && !Streaming)
     {
         <EmptyState IconName="characters" Title="@($"Say hello to {_character.Name}")">
-            This character has no greeting, so you start. Type below.
+            No greeting: you start.
         </EmptyState>
     }
     else

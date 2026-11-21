@@ -16,7 +16,6 @@
     <div class="head-row">
         <div class="head-text">
             <h2>@(CharacterId is null ? "New character" : $"Edit {(_c.Name.Length > 0 ? _c.Name : "character")}")</h2>
-            <p>Everything here is sent to the model except the creator's notes</p>
         </div>
         @if (CharacterId is null)
         {
@@ -41,7 +40,7 @@
         {
             <div class="card-text builder">
                 <label class="field-block">
-                    <span class="field-label">Let the model draft it <span class="small">A sentence or two about the character; the loaded model fills in the card for you to change.</span></span>
+                    <span class="field-label">Let the model draft it <Hint Inline>A sentence or two; the loaded model fills in the card.</Hint></span>
                     <textarea class="field" rows="2" @bind="_idea" @bind:event="oninput" disabled="@(_draftCts is not null)"
                               placeholder="For example: a retired sea captain who runs a lighthouse café and hides a smuggling past"></textarea>
                 </label>
@@ -49,22 +48,22 @@
                     @if (_draftCts is not null)
                     {
                         <button class="btn" @onclick="() => _draftCts?.Cancel()">Stop</button>
-                        <span class="small">Writing the card… @_draftLength.ToString("N0") characters so far</span>
+                        <span class="small" role="status">Writing the card… @_draftLength.ToString("N0") characters so far</span>
                     }
                     else
                     {
                         <button class="btn primary" disabled="@(!Engine.IsReady || Chat.IsBusy || string.IsNullOrWhiteSpace(_idea))" @onclick="DraftAsync">Draft the card</button>
                         @if (!Engine.IsReady)
                         {
-                            <span class="small">Load a model first, with the model button at the top.</span>
+                            <Warn Inline>Load a model first, with the model button at the top.</Warn>
                         }
                         else if (Chat.IsBusy)
                         {
-                            <span class="small">Waiting for a chat reply to finish.</span>
+                            <span class="small" role="status">Waiting for a chat reply to finish.</span>
                         }
                         else if (_drafted)
                         {
-                            <span class="small">Drafted into the tabs below. Read them through, change what you like, then create the character.</span>
+                            <span class="small" role="status">Drafted into the tabs below: read them through, then create the character.</span>
                         }
                     }
                 </div>
@@ -123,17 +122,17 @@
 
         <div class="editor-tab" data-tab="@EditorTabs.Personality" hidden="@(_tab != EditorTabs.Personality)">
             @Placeholders
-            @Area("Description", "Who the character is: looks, background, how they behave. The most important part.", () => _c.Description, v => _c.Description = v, 8)
-            @Area("Personality", "A short summary of their personality.", () => _c.Personality, v => _c.Personality = v, 3)
-            @Area("Scenario", "Where and when the chat takes place, and what is going on.", () => _c.Scenario, v => _c.Scenario = v, 3)
+            @Area("Description", "The most important part.", () => _c.Description, v => _c.Description = v, 8, more: "Who the character is: looks, background, how they behave.")
+            @Area("Personality", "", () => _c.Personality, v => _c.Personality = v, 3)
+            @Area("Scenario", "Where and when the chat takes place.", () => _c.Scenario, v => _c.Scenario = v, 3, more: "And what is going on.")
         </div>
 
         <div class="editor-tab" data-tab="@EditorTabs.Messages" hidden="@(_tab != EditorTabs.Messages)">
             @Placeholders
-            @Area("First message", "What the character says to open a chat.", () => _c.FirstMessage, v => _c.FirstMessage = v, 6)
+            @Area("First message", "", () => _c.FirstMessage, v => _c.FirstMessage = v, 6)
 
             <div class="field-block">
-                <div class="field-label">Other greetings <span class="small">Alternative opening messages. In a chat, flip through them with the arrows.</span></div>
+                <div class="field-label">Other greetings <Hint Inline>Flipped through with the arrows in a chat.</Hint></div>
                 @for (var i = 0; i < _c.AlternateGreetings.Count; i++)
                 {
                     var index = i;
@@ -147,7 +146,7 @@
             </div>
 
             <div class="field-block">
-                <div class="field-label">Group-only greetings <span class="small">Openings used only in group chats, where other characters are present too. Optional.</span></div>
+                <div class="field-label">Group-only greetings <Hint Inline>Optional; used only in group chats.</Hint></div>
                 @for (var i = 0; i < _groupGreetings.Count; i++)
                 {
                     var index = i;
@@ -160,7 +159,7 @@
                 <div class="row"><button class="btn" @onclick="() => _groupGreetings.Add(string.Empty)">Add a group greeting</button></div>
             </div>
 
-            @Area("Example dialogue", "Sample exchanges that show how the character talks. Start each one with <START>.", () => _c.ExampleMessages, v => _c.ExampleMessages = v, 6)
+            @Area("Example dialogue", "Start each one with <START>.", () => _c.ExampleMessages, v => _c.ExampleMessages = v, 6, more: "Sample exchanges that show how the character talks.")
         </div>
 
         <div class="editor-tab" data-tab="@EditorTabs.LooksAndVoice" hidden="@(_tab != EditorTabs.LooksAndVoice)">
@@ -173,9 +172,9 @@
 
         <div class="editor-tab" data-tab="@EditorTabs.Advanced" hidden="@(_tab != EditorTabs.Advanced)">
             @Placeholders
-            @Area("Main instruction", $"Replaces DOG.ai's default role-play instruction. Leave empty to use the default. Write {{{{original}}}} to include the default inside your own.", () => _c.SystemPrompt, v => _c.SystemPrompt = v, 4)
-            @Area("Final instruction", "A reminder added after everything else, such as \"Keep replies short\".", () => _c.PostHistoryInstructions, v => _c.PostHistoryInstructions = v, 3)
-            @Area("Creator's notes", "For people reading the card. Never sent to the model.", () => _c.CreatorNotes, v => _c.CreatorNotes = v, 3, measure: false)
+            @Area("Main instruction", "Leave empty to use DOG.ai's default.", () => _c.SystemPrompt, v => _c.SystemPrompt = v, 4, more: $"Replaces DOG.ai's default role-play instruction. Write {{{{original}}}} to include the default inside your own.")
+            @Area("Final instruction", "Added after everything else.", () => _c.PostHistoryInstructions, v => _c.PostHistoryInstructions = v, 3, more: "A reminder, such as \"Keep replies short\".")
+            @Area("Creator's notes", "Never sent to the model.", () => _c.CreatorNotes, v => _c.CreatorNotes = v, 3, measure: false, more: "For people reading the card.")
         </div>
 
         <div class="editor-foot save-bar">
@@ -187,7 +186,7 @@
                 <button class="btn primary" id="editor-save" disabled="@_saving" @onclick="SaveAsync">@(CharacterId is null ? "Create character" : "Save")</button>
                 <button class="btn" id="editor-cancel" @onclick="Cancel">Cancel</button>
             </div>
-            <span class="small" title="How much of the model's context window the card takes in every reply">@TokenText</span>
+            <span class="small card-tokens" title="How much of the model's context window the card takes in every reply">@TokenText</span>
         </div>
     </div>
 }
@@ -213,7 +212,7 @@
 
     private static readonly RenderFragment Placeholders = __builder =>
     {
-        <p class="small">Write {{char}} for the character's name and {{user}} for yours; they are filled in during the chat.</p>
+        <Hint Tip="Write {{char}} for the character's name and {{user}} for yours; they are filled in during the chat." About="the names">{{char}} and {{user}} stand for the names.</Hint>
     };
 
     private string _idea = "";
@@ -521,10 +520,11 @@
         }
     }
 
-    private RenderFragment Area(string label, string help, Func<string> get, Action<string> set, int rows, bool measure = true) => __builder =>
+    private RenderFragment Area(string label, string help, Func<string> get, Action<string> set, int rows, bool measure = true, string? more = null) => __builder =>
     {
         <label class="field-block">
-            <span class="field-label">@label <span class="small">@help</span></span>
+            <span class="field-label">@label @if (help.Length > 0 || more is not null)
+                {<Hint Inline Tip="@more" About="@label">@help</Hint>}</span>
             <textarea class="field" rows="@rows" value="@get()" @onchange="e => { set(e.Value?.ToString() ?? string.Empty); if (measure) Measure(); }"></textarea>
         </label>
     };

@@ -10,7 +10,6 @@
     <div class="head-row">
         <div class="head-text">
             <h2>Search</h2>
-            <p>Every chat, character chat and story on this PC</p>
         </div>
     </div>
 </SectionContent>
@@ -24,8 +23,8 @@
 
     @if (_query.Trim().Length == 0)
     {
-        <p class="small">Type a few words. Every word must appear; the last one can be unfinished. Matches in a chat's name come first.</p>
-        <p class="small" id="search-jump-note">Looking for a chat, character, story or setting by its name? <button type="button" class="btn" id="search-jump" @onclick="Jump.Ask">Jump to… <kbd>Ctrl</kbd>+<kbd>K</kbd></button></p>
+        <Hint Tip="Every word must appear; the last one can be unfinished. Matches in a chat's name come first." About="searching">Finds words in every chat, character chat and story.</Hint>
+        <p class="small" id="search-jump-note">Looking for something by its name? <button type="button" class="btn" id="search-jump" @onclick="Jump.Ask">Jump to… <kbd>Ctrl</kbd>+<kbd>K</kbd></button></p>
     }
     else if (_failed is not null)
     {
@@ -33,7 +32,7 @@
     }
     else if (_hits is { Count: 0 } && !_busy)
     {
-        <p class="small">Nothing found for "@_query.Trim()".</p>
+        <p class="small" role="status">Nothing found for "@_query.Trim()".</p>
     }
     else if (_hits is not null)
     {
@@ -45,7 +44,7 @@
                     <span class="hit-top">
                         <span class="hit-title">@hit.Title</span>
                         <span class="chip">@ChatSearch.ModeLabel(hit.Mode)</span>
-                        <span class="small">@Format.When(hit.UpdatedAt)</span>
+                        <span class="small hit-when">@Format.When(hit.UpdatedAt)</span>
                     </span>
                     <span class="hit-snippet">
                         @if (hit.MessageId is not null)

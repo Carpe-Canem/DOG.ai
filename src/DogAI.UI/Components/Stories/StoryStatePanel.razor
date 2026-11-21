@@ -4,26 +4,26 @@
 <SidePanel Place="@ChatPanels.Story" Panel="@ChatPanels.State" Title="State" Summary="@(State is null ? "Empty" : ChatPanels.TextSummary(State.Location))">
     @if (State is null)
     {
-        <p class="small">Location, inventory, stats and facts appear here after the first passage. The model keeps them up to date and you can correct them.</p>
+        <Hint Tip="The model keeps them up to date and you can correct them." About="the state">Location, inventory, stats and facts appear after the first passage.</Hint>
     }
     else
     {
         <div class="state-fields">
             <label>Location<input class="field" disabled="@Disabled" value="@State.Location" @onchange="e => SaveAsync(s => s.Location = Text(e))" /></label>
-            <label>Carrying <span class="small">one per line</span>
+            <label>Carrying <Hint Inline>one per line</Hint>
                 <textarea class="field" rows="@Rows(State.Inventory.Count)" disabled="@Disabled" value="@string.Join('\n', State.Inventory)"
                           @onchange="e => SaveAsync(s => s.Inventory = Lines(e))"></textarea>
             </label>
-            <label>Stats <span class="small">like "Health: 8"</span>
+            <label>Stats <Hint Inline>like "Health: 8"</Hint>
                 <textarea class="field" rows="@Rows(State.Stats.Count)" disabled="@Disabled" value="@string.Join('\n', State.Stats.Select(s => $"{s.Name}: {s.Value}"))"
                           @onchange="e => SaveAsync(s => s.Stats = Stats(e))"></textarea>
             </label>
-            <label>Facts <span class="small">one per line</span>
+            <label>Facts <Hint Inline>one per line</Hint>
                 <textarea class="field" rows="@Rows(State.Facts.Count)" disabled="@Disabled" value="@string.Join('\n', State.Facts)"
                           @onchange="e => SaveAsync(s => s.Facts = Lines(e))"></textarea>
             </label>
         </div>
-        <p class="small">Sent to the model with each of your actions. Going back to an earlier point brings back the state from then.</p>
+        <Hint Tip="Going back to an earlier point brings back the state from then." About="going back">Sent to the model with each of your actions.</Hint>
     }
 </SidePanel>
 

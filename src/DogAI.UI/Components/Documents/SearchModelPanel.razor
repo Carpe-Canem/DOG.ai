@@ -8,8 +8,8 @@
     <GroupHead Title="Document search model" IconName="search" />
     @if (_path is null)
     {
-        <p class="small">None yet. Documents can be added, but they are searched only once there is one.</p>
-        <p class="small">Get one in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Recommended)">@ModelsPlaces.RecommendedName</a>, under Document search (about 0.6 GB).</p>
+        <Warn>None yet: documents are searched only once there is one.</Warn>
+        <Hint>Get one in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Recommended)">@ModelsPlaces.RecommendedName</a>, under Document search (about 0.6 GB).</Hint>
     }
     else
     {
@@ -19,7 +19,7 @@
         {
             <p class="small" id="search-model-processor">@CardGuestWords.SearchAbout</p>
         }
-        <p class="small">It loads when a search or a new document needs it, and leaves memory after two minutes unused.<InfoButton About="the document search model">It runs beside the chat model and takes some graphics memory while it is in. It also leaves at once when a chat model or a picture needs the room, but never while documents are being indexed or searched. To use another, pick it in <a href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName › Default models</a>; documents are then indexed again.</InfoButton></p>
+        <Hint About="the document search model"><ChildContent>Loads when needed; leaves memory after two minutes unused.</ChildContent><More>It loads when a search or a new document needs it. It runs beside the chat model and takes some graphics memory while it is in. It also leaves at once when a chat model or a picture needs the room, but never while documents are being indexed or searched. To use another, pick it in <a href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName › Default models</a>; documents are then indexed again.</More></Hint>
     }
     @if (Search.Error is { } error)
     {
@@ -27,7 +27,7 @@
     }
     @if (Library.Progress is { } p)
     {
-        <p class="small">Indexing @p.FileName: @p.Done of @p.Total passages.</p>
+        <p class="small" role="status">Indexing @p.FileName: @p.Done of @p.Total passages.</p>
     }
 </div>
 

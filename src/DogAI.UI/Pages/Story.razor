@@ -17,7 +17,10 @@
     <div class="head-row">
         <div class="head-text">
             <h2>@(_story is null ? "Story" : _conversation.Title)</h2>
-            <p>@(_story is null ? "Authored stories and interactive adventures" : Interactive ? "Interactive adventure" : "Written story")</p>
+            @if (_story is not null)
+            {
+                <p>@(Interactive ? "Interactive adventure" : "Written story")</p>
+            }
         </div>
         <div class="head-tools">
             <ModelPicker Mode="story" />
@@ -39,7 +42,7 @@ else if (_story is null)
     <div class="empty">
         <Icon Name="story" Size="40" />
         <h3>Tell a story</h3>
-        <p>Write one with the model, passage by passage along an outline, or play one as an adventure where you choose what happens next.</p>
+        <p>Write one with the model, or play one as an adventure.</p>
         <a class="btn primary" href="story/new">New story</a>
     </div>
 }
@@ -63,7 +66,7 @@ else if (_path.Count == 0 && !Streaming)
         }
         else
         {
-            <p>Press <b>Write next</b> below for the opening passage. You can say what should happen in it first.</p>
+            <p>Press <b>Write next</b> below for the opening passage.<span class="hint-tail"> <InfoButton About="the opening">You can say what should happen in it first.</InfoButton></span></p>
         }
         @if (_notice is not null)
         {
@@ -159,7 +162,7 @@ else
                      RecallLabel="Also find earlier passages that matter to what happens next" />
         <DocumentsPanel Place="@ChatPanels.Story" Conversation="@_conversation" Kind="story" />
         <SidePanel Place="@ChatPanels.Story" Panel="@ChatPanels.SaveCopy" Title="Save a copy" Summary="Markdown, web, EPUB">
-            <p class="small">The branch on screen, as a file for reading elsewhere.</p>
+            <Hint>The branch on screen, as a file.</Hint>
             <div class="row">
                 <button class="btn" disabled="@(_path.Count == 0)" @onclick="() => ExportAsync(ExportKind.Markdown)">Markdown</button>
                 <button class="btn" disabled="@(_path.Count == 0)" @onclick="() => ExportAsync(ExportKind.Html)">Web page</button>
@@ -167,7 +170,7 @@ else
             </div>
             @if (_saved is not null)
             {
-                <p class="small">Saved to @_saved</p>
+                <p class="small" role="status">Saved to @_saved</p>
             }
         </SidePanel>
         <SidePanel Place="@ChatPanels.Story" Panel="@ChatPanels.ThisChat" Title="This story" Summary="Name, delete">

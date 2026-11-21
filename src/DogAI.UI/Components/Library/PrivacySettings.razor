@@ -12,10 +12,8 @@
     @switch (_status)
     {
         case LockStatus.Off:
-            <p class="small">
-                With a password, everything DOG.ai keeps is stored encrypted, and nobody can read it without the password.<InfoButton About="the lock">Chats, characters, stories, documents and settings: not on this PC, not from a copy of the data folder, not from a backup. Models are not encrypted; they are public downloads.</InfoButton>
-            </p>
-            <p class="small"><b>@LostSentence</b></p>
+            <Hint Tip="Nobody can read it without the password: chats, characters, stories, documents and settings, not on this PC, not from a copy of the data folder, not from a backup. Models are not encrypted; they are public downloads." About="the lock">With a password, everything DOG.ai keeps is stored encrypted.</Hint>
+            <Warn>@LostSentence</Warn>
             <div class="row"><button class="btn primary" @onclick="StartTurnOn">Lock DOG.ai with a password…</button></div>
             break;
 
@@ -40,7 +38,8 @@
             break;
 
         default:
-            <p class="small">Your data is locked with a password. DOG.ai asks for it every time it starts and after every lock. @LostSentence</p>
+            <Hint>Your data is locked: DOG.ai asks for the password at every start and after every lock.</Hint>
+            <Warn>@LostSentence</Warn>
             <div class="row">
                 <button class="btn primary" @onclick="AppLock.LockNow">Lock now</button>
                 <span class="small hint">or press <b>Ctrl+L</b> anywhere in DOG.ai</span>
@@ -53,13 +52,13 @@
                         <option value="@minutes" selected="@(minutes == _idleMinutes)">@(minutes == 0 ? "Never" : minutes == 60 ? "1 hour" : $"{minutes} minutes")</option>
                     }
                 </select>
-                <span class="small">Counted from the last key press or mouse move anywhere on the PC.<InfoButton About="the idle lock">While a reply is being written or read aloud, or a model is downloading, it waits up to the same time again. A download cut by the lock is paused and carries on with Resume in Models. Locking unloads the model; it loads again after you unlock.</InfoButton></span>
+                <Hint Inline Tip="While a reply is being written or read aloud, or a model is downloading, it waits up to the same time again. A download cut by the lock is paused and carries on with Resume in Models. Locking unloads the model; it loads again after you unlock." About="the idle lock">Counted from the last key press or mouse move anywhere on the PC.</Hint>
             </label>
             @if (_helloAvailable)
             {
                 <label class="check">
                     <input type="checkbox" checked="@_helloOn" disabled="@_busy" @onchange="SetHelloAsync" />
-                    <span>Unlock with Windows Hello on this PC <span class="small">Your face, fingerprint or Windows PIN instead of the password. Only on this PC; the password and recovery key keep working.</span></span>
+                    <span>Unlock with Windows Hello on this PC <Hint Inline Tip="Only on this PC; the password and recovery key keep working." About="Windows Hello">Your face, fingerprint or Windows PIN instead of the password.</Hint></span>
                 </label>
             }
             <div class="row">
@@ -85,17 +84,19 @@
                     @if (_flow == Flow.TurnOn)
                     {
                         <p>Choose a password. You will type it every time DOG.ai starts (or use Windows Hello, once it is set up).</p>
-                        <p class="small"><b>@LostSentence</b></p>
+                        <Warn>@LostSentence</Warn>
                     }
                     @if (_flow is Flow.ChangePassword or Flow.NewRecoveryKey or Flow.TurnOff)
                     {
                         @if (_flow == Flow.TurnOff)
                         {
-                            <p>Your data will be stored as plain files again, readable by anyone with access to this PC or a copy of the folder. DOG.ai restarts and decrypts it once you enter your password; this can take up to a minute.</p>
+                            <Warn>Your data will be stored as plain files again, readable by anyone with access to this PC or a copy of the folder.</Warn>
+                            <p>DOG.ai restarts and decrypts it once you enter your password; this can take up to a minute.</p>
                         }
                         @if (_flow == Flow.NewRecoveryKey)
                         {
-                            <p>A new recovery key replaces the old one, which then stops working. Have paper or a printer ready.</p>
+                            <Warn>A new recovery key replaces the old one, which then stops working.</Warn>
+                            <p>Have paper or a printer ready.</p>
                         }
                         <label>
                             Current password
@@ -107,7 +108,7 @@
                         <label>
                             @(_flow == Flow.TurnOn ? "Password" : "New password")
                             <input class="field" type="password" name="new-password" autocomplete="off" @bind="_password" @bind:event="oninput" />
-                            <span class="small">At least @LockPassword.MinLength characters. A few unrelated words make a strong password you can remember.</span>
+                            <Hint Inline Tip="A few unrelated words make a strong password you can remember." About="a strong password">At least @LockPassword.MinLength characters.</Hint>
                         </label>
                         <label>
                             Same password again
@@ -126,7 +127,7 @@
                         <span class="print-only">DOG.ai recovery key, @DateTime.Now.ToString("d MMM yyyy"). Keep it somewhere safe, away from the PC.</span>
                         @RecoveryKey.Format(_recovery!)
                     </div>
-                    <p class="small">@LostSentence DOG.ai does not keep a readable copy of this key and cannot show it again.</p>
+                    <Warn>@LostSentence DOG.ai does not keep a readable copy of this key and cannot show it again.</Warn>
                     <label class="check">
                         <input type="checkbox" name="wrote-it-down" @bind="_wroteDown" />
                         <span>I have written down or printed my recovery key</span>
@@ -154,7 +155,7 @@
                     </div>
                     @if (_flow == Flow.TurnOn)
                     {
-                        <p class="small">Next, DOG.ai restarts and asks for your new password. Your data is encrypted as soon as you enter it; that can take up to a minute.</p>
+                        <Hint>Next, DOG.ai restarts and asks for your new password; encrypting can take a minute.</Hint>
                     }
                     <div class="row">
                         <button class="btn primary" disabled="@_busy" @onclick="FinishAsync">@(_busy ? "Working…" : _flow == Flow.TurnOn ? "Lock my data and restart" : "Use the new recovery key")</button>

@@ -5,7 +5,7 @@
 <SidePanel Place="@Place" Panel="@ChatPanels.Persona" Title="You are" Summary="@(Persona?.Name ?? "User")">
     @if (Personas.Count == 0)
     {
-        <p class="small">"User", with no description. <a class="link-text" href="characters/personas">Make a persona</a> to give yourself a name and a description the @(Group ? "characters know" : "character knows").</p>
+        <Hint>"User", with no description. <a class="link-text" href="characters/personas">Make a persona</a></Hint>
     }
     else
     {
@@ -15,7 +15,7 @@
                 <option value="@persona.Id">@persona.Name</option>
             }
         </select>
-        <p class="small">@(Persona?.Description is { Length: > 0 } d ? Shorten(CharacterPrompt.Fill(d, CharacterName, Persona.Name), 140) : "No description.")</p>
+        <p class="small persona-about">@(Persona?.Description is { Length: > 0 } d ? Shorten(CharacterPrompt.Fill(d, CharacterName, Persona.Name), 140) : "No description.")</p>
     }
 </SidePanel>
 <StylePanel Place="@Place" Value="@Conversation.PresetId" ValueChanged="SetPresetAsync" />

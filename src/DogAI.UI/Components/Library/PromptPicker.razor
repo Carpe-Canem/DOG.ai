@@ -7,7 +7,7 @@
     {
         @if (Library.Prompts.Count == 0)
         {
-            <p class="small">No saved prompts yet. Make some under <a class="link-text" href="general/library">Assistants and prompts</a>.</p>
+            <Hint>No saved prompts yet: make some in <a class="link-text" href="general/library">Assistants and prompts</a>.</Hint>
         }
         <div class="pick-list">
             @foreach (var p in Library.Prompts)
@@ -21,7 +21,7 @@
                 </button>
             }
         </div>
-        <p class="small"><a class="link-text" href="general/library">Edit assistants and prompts</a></p>
+        <p class="small panel-link"><a class="link-text" href="general/library">Edit assistants and prompts</a></p>
     }
     else
     {
@@ -44,7 +44,7 @@
         }
         @if (_blanks.Count == 0)
         {
-            <p class="small">This prompt has no blanks. It is added to your message as it is.</p>
+            <Hint>No blanks: it goes into your message as it is.</Hint>
         }
         <div class="row">
             <button class="btn primary" @onclick="UseAsync">Use this prompt</button>

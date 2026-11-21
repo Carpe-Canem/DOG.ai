@@ -9,8 +9,12 @@
             <option value="@preset.Id">@preset.Name</option>
         }
     </select>
-    <p class="small">@Presets.Get(Value).Description</p>
-    <div class="row"><button class="btn" @onclick="() => _editing = true">Edit styles…</button></div>
+    <div class="row"><button class="btn" @onclick="() => _editing = true">Edit styles…</button>
+        @if (Presets.Get(Value).Description is { Length: > 0 } about)
+        {
+            <InfoButton About="this style">@about</InfoButton>
+        }
+    </div>
 </SidePanel>
 
 @if (_editing)

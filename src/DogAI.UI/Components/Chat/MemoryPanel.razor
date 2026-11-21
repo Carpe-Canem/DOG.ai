@@ -13,7 +13,7 @@
     }
     @if (SummaryState is { } summary)
     {
-        <p class="small">@summary</p>
+        <p class="small memory-state" role="status">@summary</p>
         @if (Conversation.Summary.Length > 0)
         {
             <textarea class="field" rows="6" aria-label="Summary of earlier messages" value="@Conversation.Summary" @onchange="EditSummaryAsync"></textarea>
@@ -42,11 +42,11 @@
         {
             if (!Conversation.MemoryEnabled) return null;
             if (Conversation.Summary.Length == 0)
-                return "No summary yet. One is written when older messages stop fitting in the context.";
+                return "No summary yet: one is written when older messages stop fitting.";
             var at = Conversation.SummaryThroughId is { } id ? Path.ToList().FindIndex(m => m.Id == id) : -1;
             return at < 0
-                ? "This summary was written for another version of the chat and is not used here. A new one is written when needed."
-                : $"Covers the first {at + 1} message{(at == 0 ? "" : "s")}. It is sent instead of the ones left out; you can correct it.";
+                ? "Written for another version of this chat, so not used here."
+                : $"Covers the first {at + 1} message{(at == 0 ? "" : "s")}, sent in their place. You can correct it.";
         }
     }
 

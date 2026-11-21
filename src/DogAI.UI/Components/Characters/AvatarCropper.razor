@@ -15,7 +15,7 @@
             </div>
             <div class="crop-side">
                 <div class="crop-preview" style="@PreviewStyle(size)" aria-hidden="true"></div>
-                <p class="small">This is how the picture looks in lists and chats. Drag the square to move it.</p>
+                <Hint Tip="This is how the picture looks in lists and chats." About="the square">Drag the square to move it.</Hint>
                 <label class="field-block">
                     <span class="field-label">Size</span>
                     <input type="range" min="@Math.Min(AvatarCrop.MinSide, Math.Min(size.Width, size.Height))" max="@Math.Min(size.Width, size.Height)"

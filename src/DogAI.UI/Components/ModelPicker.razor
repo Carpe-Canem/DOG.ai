@@ -83,7 +83,7 @@
             }
             @if (_models.Count == 0)
             {
-                <p class="small">No model files were found in <b>@(_settings.ModelsDirectory ?? "the models folder")</b>. Get one in the <a class="link-text" href="models" @onclick="() => _open = false">Models section</a>, or pick a .gguf file from anywhere on this PC with the button below.</p>
+                <Warn>No model files in <b>@(_settings.ModelsDirectory ?? "the models folder")</b>. Get one in the <a class="link-text" href="models" @onclick="() => _open = false">Models section</a>, or browse for a .gguf file below.</Warn>
             }
         </div>
 
@@ -99,7 +99,7 @@
             </label>
             <button class="btn" disabled="@(Engine.State == EngineState.Loading)" @onclick="BrowseAsync">Browse for a file…</button>
         </div>
-        <p class="small">How much of the conversation the model sees at once; bigger uses more graphics memory. Applies the next time a model is loaded.</p>
+        <Hint Tip="Bigger uses more graphics memory." About="the context size">How much of the chat the model sees. Applies at the next load.</Hint>
     </Modal>
 }
 

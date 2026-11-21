@@ -20,7 +20,7 @@
                 <option value="@c.RelativePath" selected="@(c.RelativePath == _chosen)">@c.Name</option>
             }
         </select>
-        <span class="small">@(_checkpoints.Count == 0 ? $"Get one in {ModelsPlaces.GetPicturesName}." : $"Its settings, rating words and style LoRAs are in {ModelsPlaces.PicturesName}.")</span>
+        <Hint Inline>@(_checkpoints.Count == 0 ? $"Get one in {ModelsPlaces.GetPicturesName}." : $"Its settings, rating words and style LoRAs are in {ModelsPlaces.PicturesName}.")</Hint>
     </label>
     <label>
         <span class="label-text">Quality to start at @if (ChangedMark.Picture(P, p => p.Quality)) { <ChangedDot Default="@PictureLevels.Title(PicturePreferences.Default.Quality)" /> }</span>
@@ -30,7 +30,7 @@
                 <option value="@q" selected="@(q == P.Quality)">@PictureLevels.Title(q)</option>
             }
         </select>
-        <span class="small">@PictureLevels.Blurb(P.Quality) Each picture can be drawn again at another quality.</span>
+        <Hint Inline Tip="Each picture can be drawn again at another quality." About="the quality">@PictureLevels.Blurb(P.Quality)</Hint>
     </label>
     <label>
         <span class="label-text">Start pictures at @if (ChangedMark.Picture(P, p => p.Size)) { <ChangedDot Default="@PictureLevels.Title(PicturePreferences.Default.Size)" /> }</span>
@@ -63,7 +63,7 @@
         <input type="checkbox" id="pictures-show-prompt" checked="@P.ShowPromptFirst" @onchange="e => SaveAsync(P with { ShowPromptFirst = e.Value is true })" />
         Show me the prompt before drawing @if (ChangedMark.Picture(P, p => p.ShowPromptFirst)) { <ChangedDot Default="off" /> }
     </label>
-    <p class="small wide-field">Off, a picture is drawn as soon as the chat model has planned it.<InfoButton About="showing the prompt first">On, you see what the chat model planned, the prompt, and what the tag check corrected or left out, and can change the prompt before it is drawn.</InfoButton></p>
+    <Hint Class="wide-field" Tip="On, you see what the chat model planned, the prompt, and what the tag check corrected or left out, and can change the prompt before it is drawn." About="showing the prompt first">Off, a picture is drawn as soon as the chat model has planned it.</Hint>
 </div>
 
 @code {
