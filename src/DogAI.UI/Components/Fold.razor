@@ -28,6 +28,9 @@
     [Parameter] public RenderFragment? ChildContent { get; set; }
     /// <summary>An icon before the heading's name (M28: side panels' groups). None when not set, so other folds are as before.</summary>
     [Parameter] public string? IconName { get; set; }
+    /// <summary>The default in words when the group's value is changed from it (M28 item E: a dot beside the name, open
+    /// or closed); null for no dot. Only where ChangedMark knows the default.</summary>
+    [Parameter] public string? ChangedFrom { get; set; }
 
     private bool Open => Memory.IsOpen(Id, OpenByDefault);
 
@@ -40,6 +43,10 @@
                 <span class="fold-icon"><Icon Name="@IconName" Size="16" /></span>
             }
             <span class="fold-name">@Title</span>
+            @if (ChangedFrom is not null)
+            {
+                <ChangedDot Default="@ChangedFrom" />
+            }
             @if (!string.IsNullOrEmpty(Summary))
             {
                 <span class="fold-sum">@Summary</span>

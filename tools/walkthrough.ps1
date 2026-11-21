@@ -18,6 +18,7 @@
 #                                                seconds for the old process to end and the new one to start, and follow it
 #               @{ lock = @( <lock steps> ) }    drive the lock screen of the (adopted) process, then reconnect to its page;
 #                                                add @{ stay = $true } inside to stay at the lock screen (no reconnect)
+#               @{ media = 'reduce' }            the page sees Windows' reduced motion as on ('no-preference' turns it off)
 #               @{ reconnect = 1 }               connect to the page of the (adopted) process when its data is not locked
 #                                                (after a restore's restart: there is no lock screen to drive)
 #               @{ tray = 'Lock now' }           open the tray icon's menu, print its items, and click the named one
@@ -536,6 +537,10 @@ try {
             if (-not ($step.lock | Where-Object { $_.stay })) { Connect-Page }
         }
         if ($step.reconnect) { Connect-Page }
+        if ($step.media) {
+            # Pretend a Windows setting the page reads as a media feature, such as reduced motion (M28 step 3).
+            Send 'Emulation.setEmulatedMedia' @{ features = @(@{ name = 'prefers-reduced-motion'; value = $step.media }) } | Out-Null
+        }
         if ($step.realkey) { Real-Key $step.realkey }
         if ($step.winsize) {
             # Stop pretending a page size and give DOG.ai's real window this outer size, so the page sees a real resize.

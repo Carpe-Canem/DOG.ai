@@ -2,7 +2,7 @@
    whether it starts open, come from ChatPanels by place and panel, so each place remembers its own. *@
 
 <Fold Id="@ChatPanels.Id(Place, Panel)" Title="@Title" Summary="@Summary" OpenByDefault="@ChatPanels.OpensByDefault(Place, Panel)"
-      Level="4" Class="@($"panel side-panel {Class}")">@ChildContent</Fold>
+      Level="4" Class="@($"panel side-panel {Class}")" IconName="@ChatPanels.IconOf(Place, Panel)">@ChildContent</Fold>
 
 @code {
     /// <summary>ChatPanels.General, Character, Group or Story.</summary>

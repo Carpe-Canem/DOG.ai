@@ -99,7 +99,7 @@
 
 @if (Checkpoints.Count > 0)
 {
-    <Fold Id="pictures-test" Title="Test picture" Summary="A check that drawing works, with a fixed subject" OpenByDefault="false">
+    <Fold Id="pictures-test" IconName="images" Title="Test picture" Summary="A check that drawing works, with a fixed subject" OpenByDefault="false">
         <div class="form-grid draw-with">
             <label>
                 Draw with
@@ -341,7 +341,7 @@
     @if (Others.Count > 0)
     {
         @* Open until closed by hand when a file needs a look: a warning must not sit behind a closed heading. *@
-        <Fold Id="pictures-other" Title="Other files" Summary="@OthersSummary" OpenByDefault="@Others.Any(o => !o.Usable || o.Misplaced is not null)">
+        <Fold Id="pictures-other" IconName="docs" Title="Other files" Summary="@OthersSummary" OpenByDefault="@Others.Any(o => !o.Usable || o.Misplaced is not null)">
             <div class="models" id="other-image-files">
                 @foreach (var o in Others)
                 {

@@ -50,7 +50,7 @@
     <KeptVideos Like="LikeFromKeptAsync" ContinueClip="ContinueFromKeptAsync" LikeBlocked="@LikeBlocked" Making="@(Session.IsMaking ? (GuestsLine is null ? StatusText : StatusText + " " + GuestsLine) : null)" />
     <AsideRegion Place="video" Hideable="false" Title="Video">
         <section class="panel images-about" id="video-kept-about">
-            <h4>Kept videos</h4>
+            <GroupHead Title="Kept videos" IconName="info" />
             <p class="small">@VideoPanels.KeptAbout</p>
         </section>
     </AsideRegion>
@@ -242,7 +242,7 @@ else
     </SectionContent>
 
     <AsideRegion Place="video" Hideable="false" Title="Video settings">
-        <Fold Id="@VideoPanels.Quality" Title="@VideoPanels.Title(VideoPanels.Quality)" Summary="@VideoPanels.QualitySummary(Quality, Shape)" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Quality)" Level="4" Class="panel images-fold video-fold">
+        <Fold Id="@VideoPanels.Quality" IconName="quality" Title="@VideoPanels.Title(VideoPanels.Quality)" Summary="@VideoPanels.QualitySummary(Quality, Shape)" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Quality)" Level="4" Class="panel images-fold video-fold">
             <div class="seg video-qualities" role="group" aria-label="Quality">
                 @foreach (var q in Enum.GetValues<VideoQuality>())
                 {
@@ -264,7 +264,7 @@ else
             }
         </Fold>
 
-        <Fold Id="@VideoPanels.Shape" Title="@VideoPanels.Title(VideoPanels.Shape)" Summary="@Shape.ToString()" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Shape)" Level="4" Class="panel images-fold video-fold">
+        <Fold Id="@VideoPanels.Shape" IconName="size" Title="@VideoPanels.Title(VideoPanels.Shape)" Summary="@Shape.ToString()" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Shape)" Level="4" Class="panel images-fold video-fold">
             <div class="seg images-shapes" role="group" aria-label="Shape">
                 @foreach (var s in Enum.GetValues<PictureShape>())
                 {
@@ -285,19 +285,19 @@ else
             }
         </Fold>
 
-        <Fold Id="@VideoPanels.Faster" Title="@VideoPanels.Title(VideoPanels.Faster)" Summary="@VideoPanels.FasterSummary(_controls.Faster)" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Faster)" Level="4" Class="panel images-fold video-fold">
+        <Fold Id="@VideoPanels.Faster" IconName="bolt" ChangedFrom="@(ChangedMark.Faster(_controls.Faster) ? ChangedMark.FasterDefault : null)" Title="@VideoPanels.Title(VideoPanels.Faster)" Summary="@VideoPanels.FasterSummary(_controls.Faster)" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Faster)" Level="4" Class="panel images-fold video-fold">
             <label class="check"><input type="checkbox" id="video-faster-on" checked="@_controls.Faster" disabled="@Session.IsMaking"
                                         @onchange="e => SetAsync(_controls with { Faster = e.Value is true })" /> Make clips faster</label>
             <p class="small" id="video-faster-about">@VideoPanels.FasterAbout</p>
         </Fold>
 
-        <Fold Id="@VideoPanels.Seed" Title="@VideoPanels.Title(VideoPanels.Seed)" Summary="@VideoPanels.SeedSummary(_controls.Seed)" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Seed)" Level="4" Class="panel images-fold video-fold">
+        <Fold Id="@VideoPanels.Seed" IconName="seed" Title="@VideoPanels.Title(VideoPanels.Seed)" Summary="@VideoPanels.SeedSummary(_controls.Seed)" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Seed)" Level="4" Class="panel images-fold video-fold">
             <SeedRow Id="video-seed" Original="@SeedOriginal" Value="@_seed" ValueChanged="SeedChangedAsync" />
             <p class="small">@(_controls.Seed is null ? SeedAbout() :"Every clip starts from this seed: the same sentence and settings give the same clip.")</p>
         </Fold>
 
         <section class="panel images-about" id="video-about">
-            <h4>About clips</h4>
+            <GroupHead Title="About clips" IconName="info" />
             <p class="small">Five seconds at 24 frames a second, without sound. The chat model is set aside while a clip is made and comes back with your next message. Clips stay in memory until you keep one; kept clips are inside DOG.ai, locked with the rest when the lock is on.</p>
         </section>
     </AsideRegion>

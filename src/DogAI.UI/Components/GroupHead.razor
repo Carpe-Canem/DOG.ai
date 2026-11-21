@@ -1,0 +1,19 @@
+@* The heading of a group that does not fold (M28 item A): a side panel's plain panel or a Settings section. The same
+   look as a Fold's heading (an icon, then the name, at the group level), so every group reads alike. *@
+@if (Level == 3)
+{
+    <h3 class="card-title" @attributes="Attributes"><span class="fold-icon"><Icon Name="@IconName" Size="16" /></span><span class="card-name">@Title</span></h3>
+}
+else
+{
+    <h4 class="card-title" @attributes="Attributes"><span class="fold-icon"><Icon Name="@IconName" Size="16" /></span><span class="card-name">@Title</span></h4>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string IconName { get; set; } = "";
+    /// <summary>3 on pages (Settings), 4 in side panels.</summary>
+    [Parameter] public int Level { get; set; } = 4;
+    /// <summary>Anything else for the heading, such as its id (for aria-labelledby and Settings' search).</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public Dictionary<string, object>? Attributes { get; set; }
+}

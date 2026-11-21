@@ -120,7 +120,7 @@ else
         @if (ShowsHardware)
         {
             <div class="panel" id="hardware-panel">
-                <h4>Your hardware</h4>
+                <GroupHead Title="Your hardware" IconName="chip" />
                 @if (!Ctx.Measured)
                 {
                     <div class="small">Measuring…</div>
@@ -142,7 +142,7 @@ else
         {
             var used = gpu.TotalBytes - gpu.FreeBytes;
             <div class="panel" id="card-panel">
-                <h4>Graphics memory</h4>
+                <GroupHead Title="Graphics memory" IconName="card" />
                 <div class="meter full-w"><i style="width:@Pct(used, gpu.TotalBytes)%"></i></div>
                 <div class="small" id="card-use">@Sizes.Gb(used) of @Sizes.Gb(gpu.TotalBytes) in use@(Ctx.EngineVram > 0 ? $", {Sizes.Gb(Ctx.EngineVram)} by the loaded model" : "")</div>
                 <div class="small" id="card-loaded">@(Card.InMemory is { Count: > 0 } loaded ? $"In memory: {CardCleared.List(loaded)}." : "None of DOG.ai’s models is in memory.")</div>
@@ -167,7 +167,7 @@ else
         @if (ShowsHardware)
         {
             <div class="panel" id="fit-panel">
-                <h4>How fit is judged</h4>
+                <GroupHead Title="How fit is judged" IconName="info" />
                 <div class="small" id="fit-context-note">For a @Ctx.Context.ToString("N0")-token conversation, the context size models load with. Change it in <a href="@ModelsPlaces.Address(ModelsPlaces.Library)">On this PC › Chat models › Default models</a>.</div>
                 @if (Ctx.PictureNeed is { } pictureNeed && Ctx.PictureCheckpoint is { } checkpoint)
                 {

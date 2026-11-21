@@ -1,0 +1,8 @@
+@* The small dot on a value changed from its default (M28 item E). Never colour alone: it says so in its title and to a
+   screen reader. Where a default is known is ChangedMark's (Core); nothing else shows one. *@
+<span class="changed-dot" role="img" aria-label="@ChangedMark.Title(Default)" title="@ChangedMark.Title(Default)"></span>
+
+@code {
+    /// <summary>The default in words ("Short", "off", "the checkpoint’s settings card").</summary>
+    [Parameter, EditorRequired] public string Default { get; set; } = "";
+}

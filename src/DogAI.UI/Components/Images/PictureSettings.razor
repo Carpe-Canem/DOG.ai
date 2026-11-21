@@ -23,7 +23,7 @@
         <span class="small">@(_checkpoints.Count == 0 ? $"Get one in {ModelsPlaces.GetPicturesName}." : $"Its settings, rating words and style LoRAs are in {ModelsPlaces.PicturesName}.")</span>
     </label>
     <label>
-        Quality to start at
+        <span class="label-text">Quality to start at @if (ChangedMark.Picture(P, p => p.Quality)) { <ChangedDot Default="@PictureLevels.Title(PicturePreferences.Default.Quality)" /> }</span>
         <select class="field" id="pictures-quality" @onchange="e => SaveAsync(P with { Quality = Enum.Parse<PictureQuality>(e.Value!.ToString()!) })">
             @foreach (var q in Enum.GetValues<PictureQuality>())
             {
@@ -33,7 +33,7 @@
         <span class="small">@PictureLevels.Blurb(P.Quality) Each picture can be drawn again at another quality.</span>
     </label>
     <label>
-        Start pictures at
+        <span class="label-text">Start pictures at @if (ChangedMark.Picture(P, p => p.Size)) { <ChangedDot Default="@PictureLevels.Title(PicturePreferences.Default.Size)" /> }</span>
         <select class="field" id="pictures-size" @onchange="e => SaveAsync(P with { Size = Enum.Parse<PictureSize>(e.Value!.ToString()!) })">
             @foreach (var z in Enum.GetValues<PictureSize>())
             {
@@ -43,7 +43,7 @@
         <span class="small" id="pictures-size-blurb">@PictureLevels.Blurb(P.Size)<InfoButton About="the size pictures start at">Small is 640 × 960 tall, 960 × 640 wide and 768 × 768 square; Normal is 832 × 1216, 1216 × 832 and 1024 × 1024. Make larger redraws a picture from its seed with more detail, so its layout stays. With Normal chosen, a picture starts Small when only Small fits beside the chat model, so the chat model stays loaded; the picture says so. The Images section remembers its own size once you pick one there.</InfoButton></span>
     </label>
     <div class="field-block wide-field">
-        <span class="field-label" id="rating-label">Rating pictures aim for</span>
+        <span class="field-label" id="rating-label">Rating pictures aim for @if (ChangedMark.Picture(P, p => p.Rating)) { <ChangedDot Default="@PictureRatings.Title(PicturePreferences.Default.Rating)" /> }</span>
         <div class="seg" role="radiogroup" aria-labelledby="rating-label">
             @foreach (var r in Enum.GetValues<PictureRating>())
             {
@@ -61,7 +61,7 @@
     </div>
     <label class="check wide-field">
         <input type="checkbox" id="pictures-show-prompt" checked="@P.ShowPromptFirst" @onchange="e => SaveAsync(P with { ShowPromptFirst = e.Value is true })" />
-        Show me the prompt before drawing
+        Show me the prompt before drawing @if (ChangedMark.Picture(P, p => p.ShowPromptFirst)) { <ChangedDot Default="off" /> }
     </label>
     <p class="small wide-field">Off, a picture is drawn as soon as the chat model has planned it.<InfoButton About="showing the prompt first">On, you see what the chat model planned, the prompt, and what the tag check corrected or left out, and can change the prompt before it is drawn.</InfoButton></p>
 </div>

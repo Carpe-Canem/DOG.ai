@@ -46,7 +46,7 @@
                   Upscale="UpscaleKept" UpscaleBlocked="@UpscaleBlocked" Drawing="@(Session.IsDrawing ? StatusText : null)" WriteFrom="WriteFromKeptAsync" />
     <AsideRegion Place="images" Hideable="false" Title="Images">
         <section class="panel images-about" id="images-kept-about">
-            <h4>Kept pictures</h4>
+            <GroupHead Title="Kept pictures" IconName="info" />
             <p class="small">@ImagesPanels.KeptAbout</p>
         </section>
     </AsideRegion>
@@ -292,7 +292,7 @@ else
             <p class="small" id="images-loras-about">@ImagesPanels.LorasAbout</p>
         </Fold>
 
-        <Fold Id="@ImagesPanels.Size" IconName="size" Title="@ImagesPanels.Title(ImagesPanels.Size)" Summary="@ImagesPanels.SizeSummary(controls.Width, controls.Height)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Size)" Level="4" Class="panel images-fold">
+        <Fold Id="@ImagesPanels.Size" IconName="size" ChangedFrom="@(ChangedMark.Size(controls, card, Catalog.Preferences.Size) ? ChangedMark.SizeDefault(card, Catalog.Preferences.Size) : null)" Title="@ImagesPanels.Title(ImagesPanels.Size)" Summary="@ImagesPanels.SizeSummary(controls.Width, controls.Height)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Size)" Level="4" Class="panel images-fold">
             <div class="seg images-sizes" role="group" aria-label="Size">
                 @foreach (var z in Enum.GetValues<PictureSize>())
                 {
@@ -320,7 +320,7 @@ else
             <p class="small">Multiples of 8, from @ImageRequest.MinSide to @ImageRequest.MaxSide pixels. Small is about 0.6 million pixels and faster; Normal is SDXL’s own size, about 1024 × 1024 in all. To make a picture you like larger, use Upscale under it.</p>
         </Fold>
 
-        <Fold Id="@ImagesPanels.Sampling" IconName="settings" Title="@ImagesPanels.Title(ImagesPanels.Sampling)" Summary="@ImagesPanels.SamplingSummary(controls.Sampling)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Sampling)" Level="4" Class="panel images-fold">
+        <Fold Id="@ImagesPanels.Sampling" IconName="settings" ChangedFrom="@(ChangedMark.Sampling(controls.Sampling, card) ? ChangedMark.SamplingDefault : null)" Title="@ImagesPanels.Title(ImagesPanels.Sampling)" Summary="@ImagesPanels.SamplingSummary(controls.Sampling)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Sampling)" Level="4" Class="panel images-fold">
             <div class="two">
                 <label class="field-block"><span class="field-label">Sampler</span>
                     <select class="field" id="images-sampler" @onchange="e => SetAsync(controls with { Sampling = controls.Sampling with { Sampler = Text(e) } })">
@@ -357,7 +357,7 @@ else
             <p class="small">@(controls.Seed is null ? SeedAbout() : controls.Count > 1 ? "The pictures of one Draw take this seed, then the next numbers." : "Every Draw starts from this seed: the same settings give the same picture.")</p>
         </Fold>
 
-        <Fold Id="@ImagesPanels.Hires" IconName="enlarge" Title="@ImagesPanels.Title(ImagesPanels.Hires)" Summary="@ImagesPanels.HiresSummary(controls.HiresOn, controls.Hires)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Hires)" Level="4" Class="panel images-fold">
+        <Fold Id="@ImagesPanels.Hires" IconName="enlarge" ChangedFrom="@(ChangedMark.Hires(controls) ? ChangedMark.HiresDefault : null)" Title="@ImagesPanels.Title(ImagesPanels.Hires)" Summary="@ImagesPanels.HiresSummary(controls.HiresOn, controls.Hires)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Hires)" Level="4" Class="panel images-fold">
             <label class="check"><input type="checkbox" id="images-hires-on" checked="@controls.HiresOn" @onchange="e => SetAsync(controls with { HiresOn = e.Value is true })" /> Draw it larger, then refine it</label>
             <div class="two">
                 <label class="field-block"><span class="field-label">Enlarge by</span>

@@ -29,6 +29,22 @@ public static class ChatPanels
             [Story] = [(StoryInfo, true), (State, true), (Outline, true), (Style, false), (Memory, false), (Documents, false), (SaveCopy, false), (ThisChat, false)],
         };
 
+    /// <summary>
+    /// The icon before each panel's name (M28 item A: every group heading has one). Names are <c>Icon.razor</c>'s; a
+    /// test checks every panel of <see cref="Layout"/> has one and that each is drawn.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> Icons = new Dictionary<string, string>
+    {
+        [Assistant] = "assistant", [Documents] = "docs", [Style] = "settings", [Instructions] = "prompt",
+        [ThisChat] = "general", [Persona] = "characters", [AuthorsNote] = "note", [Memory] = "memory",
+        [Members] = "group", [TurnOrder] = "order", [StoryInfo] = "story", [State] = "place",
+        [Outline] = "outline", [SaveCopy] = "download",
+    };
+
+    /// <summary>The icon of one panel in one place: a story's "This story" is a book, a chat's "This chat" a speech bubble.</summary>
+    public static string IconOf(string place, string panel) =>
+        place == Story && panel == ThisChat ? "story" : Icons.TryGetValue(panel, out var icon) ? icon : "info";
+
     /// <summary>The remembered id of one panel, such as "character-memory". Its heading button is "#fold-" + this.</summary>
     public static string Id(string place, string panel)
     {

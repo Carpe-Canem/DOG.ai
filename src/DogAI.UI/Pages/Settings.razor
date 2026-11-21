@@ -61,7 +61,7 @@
 
 <div class="settings" data-category="appearance" hidden="@Hidden(SettingsCatalog.Appearance)">
     <section>
-        <h3 id="look-label">Look</h3>
+        <GroupHead Level="3" id="look-label" Title="Look" IconName="palette" />
         <div class="choice-grid" role="radiogroup" aria-labelledby="look-label">
             @foreach (var skin in Skins.All)
             {
@@ -77,7 +77,7 @@
     </section>
 
     <section>
-        <h3 id="theme-label">Light or dark</h3>
+        <GroupHead Level="3" id="theme-label" Title="Light or dark" IconName="theme" />
         <div class="seg" role="radiogroup" aria-labelledby="theme-label">
             @foreach (var (id, label) in ThemeChoices)
             {
@@ -92,7 +92,7 @@
 
 <div class="settings" data-category="chats" hidden="@Hidden(SettingsCatalog.Chats)">
     <section>
-        <h3>Reading</h3>
+        <GroupHead Level="3" Title="Reading" IconName="general" />
         <div class="voice-settings">
             <div id="set-speech-colours">
                 <label class="check">
@@ -104,10 +104,10 @@
         </div>
     </section>
     <section>
-        <h3>Thinking</h3>
+        <GroupHead Level="3" Title="Thinking" IconName="think" />
         <div class="voice-settings">
             <label id="set-general-thinking">
-                @ChatOptions.GeneralSwitch
+                <span class="label-text">@ChatOptions.GeneralSwitch @if (ChangedMark.Thinking(ChatThinking.General, ThinkingLevels.GeneralStart)) { <ChangedDot Default="@ThinkingLevels.Title(ThinkingLevels.GeneralStart)" /> }</span>
                 <select class="field" id="general-thinking" @onchange="e => ChatThinking.SetGeneralAsync(LevelOf(e))">
                     @foreach (var level in ThinkingLevels.All)
                     {
@@ -117,7 +117,7 @@
                 <span class="small" id="general-thinking-blurb">@ThinkingLevels.Blurb(ChatThinking.General)</span>
             </label>
             <label id="set-roleplay-thinking">
-                @ChatOptions.RoleplaySwitch
+                <span class="label-text">@ChatOptions.RoleplaySwitch @if (ChangedMark.Thinking(ChatThinking.Roleplay, ThinkingLevels.RoleplayStart)) { <ChangedDot Default="@ThinkingLevels.Title(ThinkingLevels.RoleplayStart)" /> }</span>
                 <select class="field" id="roleplay-thinking" @onchange="e => ChatThinking.SetRoleplayAsync(LevelOf(e))">
                     @foreach (var level in ThinkingLevels.All)
                     {
@@ -127,7 +127,7 @@
                 <span class="small" id="roleplay-thinking-blurb">@ThinkingLevels.Blurb(ChatThinking.Roleplay)</span>
             </label>
             <label id="set-story-thinking">
-                @ChatOptions.StorySwitch
+                <span class="label-text">@ChatOptions.StorySwitch @if (ChangedMark.Thinking(StoryOptions.Level, ThinkingLevels.StoryStart)) { <ChangedDot Default="@ThinkingLevels.Title(ThinkingLevels.StoryStart)" /> }</span>
                 <select class="field" id="story-thinking" @onchange="e => StoryOptions.SetLevelAsync(LevelOf(e))">
                     @foreach (var level in ThinkingLevels.All)
                     {
@@ -143,42 +143,42 @@
 
 <div class="settings" data-category="voice" hidden="@Hidden(SettingsCatalog.Voice)">
     <section>
-        <h3>Voice</h3>
+        <GroupHead Level="3" Title="Voice" IconName="speaker" />
         <VoiceSettings />
     </section>
 </div>
 
 <div class="settings" data-category="pictures" hidden="@Hidden(SettingsCatalog.Pictures)">
     <section>
-        <h3>Pictures</h3>
+        <GroupHead Level="3" Title="Pictures" IconName="images" />
         <PictureSettings />
     </section>
 </div>
 
 <div class="settings" data-category="privacy" hidden="@Hidden(SettingsCatalog.Privacy)">
     <section id="set-lock">
-        <h3>Privacy</h3>
+        <GroupHead Level="3" Title="Privacy" IconName="lock" />
         <PrivacySettings />
     </section>
 </div>
 
 <div class="settings" data-category="windows" hidden="@Hidden(SettingsCatalog.Windows)">
     <section>
-        <h3>Windows</h3>
+        <GroupHead Level="3" Title="Windows" IconName="window" />
         <WindowsSettings />
     </section>
 </div>
 
 <div class="settings" data-category="backup" hidden="@Hidden(SettingsCatalog.Backup)">
     <section id="set-backup">
-        <h3>Backup and restore</h3>
+        <GroupHead Level="3" Title="Backup and restore" IconName="backup" />
         <BackupSettings />
     </section>
 </div>
 
 <div class="settings" data-category="about" hidden="@Hidden(SettingsCatalog.About)">
     <section id="set-about">
-        <h3>About this install</h3>
+        <GroupHead Level="3" Title="About this install" IconName="info" />
         <div class="about">
             <div class="kv"><span>Version</span><span>@Version</span></div>
             @if (Paths.PortableHome is { } home)
