@@ -71,8 +71,8 @@
     private long _loadedFor = -1;
 
     /// <summary>What a closed panel says: how many files and collections, and when they cannot be searched.</summary>
-    private string Summary => ChatPanels.DocumentsSummary(_files.Count, _attached.Count)
-        + (HasDocuments && (_model is null || Library.Problem is not null) ? " · cannot search" : "");
+    private string Summary => ChatPanels.Warned(ChatPanels.DocumentsSummary(_files.Count, _attached.Count),
+        HasDocuments && (_model is null || Library.Problem is not null) ? ChatPanels.CannotSearch : null);
 
     private bool HasDocuments => _files.Count > 0 || _attached.Count > 0;
 

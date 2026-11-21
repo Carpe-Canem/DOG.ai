@@ -79,7 +79,7 @@ else
                     <div class="images-empty" id="images-empty">
                         <Icon Name="images" Size="40" />
                         <p>@(Session.IsDrawing ? "Drawing…" : "Type a prompt below and press Draw.")@if (!Session.IsDrawing)
-                            {<InfoButton About="drawing">@ImagesPanels.EmptyMore</InfoButton>}</p>
+                            {<span class="hint-tail"> <InfoButton About="drawing">@ImagesPanels.EmptyMore</InfoButton></span>}</p>
                     </div>
                 }
             </div>
@@ -715,8 +715,10 @@ else
     /// <summary>What Keep means in the seed row: the seed set, else the seed of the picture put back, else of the picture shown.</summary>
     private long SeedOriginal => _controls?.Seed ?? Offered ?? Session.Selected?.Request.Seed ?? -1;
 
-    /// <summary>The line under the seed row while each Draw takes a new seed: which seed Keep would take.</summary>
-    // The line under the seed row (M28 step 4: "a new seed for every picture" went, New seed says it).
+    /// <summary>
+    /// The line under the seed row: with New seed, which seed Keep would take (M28 step 4: "a new seed for every
+    /// picture" went, New seed says it); with a seed set, what it does.
+    /// </summary>
     private string? SeedLine(ImagesControls controls) =>
         controls.Seed is not null ? (controls.Count > 1 ? "One Draw counts up from this seed." : "The same settings give the same picture.")
         : SeedOriginal < 0 ? null

@@ -24,7 +24,7 @@
     else
     {
         <p class="note" id="extra-tags-state">
-            <b>Off.</b> Tags DOG.ai’s own list leaves out are dropped from pictures.<InfoButton About="extra tags">DOG.ai’s own tag list leaves some tags out, so tags of that kind written by the chat model are dropped. Adding the full tag list brings them back, for pictures at the two highest ratings in Settings › Pictures.</InfoButton>
+            <b>Off.</b> Tags DOG.ai’s own list leaves out are dropped from pictures.<span class="hint-tail"> <InfoButton About="extra tags">DOG.ai’s own tag list leaves some tags out, so tags of that kind written by the chat model are dropped. Adding the full tag list brings them back, for pictures at the two highest ratings in Settings › Pictures.</InfoButton></span>
         </p>
         @if (Job is { Status: not (DownloadStatus.Done or DownloadStatus.Failed) } job)
         {

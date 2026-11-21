@@ -5,7 +5,7 @@
 @inject ISettingsStore SettingsStore
 
 @* Starts a chat from an assistant: copies its instructions and style into the chat. A model it prefers is only loaded if you say so. *@
-<SidePanel Place="@ChatPanels.General" Panel="@ChatPanels.Assistant" Title="Assistant" Summary="@(Library.FindAssistant(_applied)?.Name ?? "None")">
+<SidePanel Place="@ChatPanels.General" Panel="@ChatPanels.Assistant" Title="Assistant" Summary="@Summary">
     <select class="field" aria-label="Assistant" @onchange="ChooseAsync">
         <option value="" selected="@(_applied is null)">None</option>
         @foreach (var a in Library.Assistants)
@@ -73,6 +73,16 @@
         Library.Changed -= OnChanged;
         Engine.Changed -= OnChanged;
     }
+
+    /// <summary>
+    /// The closed panel's pill: the assistant's name, led by the warning inside when its model file is gone (a warning
+    /// in a closed panel shows in its summary too, M12; found missing in M28 step 6, where the panel starts closed).
+    /// </summary>
+    private string Summary => Library.FindAssistant(_applied) is { } a
+        ? ChatPanels.Warned(a.Name, MissingModel(a) ? ChatPanels.ModelGone : null)
+        : "None";
+
+    private bool MissingModel(Assistant a) => a.ModelPath is { } model && !Loaded(model) && !File.Exists(model);
 
     private bool Loaded(string path) => Engine.IsReady && string.Equals(Engine.ModelPath, path, StringComparison.OrdinalIgnoreCase);
 

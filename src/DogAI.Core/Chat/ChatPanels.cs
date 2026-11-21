@@ -82,6 +82,17 @@ public static class ChatPanels
         return string.Join(", ", parts);
     }
 
+    /// <summary>
+    /// A closed panel's summary with the warning inside it (M12: a warning in a closed panel shows in its summary too).
+    /// The warning goes first: a narrow side panel cuts the pill at its end with "…" (M28 step 3), and in Fireside and
+    /// Playhouse "1 collection · cannot search" and "Coder · model file gone" came out with the warning cut off (M28 step 6).
+    /// </summary>
+    public static string Warned(string summary, string? warning) =>
+        string.IsNullOrEmpty(warning) ? summary : $"{warning} · {summary}";
+
+    /// <summary>The warnings a closed panel's summary leads with.</summary>
+    public const string CannotSearch = "Cannot search", ModelGone = "Model gone";
+
     /// <summary>The memory panel: off, on, and whether a summary has been written.</summary>
     public static string MemorySummary(bool on, bool hasSummary) =>
         !on ? "Off" : hasSummary ? "On · summary written" : "On";

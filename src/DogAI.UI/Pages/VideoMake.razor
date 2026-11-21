@@ -94,7 +94,7 @@ else
                 {
                     <div class="images-empty" id="video-empty">
                         <Icon Name="video" Size="40" />
-                        <p>Say below what the clip shows and what moves, then press Draw.<InfoButton About="clips">@VideoPanels.EmptyMore</InfoButton></p>
+                        <p>Say below what the clip shows and what moves, then press Draw.<span class="hint-tail"> <InfoButton About="clips">@VideoPanels.EmptyMore</InfoButton></span></p>
                     </div>
                 }
             </div>
@@ -565,8 +565,10 @@ else
     /// <summary>What Keep means in the seed row: the seed set, else the seed of the clip put back, else of the clip shown.</summary>
     private long SeedOriginal => _controls.Seed ?? Offered ?? Session.Selected?.Result.Seed ?? -1;
 
-    /// <summary>The line under the seed row while each clip takes a new seed: which seed Keep would take.</summary>
-    // The line under the seed row (M28 step 4: "a new seed for every clip" went, New seed says it).
+    /// <summary>
+    /// The line under the seed row: with New seed, which seed Keep would take (M28 step 4: "a new seed for every
+    /// clip" went, New seed says it); with a seed set, what it does.
+    /// </summary>
     private string? SeedLine() =>
         _controls?.Seed is not null ? "The same sentence and settings give the same clip."
         : SeedOriginal < 0 ? null
