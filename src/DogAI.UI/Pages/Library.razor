@@ -87,7 +87,10 @@
 <label class="field-block library-narrow">
     <span class="field-label">Open</span>
     <select class="field" id="library-pick" aria-label="Open an assistant or a prompt" @onchange="Pick">
-        <option value="" selected="@(_kind == Kind.None)">Choose an assistant or a prompt…</option>
+        @if (_kind == Kind.None)
+        {
+            <option value="" selected disabled>Choose an assistant or a prompt…</option>
+        }
         <optgroup label="Assistants">
             @foreach (var a in Catalog.Assistants)
             {
