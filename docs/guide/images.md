@@ -162,14 +162,18 @@ picture:
    under the name you gave it), and draws with the same seed.
 5. **Use this picture** puts the picture where it belongs.
 
-**Quality**, **Size** and **Shape** at the top apply to the next picture; **How it was drawn** shows the prompt. Tries
-stay in memory only until you use one.
+**Checkpoint**, **Quality**, **Size** and **Shape** at the top apply to the next picture; **How it was drawn** shows
+the prompt. **Checkpoint** starts on the one Settings › Pictures names; pick another and every picture maker opened
+afterwards starts on it until DOG.ai closes or is locked, while Settings keeps its own (the line under it says so).
+**New idea** plans again for it, because a checkpoint that reads sentences gets another plan than one that reads tags;
+**Try again**, **Make larger** and **Edit and redraw** keep the checkpoint the picture was drawn with, which its line
+names. Tries stay in memory only until you use one.
 
 ## Settings › Pictures
 
 ![Settings, Pictures](img/images/settings-pictures.png)
 
-**Checkpoint** is the one the picture maker draws with (it is also the Pictures default in [Models](models.md)).
+**Checkpoint** is the one the picture maker starts on (it is also the Pictures default in [Models](models.md)).
 
 1. **Quality to start at:** Draft, Standard or Fine. Each picture can be drawn again at another quality.
 2. **Start pictures at:** Small (faster, and leaves more room for the chat model) or Normal. It is also where the
