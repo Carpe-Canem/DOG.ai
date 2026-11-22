@@ -151,7 +151,7 @@ public sealed class VideoQueue
         if (entry.Request().Problems() is { Count: > 0 } problems) return (null, string.Join(" ", problems));
         lock (_gate)
         {
-            if (times > Room) return (null, QueueWords.NoRoom(Room));
+            if (times > Room) return (null, QueueWords.NoRoom(Room, DoneCount > 0));
             entry = entry with { Id = ++_number };
             _entries = [.. _entries, entry];
         }
@@ -175,7 +175,7 @@ public sealed class VideoQueue
             if (times == entry.Times) return null;
             var has = Math.Max(entry.Times, entry.Done.Count);
             var room = MaxClips - (Count - has);
-            if (times > room) return QueueWords.NoRoom(Math.Max(0, room - has));
+            if (times > room) return QueueWords.NoRoom(Math.Max(0, room - has), DoneCount > 0);
             Replace(index, entry with { Times = times });
         }
         Changed?.Invoke();
@@ -294,18 +294,24 @@ public sealed class VideoQueue
             while (true)
             {
                 if (cts.IsCancellationRequested || StopAfter) break;
-                if (Next() is not { } next)
+                QueueEntry? next;
+                lock (_gate)
+                {
+                    // Picked and marked as being made in one step, so Remove cannot take it out in between.
+                    next = Next();
+                    if (next is not null && !session.IsMaking) Current = (next.Id, next.Done.Count + 1);
+                }
+                if (next is null)
                 {
                     ended = QueueState.Idle;
                     break;
                 }
                 // Draw pressed between two clips: the queue waits for it rather than mark every clip refused.
-                if (session.IsMaking)
+                if (Current is null)
                 {
                     Note = QueueWords.PausedForDraw;
                     break;
                 }
-                Current = (next.Id, next.Done.Count + 1);
                 Changed?.Invoke();
                 var request = next.Request(Seeds == QueueSeeds.Same && Seed is { } seed ? seed : -1);
                 QueueOutcome outcome;
@@ -319,8 +325,10 @@ public sealed class VideoQueue
                         {
                             outcome = outcome with { End = QueueClipEnd.Kept, KeptId = await keep(made).ConfigureAwait(false) };
                         }
-                        catch (Exception e) when (IsClipProblem(e))
+                        catch (Exception e)
                         {
+                            // Whatever keeping did (a store error, a cancel as the page closed), the clip was made: it is
+                            // recorded, so the queue never makes it again. A pause asked for meanwhile is seen at the top.
                             outcome = outcome with { Why = QueueWords.NotKept(e.Message) };
                         }
                     }
@@ -435,9 +443,11 @@ public static class QueueWords
     /// <summary>"Queue: clip 3 of 12", in the status bar and on Kept videos (default 4 of M29).</summary>
     public static string StatusLine(int number, int count) => "Queue: " + ClipOf(number, count).ToLowerInvariant();
 
-    public static string NoRoom(int room) => room <= 0
+    /// <param name="finished">Some of the queue's clips are finished: they still count until Clear queue or Remove takes them out.</param>
+    public static string NoRoom(int room, bool finished = false) => (room <= 0
         ? $"The queue is full: it holds at most {VideoQueue.MaxClips} clips."
-        : $"The queue holds at most {VideoQueue.MaxClips} clips; there is room for {room} more.";
+        : $"The queue holds at most {VideoQueue.MaxClips} clips; there is room for {room} more.")
+        + (finished ? " Finished clips count until you clear the queue or remove their entries." : "");
 
     public const string SameSeedOnce =
         "With the same seed for every clip each entry is made once: the same sentence, frame and seed make the same clip.";

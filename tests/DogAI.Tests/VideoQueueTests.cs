@@ -339,6 +339,46 @@ public sealed class VideoQueueTests : IDisposable
     }
 
     [Fact]
+    public async Task A_made_clip_is_recorded_whatever_keeping_it_throws_and_is_never_made_again()
+    {
+        var queue = new VideoQueue();
+        var session = new VideoSession();
+        var engine = new FakeVideoEngine();
+        Add(queue, "A.");
+        Add(queue, "B.");
+        Add(queue, "C.");
+        var calls = 0;
+
+        // A store error of a type the run does not list, then a cancel as the page closes, then a keep that works.
+        Assert.Equal(QueueState.Idle, await queue.RunAsync(session, engine, _model, Estimate, made => ++calls switch
+        {
+            1 => throw new KeyNotFoundException("no such table"),
+            2 => throw new OperationCanceledException("the page closed"),
+            _ => Task.FromResult(7L),
+        }));
+
+        Assert.Equal(3, engine.Made.Count);
+        Assert.Equal(new QueueOutcome(QueueClipEnd.Made, 1, Why: QueueWords.NotKept("no such table")), queue.Entries[0].Done.Single());
+        Assert.Equal(new QueueOutcome(QueueClipEnd.Made, 2, Why: QueueWords.NotKept("the page closed")), queue.Entries[1].Done.Single());
+        Assert.Equal(new QueueOutcome(QueueClipEnd.Kept, 3, 7), queue.Entries[2].Done.Single());
+        Assert.Equal(0, queue.LeftCount);
+    }
+
+    [Fact]
+    public async Task Finished_clips_count_until_they_are_cleared_and_the_words_say_so()
+    {
+        var queue = new VideoQueue();
+        var a = Add(queue, "A.", 10);
+        Add(queue, "B.", 10);
+        await queue.RunAsync(new VideoSession(), new FakeVideoEngine(), _model, Estimate, null);
+
+        Assert.Equal(QueueWords.NoRoom(0, finished: true), queue.Add("C.", null, VideoQuality.Quick, PictureShape.Wide, false).Problem);
+        Assert.EndsWith("Finished clips count until you clear the queue or remove their entries.", QueueWords.NoRoom(0, true));
+        Assert.True(queue.Remove(a.Id));
+        Assert.Null(queue.Add("C.", null, VideoQuality.Quick, PictureShape.Wide, false).Problem);
+    }
+
+    [Fact]
     public async Task The_queue_stays_running_between_clips_and_while_a_clip_is_kept()
     {
         var queue = new VideoQueue();
