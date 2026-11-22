@@ -988,6 +988,9 @@ internal sealed class FakeVideoEngine : IVideoEngine
     public List<(VideoModel Model, VideoRequest Request)> Made { get; } = [];
     public string? FailWith { get; set; }
 
+    /// <summary>Fails only the clips it gives words for (FailWith fails every clip).</summary>
+    public Func<VideoRequest, string?>? FailFor { get; set; }
+
     /// <summary>When set, every clip stops after its first step until this completes.</summary>
     public TaskCompletionSource? Hold { get; set; }
     public TaskCompletionSource Held { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1035,6 +1038,7 @@ internal sealed class FakeVideoEngine : IVideoEngine
         {
             progress?.Report(new VideoProgress(VideoStages.Starting));
             if (FailWith is { } why) throw new VideoEngineException(why);
+            if (FailFor?.Invoke(request) is { } reason) throw new VideoEngineException(reason);
             for (var step = 1; step <= 3; step++)
             {
                 ct.ThrowIfCancellationRequested();
@@ -1042,8 +1046,15 @@ internal sealed class FakeVideoEngine : IVideoEngine
                 if (step == 1 && Hold is { } hold)
                 {
                     Held.TrySetResult();
-                    await hold.Task.WaitAsync(ct);
-                    Held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                    try
+                    {
+                        await hold.Task.WaitAsync(ct);
+                    }
+                    finally
+                    {
+                        // Also after a cancel: the next clip must be held anew (M29's queue goes on after a pause).
+                        Held = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                    }
                 }
                 await Task.Yield();
             }

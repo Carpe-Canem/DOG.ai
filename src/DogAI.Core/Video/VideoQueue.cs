@@ -1,0 +1,458 @@
+using System.Globalization;
+using DogAI.Core.Images;
+
+namespace DogAI.Core.Video;
+
+/// <summary>Which seed the clips of a queue are made from (M29, the owner's decision 2026-11-22).</summary>
+public enum QueueSeeds
+{
+    /// <summary>A new seed for each clip (the default): each clip of an entry is another clip.</summary>
+    NewEach,
+
+    /// <summary>
+    /// The same seed for every clip: the seed row's (a typed number or Keep), else one chosen when the queue starts and
+    /// shown. Each entry is then made once (<see cref="QueueEntry.Times"/> is held at 1): the same sentence, frame and seed
+    /// make the same clip, so the use of it is to compare different sentences or frames.
+    /// </summary>
+    Same,
+}
+
+/// <summary>Where a queue is: nothing running (never started, or every clip made), running, or paused.</summary>
+public enum QueueState { Idle, Running, Paused }
+
+/// <summary>How one clip of a queue ended.</summary>
+public enum QueueClipEnd
+{
+    /// <summary>Made and put into the strip; not kept (the tick was off, or keeping it failed: <see cref="QueueOutcome.Why"/>).</summary>
+    Made,
+
+    /// <summary>Made and kept in Kept videos.</summary>
+    Kept,
+
+    /// <summary>Refused or failed (<see cref="QueueOutcome.Why"/> says why, in the coordinator's or engine's words); the queue went on.</summary>
+    Skipped,
+}
+
+/// <summary>One finished clip of an entry.</summary>
+/// <param name="Try">The try it became on the Make tab (<see cref="VideoTry.Number"/>), when it was made.</param>
+/// <param name="KeptId">The kept row, when it was kept.</param>
+/// <param name="Why">Why it was skipped, or why it could not be kept.</param>
+public sealed record QueueOutcome(QueueClipEnd End, int? Try = null, long? KeptId = null, string? Why = null);
+
+/// <summary>
+/// One line of the queue: what the Make tab showed when Add to queue was pressed, and how many clips of it to make.
+/// Memory only, like the sentence and the frame on the Make tab.
+/// </summary>
+/// <param name="Id">Counts up from 1 while DOG.ai is open, so entries can be told apart after a reorder.</param>
+/// <param name="Shape">The shape used: the first frame's when there is one.</param>
+/// <param name="Times">How many clips of it (1 to <see cref="VideoQueue.MaxTimes"/>; never fewer than are done).</param>
+/// <param name="Done">Its clips that are finished, in the order they finished.</param>
+public sealed record QueueEntry(
+    int Id,
+    string Sentence,
+    VideoFrame? Frame,
+    VideoQuality Quality,
+    PictureShape Shape,
+    bool Faster,
+    int Times,
+    IReadOnlyList<QueueOutcome> Done)
+{
+    /// <summary>The request for one of its clips (-1: a new seed).</summary>
+    public VideoRequest Request(long seed = -1) => VideoRequest.For(Sentence, Quality, Shape, seed, Frame?.Bytes, Faster);
+
+    /// <summary>How many of its clips are still to be made.</summary>
+    public int Left => Math.Max(0, Times - Done.Count);
+}
+
+/// <summary>
+/// The Video section's queue (M29): several clips asked for at once and made one after another while the owner does
+/// something else. Memory only, like <see cref="VideoSession"/>: a singleton with no store, so no entry, sentence or
+/// first frame is ever written; a queue is gone when DOG.ai closes or locks. A clip reaches the disk only by Keep (by
+/// hand, or by <see cref="KeepEvery"/>).
+/// <para>
+/// Every clip goes the one path a single clip goes (<see cref="VideoSession.MakeAsync"/> → <see cref="IVideoEngine"/>,
+/// the card coordinator in the app), one card turn each, and lands in the Make tab's strip like a clip made by Draw.
+/// A clip that is refused or fails is marked (<see cref="QueueClipEnd.Skipped"/>) and the queue goes on; Cancel and
+/// leaving the Video page pause it (<see cref="Pause"/>), and <see cref="RunAsync"/> again goes on from where it paused.
+/// </para>
+/// </summary>
+public sealed class VideoQueue
+{
+    /// <summary>The most clips a queue holds, every entry's times together (default 1 of M29).</summary>
+    public const int MaxClips = 20;
+
+    /// <summary>The most clips of one entry.</summary>
+    public const int MaxTimes = 10;
+
+    // The run changes the entries from its own thread while the page draws them: the list is changed only under _gate
+    // and readers get one that never changes (Entries), as VideoSession hands out its tries.
+    private readonly object _gate = new();
+    private volatile IReadOnlyList<QueueEntry> _entries = [];
+    private int _number;
+    private CancellationTokenSource? _cts;
+    private volatile bool _running;
+
+    /// <summary>Raised when an entry, the state or the clip in progress changes. May come from a background thread.</summary>
+    public event Action? Changed;
+
+    /// <summary>The entries in the order they are made, as they are now: a list of its own that later changes do not touch.</summary>
+    public IReadOnlyList<QueueEntry> Entries => _entries;
+
+    public QueueState State { get; private set; } = QueueState.Idle;
+
+    /// <summary>
+    /// True from the moment the queue starts until it pauses or ends, the gaps between clips and keeping included.
+    /// While it is true the idle lock waits (<see cref="DogAI.Core.Privacy.IdleLock.Due"/>, the owner's decision 3).
+    /// </summary>
+    public bool IsRunning => _running;
+
+    /// <summary>Which seed the clips are made from. Changed only while the queue is not running.</summary>
+    public QueueSeeds Seeds { get; private set; } = QueueSeeds.NewEach;
+
+    /// <summary>
+    /// With <see cref="QueueSeeds.Same"/>: the seed every clip is made from: the one given (the seed row's), else the
+    /// one chosen when the queue started; null until then. Kept across a pause; let go by Clear and a change of seeds.
+    /// </summary>
+    public long? Seed { get; private set; }
+
+    /// <summary>"Keep every finished clip" (the owner's decision 2: on by default). Read as each clip finishes.</summary>
+    public bool KeepEvery { get; set; } = true;
+
+    /// <summary>"Stop after this clip": the clip being made finishes, then the queue pauses.</summary>
+    public bool StopAfter { get; private set; }
+
+    /// <summary>The entry whose clip is being made, and which of its clips (from 1); null between clips and while not running.</summary>
+    public (int Entry, int Clip)? Current { get; private set; }
+
+    /// <summary>Why the queue last paused when it was not asked to, in words (another clip was being made), else null.</summary>
+    public string? Note { get; private set; }
+
+    /// <summary>Every clip of the queue: done, being made and to come.</summary>
+    public int Count => _entries.Sum(e => Math.Max(e.Times, e.Done.Count));
+
+    /// <summary>How many clips are finished (made, kept or skipped).</summary>
+    public int DoneCount => _entries.Sum(e => e.Done.Count);
+
+    /// <summary>How many clips are still to be made (the one being made included).</summary>
+    public int LeftCount => _entries.Sum(e => e.Left);
+
+    /// <summary>How many more clips there is room for.</summary>
+    public int Room => Math.Max(0, MaxClips - Count);
+
+    /// <summary>
+    /// Adds what the Make tab shows now as one entry, or says why it cannot: the request's own problems (an empty
+    /// sentence), or no room. <paramref name="times"/> is held between 1 and <see cref="MaxTimes"/>, and at 1 with the
+    /// same seed for every clip. With a first frame the shape is the frame's.
+    /// </summary>
+    public (QueueEntry? Entry, string? Problem) Add(string sentence, VideoFrame? frame, VideoQuality quality, PictureShape shape, bool faster, int times = 1)
+    {
+        times = Seeds == QueueSeeds.Same ? 1 : Math.Clamp(times, 1, MaxTimes);
+        var entry = new QueueEntry(0, (sentence ?? "").Trim(), frame, quality, frame?.Shape ?? shape, faster, times, []);
+        if (entry.Request().Problems() is { Count: > 0 } problems) return (null, string.Join(" ", problems));
+        lock (_gate)
+        {
+            if (times > Room) return (null, QueueWords.NoRoom(Room));
+            entry = entry with { Id = ++_number };
+            _entries = [.. _entries, entry];
+        }
+        Changed?.Invoke();
+        return (entry, null);
+    }
+
+    /// <summary>
+    /// Changes how many clips of an entry are made, or says why it cannot: held at 1 with the same seed, never below
+    /// the clips already done or 1, never above <see cref="MaxTimes"/>, and only as far as there is room.
+    /// </summary>
+    public string? SetTimes(int id, int times)
+    {
+        lock (_gate)
+        {
+            var index = IndexOf(id);
+            if (index < 0) return null;
+            var entry = _entries[index];
+            if (Seeds == QueueSeeds.Same && times > Math.Max(1, entry.Done.Count)) return QueueWords.SameSeedOnce;
+            times = Math.Clamp(times, Math.Max(1, entry.Done.Count), MaxTimes);
+            if (times == entry.Times) return null;
+            var has = Math.Max(entry.Times, entry.Done.Count);
+            var room = MaxClips - (Count - has);
+            if (times > room) return QueueWords.NoRoom(Math.Max(0, room - has));
+            Replace(index, entry with { Times = times });
+        }
+        Changed?.Invoke();
+        return null;
+    }
+
+    /// <summary>Takes an entry out. Refused (false) for the entry whose clip is being made: cancel the clip first.</summary>
+    public bool Remove(int id)
+    {
+        lock (_gate)
+        {
+            if (Current?.Entry == id) return false;
+            var index = IndexOf(id);
+            if (index < 0) return false;
+            _entries = [.. _entries.Where(e => e.Id != id)];
+        }
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>Moves an entry one place up (-1) or down (+1). The order is the order clips are made in, also while running.</summary>
+    public bool Move(int id, int by)
+    {
+        lock (_gate)
+        {
+            var index = IndexOf(id);
+            var to = index + Math.Sign(by);
+            if (index < 0 || by == 0 || to < 0 || to >= _entries.Count) return false;
+            var list = _entries.ToList();
+            (list[index], list[to]) = (list[to], list[index]);
+            _entries = list;
+        }
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>Lets every entry go. Refused (false) while the queue runs: cancel or let it pause first.</summary>
+    public bool Clear()
+    {
+        lock (_gate)
+        {
+            if (_running) return false;
+            _entries = [];
+            State = QueueState.Idle;
+            (Seed, StopAfter, Current, Note) = (null, false, null, null);
+        }
+        Changed?.Invoke();
+        return true;
+    }
+
+    /// <summary>
+    /// Chooses the seeds, or says why not (while running). <paramref name="seed"/> is the seed row's, for the same seed
+    /// (null: one is chosen when the queue starts). The same seed holds every entry at 1 clip (or the clips it has done):
+    /// switching back to new seeds does not bring the old times back, so a queue can never pass <see cref="MaxClips"/> that way.
+    /// </summary>
+    public string? SetSeeds(QueueSeeds seeds, long? seed = null)
+    {
+        lock (_gate)
+        {
+            if (_running) return QueueWords.WhileRunning;
+            if (seed is < 0 or > SeedChoice.Highest) return SeedChoice.ProblemText;
+            Seeds = seeds;
+            Seed = seeds == QueueSeeds.Same ? seed : null;
+            if (seeds == QueueSeeds.Same)
+                _entries = [.. _entries.Select(e => e with { Times = Math.Max(1, e.Done.Count) })];
+        }
+        Changed?.Invoke();
+        return null;
+    }
+
+    /// <summary>"Stop after this clip" (true), or go on after all (false).</summary>
+    public void StopAfterThisClip(bool stop = true)
+    {
+        if (StopAfter == stop) return;
+        StopAfter = stop;
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Cancel the clip, and leaving the Video page (the owner's decision 1): the clip being made stops at once, as a
+    /// clip is stopped today, and the queue pauses. That clip is not marked: it is made again when the queue goes on.
+    /// </summary>
+    public void Pause() => _cts?.Cancel();
+
+    /// <summary>
+    /// Makes the queue's clips one after another, from where it paused, until every clip is done (it ends Idle), or it
+    /// pauses (Cancel, leaving the page, Stop after this clip, a clip being made by Draw). Returns the state it ended in.
+    /// </summary>
+    /// <param name="estimate">What a clip is expected to take, as the page says it for Draw (it knows the card and the RAM).</param>
+    /// <param name="keep">
+    /// Keeps a finished clip and returns the kept row's id (the page makes its still first; <see cref="KeepWith"/>
+    /// without one). Asked only while <see cref="KeepEvery"/> is on, and awaited before the next clip starts: the strip
+    /// holds only <see cref="VideoSession.Max"/> clips. A keep that fails leaves the clip made, says why, and the queue goes on.
+    /// </param>
+    /// <exception cref="InvalidOperationException">It is already running, nothing is left to make, or a clip is being made.</exception>
+    public async Task<QueueState> RunAsync(VideoSession session, IVideoEngine engine, VideoModel model, Func<VideoRequest, VideoEstimate> estimate,
+        Func<VideoTry, Task<long>>? keep, CancellationToken ct = default)
+    {
+        CancellationTokenSource cts;
+        lock (_gate)
+        {
+            if (_running) throw new InvalidOperationException(QueueWords.WhileRunning);
+            if (LeftCount == 0) throw new InvalidOperationException(QueueWords.NothingLeft);
+            if (session.IsMaking) throw new InvalidOperationException(QueueWords.WhileDrawing);
+            cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            _cts = cts;
+            _running = true;
+            State = QueueState.Running;
+            (StopAfter, Current, Note) = (false, null, null);
+            if (Seeds == QueueSeeds.Same) Seed ??= Random.Shared.NextInt64(0, SeedChoice.Highest + 1);
+        }
+        var ended = QueueState.Paused;
+        try
+        {
+            Changed?.Invoke();
+            while (true)
+            {
+                if (cts.IsCancellationRequested || StopAfter) break;
+                if (Next() is not { } next)
+                {
+                    ended = QueueState.Idle;
+                    break;
+                }
+                // Draw pressed between two clips: the queue waits for it rather than mark every clip refused.
+                if (session.IsMaking)
+                {
+                    Note = QueueWords.PausedForDraw;
+                    break;
+                }
+                Current = (next.Id, next.Done.Count + 1);
+                Changed?.Invoke();
+                var request = next.Request(Seeds == QueueSeeds.Same && Seed is { } seed ? seed : -1);
+                QueueOutcome outcome;
+                try
+                {
+                    var made = await session.MakeAsync(engine, model, request, estimate(request), cts.Token).ConfigureAwait(false);
+                    outcome = new QueueOutcome(QueueClipEnd.Made, made.Number);
+                    if (KeepEvery && keep is not null)
+                    {
+                        try
+                        {
+                            outcome = outcome with { End = QueueClipEnd.Kept, KeptId = await keep(made).ConfigureAwait(false) };
+                        }
+                        catch (Exception e) when (IsClipProblem(e))
+                        {
+                            outcome = outcome with { Why = QueueWords.NotKept(e.Message) };
+                        }
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    // Paused: the clip is made again when the queue goes on.
+                    break;
+                }
+                catch (Exception e) when (IsClipProblem(e))
+                {
+                    outcome = new QueueOutcome(QueueClipEnd.Skipped, Why: e.Message);
+                }
+                Record(next.Id, outcome);
+            }
+        }
+        finally
+        {
+            // Never left running: a flag left set would hold the idle lock off until DOG.ai closes.
+            lock (_gate)
+            {
+                _running = false;
+                State = ended;
+                Current = null;
+                StopAfter = false;
+                Interlocked.CompareExchange(ref _cts, null, cts);
+            }
+            cts.Dispose();
+            Changed?.Invoke();
+        }
+        return ended;
+    }
+
+    /// <summary>A keep that adds the clip's row as it is (no still) and marks the try kept: the page wraps its own (it makes the still first).</summary>
+    public static Func<VideoTry, Task<long>> KeepWith(IClipStore store, VideoSession session) => async made =>
+    {
+        var row = await store.AddAsync(made.ToKeep()).ConfigureAwait(false);
+        session.Kept(made, row.Id);
+        return row.Id;
+    };
+
+    /// <summary>
+    /// What the clips still to be made are expected to take together: the first cold, the rest warm (one clip after
+    /// another keeps Windows' copy of the model's files), unless <paramref name="firstWarm"/> (a clip was just made).
+    /// The clip being made is not counted: its own bar says how far it is.
+    /// </summary>
+    /// <param name="estimate">One clip's estimate given warm or not; <see cref="VideoEstimate.For"/> by default. The page passes its own (from the disk, M24).</param>
+    public VideoEstimate EstimateLeft(bool firstWarm = false, Func<VideoRequest, bool, VideoEstimate>? estimate = null)
+    {
+        estimate ??= (request, warm) => VideoEstimate.For(request, warm);
+        var (start, drawing, decoding, encoding) = (0.0, 0.0, 0.0, 0.0);
+        var warm = firstWarm;
+        var current = Current;
+        foreach (var entry in _entries)
+        {
+            var left = entry.Left - (current?.Entry == entry.Id ? 1 : 0);
+            if (left <= 0) continue;
+            var request = entry.Request();
+            for (var i = 0; i < left; i++)
+            {
+                var one = estimate(request, warm);
+                (start, drawing, decoding, encoding) = (start + one.Start, drawing + one.Drawing, decoding + one.Decoding, encoding + one.Encoding);
+                warm = true;
+            }
+        }
+        return new VideoEstimate(start, drawing, decoding, encoding);
+    }
+
+    /// <summary>"Clip 3 of 12" while a clip is being made, else null.</summary>
+    public string? Line() => Current is null ? null : QueueWords.ClipOf(DoneCount + 1, Count);
+
+    private static bool IsClipProblem(Exception e) =>
+        e is VideoEngineException or InvalidOperationException or IOException or UnauthorizedAccessException;
+
+    /// <summary>The first entry, in the order shown, with a clip still to make.</summary>
+    private QueueEntry? Next() => _entries.FirstOrDefault(e => e.Left > 0);
+
+    private void Record(int id, QueueOutcome outcome)
+    {
+        lock (_gate)
+        {
+            Current = null;
+            // An entry is never removed while its clip is made, so it is here.
+            var index = IndexOf(id);
+            if (index >= 0) Replace(index, _entries[index] with { Done = [.. _entries[index].Done, outcome] });
+        }
+        Changed?.Invoke();
+    }
+
+    private int IndexOf(int id)
+    {
+        var list = _entries;
+        for (var i = 0; i < list.Count; i++) if (list[i].Id == id) return i;
+        return -1;
+    }
+
+    private void Replace(int index, QueueEntry entry)
+    {
+        var list = _entries.ToList();
+        list[index] = entry;
+        _entries = list;
+    }
+}
+
+/// <summary>The queue's words for the screen (American spelling, as every text shown on screen since 2026-11-22).</summary>
+public static class QueueWords
+{
+    /// <summary>"Clip 3 of 12", on the Make tab while a queue runs.</summary>
+    public static string ClipOf(int number, int count) =>
+        $"Clip {number.ToString(CultureInfo.InvariantCulture)} of {count.ToString(CultureInfo.InvariantCulture)}";
+
+    /// <summary>"Queue: clip 3 of 12", in the status bar and on Kept videos (default 4 of M29).</summary>
+    public static string StatusLine(int number, int count) => "Queue: " + ClipOf(number, count).ToLowerInvariant();
+
+    public static string NoRoom(int room) => room <= 0
+        ? $"The queue is full: it holds at most {VideoQueue.MaxClips} clips."
+        : $"The queue holds at most {VideoQueue.MaxClips} clips; there is room for {room} more.";
+
+    public const string SameSeedOnce =
+        "With the same seed for every clip each entry is made once: the same sentence, frame and seed make the same clip.";
+
+    public const string WhileRunning = "The queue is running. Cancel the clip or let it stop first.";
+
+    public const string NothingLeft = "Nothing in the queue is left to make.";
+
+    public const string WhileDrawing = "A clip is being made. Start the queue when it is done.";
+
+    public const string PausedForDraw = "The queue paused because a clip was being made. Start it again when that clip is done.";
+
+    public static string NotKept(string why) => "Made, but it could not be kept: " + why;
+
+    /// <summary>Said beside Start queue while the data lock is on (the owner's decision 3).</summary>
+    public const string LockNote =
+        "While the queue runs, DOG.ai does not lock itself when nobody uses the PC. Lock now and Ctrl+L still lock at once, and the queue is lost (kept clips are safe).";
+}

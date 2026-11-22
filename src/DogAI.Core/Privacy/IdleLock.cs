@@ -28,9 +28,15 @@ public sealed class IdleLock
     /// True when DOG.ai should lock now. <paramref name="idle"/> is how long nobody has touched the keyboard or mouse;
     /// <paramref name="busy"/> says DOG.ai is in the middle of something.
     /// </summary>
-    public static bool Due(TimeSpan? limit, TimeSpan idle, bool busy)
+    /// <param name="queueRunning">
+    /// A video queue is running (<see cref="Video.VideoQueue.IsRunning"/>): it holds the idle lock off until it ends,
+    /// however long (M29, the owner's decision 3, 2026-11-22; a single clip, a picture or a reply keep the rule of at
+    /// most one more period). Once it pauses or ends the rule counts again with the PC's idle time as it is, so a PC
+    /// left idle for the whole period locks at once. Lock now and Ctrl+L are not asked here: they lock at once.
+    /// </param>
+    public static bool Due(TimeSpan? limit, TimeSpan idle, bool busy, bool queueRunning = false)
     {
-        if (limit is not { } l || idle < l) return false;
+        if (limit is not { } l || idle < l || queueRunning) return false;
         return !busy || idle >= l + l;
     }
 }

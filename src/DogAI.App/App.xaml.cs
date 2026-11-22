@@ -314,6 +314,7 @@ public partial class App : Application
         services.AddSingleton(sp => new DogAI.Core.Video.VideoChoices(sp.GetRequiredService<IDocumentStore>()));
         services.AddSingleton(sp => new RamSpeed(sp.GetRequiredService<IDocumentStore>()));
         services.AddSingleton<DogAI.Core.Video.VideoSession>();
+        services.AddSingleton<DogAI.Core.Video.VideoQueue>();
         services.AddSingleton(sp => new InterfaceMemory(sp.GetRequiredService<IDocumentStore>()));
         services.AddSingleton<SidePanelDrawer>();
         services.AddSingleton<ReturnPlace>();
