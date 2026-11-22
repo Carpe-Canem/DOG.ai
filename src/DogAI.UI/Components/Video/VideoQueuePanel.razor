@@ -59,13 +59,9 @@
                         <button type="button" class="icon-btn" data-act="remove" disabled="@current" aria-label="Remove"
                                 title="@(current ? "Its clip is being made: cancel the clip first" : "Take it out of the queue")" @onclick="() => Remove(entry)">×</button>
                     </span>
-                    @for (var n = 0; n < entry.Done.Count; n++)
+                    @foreach (var why in QueueWords.Whys(entry.Done))
                     {
-                        var done = entry.Done[n];
-                        if (done.Why is not null)
-                        {
-                            <Warn Class="video-queue-why">Clip @((n + 1).ToString(CultureInfo.InvariantCulture)): @done.Why</Warn>
-                        }
+                        <Warn Class="video-queue-why">@why</Warn>
                     }
                 </li>
             }

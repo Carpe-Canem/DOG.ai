@@ -111,6 +111,17 @@ public class VideoQueueScreenTests
     }
 
     [Fact]
+    public void A_reason_given_for_several_clips_is_one_line_with_their_numbers()
+    {
+        var gone = new QueueOutcome(QueueClipEnd.Skipped, Why: "The model is gone.");
+        var whys = QueueWords.Whys([new QueueOutcome(QueueClipEnd.Kept, 1, 5), gone, gone, new QueueOutcome(QueueClipEnd.Made, 4, Why: "Made, but it could not be kept: full."), gone]);
+        Assert.Equal(["Clips 2, 3 and 5: The model is gone.", "Clip 4: Made, but it could not be kept: full."], whys);
+        Assert.Empty(QueueWords.Whys([new QueueOutcome(QueueClipEnd.Kept, 1, 5)]));
+        // Each line's number is its own (a loop variable read late once gave every line the last clip's).
+        Assert.Contains("@foreach (var why in QueueWords.Whys(entry.Done))", Ui("Components", "Video", "VideoQueuePanel.razor"));
+    }
+
+    [Fact]
     public void The_queue_counts_how_its_clips_ended()
     {
         var queue = new VideoQueue();

@@ -690,6 +690,8 @@ span.warn > .icon { margin-right: 4px; }
 .video-add-times, .video-queue-times { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: .88em; }
 .video-add-times input, .video-queue-times input { width: 3.8em; padding: 4px 6px; }
 .video-queue-wrap { max-width: 900px; margin: 6px auto 0; }
+/* With a queue under it the composer could take the whole window: it scrolls by itself past about half, so the clip keeps its room. */
+.composer-wrap:has(.video-queue-wrap) { max-height: 52vh; overflow-y: auto; }
 .video-queue-body { display: grid; gap: 6px; }
 .video-queue-body > p { margin: 0; }
 .video-queue-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; max-height: 128px; overflow-y: auto; }
@@ -888,6 +890,7 @@ button.lora-head:hover, button.lora-head:focus-visible { color: var(--text); }
   .images-status { white-space: normal; }
   .video-composer .images-status { flex-basis: 100%; order: -1; }
   .video-queue-item { grid-template-columns: 36px minmax(0, 1fr) auto; }
+  .video-queue-list { max-height: 100px; }
   .video-queue-text { flex-wrap: wrap; row-gap: 0; }
   .video-queue-sentence { flex-basis: 100%; }
   .video-queue-acts { grid-column: 2 / -1; justify-self: end; }

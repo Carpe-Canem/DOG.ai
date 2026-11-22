@@ -521,6 +521,29 @@ public static class QueueWords
         _ => outcome.Why ?? "Made, in the strip (not kept)",
     };
 
+    /// <summary>
+    /// The reasons under an entry, one line per reason with the clips it was given for: "Clips 2 and 3: The video
+    /// model file was not found." (a refusal repeats itself for every clip it stops).
+    /// </summary>
+    public static IReadOnlyList<string> Whys(IReadOnlyList<QueueOutcome> done)
+    {
+        var lines = new List<(string Why, List<int> Clips)>();
+        for (var i = 0; i < done.Count; i++)
+        {
+            if (done[i].Why is not { } why) continue;
+            var line = lines.FindIndex(l => l.Why == why);
+            if (line < 0) lines.Add((why, [i + 1]));
+            else lines[line].Clips.Add(i + 1);
+        }
+        return [.. lines.Select(l => (l.Clips.Count == 1 ? "Clip " : "Clips ") + Numbers(l.Clips) + ": " + l.Why)];
+    }
+
+    private static string Numbers(List<int> clips)
+    {
+        var words = clips.Select(c => c.ToString(CultureInfo.InvariantCulture)).ToList();
+        return words.Count == 1 ? words[0] : string.Join(", ", words[..^1]) + " and " + words[^1];
+    }
+
     /// <summary>Said on the Make tab when the queue has made every clip.</summary>
     public static string Ended(int made, int kept, int skipped) =>
         "The queue is done: " + Clips(made) + " made" + (kept > 0 ? $", {kept.ToString(CultureInfo.InvariantCulture)} kept" : "")
