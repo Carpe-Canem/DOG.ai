@@ -1254,6 +1254,55 @@ Possible later additions, not planned: local OpenAI-compatible API for other too
 | 4 | **A second model (only if 3 says so)** | D, split into more steps at the end of 3 if it needs them. | Opus 5.5, high |
 | 5 | **Finish** | A review of the milestone, every changed screen in the six looks, `CLAUDE.md`, this plan's Status, the guide lines. | Opus 5.5, high |
 
+### Step 3: what the installed engine takes (read 2026-11-22)
+
+Read at the installed commit (`5dcfa79801213f23e27b3e83617350ebb8ea93aa`, 2026-11-14: `docs/models/wan.md`, `ltx2.md`, `hunyuan_video.md`, `lingbot_video.md`, `examples/server/api.md`) and in the installed `sd-server.exe --help`.
+
+- **Wan 2.2 A14B** (T2V and I2V): two experts, the low-noise one as `--diffusion-model`, the high-noise one as `--high-noise-diffusion-model`; the **Wan 2.1 VAE** (16 channels: not the 5B's 2.2 VAE), the same umT5 text encoder DOG.ai has. Request fields `high_noise_sample_params` (steps, guidance, shift, sampler) and `moe_boundary` (0.875 by default; the high-noise steps are split by it when left at -1). **First and last frame:** "Wan2.2 FLF2V 14B" is the I2V A14B pair with `--end-img` (`end_image` in the request). The engine's fast decoder for the 2.1 VAE is `taew2_1` (TAEHV, GitHub).
+- **LTX-2.3** (dev, distilled, distilled 1.1): the transformer (GGUF), **Gemma 3 12B** as `--llm`, the LTX "embeddings connectors" (`--embeddings-connectors`), its video VAE; the audio VAE only "for audio output". T2V, I2V and **FLF2V** (`--init-img` + `--end-img`) documented. Sizes divisible by 32, frames 8n + 1 (the model card). The model card: dev needs 20 steps or more; distilled 8 steps at guidance 1. Fast decoder `taeltx2_3` (TAEHV). The docs also describe LTX-2.5 (a Gemma 4 encoder of Lightricks' own); not in the owner's list.
+- **HunyuanVideo 1.5: this build runs it** (the plan's "not known yet" was wrong): a page of its own, recipes for T2V and I2V, the transformer (fp16 `.safetensors`), its VAE, **Qwen2.5-VL 7B** as `--llm` and ByT5 small GlyphXL as `--t5xxl`. **No first-and-last-frame mode is named**, so it is not in C2. Fast decoder `taehv1_5`.
+- Not asked for, seen on the way: LingBot-Video (1.3B dense, 30B-A3B MoE; Wan 2.1 VAE, Qwen3-VL 4B), Wan 2.1 FLF2V 14B (a first-and-last-frame model of its own, `clip_vision` needed), Wan 2.2 VACE-Fun and S2V. Not tried unless the owner asks.
+- The request route is DOG.ai's (`POST /sdcpp/v1/vid_gen`); `end_image` takes base64 like `init_image`. Prompt-embedded LoRA tags are refused by the server (a `lora` list field instead).
+
+### Step 3: criteria, written before the first clip (2026-11-22)
+
+**Ideas** (the same for every model; seed 31415926 for every clip; Wide, 960 × 640, today's Quick size; five seconds). First frames drawn in Images first (novaFurryXL, Small, 960 × 640, as M21 did):
+
+| Id | Kind | What |
+|---|---|---|
+| F1 | from a first frame | A place: a mountain lake with a waterfall, mist and drifting clouds; the camera moves slowly forward. |
+| F2 | from a first frame | A person: a girl with red hair in a wheat field; the wind in her hair and the wheat, she smiles and tilts her head. **Face kept?** |
+| F3 | from a first frame | An anthro character: a grey wolf in a leather jacket by a campfire; he turns his head to the fire, the flames flicker. **Face kept?** |
+| F4 | from a first frame | **A plain animal:** a red fox sitting in the snow; it turns its head, snow falls, its breath steams. |
+| S1 | from a sentence | **A plain animal:** a brown horse gallops across a green meadow, its mane flying. |
+| S2 | from a sentence | A place: a small fishing boat on a calm sea at sunrise, gulls circling. |
+| S3 | from a sentence | A person: an old man with a white beard reads by a window, turns a page and looks up. |
+
+**Models and settings, fixed now** (taken from each model card; a difference from DOG.ai's clip is a cost for D):
+
+- **Today's Wan 2.2 TI2V-5B:** exactly DOG.ai's Quick clip (121 frames at 24 a second, 20 steps, Euler, guidance 5, shift 5, the fast decoder), plain (no Faster), **made again in the same harness** as the baseline for time and for the pairs.
+- **Wan 2.2 A14B:** the I2V pair for F1 to F4, the T2V pair for S1 to S3. **81 frames at 16 a second** (its own: five seconds), 20 steps in all with the high-noise steps left to the boundary, Euler, the card's guidance (I2V 3.5 and 3.5; T2V 3.0 high-noise, 4.0 low-noise) and shift (I2V 5; T2V 12), the Wan 2.1 VAE through `taew2_1`.
+- **LTX-2.3 dev:** 121 frames at 24 a second, 20 steps (the card's least for dev), Euler, guidance 6 (the engine's own examples), the video VAE through `taeltx2_3`, no audio VAE unless the program will not start without it.
+- **HunyuanVideo 1.5** (only if the owner says its licence applies where they live): the 720p I2V model for F1 to F4 and the 720p T2V model for S1 to S3, 121 frames at 24 a second, 20 steps, Euler, guidance 6, its VAE through `taehv1_5`.
+- Every model at 20 steps so the times compare; a model that looks plainly unfinished at 20 gets one more clip of one idea at its card's own count, shown apart. One clip per model with its own decoder (F3), to see what the fast decoder costs.
+- **Started DOG.ai's way:** `VideoServer.Arguments`' switches (`--max-vram -3`, `--disable-image-metadata`, `--taesd`, never `--offload-to-cpu` or `--mmap`) plus the model's own file switches; a fresh program per clip; the engine's placement lines kept. A clip that has not ended at 3 × its expected time is stopped by its process id and recorded as failed.
+
+**What is judged and measured.**
+
+1. **The pairs (the owner, blind):** for every idea, today's 5B clip beside the other model's, as sheets of frames at the same fractions of each clip (0, ⅕, ⅖, ⅗, ⅘, the end) and the same size, then the face or the middle at full size; the two sides labelled A and B at random per pair; no time, size or model name on a sheet or in this chat until the verdict is in (the key is in a file the owner is asked not to open). The owner says which of each pair is better, or "the same". **A model passes the looks bar when the owner prefers it in at least two of every three pairs: 5 of 7** (default 5).
+2. **Time:** the whole clip, from the request to the file, model files in Windows' cache, card otherwise empty. **A model passes the time bar when its whole clip takes no more than twice the 5B's plain Quick clip measured in the same harness** (default 5). Also measured: the engine's seconds per step, start, decoding.
+3. **Card and RAM at 64, 32 and 16 GB:** every clip of the pairs at 64 GB; F3 again with RAM locked to leave 31.3 and 15.6 GiB (M24's way): time, the card's peak, the engine's own memory (dedicated and shared), free RAM's low point, where the engine put each part.
+4. **Measured on every clip** (only to say which way a difference goes, as in M21): how far the first frame is from the picture given (mean difference of 255, small size), sharpness (mean strength of fine edges) of the first, middle and last frame, motion (mean frame-to-frame difference), and the clip passing `WebmInfo` and `VideoClips.Problem` as DOG.ai would check it.
+5. **A model that passes the looks bar but not the time bar is not built** (default 5). The owner may then ask for a second round of a faster version of it (Wan's lightx2v four-step LoRAs, LTX-2.3 distilled, Hunyuan's step-distilled I2V), judged afresh by the same two bars. That is decided here, not after the sheets.
+6. **Licences:** every file's licence read before its download, with what it asks of the owner.
+
+**C2, end frames** (written now too): for **Wan 2.2 I2V A14B** (its FLF2V use) and **LTX-2.3 dev**, and today's 5B once more as the baseline that failed: three pairs of pictures drawn in Images (the wolf at the fire, then looking up at the sky; the girl facing away, then turned round; the lake by day, then at sunset), one clip per pair and model, seed 31415926, the settings above. **A model passes C2 only if all of these hold for every pair:**
+
+- the clip's **last frame is the end picture**: its mean difference from it no more than 6 of 255 at a small size (a first frame is 2 to 4 from its picture; the 5B's last frame was 18 to 27);
+- **no washed-out or grey frames:** the sharpness of each of the last four frames at least 85% of the clip's middle frame's;
+- **no cut:** no step between two frames in the last third of the clip more than 2.5 × the clip's median step (the 5B's end picture arrived as a jump between two frames);
+- and the owner, looking at the sheets blind, says the motion between the two pictures looks natural and the faces are kept in at least two of the three.
+
 
 ## M28: Quieter, clearer screens (planned with the owner 2026-11-21; after M27)
 
