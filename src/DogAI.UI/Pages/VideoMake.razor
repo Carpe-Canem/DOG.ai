@@ -625,15 +625,21 @@ else
     private async Task StartQueueAsync()
     {
         if (_root is null || StartWhy is not null || Busy || _starting) return;
+        _starting = true;
         _error = null;
         _note = null;
         _queueNote = null;
+        // With the same seed and none pinned yet (never started, or Clear queue let it go), the seed row's is the
+        // queue's: else the queue would choose one although the line under the choice names the row's.
+        if (Queue.Seeds == QueueSeeds.Same && Queue.Seed is null) Queue.SetSeeds(QueueSeeds.Same, _controls.Seed);
         var model = VideoFolders.ModelFor(_root, VideoFiles.Wan22);
         var chatWasIn = Engine.IsLoaded;
         try
         {
             await PauseAsync();
-            var ended = await Task.Run(() => Queue.RunAsync(Session, Video, model, request => EstimateFor(request), KeepQueuedAsync));
+            var run = Task.Run(() => Queue.RunAsync(Session, Video, model, request => EstimateFor(request), KeepQueuedAsync));
+            _starting = false;
+            var ended = await run;
             var (made, kept, skipped) = Queue.Ends();
             _queueNote = ended == QueueState.Idle ? QueueWords.Ended(made, kept, skipped) + Afterwards(chatWasIn)
                 : Queue.Note ?? QueueWords.Paused(Queue.DoneCount + 1, Queue.Count);
@@ -644,6 +650,7 @@ else
         }
         finally
         {
+            _starting = false;
             GiveBackSoon();
             ReadCardSoon();
         }

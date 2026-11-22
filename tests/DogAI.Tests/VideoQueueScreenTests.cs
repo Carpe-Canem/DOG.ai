@@ -17,7 +17,8 @@ public class VideoQueueScreenTests
     {
         var page = Ui("Pages", "VideoMake.razor");
         // Off the page's thread, as Draw: the run waits minutes on the engine.
-        Assert.Contains("await Task.Run(() => Queue.RunAsync(Session, Video, model, request => EstimateFor(request), KeepQueuedAsync));", page);
+        Assert.Contains("var run = Task.Run(() => Queue.RunAsync(Session, Video, model, request => EstimateFor(request), KeepQueuedAsync));", page);
+        Assert.Contains("var ended = await run;", page);
         // Leaving the Video page pauses the queue (the owner's decision 1), beside the clip's own cancel.
         var dispose = page[page.IndexOf("public void Dispose()", StringComparison.Ordinal)..];
         Assert.Contains("Queue.Pause();", dispose[..dispose.IndexOf("Session.Cancel();", StringComparison.Ordinal)]);
@@ -36,6 +37,10 @@ public class VideoQueueScreenTests
         // Add to queue beside Draw, with Times; the queue under the composer.
         foreach (var id in new[] { "video-queue-add", "video-queue-times" }) Assert.Contains($"id=\"{id}\"", page);
         Assert.Contains("<VideoQueuePanel ", page);
+        // The same seed with none pinned (never started, or cleared) takes the seed row's at Start; a paused queue keeps its own.
+        Assert.Contains("if (Queue.Seeds == QueueSeeds.Same && Queue.Seed is null) Queue.SetSeeds(QueueSeeds.Same, _controls.Seed);", page);
+        // A full queue says why Add to queue is off, on screen.
+        Assert.Contains("<Warn id=\"video-queue-full\">@QueueWords.NoRoom(0, Queue.DoneCount > 0)</Warn>", Ui("Components", "Video", "VideoQueuePanel.razor"));
         Assert.Contains("Queue.Add(Session.Sentence, Session.Frame, Quality, Shape, _controls.Faster, _addTimes)", page);
     }
 

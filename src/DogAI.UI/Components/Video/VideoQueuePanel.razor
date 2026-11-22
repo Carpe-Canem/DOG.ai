@@ -96,6 +96,11 @@
             <Hint id="video-queue-seed-line">@QueueWords.SameSeedLine(Queue.Seed ?? RowSeed)</Hint>
         }
         <Hint id="video-queue-run" About="the queue" Tip="@QueueWords.RunMore"><span id="video-queue-left">@Left</span> · @QueueWords.RunLine</Hint>
+        @if (Queue.Room == 0)
+        {
+            @* Add to queue is off then: why, visible (finished clips count until they are cleared or removed). *@
+            <Warn id="video-queue-full">@QueueWords.NoRoom(0, Queue.DoneCount > 0)</Warn>
+        }
         @if (!Queue.KeepEvery)
         {
             <Warn id="video-queue-strip">@QueueWords.StripOnly</Warn>
