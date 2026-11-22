@@ -637,7 +637,7 @@ else
         try
         {
             await PauseAsync();
-            var run = Task.Run(() => Queue.RunAsync(Session, Video, model, request => EstimateFor(request), KeepQueuedAsync));
+            var run = Task.Run(() => Queue.RunAsync(Session, Video, model, request => EstimateFor(request), KeepQueuedAsync, _left.Token));
             _starting = false;
             var ended = await run;
             var (made, kept, skipped) = Queue.Ends();
@@ -837,7 +837,7 @@ else
         try
         {
             await PauseAsync();
-            var made = await Task.Run(() => Session.MakeAsync(Video, model, request, estimate));
+            var made = await Task.Run(() => Session.MakeAsync(Video, model, request, estimate, _left.Token));
             _note = VideoPanels.Done(made) + Afterwards(chatWasIn);
             await StillAsync(made);
         }
@@ -1158,7 +1158,7 @@ else
         {
             await _video.InvokeVoidAsync("pause", _player);
         }
-        catch (JSException)
+        catch (Exception e) when (e is JSException or JSDisconnectedException or ObjectDisposedException or TaskCanceledException)
         {
         }
     }
@@ -1251,9 +1251,16 @@ else
         await StillAsync(bare);
     }
 
+    /// <summary>
+    /// Cancelled when the page is left. Draw and Start queue pass it on, so a clip or a queue whose start was still on
+    /// its way (the player is paused first, a call into the page) when the page was left starts nothing (M29 step 5's review).
+    /// </summary>
+    private readonly CancellationTokenSource _left = new();
+
     public void Dispose()
     {
         Nav.LocationChanged -= OnLocationChanged;
+        _left.Cancel();
         // Leaving the Video page pauses a queue (the owner's decision 1): its clip stops, Start queue goes on with it.
         Queue.Pause();
         Queue.Changed -= Refresh;

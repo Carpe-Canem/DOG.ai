@@ -17,11 +17,14 @@ public class VideoQueueScreenTests
     {
         var page = Ui("Pages", "VideoMake.razor");
         // Off the page's thread, as Draw: the run waits minutes on the engine.
-        Assert.Contains("var run = Task.Run(() => Queue.RunAsync(Session, Video, model, request => EstimateFor(request), KeepQueuedAsync));", page);
+        Assert.Contains("var run = Task.Run(() => Queue.RunAsync(Session, Video, model, request => EstimateFor(request), KeepQueuedAsync, _left.Token));", page);
+        // A Start or a Draw still on its way when the page is left starts nothing (M29 step 5's review).
+        Assert.Contains("var made = await Task.Run(() => Session.MakeAsync(Video, model, request, estimate, _left.Token));", page);
         Assert.Contains("var ended = await run;", page);
         // Leaving the Video page pauses the queue (the owner's decision 1), beside the clip's own cancel.
         var dispose = page[page.IndexOf("public void Dispose()", StringComparison.Ordinal)..];
         Assert.Contains("Queue.Pause();", dispose[..dispose.IndexOf("Session.Cancel();", StringComparison.Ordinal)]);
+        Assert.Contains("_left.Cancel();", dispose);
         Assert.Contains("Queue.Changed -= Refresh;", dispose);
         Assert.Contains("Queue.Changed += Refresh;", page);
         // A queue between two of its clips counts as busy: nothing is offered or played, Draw stays off.
@@ -75,6 +78,9 @@ public class VideoQueueScreenTests
         var kept = Ui("Components", "Video", "KeptVideos.razor");
         Assert.Contains("Queue.Changed += OnQueue;", kept);
         Assert.Contains("Queue.Changed -= OnQueue;", kept);
+        // A clip kept while another was open large is read when it closes (M29 step 5's review).
+        var close = kept[kept.IndexOf("private async Task CloseAsync()", StringComparison.Ordinal)..];
+        Assert.Contains("OnQueue();", close[..close.IndexOf("finally", StringComparison.Ordinal)]);
 
         var queue = new VideoQueue();
         Assert.Null(queue.StatusLine());

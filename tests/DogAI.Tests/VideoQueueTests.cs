@@ -289,6 +289,55 @@ public sealed class VideoQueueTests : IDisposable
     }
 
     [Fact]
+    public async Task Times_never_go_below_the_clip_being_made()
+    {
+        // M29 step 5's review: lowering an entry's Times while its clip was made left Times under the clips it then had.
+        var queue = new VideoQueue();
+        var session = new VideoSession();
+        var engine = new FakeVideoEngine();
+        Add(queue, "A.", 3);
+        // Clip 1 is made, clip 2 is held.
+        var hold = new TaskCompletionSource();
+        var asked = 0;
+        engine.FailFor = _ =>
+        {
+            if (++asked == 2) engine.Hold = hold;
+            return null;
+        };
+
+        var run = queue.RunAsync(session, engine, _model, Estimate, null);
+        await engine.HeldOr(run);
+        var a = queue.Entries[0].Id;
+        Assert.Equal((a, 2), queue.Current);
+        Assert.Null(queue.SetTimes(a, 1));
+        Assert.Equal(2, queue.Entries[0].Times);
+        Assert.Equal(1, queue.LeftCount);
+        engine.Hold = null;
+        hold.SetResult();
+
+        Assert.Equal(QueueState.Idle, await run);
+        Assert.Equal(2, queue.Entries[0].Times);
+        Assert.Equal(2, queue.Entries[0].Done.Count);
+        Assert.Equal(2, queue.Count);
+    }
+
+    [Fact]
+    public async Task A_queue_started_after_its_page_was_left_pauses_at_once()
+    {
+        // The page passes a token cancelled when it is left: a Start whose run begins after that makes nothing.
+        var queue = new VideoQueue();
+        var engine = new FakeVideoEngine();
+        Add(queue, "A.");
+        using var left = new CancellationTokenSource();
+        left.Cancel();
+
+        Assert.Equal(QueueState.Paused, await queue.RunAsync(new VideoSession(), engine, _model, Estimate, null, left.Token));
+        Assert.Empty(engine.Made);
+        Assert.False(queue.IsRunning);
+        Assert.Equal(1, queue.LeftCount);
+    }
+
+    [Fact]
     public async Task Stop_after_this_clip_lets_the_clip_finish_and_then_pauses()
     {
         var queue = new VideoQueue();

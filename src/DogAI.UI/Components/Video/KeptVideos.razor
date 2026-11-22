@@ -167,7 +167,7 @@
 
     /// <summary>
     /// A queue keeps its clips while this tab may be open (the owner watches it here): a clip it kept shows at the
-    /// top. Not while a clip is open large, which a new list would move under it; the next keep after it reads it.
+    /// top. Not while a clip is open large, which a new list would move under it; closing it reads what was kept meanwhile.
     /// </summary>
     private void OnQueue()
     {
@@ -328,6 +328,8 @@
             _confirmRemove = false;
             _viewError = null;
             GiveBackSoon();
+            // A clip the queue kept while this one was open (its last, say) is read now (M29 step 5's review).
+            OnQueue();
         }
         finally
         {

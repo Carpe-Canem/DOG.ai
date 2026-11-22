@@ -161,7 +161,7 @@ public sealed class VideoQueue
 
     /// <summary>
     /// Changes how many clips of an entry are made, or says why it cannot: held at 1 with the same seed, never below
-    /// the clips already done or 1, never above <see cref="MaxTimes"/>, and only as far as there is room.
+    /// the clips already done (the one being made included) or 1, never above <see cref="MaxTimes"/>, and only as far as there is room.
     /// </summary>
     public string? SetTimes(int id, int times)
     {
@@ -170,8 +170,10 @@ public sealed class VideoQueue
             var index = IndexOf(id);
             if (index < 0) return null;
             var entry = _entries[index];
-            if (Seeds == QueueSeeds.Same && times > Math.Max(1, entry.Done.Count)) return QueueWords.SameSeedOnce;
-            times = Math.Clamp(times, Math.Max(1, entry.Done.Count), MaxTimes);
+            // The clip being made counts as done: it is recorded when it ends (M29 step 5's review).
+            var least = Math.Max(1, entry.Done.Count + (Current?.Entry == id ? 1 : 0));
+            if (Seeds == QueueSeeds.Same && times > least) return QueueWords.SameSeedOnce;
+            times = Math.Clamp(times, least, Math.Max(least, MaxTimes));
             if (times == entry.Times) return null;
             var has = Math.Max(entry.Times, entry.Done.Count);
             var room = MaxClips - (Count - has);
