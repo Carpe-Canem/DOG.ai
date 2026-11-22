@@ -260,7 +260,7 @@ else
         {
             @* The queue (M29 step 2): under the composer, from the first Add to queue until Clear queue. *@
             <div class="video-queue-wrap">
-                <VideoQueuePanel Left="@QueueLeft" StartWhy="@StartWhy" OnStart="StartQueueAsync" RowSeed="@_controls.Seed" Note="@_queueNote" />
+                <VideoQueuePanel Left="@QueueLeft" StartWhy="@StartWhy" OnStart="StartQueueAsync" RowSeed="@_controls.Seed" Note="@QueueNote" />
             </div>
         }
     </SectionContent>
@@ -570,6 +570,13 @@ else
     private int _addTimes = 1, _addBump;
     private string? _queueNote;
 
+    /// <summary>
+    /// What is said under the queue: this page's own note, else where a paused queue goes on (a queue paused by
+    /// leaving the page comes back to a new page, which did not see it pause).
+    /// </summary>
+    private string? QueueNote => _queueNote
+        ?? (Queue.State == QueueState.Paused && !Queue.IsRunning && Queue.LeftCount > 0 ? Queue.Note ?? QueueWords.Paused(Queue.DoneCount + 1, Queue.Count) : null);
+
     /// <summary>Why Add to queue cannot be pressed now (the sentence is empty), or null.</summary>
     private string? AddWhy => Build().Problems() is { Count: > 0 } problems ? string.Join(" ", problems)
         : Queue.Room == 0 ? QueueWords.NoRoom(0, Queue.DoneCount > 0)
@@ -649,22 +656,32 @@ else
     /// </summary>
     private async Task<long> KeepQueuedAsync(VideoTry made)
     {
-        long id = 0;
+        // The window's dispatcher hands InvokeAsync back at the first await inside the work (seen in M29 step 2: the
+        // queue recorded the clip kept, with no row id, before the row was written, and went on to the next clip). So
+        // the keep's own end is waited for, its failure included.
+        var kept = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
         await InvokeAsync(async () =>
         {
-            var withStill = made;
             try
             {
-                withStill = await StillAsync(made);
+                var withStill = made;
+                try
+                {
+                    withStill = await StillAsync(made);
+                }
+                catch (Exception e) when (e is JSException or JSDisconnectedException or ObjectDisposedException or TaskCanceledException or InvalidOperationException)
+                {
+                }
+                var row = await Clips.AddAsync(withStill.ToKeep());
+                Session.Kept(withStill, row.Id);
+                kept.SetResult(row.Id);
             }
-            catch (Exception e) when (e is JSException or JSDisconnectedException or ObjectDisposedException or TaskCanceledException or InvalidOperationException)
+            catch (Exception e)
             {
+                kept.SetException(e);
             }
-            var row = await Clips.AddAsync(withStill.ToKeep());
-            Session.Kept(withStill, row.Id);
-            id = row.Id;
         });
-        return id;
+        return await kept.Task;
     }
 
     /// <summary>Cancel beside Draw: the clip stops; a queue that was making it pauses.</summary>

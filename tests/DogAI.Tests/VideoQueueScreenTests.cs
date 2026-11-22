@@ -30,7 +30,8 @@ public class VideoQueueScreenTests
         // Cancel beside Draw pauses a running queue (Session.Cancel alone does nothing between its clips).
         Assert.Contains("if (Queue.IsRunning) Queue.Pause();", page);
         // The keep runs on the page's thread (the still is made there), and a still that fails never stops a keep.
-        Assert.Contains("await InvokeAsync(async () =>", page);
+        Assert.Contains("return await kept.Task;", page);
+        Assert.Contains("kept.SetException(e);", page);
         Assert.Contains("var row = await Clips.AddAsync(withStill.ToKeep());", page);
         // Add to queue beside Draw, with Times; the queue under the composer.
         foreach (var id in new[] { "video-queue-add", "video-queue-times" }) Assert.Contains($"id=\"{id}\"", page);
