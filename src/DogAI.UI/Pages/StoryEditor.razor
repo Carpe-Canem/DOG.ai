@@ -99,7 +99,7 @@
             @Area("Premise", "Who, what they want, what stands in the way.", () => _s.Bible.Premise, v => _s.Bible.Premise = v, 3)
             <div class="two">
                 <label>Genre<input class="field" @bind="_s.Bible.Genre" placeholder="For example: gothic mystery" /></label>
-                <label>Tone<input class="field" @bind="_s.Bible.Tone" placeholder="For example: eerie, slow-burning, dry humour" /></label>
+                <label>Tone<input class="field" @bind="_s.Bible.Tone" placeholder="For example: eerie, slow-burning, dry humor" /></label>
             </div>
             <div class="two">
                 <label>
@@ -199,7 +199,7 @@
             @if (_s.Kind == StoryKind.Authored)
             {
                 <div class="field-block">
-                    <div class="field-label">Outline <Hint Inline Tip="Chapters in order; it does not run ahead." About="the outline">The model writes towards the current chapter.</Hint></div>
+                    <div class="field-label">Outline <Hint Inline Tip="Chapters in order; it does not run ahead." About="the outline">The model writes toward the current chapter.</Hint></div>
                     @for (var i = 0; i < _s.Outline.Count; i++)
                     {
                         var index = i;

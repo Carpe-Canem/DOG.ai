@@ -16,7 +16,7 @@ public static class Skins
     [
         new(Workbench, "Workbench", "Icon rail and dense panes with one amber accent. Built for getting things done."),
         new(Fireside, "Fireside", "Top tabs, warm paper tones and a serif reading column. Calm and bookish."),
-        new(Playhouse, "Playhouse", "A home screen, a colour for each mode and big rounded cards. The most playful."),
+        new(Playhouse, "Playhouse", "A home screen, a color for each mode and big rounded cards. The most playful."),
     ];
 
     public static string Normalize(string? id) => All.Any(s => s.Id == id) ? id! : Default;

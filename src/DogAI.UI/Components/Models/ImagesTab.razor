@@ -27,7 +27,7 @@
 <div class="pictures-part" data-part="@ModelsPlaces.Checkpoints" hidden="@(Part != ModelsPlaces.Checkpoints)">
 <section class="group">
     <h3 class="group-title">Checkpoints</h3>
-    <Hint Class="note" About="checkpoints" Tip="DOG.ai fills in its settings for the families it recognises (Illustrious, NoobAI, Pony, SDXL).">A checkpoint is the model that draws.</Hint>
+    <Hint Class="note" About="checkpoints" Tip="DOG.ai fills in its settings for the families it recognizes (Illustrious, NoobAI, Pony, SDXL).">A checkpoint is the model that draws.</Hint>
     @if (_scanned && Checkpoints.Count == 0)
     {
         <div class="notice" id="no-checkpoint"><span>No checkpoint yet. Download one in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.GetPictures)">Get models › Pictures</a>, or put a .safetensors checkpoint in the checkpoints folder (<b>Open folder</b>, then <b>Look again</b>).</span></div>
@@ -296,7 +296,7 @@
                         </label>
                         <div class="field-block wide-field lora-fav">
                             <LoraStar Path="@entry.Path" Starred="@entry.Starred" Name="@entry.Shown" />
-                            <Hint Inline>@(entry.Starred ? "A favourite: listed first in every finder." : "Starred, it is listed first in every finder.")</Hint>
+                            <Hint Inline>@(entry.Starred ? "A favorite: listed first in every finder." : "Starred, it is listed first in every finder.")</Hint>
                         </div>
                         <label class="wide-field">
                             Trigger words
@@ -819,7 +819,7 @@
         catch (OperationCanceledException)
         {
             _testPicture = null;
-            _testNote = "The picture was cancelled.";
+            _testNote = "The picture was canceled.";
         }
         finally
         {

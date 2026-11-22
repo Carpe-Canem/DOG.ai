@@ -485,7 +485,7 @@
         }
         catch (OperationCanceledException)
         {
-            _status = "Cancelled.";
+            _status = "Canceled.";
         }
         catch (Exception e) when (e is InvalidOperationException or EngineException)
         {
@@ -522,7 +522,7 @@
         }
         catch (OperationCanceledException)
         {
-            _status = "Cancelled.";
+            _status = "Canceled.";
         }
         finally
         {
@@ -582,7 +582,7 @@
         }
         catch (OperationCanceledException)
         {
-            _status = "Cancelled.";
+            _status = "Canceled.";
         }
         finally
         {
@@ -664,7 +664,7 @@
         }
         catch (OperationCanceledException)
         {
-            _status = "The picture was cancelled.";
+            _status = "The picture was canceled.";
         }
         catch (Exception e) when (e is ImageEngineException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {

@@ -40,7 +40,7 @@ public sealed class ActiveReply(long conversationId, long? parentId, long? conti
     /// <summary>Group chats: the character writing this reply. Null in one-to-one chats.</summary>
     public long? SpeakerId { get; } = speakerId;
 
-    /// <summary>What is happening before the text starts, e.g. "Summarising older messages". Null while writing.</summary>
+    /// <summary>What is happening before the text starts, e.g. "Summarizing older messages". Null while writing.</summary>
     public string? Status { get; internal set; }
 
     /// <summary>The text so far. In a group chat a leading "Name:" the model copied from the history is left out.</summary>
@@ -858,7 +858,7 @@ public sealed partial class ChatService(IChatStore store, IChatEngine engine, Pr
             if (_summaryRetryAt.TryGetValue(conversation.Id, out var retryAt) && path.Count < retryAt) break;
             // Run a little ahead of what is trimmed, so the summary is not rewritten after every message.
             var target = Math.Min(trimmed - 1 + SummaryLead, Math.Max(trimmed - 1, path.Count - 1 - SummaryKeepsOut));
-            active.Status = "Summarising older messages";
+            active.Status = "Summarizing older messages";
             Changed?.Invoke();
             (summary, through) = await SummariseAsync(conversation, path, summary, through + 1, target, names, ct);
             if (through < target)

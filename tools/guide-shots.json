@@ -66,7 +66,7 @@
     { "name": "prompt-picker", "page": "general-chat", "folder": "made-up", "kind": "plain", "address": "general", "waitFor": ".composer textarea", "width": 1400, "height": 860,
       "steps": [ { "eval": "[...document.querySelectorAll('a.li')].find(a => a.querySelector('.li-title')?.textContent.trim().startsWith('Rename photos'))?.click(); 'opened'" }, { "wait": 1500 },
         { "eval": "document.querySelector(\"button[title='Use a saved prompt']\").click(); 'picker'" }, { "wait": 1000 },
-        { "eval": "[...document.querySelectorAll('.pick-list .li')].find(e => e.querySelector('.li-title')?.textContent.trim() === 'Summarise text')?.click(); 'chosen'" }, { "wait": 800 } ],
+        { "eval": "[...document.querySelectorAll('.pick-list .li')].find(e => e.querySelector('.li-title')?.textContent.trim() === 'Summarize text')?.click(); 'chosen'" }, { "wait": 800 } ],
       "marks": [] },
 
     { "name": "character-page", "page": "characters", "folder": "made-up", "kind": "plain", "address": "characters", "waitFor": ".list .li", "width": 1400, "height": 860,

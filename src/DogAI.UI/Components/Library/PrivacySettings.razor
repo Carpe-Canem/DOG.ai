@@ -412,7 +412,7 @@
             if (e.Value is true)
             {
                 if (await Lock.TurnOnHelloAsync()) { _note = "Windows Hello unlocks DOG.ai on this PC from now on."; _noteBad = false; }
-                else { _note = "Windows Hello was not turned on (it was cancelled, or Windows refused)."; _noteBad = true; }
+                else { _note = "Windows Hello was not turned on (it was canceled, or Windows refused)."; _noteBad = true; }
             }
             else if (Lock.TurnOffHello())
             {

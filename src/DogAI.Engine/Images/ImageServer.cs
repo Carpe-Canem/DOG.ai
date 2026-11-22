@@ -189,7 +189,7 @@ public sealed class ImageServer : IImageEngine, IDisposable
         catch (OperationCanceledException) when (!ct.IsCancellationRequested && cancel.IsCancellationRequested)
         {
             // Cancelled by UnloadAsync rather than by the caller.
-            throw new OperationCanceledException("The picture was cancelled because the picture model was unloaded.", null, cancel.Token);
+            throw new OperationCanceledException("The picture was canceled because the picture model was unloaded.", null, cancel.Token);
         }
         finally
         {

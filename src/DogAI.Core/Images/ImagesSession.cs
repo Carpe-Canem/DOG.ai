@@ -484,7 +484,7 @@ public static class ImagesPanels
         inPrompt ? $"“{word}” is in the prompt. Press to take it out." : $"Put “{word}” into the prompt";
 
     /// <summary>The line at the end of the LoRAs fold.</summary>
-    public const string LorasAbout = "Trigger words go into the prompt only when you press one.";
+    public const string LorasAbout = "Click trigger words to add to prompt.";
 
     /// <summary>The rest of the LoRAs' line, behind its ⓘ (M28 step 4).</summary>
     public const string LorasMore = "A LoRA in use is drawn with at the strength beside it. Its trigger words are never added by themselves: press one to put it into the prompt, and again to take it out.";

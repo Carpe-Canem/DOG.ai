@@ -219,8 +219,8 @@ public static class LoraFinder
     /// <summary>"All" shows this many until "Show all".</summary>
     public const int AllFirst = 10;
 
-    public const string FavouritesTitle = "Favourites";
-    public const string LatelyTitle = "Used lately";
+    public const string FavouritesTitle = "Favorites";
+    public const string LatelyTitle = "Recently used";
     public const string AllTitle = "All";
     public const string FoundTitle = "Found";
 

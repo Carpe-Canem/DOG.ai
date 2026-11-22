@@ -181,7 +181,7 @@ else
         <div class="images-composer video-composer" id="video-composer">
             <label class="images-box">
                 <span>Sentence</span>
-                <textarea class="field" id="video-prompt" rows="3" placeholder="What the clip shows and what moves, e.g. A grey wolf in a leather jacket turns his head to the campfire; the flames flicker."
+                <textarea class="field" id="video-prompt" rows="3" placeholder="What the clip shows and what moves, e.g. A gray wolf in a leather jacket turns his head to the campfire; the flames flicker."
                           value="@Session.Sentence" @oninput="e => Session.Type(Text(e))"></textarea>
             </label>
             <div class="images-box video-frame-row">
@@ -272,11 +272,7 @@ else
                             title="@($"{size.Width} × {size.Height}")" @onclick="() => SetAsync(_controls with { Shape = shape })">@shape</button>
                 }
             </div>
-            @if (Session.Frame is not null)
-            {
-                <Hint id="video-shape-frame">It follows the first frame (@Session.Frame.Shape); remove it to choose another.</Hint>
-            }
-            else
+            @if (Session.Frame is null)
             {
                 <Hint About="the shapes" Tip="@VideoPanels.ShapeMore">@VideoPanels.QualitySummary(Quality, Shape) pixels.</Hint>
             }
@@ -658,7 +654,7 @@ else
         }
         catch (OperationCanceledException)
         {
-            _note = "Cancelled.";
+            _note = "Canceled.";
             await ResumeAsync();
         }
         catch (Exception e) when (e is VideoEngineException or InvalidOperationException or IOException or UnauthorizedAccessException)

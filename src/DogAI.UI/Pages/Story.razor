@@ -158,7 +158,7 @@ else
             </SidePanel>
         }
         <StylePanel Place="@ChatPanels.Story" Value="@_conversation.PresetId" ValueChanged="SetPresetAsync" />
-        <MemoryPanel Place="@ChatPanels.Story" Conversation="@_conversation" Path="@_path" Streaming="@Streaming" Label="Summarise earlier passages when the story outgrows the model's context"
+        <MemoryPanel Place="@ChatPanels.Story" Conversation="@_conversation" Path="@_path" Streaming="@Streaming" Label="Summarize earlier passages when the story outgrows the model's context"
                      RecallLabel="Also find earlier passages that matter to what happens next" />
         <DocumentsPanel Place="@ChatPanels.Story" Conversation="@_conversation" Kind="story" />
         <SidePanel Place="@ChatPanels.Story" Panel="@ChatPanels.SaveCopy" Title="Save a copy" Summary="Markdown, web, EPUB">

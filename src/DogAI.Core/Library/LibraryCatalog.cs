@@ -102,8 +102,8 @@ public sealed class LibraryCatalog(IDocumentStore? documents = null)
 
         public static List<PromptEntry> Prompts() =>
         [
-            new() { Id = "starter-summarise", Name = "Summarise text",
-                Text = "Summarise the text below in [[length|five bullet points]] for [[audience|a busy reader]].\n\n[[text]]" },
+            new() { Id = "starter-summarise", Name = "Summarize text",
+                Text = "Summarize the text below in [[length|five bullet points]] for [[audience|a busy reader]].\n\n[[text]]" },
             new() { Id = "starter-translate", Name = "Translate",
                 Text = "Translate the text below into [[language]]. Keep the tone and formatting, and do not add notes.\n\n[[text]]" },
             new() { Id = "starter-review", Name = "Review code",

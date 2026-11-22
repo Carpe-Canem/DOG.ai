@@ -77,7 +77,7 @@ window.W = {
     Screen 'general-chat-picture' 'await W.go("general", ".composer textarea"); await W.item("Where is this harbour")'
     Screen 'general-chat-styles' 'await W.go("general", ".composer textarea"); await W.item("Coastal walk"); await W.btn("Edit styles")'
     Screen 'general-chat-library' 'await W.go("general/library", ".list .li"); await W.item("Coder")'
-    Screen 'general-chat-prompts' 'await W.go("general/library", ".list .li"); await W.item("Summarise text")'
+    Screen 'general-chat-prompts' 'await W.go("general/library", ".list .li"); await W.item("Summarize text")'
     Screen 'characters-page' 'await W.go("characters", ".list .li"); await W.item("Biscuit")'
     Screen 'characters-editor' 'await W.go("characters", ".list .li"); await W.item("Biscuit"); await W.click("a[href$=\"/edit\"]"); await W.wait(".editor-tabs")'
     Screen 'characters-looks' 'await W.go("characters", ".list .li"); await W.item("Biscuit"); await W.click("a[href$=\"/edit\"]"); await W.wait(".editor-tabs"); await W.click(".editor-tabs [data-tab=looks]")'

@@ -48,7 +48,7 @@
             <label class="field-block">
                 <span class="field-label">Save these as… <Hint Inline>The same name replaces.</Hint></span>
                 <span class="saved-save-row">
-                    <input class="field" id="saved-name" maxlength="@SavedPicturePrompts.MaxNameLength" placeholder="A name, e.g. Watercolour landscape"
+                    <input class="field" id="saved-name" maxlength="@SavedPicturePrompts.MaxNameLength" placeholder="A name, e.g. Watercolor landscape"
                            @bind="_name" @bind:event="oninput" @onkeydown="NameKeyAsync" />
                     <button class="btn primary" id="saved-save" disabled="@string.IsNullOrWhiteSpace(_name)" @onclick="SaveAsAsync">Save</button>
                 </span>

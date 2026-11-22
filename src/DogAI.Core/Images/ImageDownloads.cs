@@ -25,7 +25,7 @@ public static class ImageDownloads
         new(ImageFolders.Checkpoints, "Laxhar/noobai-XL-1.1", "NoobAI-XL-v1.1.safetensors", "NoobAI-XL-v1.1.safetensors",
             "NoobAI XL 1.1", "Illustrious trained further on many more pictures. Prompts in Danbooru tags.", 7_105_349_958, "Fair AI Public License 1.0-SD"),
         new(ImageFolders.Checkpoints, "Laxhar/noobai-XL-Vpred-1.0", "NoobAI-XL-Vpred-v1.0.safetensors", "NoobAI-XL-Vpred-v1.0.safetensors",
-            "NoobAI XL V-Pred 1.0", "A v-prediction NoobAI: richer colours and contrast. Not tried on this PC yet.", 7_105_350_110, "Fair AI Public License 1.0-SD"),
+            "NoobAI XL V-Pred 1.0", "A v-prediction NoobAI: richer colors and contrast. Not tried on this PC yet.", 7_105_350_110, "Fair AI Public License 1.0-SD"),
         new(ImageFolders.Checkpoints, "AstraliteHeart/pony-diffusion-v6", "v6.safetensors", "PonyDiffusion-V6-XL.safetensors",
             "Pony Diffusion V6 XL", "Cartoon, furry and anime styles. Prompts in tags after its score words.", 6_938_041_050, "Fair AI Public License 1.0-SD (modified)"),
         new(ImageFolders.Checkpoints, "stabilityai/stable-diffusion-xl-base-1.0", "sd_xl_base_1.0.safetensors", "sd_xl_base_1.0.safetensors",

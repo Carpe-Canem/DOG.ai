@@ -19,7 +19,7 @@ public static class SettingsCatalog
     public static IReadOnlyList<SettingsCategory> Categories { get; } =
     [
         new(Appearance, "Appearance", "Look, light or dark"),
-        new(Chats, "Chats and stories", "Speech colours, thinking"),
+        new(Chats, "Chats and stories", "Speech colors, thinking"),
         new(Voice, "Voice", "Voices, speakers, microphone"),
         new(Pictures, "Pictures", "Checkpoint, size, quality, rating"),
         new(Privacy, "Privacy", "Password lock"),
@@ -31,8 +31,8 @@ public static class SettingsCatalog
     public static IReadOnlyList<SettingsEntry> Entries { get; } =
     [
         new(Appearance, "look-label", "Look", "skin workbench fireside playhouse style layout"),
-        new(Appearance, "theme-label", "Light or dark", "theme dark mode light mode windows colours"),
-        new(Chats, "set-speech-colours", "Colour spoken lines and actions", "speech colour quotes dialogue roleplay group reading"),
+        new(Appearance, "theme-label", "Light or dark", "theme dark mode light mode windows colors colours"),
+        new(Chats, "set-speech-colours", "Color spoken lines and actions", "speech color colour quotes dialogue roleplay group reading"),
         new(Chats, Chat.ChatOptions.GeneralAnchor, Chat.ChatOptions.GeneralSwitch, "thinking reasoning general chat slow empty answer level limit budget short long answer now"),
         new(Chats, Chat.ChatOptions.RoleplayAnchor, Chat.ChatOptions.RoleplaySwitch, "thinking reasoning character group roleplay slow empty answer level limit budget short long answer now"),
         new(Chats, Chat.ChatOptions.StoryAnchor, Chat.ChatOptions.StorySwitch, "thinking reasoning story passage slow level limit budget short long answer now"),
@@ -51,7 +51,7 @@ public static class SettingsCatalog
         new(Pictures, "pictures-show-prompt", "Show me the prompt before drawing", "pictures prompt review edit"),
         new(Privacy, "set-lock", "Lock with a password", "password encrypt encryption lock recovery key windows hello idle ctrl+l"),
         new(Windows, "set-tray", "Show DOG.ai in the notification area", "tray icon clock taskbar"),
-        new(Windows, "set-close-to-tray", "Closing the window keeps DOG.ai running", "tray close minimise background"),
+        new(Windows, "set-close-to-tray", "Closing the window keeps DOG.ai running", "tray close minimize minimise background"),
         new(Windows, "set-dictate-anywhere", "Talk into any program", "ctrl+alt+space dictation global key type anywhere"),
         new(Backup, "set-backup", "Back up and restore", "backup restore zip copy move pc"),
         new(About, "set-about", "About this install", "version data folder models folder portable network offline blocked"),

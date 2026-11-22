@@ -217,7 +217,7 @@ public sealed class SdApi(HttpClient http, int port)
                         throw new ImageEngineException("The picture could not be drawn." + (job.Error is { Length: > 0 } e ? " The engine said: " + e : ""));
                     case "cancelled":
                         ct.ThrowIfCancellationRequested();
-                        throw new ImageEngineException("The picture engine cancelled the picture.");
+                        throw new ImageEngineException("The picture engine canceled the picture.");
                 }
                 await Task.Delay(PollInterval, ct).ConfigureAwait(false);
             }
@@ -408,7 +408,7 @@ public sealed class SdApi(HttpClient http, int port)
                         throw new VideoEngineException("The video could not be made." + (job.Error is { Length: > 0 } said ? " The engine said: " + said : ""));
                     case "cancelled":
                         ct.ThrowIfCancellationRequested();
-                        throw new VideoEngineException("The video engine cancelled the video.");
+                        throw new VideoEngineException("The video engine canceled the video.");
                 }
                 await Task.Delay(VideoPollInterval, ct).ConfigureAwait(false);
             }

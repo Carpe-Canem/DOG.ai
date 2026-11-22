@@ -21,7 +21,7 @@ Both are shown in [Finding your way](finding-your-way.md#the-three-looks).
 
 ![Settings, Chats and stories](img/settings-and-help/settings-chats.png)
 
-1. **Colour spoken lines and actions:** in character chats, group chats and stories, "quoted speech" takes a colour
+1. **Color spoken lines and actions:** in character chats, group chats and stories, "quoted speech" takes a colour
    and *actions* are toned down; in a group chat each member speaks in their own colour. General chats are never
    coloured.
 2. **Thinking in General**

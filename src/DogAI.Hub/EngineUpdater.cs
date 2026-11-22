@@ -54,7 +54,7 @@ public sealed partial class EngineUpdater(HttpClient http, AppPaths paths)
             latest.Assets.FirstOrDefault(a => a.Name.Equals("nightly-tag.txt", StringComparison.OrdinalIgnoreCase)) is { } pointer)
         {
             var tag = (await GetStringAsync(pointer.BrowserDownloadUrl, ct).ConfigureAwait(false)).Trim();
-            if (!TagPattern().IsMatch(tag)) throw new HubException("The llama.cpp release pointed to a build DOG.ai does not recognise.");
+            if (!TagPattern().IsMatch(tag)) throw new HubException("The llama.cpp release pointed to a build DOG.ai does not recognize.");
             release = await GetAsync<ApiRelease>($"{Api}/tags/{tag}", ct).ConfigureAwait(false)
                 ?? throw new HubException($"GitHub did not return llama.cpp build {tag}.");
         }

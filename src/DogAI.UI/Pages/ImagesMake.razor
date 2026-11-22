@@ -204,7 +204,7 @@ else
                     }
                 </select>
             </label>
-            <Hint About="the settings card"><ChildContent>Changes are kept for this checkpoint.</ChildContent><More>The numbers start from the checkpoint’s settings card in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Pictures)">@ModelsPlaces.PicturesName</a>.</More></Hint>
+            <Hint About="the settings card"><ChildContent>Changes will be saved.</ChildContent><More>The numbers start from the checkpoint’s settings card in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Pictures)">@ModelsPlaces.PicturesName</a>.</More></Hint>
             @if (_checkpoint is not null && Memory.SamplingChanged(_checkpoint.RelativePath))
             {
                 <button class="btn" id="images-reset-sampling" title="Sampler, steps, guidance, clip skip and VAE as the settings card says" @onclick="ResetSamplingAsync">Back to the card’s numbers</button>
@@ -759,7 +759,7 @@ else
         }
         catch (OperationCanceledException)
         {
-            _note = Session.Tries.Count > 0 ? "Cancelled. The pictures already drawn stay in the strip." : "Cancelled.";
+            _note = Session.Tries.Count > 0 ? "Canceled. The pictures already drawn stay in the strip." : "Canceled.";
         }
         catch (Exception e) when (e is ImageEngineException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {

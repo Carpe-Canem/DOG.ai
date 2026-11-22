@@ -372,7 +372,7 @@ public sealed class LockWindow : Window
         if (_keyWaiting is not { } key) return;
         SetBusy(true, "Waiting for Windows Hello…");
         if (await _unlocker.TurnOnHelloAsync(key)) Log.Information("Windows Hello was turned on for the data lock on this PC.");
-        else Log.Information("Windows Hello was not turned on for the data lock (cancelled or not available).");
+        else Log.Information("Windows Hello was not turned on for the data lock (canceled or not available).");
         await FinishAsync(key);
     }
 
@@ -463,7 +463,7 @@ public sealed class LockWindow : Window
             "Don't lock my data after all?", MessageBoxButton.OKCancel, MessageBoxImage.Question);
         if (answer != MessageBoxResult.OK) return;
         if (!DataLock.CancelTurningOn(_paths)) return;
-        Log.Information("Turning the data lock on was cancelled before anything was encrypted.");
+        Log.Information("Turning the data lock on was canceled before anything was encrypted.");
         Result = DatabaseKey.None;
         Close();
     }
@@ -472,7 +472,7 @@ public sealed class LockWindow : Window
     private void KeepLocked()
     {
         _unlocker.KeepLocked();
-        Log.Information("Turning the data lock off was cancelled; the data stays locked.");
+        Log.Information("Turning the data lock off was canceled; the data stays locked.");
         _state = DataLockState.Locked;
         ShowState();
         Say("Your data stays locked. Enter your password to open DOG.ai.", problem: false);
