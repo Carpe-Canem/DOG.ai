@@ -262,7 +262,8 @@ public sealed class VideoWriterTests
         Assert.Contains("EnsureReadyAsync(await SettingsStore.LoadAsync(), \"general\"", box);
 
         var page = File.ReadAllText(Path.Combine(root, "src", "DogAI.UI", "Pages", "VideoMake.razor"));
-        Assert.Contains("id=\"video-write\" disabled=\"@Session.IsMaking\"", page);
+        Assert.Contains("id=\"video-write\" disabled=\"@Busy\"", page);
+        Assert.Contains("private bool Busy => Session.IsMaking || Queue.IsRunning;", page);
         Assert.Contains("<VideoWriterBox", page);
         Assert.Contains("Session.Type(sentence)", page);
         // The dialog is in the page body, not inside a region's content.

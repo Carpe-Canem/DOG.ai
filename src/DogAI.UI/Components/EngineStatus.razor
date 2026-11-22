@@ -2,6 +2,7 @@
 @inject EngineManager Engine
 @inject HardwareProbe Probe
 @inject DogAI.Core.Images.CardCoordinator Coordinator
+@inject DogAI.Core.Video.VideoQueue Queue
 
 <span title="@Text">@Text</span>
 @if (Engine.IsLoaded && Engine.LastTokensPerSecond > 0)
@@ -15,6 +16,11 @@
 @if (_idleNote)
 {
     <span>Unloaded after sitting unused</span>
+}
+@if (Queue.StatusLine() is { } queue)
+{
+    @* A video queue's clip (M29, default 4): "Queue: clip 3 of 12". Never the first piece, which is cut short. *@
+    <span id="status-queue">@queue</span>
 }
 
 @code {
@@ -35,6 +41,7 @@
     {
         Engine.Changed += OnEngine;
         Engine.UnloadedForIdle += OnIdle;
+        Queue.Changed += OnQueue;
         // Graphics memory changes as models load and other programs run; a light poll keeps the readout honest.
         _timer = new Timer(_ => _ = PollAsync(), null, TimeSpan.Zero, TimeSpan.FromSeconds(5));
     }
@@ -63,8 +70,11 @@
         _ = PollAsync();
     }
 
+    private void OnQueue() => InvokeAsync(StateHasChanged);
+
     public void Dispose()
     {
+        Queue.Changed -= OnQueue;
         _timer?.Dispose();
         Engine.Changed -= OnEngine;
         Engine.UnloadedForIdle -= OnIdle;

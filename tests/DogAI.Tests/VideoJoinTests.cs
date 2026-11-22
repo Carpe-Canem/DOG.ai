@@ -984,9 +984,9 @@ public class JoinedClipScreenTests
     {
         var make = Ui("Pages", "VideoMake.razor");
         // The give-back stops every thread: three seconds after a join or a clip, the next clip may be under way (M22 step 4).
-        Assert.Contains("if (!Session.IsMaking) OwnMemory.GiveBack();", make);
+        Assert.Contains("if (!Session.IsMaking && !Queue.IsRunning) OwnMemory.GiveBack();", make);
         // Kept videos does the same once a video's large view has closed (a joined video can be tens of megabytes).
-        Assert.Contains("if (!Session.IsMaking && _viewing is null) OwnMemory.GiveBack();", Ui("Components", "Video", "KeptVideos.razor"));
+        Assert.Contains("if (!Session.IsMaking && !Queue.IsRunning && _viewing is null) OwnMemory.GiveBack();", Ui("Components", "Video", "KeptVideos.razor"));
         // A read that failed leaves Join pressable (the press reads again and says what went wrong); only a row that is gone is "removed".
         Assert.Contains("_beforeFailed ? (Session.IsMaking ? VideoPanels.JoinWhileMaking : null)", make);
         // The joined try goes into the strip only when no clip is being made at that moment, decided where the strip is changed.

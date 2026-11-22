@@ -400,6 +400,16 @@ public sealed class VideoQueue
     /// <summary>"Clip 3 of 12" while a clip is being made, else null.</summary>
     public string? Line() => Current is null ? null : QueueWords.ClipOf(DoneCount + 1, Count);
 
+    /// <summary>"Queue: clip 3 of 12" while a clip is being made (the status bar, Kept videos), else null.</summary>
+    public string? StatusLine() => Current is null ? null : QueueWords.StatusLine(DoneCount + 1, Count);
+
+    /// <summary>How many clips ended each way, every entry together.</summary>
+    public (int Made, int Kept, int Skipped) Ends()
+    {
+        var done = _entries.SelectMany(e => e.Done).ToList();
+        return (done.Count(d => d.End != QueueClipEnd.Skipped), done.Count(d => d.End == QueueClipEnd.Kept), done.Count(d => d.End == QueueClipEnd.Skipped));
+    }
+
     private static bool IsClipProblem(Exception e) =>
         e is VideoEngineException or InvalidOperationException or IOException or UnauthorizedAccessException;
 
@@ -465,4 +475,76 @@ public static class QueueWords
     /// <summary>Said beside Start queue while the data lock is on (the owner's decision 3).</summary>
     public const string LockNote =
         "While the queue runs, DOG.ai does not lock itself when nobody uses the PC. Lock now and Ctrl+L still lock at once, and the queue is lost (kept clips are safe).";
+
+    /// <summary>Said with <see cref="LockNote"/>: what happens when an unattended queue ends (learned in step 1).</summary>
+    public const string LockEndNote =
+        "When the queue ends, the lock counts again from then: on a PC nobody has used meanwhile, it locks at once and clips not kept are lost.";
+
+    /// <summary>Beside "Keep every finished clip" while it is off (a warning: clips are lost).</summary>
+    public static string StripOnly =>
+        $"With this off, only the last {VideoSession.Max.ToString(CultureInfo.InvariantCulture)} clips stay in the strip; older ones are let go unkept.";
+
+    /// <summary>The line under the seed choice with the same seed for every clip.</summary>
+    public static string SameSeedLine(long? seed) => seed is { } s
+        ? $"Every clip is made from seed {s.ToString(CultureInfo.InvariantCulture)}."
+        : "One seed is chosen when the queue starts. Set one under Seed to use yours.";
+
+    public const string NewSeedLine = "Each clip gets a seed of its own, so each clip of an entry is another clip.";
+
+    /// <summary>The whole queue's time: "3 clips left · about 7 minutes", or that nothing is left.</summary>
+    public static string Left(int clips, VideoEstimate estimate) => clips <= 0 ? NothingLeft
+        : $"{clips.ToString(CultureInfo.InvariantCulture)} {(clips == 1 ? "clip" : "clips")} left · {estimate.Words()}";
+
+    /// <summary>The queue's closed summary: what it holds, or how far it is.</summary>
+    public static string Summary(int count, int done) =>
+        done == 0 ? $"{count.ToString(CultureInfo.InvariantCulture)} {(count == 1 ? "clip" : "clips")}"
+        : $"{done.ToString(CultureInfo.InvariantCulture)} of {count.ToString(CultureInfo.InvariantCulture)} done";
+
+    /// <summary>One entry's settings in a few words: "Quick · Wide · Faster".</summary>
+    public static string Settings(QueueEntry entry) =>
+        $"{entry.Quality} · {entry.Shape}{(entry.Faster ? " · Faster" : "")}";
+
+    /// <summary>An entry's sentence cut short at a word, for its line in the list (the whole sentence is its title).</summary>
+    public static string Short(string sentence, int max = 90)
+    {
+        sentence = (sentence ?? "").ReplaceLineEndings(" ").Trim();
+        if (sentence.Length <= max) return sentence;
+        var cut = sentence.LastIndexOf(' ', max - 1);
+        return (cut > max / 2 ? sentence[..cut] : sentence[..(max - 1)]).TrimEnd(',', ';', '.', ' ') + "…";
+    }
+
+    /// <summary>A finished clip's mark in words (its screen-reader text and title start with it).</summary>
+    public static string Mark(QueueOutcome outcome) => outcome.End switch
+    {
+        QueueClipEnd.Kept => "Kept",
+        QueueClipEnd.Skipped => "Skipped: " + outcome.Why,
+        _ => outcome.Why ?? "Made, in the strip (not kept)",
+    };
+
+    /// <summary>Said on the Make tab when the queue has made every clip.</summary>
+    public static string Ended(int made, int kept, int skipped) =>
+        "The queue is done: " + Clips(made) + " made" + (kept > 0 ? $", {kept.ToString(CultureInfo.InvariantCulture)} kept" : "")
+        + (skipped > 0 ? $", {Clips(skipped)} skipped" : "") + ".";
+
+    /// <summary>Said when the queue paused: where Start queue goes on.</summary>
+    public static string Paused(int next, int count) =>
+        $"The queue is paused. Start queue goes on with clip {next.ToString(CultureInfo.InvariantCulture)} of {count.ToString(CultureInfo.InvariantCulture)}.";
+
+    /// <summary>Said when Add to queue took what the page shows.</summary>
+    public static string Added(QueueEntry entry) =>
+        "Added to the queue" + (entry.Times > 1 ? $", {Clips(entry.Times)}" : "") + ": " + Short(entry.Sentence, 60);
+
+    /// <summary>While the queue's last clip is being made.</summary>
+    public const string LastClip = "This is the queue's last clip.";
+
+    /// <summary>Between two clips of a running queue.</summary>
+    public static string Between(bool keeping) => keeping ? "Keeping the clip in Kept videos…" : "Starting the next clip…";
+
+    /// <summary>The line under the queue's buttons; the rest behind its ⓘ.</summary>
+    public const string RunLine = "Draw is off while the queue runs.";
+
+    public const string RunMore =
+        "Cancel the clip pauses the queue, and so does leaving the Video page; Start queue then goes on with that clip. Stop after this clip lets it finish first. A Draw pressed while the queue waits pauses it until that clip is done. A clip that is refused or fails is marked, and the queue goes on.";
+
+    private static string Clips(int n) => $"{n.ToString(CultureInfo.InvariantCulture)} {(n == 1 ? "clip" : "clips")}";
 }

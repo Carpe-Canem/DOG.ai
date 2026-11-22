@@ -25,7 +25,7 @@ public class HelpLinesTests
         "Components/Images/SeedRow.razor", "Components/Images/LoraFinderBox.razor", "Components/Images/LoraChosen.razor",
         "Components/Images/ExtraTagsBox.razor",
         "Components/Video/KeptVideos.razor", "Components/Video/VideoWriterBox.razor", "Components/Video/AnimateButton.razor",
-        "Components/Video/VideoModelMissing.razor",
+        "Components/Video/VideoModelMissing.razor", "Components/Video/VideoQueuePanel.razor",
         "Components/Models/BesidePicturesChip.razor", "Components/Models/BrowseTab.razor", "Components/Models/CheckpointCard.razor",
         "Components/Models/ConnectionPanel.razor", "Components/Models/DefaultsBlock.razor", "Components/Models/DownloadButton.razor",
         "Components/Models/DownloadsList.razor", "Components/Models/DownloadsTray.razor", "Components/Models/EngineTab.razor",

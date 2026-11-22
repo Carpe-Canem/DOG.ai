@@ -19,6 +19,7 @@
 @inject EmbeddingServer Search
 @inject DocumentLibrary Library
 @inject Dictation Dict
+@inject VideoQueue Queue
 
 @* The Video section (M20 step 4), modelled on the Images section's Make tab: the clip fills the page with the strip of
    tries beside it, the sentence and the first frame sit where the chat box is, and the three controls are folds in the
@@ -46,7 +47,7 @@
 
 @if (_kept)
 {
-    <KeptVideos Like="LikeFromKeptAsync" ContinueClip="ContinueFromKeptAsync" LikeBlocked="@LikeBlocked" Making="@(Session.IsMaking ? (GuestsLine is null ? StatusText : StatusText + " " + GuestsLine) : null)" />
+    <KeptVideos Like="LikeFromKeptAsync" ContinueClip="ContinueFromKeptAsync" LikeBlocked="@LikeBlocked" Making="@(Busy ? KeptStatus + (GuestsLine is null ? "" : " " + GuestsLine) : null)" />
     <AsideRegion Place="video" Hideable="false" Title="Video">
         <section class="panel images-about" id="video-kept-about">
             <GroupHead Title="Kept videos" IconName="info" />
@@ -68,11 +69,13 @@ else
 {
     var shown = Session.Shown;
     var making = Session.IsMaking;
+    // A queue between two clips (keeping the one before) counts as making: nothing is played or offered meanwhile.
+    var busy = Busy;
     var live = making && Session.Preview is not null;
     <div class="images-make video-make" id="video-make">
         <div class="images-stage">
-            <div class="images-picture video-screen @(making ? "drawing" : "")">
-                <video id="video-player" @ref="_player" loop playsinline controls muted hidden="@(making || shown is null)"
+            <div class="images-picture video-screen @(busy ? "drawing" : "")">
+                <video id="video-player" @ref="_player" loop playsinline controls muted hidden="@(busy || shown is null)"
                        aria-label="@(shown is null ? "Video" : $"Try {shown.Number}")"></video>
                 @if (live)
                 {
@@ -84,6 +87,13 @@ else
                         <Icon Name="video" Size="40" />
                         <p>Making the clip…</p>
                         <p class="small" id="video-working-note">@VideoPanels.WhileMaking(Session.Making?.Decoder ?? VideoDecoder.Fast, Coordinator.IsVideoCrowded)</p>
+                    </div>
+                }
+                else if (busy)
+                {
+                    <div class="images-empty" id="video-working">
+                        <Icon Name="video" Size="40" />
+                        <p>@QueueWords.Between(Queue.KeepEvery)</p>
                     </div>
                 }
                 else if (shown is null && Session.Frame is not null)
@@ -129,7 +139,7 @@ else
             <div class="video-bar" id="video-progress" role="progressbar" aria-label="How far the clip is" aria-valuemin="0" aria-valuemax="100"
                  aria-valuenow="@((int)Math.Round(share * 100))"><span style="@($"width:{(share * 100).ToString("0.#", CultureInfo.InvariantCulture)}%")"></span></div>
         }
-        @if (shown is not null && !making)
+        @if (shown is not null && !busy)
         {
             var joinWhy = JoinWhy(shown);
             <p class="images-meta small" id="video-meta">@VideoPanels.Meta(shown)</p>
@@ -168,7 +178,7 @@ else
         {
             <div class="notice bad" id="video-error"><span>@_error</span></div>
         }
-        @if (_note is not null && !making)
+        @if (_note is not null && !busy)
         {
             <p class="small images-note" id="video-note" role="status">@_note</p>
         }
@@ -191,11 +201,11 @@ else
                     {
                         <img id="video-frame-thumb" src="@Session.Frame.Src" alt="The first frame" />
                         <span class="small video-frame-from" id="video-frame-from">From @Session.Frame.From · @Session.Frame.Shape · @Session.Frame.Width × @Session.Frame.Height</span>
-                        <button type="button" class="btn" id="video-frame-remove" disabled="@Session.IsMaking" title="Make clips from the sentence alone" @onclick="() => Session.Hold(null)">Remove</button>
+                        <button type="button" class="btn" id="video-frame-remove" disabled="@Busy" title="Make clips from the sentence alone" @onclick="() => Session.Hold(null)">Remove</button>
                     }
                     else
                     {
-                        <button type="button" class="btn" id="video-frame-add" disabled="@(Session.IsMaking || _picking)" title="@($"Open a picture file ({ComposerPictures.Kinds}); the clip begins with it")"
+                        <button type="button" class="btn" id="video-frame-add" disabled="@(Busy || _picking)" title="@($"Open a picture file ({ComposerPictures.Kinds}); the clip begins with it")"
                                 @onclick="ChooseFrameAsync">Start from a picture…</button>
                     }
                     <input type="file" class="video-file" accept="@ComposerPictures.Accept" hidden @ref="_file" />
@@ -206,16 +216,26 @@ else
                 <Warn Class="video-loose" id="video-loose">@VideoPanels.AboutFrame(Session.Frame)</Warn>
             }
             <div class="images-send">
-                <button class="btn" id="video-write" disabled="@Session.IsMaking" title="@(Session.IsMaking ? VideoWriting.WhileMaking : VideoWriting.ButtonTitle)"
+                <button class="btn" id="video-write" disabled="@Busy" title="@(Busy ? VideoWriting.WhileMaking : VideoWriting.ButtonTitle)"
                         @onclick="() => _writerOpen = true">@VideoWriting.Button</button>
-                <span class="small images-status" id="video-status" role="status">@StatusText</span>
+                <span class="small images-status" id="video-status" role="status">@MakeStatus</span>
+                <span class="video-add">
+                    <label class="video-add-times" title="@(Queue.Seeds == QueueSeeds.Same ? QueueWords.SameSeedOnce : "How many clips of it the queue makes")">
+                        <span>Times</span>
+                        <input type="number" class="field" id="video-queue-times" min="1" max="@VideoQueue.MaxTimes" value="@(Queue.Seeds == QueueSeeds.Same ? 1 : _addTimes)"
+                               @key="@($"add-{_addTimes}-{_addBump}")" disabled="@(Queue.Seeds == QueueSeeds.Same)" @onchange="SetAddTimes" />
+                    </label>
+                    <button class="btn" id="video-queue-add" disabled="@(AddWhy is not null)" title="@(AddWhy ?? "Put this sentence, first frame and settings in the queue")"
+                            @onclick="AddToQueue">Add to queue</button>
+                </span>
                 @if (Session.IsMaking)
                 {
-                    <button class="btn" id="video-cancel" @onclick="Session.Cancel">Cancel</button>
+                    <button class="btn" id="video-cancel" @onclick="CancelClip">Cancel</button>
                 }
                 else
                 {
-                    <button class="btn primary" id="video-draw" disabled="@(Problems.Count > 0)" title="@(Problems.Count > 0 ? string.Join(" ", Problems) : "Make the clip: " + Estimate().Words())"
+                    <button class="btn primary" id="video-draw" disabled="@(Problems.Count > 0 || Queue.IsRunning)"
+                            title="@(Queue.IsRunning ? QueueWords.RunLine : Problems.Count > 0 ? string.Join(" ", Problems) : "Make the clip: " + Estimate().Words())"
                             @onclick="DrawAsync">Draw</button>
                 }
             </div>
@@ -236,6 +256,13 @@ else
                 <p class="small bad-text" id="video-problems" role="alert">@string.Join(" ", FieldProblems)</p>
             }
         </div>
+        @if (Queue.Entries.Count > 0)
+        {
+            @* The queue (M29 step 2): under the composer, from the first Add to queue until Clear queue. *@
+            <div class="video-queue-wrap">
+                <VideoQueuePanel Left="@QueueLeft" StartWhy="@StartWhy" OnStart="StartQueueAsync" RowSeed="@_controls.Seed" Note="@_queueNote" />
+            </div>
+        }
     </SectionContent>
 
     <AsideRegion Place="video" Hideable="false" Title="Video settings">
@@ -246,7 +273,7 @@ else
                     var quality = q;
                     var why = VideoMemory.CannotMake(CardTotal, quality);
                     <button type="button" id="@($"video-quality-{quality.ToString().ToLowerInvariant()}")" class="@(Quality == quality ? "active" : "")"
-                            aria-pressed="@(Quality == quality ? "true" : "false")" disabled="@(why is not null || Session.IsMaking)"
+                            aria-pressed="@(Quality == quality ? "true" : "false")" disabled="@(why is not null || Busy)"
                             title="@(why ?? VideoPanels.Blurb(quality, Shape, _controls.Faster))" @onclick="() => SetAsync(_controls with { Quality = quality })">@quality</button>
                 }
             </div>
@@ -268,7 +295,7 @@ else
                     var shape = s;
                     var size = VideoRequest.SizeOf(Quality, shape);
                     <button type="button" id="@($"video-shape-{shape.ToString().ToLowerInvariant()}")" class="@(Shape == shape ? "active" : "")"
-                            aria-pressed="@(Shape == shape ? "true" : "false")" disabled="@(Session.Frame is not null || Session.IsMaking)"
+                            aria-pressed="@(Shape == shape ? "true" : "false")" disabled="@(Session.Frame is not null || Busy)"
                             title="@($"{size.Width} × {size.Height}")" @onclick="() => SetAsync(_controls with { Shape = shape })">@shape</button>
                 }
             </div>
@@ -279,7 +306,7 @@ else
         </Fold>
 
         <Fold Id="@VideoPanels.Faster" IconName="bolt" ChangedFrom="@(ChangedMark.Faster(_controls.Faster) ? ChangedMark.FasterDefault : null)" Title="@VideoPanels.Title(VideoPanels.Faster)" Summary="@VideoPanels.FasterSummary(_controls.Faster)" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Faster)" Level="4" Class="panel images-fold video-fold">
-            <label class="check"><input type="checkbox" id="video-faster-on" checked="@_controls.Faster" disabled="@Session.IsMaking"
+            <label class="check"><input type="checkbox" id="video-faster-on" checked="@_controls.Faster" disabled="@Busy"
                                         @onchange="e => SetAsync(_controls with { Faster = e.Value is true })" /> Make clips faster</label>
             <Hint id="video-faster-about" About="Faster" Tip="@VideoPanels.FasterMore">@VideoPanels.FasterAbout</Hint>
         </Fold>
@@ -301,7 +328,7 @@ else
 
 @if (_writerOpen && !_kept && _ready && CanMake)
 {
-    <VideoWriterBox Blocked="@(Session.IsMaking ? VideoWriting.WhileMaking : null)" OnUse="UseWritten" OnClose="() => _writerOpen = false" />
+    <VideoWriterBox Blocked="@(Busy ? VideoWriting.WhileMaking : null)" OnUse="UseWritten" OnClose="() => _writerOpen = false" />
 }
 
 @code {
@@ -334,7 +361,7 @@ else
     private void ReadCardSoon()
     {
         // Never beside a clip: the reading would be of the clip's own memory.
-        if (Session.IsMaking || Interlocked.Exchange(ref _readingCard, 1) == 1) return;
+        if (Session.IsMaking || Queue.IsRunning || Interlocked.Exchange(ref _readingCard, 1) == 1) return;
         _ = Task.Run(async () =>
         {
             try
@@ -375,7 +402,7 @@ else
     {
         get
         {
-            if (Session.IsMaking || AfterClearing is not { Ram: { } ram } room) return null;
+            if (Busy || AfterClearing is not { Ram: { } ram } room) return null;
             var request = Build();
             // A card with too little free for the clip at all is another matter: the card's own check says that one.
             if (!VideoMemory.RoomFor(room.Card, request)) return null;
@@ -449,6 +476,7 @@ else
         // A picture handed over by an Animate… button (or Make one like this) is shown large: say what happens next.
         if (!_kept && Session.FrameShown && Session.Frame is { } held && !Session.IsMaking) _note = VideoPanels.Arrived(held);
         Session.Changed += Refresh;
+        Queue.Changed += Refresh;
         Engine.Changed += Refresh;
         Downloads.Completed += OnDownloaded;
         _controls = Choices.Controls;
@@ -496,15 +524,28 @@ else
     /// How long the clip will take: warm only when Windows can still have the model's files (M24: by the free RAM,
     /// beside the chat model and the picture model read since), and longer when the model will be read from the disk.
     /// </summary>
-    private VideoEstimate Estimate()
+    private VideoEstimate Estimate() => EstimateFor(Build());
+
+    /// <summary>
+    /// What one clip asked for by <paramref name="request"/> will take, warm when <paramref name="warmGiven"/> says so
+    /// (the queue: every clip after its first), else as the PC is now. The queue asks it from its own thread.
+    /// </summary>
+    private VideoEstimate EstimateFor(VideoRequest request, bool? warmGiven = null)
     {
-        var request = Build();
+        var warm = warmGiven ?? IsWarmFor(request);
+        return VideoEstimate.For(request, warm, FromDiskBeforeDraw(request));
+    }
+
+    private bool IsWarmFor(VideoRequest request)
+    {
         // What is in memory besides: by the graphics memory of each; a model the reading does not know yet counts as a large one.
         var large = (Engine.IsLoaded ? _reading?.ChatBytes is > 0 and var chat ? chat : 8L << 30 : 0)
             + (Coordinator.IsRunning ? _reading?.PictureBytes is > 0 and var picture ? picture : 7L << 30 : 0);
-        var warm = VideoEstimate.IsWarm(VideoProgram.LastMadeAt, DateTime.UtcNow, request, Coordinator.VideoFilesStayed, _reading?.FreeRamBytes, large);
-        return VideoEstimate.For(request, warm, FromDiskBeforeDraw(request));
+        return VideoEstimate.IsWarm(VideoProgram.LastMadeAt, DateTime.UtcNow, request, Coordinator.VideoFilesStayed, _reading?.FreeRamBytes, large);
     }
+
+    /// <summary>A clip being made, or a queue running (between two of its clips too: it is keeping the one before).</summary>
+    private bool Busy => Session.IsMaking || Queue.IsRunning;
 
     /// <summary>Everything that stops a clip, the empty sentence included.</summary>
     private IReadOnlyList<string> Problems =>
@@ -515,7 +556,129 @@ else
 
     private string StatusText =>
         Session.IsMaking ? VideoPanels.Doing(Session.Progress, Coordinator.IsVideoCrowded, VideoMemory.AlwaysPlanned(CardTotal), Coordinator.IsVideoFromDisk)
+        : Queue.IsRunning ? QueueWords.Between(Queue.KeepEvery)
         : VideoPanels.Ready(Estimate(), Quality, Shape, _controls.Faster);
+
+    /// <summary>The line beside Draw: "Clip 3 of 12 · " first while a queue runs.</summary>
+    private string MakeStatus => (Queue.IsRunning && Queue.Line() is { } line ? line + " · " : "") + StatusText;
+
+    /// <summary>The line on Kept videos while a clip is made: "Queue: clip 3 of 12 · " first while a queue runs (default 4 of M29).</summary>
+    private string KeptStatus => (Queue.IsRunning && Queue.StatusLine() is { } line ? line + " · " : "") + StatusText;
+
+    // ── The queue (M29 step 2) ──
+
+    private int _addTimes = 1, _addBump;
+    private string? _queueNote;
+
+    /// <summary>Why Add to queue cannot be pressed now (the sentence is empty), or null.</summary>
+    private string? AddWhy => Build().Problems() is { Count: > 0 } problems ? string.Join(" ", problems)
+        : Queue.Room == 0 ? QueueWords.NoRoom(0, Queue.DoneCount > 0)
+        : null;
+
+    private void SetAddTimes(ChangeEventArgs e)
+    {
+        _addTimes = int.TryParse(Text(e), NumberStyles.Integer, CultureInfo.InvariantCulture, out var times) ? Math.Clamp(times, 1, VideoQueue.MaxTimes) : 1;
+        _addBump++;
+    }
+
+    /// <summary>"Add to queue": what the page shows now (sentence, first frame, quality, shape, Faster) as one entry.</summary>
+    private void AddToQueue()
+    {
+        _error = null;
+        _note = null;
+        var (entry, problem) = Queue.Add(Session.Sentence, Session.Frame, Quality, Shape, _controls.Faster, _addTimes);
+        _queueNote = problem ?? QueueWords.Added(entry!);
+    }
+
+    /// <summary>Why Start queue cannot be pressed now, or null.</summary>
+    private string? StartWhy =>
+        Queue.LeftCount == 0 ? QueueWords.NothingLeft
+        : Session.IsMaking ? QueueWords.WhileDrawing
+        : Queue.Seeds == QueueSeeds.Same && _seed.Problem is { } seed ? seed
+        : null;
+
+    /// <summary>The clips not begun and what they will take together (the first cold unless a clip was just made or is being made).</summary>
+    private string QueueLeft
+    {
+        get
+        {
+            var current = Queue.Current?.Entry;
+            var waiting = Queue.LeftCount - (current is null ? 0 : 1);
+            if (current is not null && waiting == 0) return QueueWords.LastClip;
+            var first = Queue.Entries.FirstOrDefault(e => e.Left > (e.Id == current ? 1 : 0));
+            var firstWarm = Session.IsMaking || (first is not null && IsWarmFor(first.Request()));
+            return QueueWords.Left(waiting, Queue.EstimateLeft(firstWarm, (request, warm) => EstimateFor(request, warm)));
+        }
+    }
+
+    /// <summary>
+    /// "Start queue": the queue's clips one after another, off the page's thread (as Draw), each into the strip and,
+    /// with the tick on, into Kept videos. It pauses on Cancel the clip and when the page is left.
+    /// </summary>
+    private async Task StartQueueAsync()
+    {
+        if (_root is null || StartWhy is not null || Busy || _starting) return;
+        _error = null;
+        _note = null;
+        _queueNote = null;
+        var model = VideoFolders.ModelFor(_root, VideoFiles.Wan22);
+        var chatWasIn = Engine.IsLoaded;
+        try
+        {
+            await PauseAsync();
+            var ended = await Task.Run(() => Queue.RunAsync(Session, Video, model, request => EstimateFor(request), KeepQueuedAsync));
+            var (made, kept, skipped) = Queue.Ends();
+            _queueNote = ended == QueueState.Idle ? QueueWords.Ended(made, kept, skipped) + Afterwards(chatWasIn)
+                : Queue.Note ?? QueueWords.Paused(Queue.DoneCount + 1, Queue.Count);
+        }
+        catch (InvalidOperationException e)
+        {
+            _queueNote = e.Message;
+        }
+        finally
+        {
+            GiveBackSoon();
+            ReadCardSoon();
+        }
+    }
+
+    /// <summary>
+    /// Keeps a clip the queue finished (with the tick on): its still made first, as Keep does, then the row. Asked from
+    /// the queue's thread, so it runs on the page's (the stills are made there). A still that cannot be made (the page
+    /// was left meanwhile) is no reason not to keep the clip.
+    /// </summary>
+    private async Task<long> KeepQueuedAsync(VideoTry made)
+    {
+        long id = 0;
+        await InvokeAsync(async () =>
+        {
+            var withStill = made;
+            try
+            {
+                withStill = await StillAsync(made);
+            }
+            catch (Exception e) when (e is JSException or JSDisconnectedException or ObjectDisposedException or TaskCanceledException or InvalidOperationException)
+            {
+            }
+            var row = await Clips.AddAsync(withStill.ToKeep());
+            Session.Kept(withStill, row.Id);
+            id = row.Id;
+        });
+        return id;
+    }
+
+    /// <summary>Cancel beside Draw: the clip stops; a queue that was making it pauses.</summary>
+    private void CancelClip()
+    {
+        if (Queue.IsRunning) Queue.Pause();
+        else Session.Cancel();
+    }
+
+    /// <summary>With the same seed for every clip, the seed row's seed is the queue's, until a clip of it is made.</summary>
+    private void FollowSeedRow()
+    {
+        if (Queue.Seeds == QueueSeeds.Same && !Queue.IsRunning && Queue.DoneCount == 0) Queue.SetSeeds(QueueSeeds.Same, _controls.Seed);
+    }
 
     // The preview is a full-size PNG (0.5 to 1.4 MB): its address is made once per preview, not on every render.
     private byte[]? _previewOf;
@@ -541,8 +704,10 @@ else
 
     private async Task SetAsync(VideoControls next)
     {
+        var seedChanged = next.Seed != _controls.Seed;
         _controls = next;
         _error = null;
+        if (seedChanged) FollowSeedRow();
         await Choices.SaveAsync(next);
     }
 
@@ -637,7 +802,7 @@ else
     private async Task DrawAsync()
     {
         // A second click that arrives before Cancel has taken Draw's place starts nothing.
-        if (_root is null || Problems.Count > 0 || _starting || Session.IsMaking) return;
+        if (_root is null || Problems.Count > 0 || _starting || Busy) return;
         _starting = true;
         _error = null;
         _note = null;
@@ -681,7 +846,7 @@ else
         await Task.Delay(TimeSpan.FromSeconds(3));
         // Only between clips: it stops every thread, and the next clip may have been asked for meanwhile (the engine
         // gives back before and after every clip by itself).
-        if (!Session.IsMaking) OwnMemory.GiveBack();
+        if (!Session.IsMaking && !Queue.IsRunning) OwnMemory.GiveBack();
     });
 
     private string Afterwards(bool chatWasIn) =>
@@ -818,7 +983,7 @@ else
     /// </summary>
     private async Task JoinAsync(VideoTry shown)
     {
-        if (_joining || Session.IsMaking) return;
+        if (_joining || Busy) return;
         _joining = true;
         _error = null;
         _note = null;
@@ -857,6 +1022,7 @@ else
     /// <summary>Why Make one like this cannot be pressed now, or null.</summary>
     private string? LikeBlocked =>
         Session.IsMaking ? "A clip is being made in Make. Wait for it, or cancel it there."
+        : Queue.IsRunning ? QueueWords.WhileRunning
         : _ready && !CanMake ? "Clips cannot be made on this PC now: the Make tab says what is missing."
         : null;
 
@@ -993,8 +1159,19 @@ else
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await ReadBeforeAsync();
-        var shown = !_kept && _ready && CanMake && !Session.IsMaking ? Session.Shown : null;
-        if (ReferenceEquals(shown?.Result, _playing)) return;
+        await QueuedStillAsync();
+        // Nothing is played while a clip is made or a queue runs (between two of its clips too).
+        var shown = !_kept && _ready && CanMake && !Busy ? Session.Shown : null;
+        if (ReferenceEquals(shown?.Result, _playing))
+        {
+            // The clip shown before a queue started plays on when the queue paused without a new one.
+            if (shown is not null && _heldPaused)
+            {
+                _heldPaused = false;
+                await ResumeAsync();
+            }
+            return;
+        }
         if (_kept || !CanMake)
         {
             // The player is gone with the stage: nothing is held for it any more.
@@ -1006,12 +1183,22 @@ else
             _video ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/DogAI.UI/js/video.js");
             if (shown is null)
             {
-                if (Session.IsMaking) return; // paused, kept for after
+                if (Busy)
+                {
+                    // Paused, kept for after (Draw pauses it itself; a queue's clips arrive without a Draw).
+                    if (_playing is not null && !_heldPaused)
+                    {
+                        _heldPaused = true;
+                        await PauseAsync();
+                    }
+                    return;
+                }
                 await _video.InvokeVoidAsync("release", _player);
                 _playing = null;
             }
             else
             {
+                _heldPaused = false;
                 _playing = shown.Result;
                 await _video.InvokeVoidAsync("play", _player, shown.Result.Webm);
                 // A clip from before this page was opened has no still yet.
@@ -1023,9 +1210,29 @@ else
         }
     }
 
+    /// <summary>True while the player was paused for a clip or a queue (a queue's clips arrive without a Draw that pauses it).</summary>
+    private bool _heldPaused;
+
+    /// <summary>The tries whose still was asked for once already (a still that cannot be made is not asked for again).</summary>
+    private readonly HashSet<int> _stillAsked = [];
+
+    /// <summary>
+    /// A queue's clips get their still as they arrive, kept or not (Draw makes it itself; with "Keep every finished
+    /// clip" off nothing else would, and the strip would show numbers). One at a time, after a render.
+    /// </summary>
+    private async Task QueuedStillAsync()
+    {
+        if (_kept || !CanMake || Session.Tries.FirstOrDefault(t => t.Still is null && !_stillAsked.Contains(t.Number)) is not { } bare) return;
+        _stillAsked.Add(bare.Number);
+        await StillAsync(bare);
+    }
+
     public void Dispose()
     {
         Nav.LocationChanged -= OnLocationChanged;
+        // Leaving the Video page pauses a queue (the owner's decision 1): its clip stops, Start queue goes on with it.
+        Queue.Pause();
+        Queue.Changed -= Refresh;
         Session.Changed -= Refresh;
         Engine.Changed -= Refresh;
         Downloads.Completed -= OnDownloaded;

@@ -2,6 +2,7 @@
 @implements IAsyncDisposable
 @inject IClipStore Clips
 @inject VideoSession Session
+@inject VideoQueue Queue
 @inject IDesktopShell Desktop
 @inject IJSRuntime JS
 
@@ -154,7 +155,31 @@
     private readonly Dictionary<long, string> _src = [];
     private readonly HashSet<long> _failed = [], _repairing = [];
 
-    protected override Task OnInitializedAsync() => LoadAsync(reset: true);
+    protected override Task OnInitializedAsync()
+    {
+        _keptByQueue = Queue.Ends().Kept;
+        Queue.Changed += OnQueue;
+        return LoadAsync(reset: true);
+    }
+
+    /// <summary>How many clips the queue has kept so far: when it grows, the list is read again (M29 step 2).</summary>
+    private int _keptByQueue;
+
+    /// <summary>
+    /// A queue keeps its clips while this tab may be open (the owner watches it here): a clip it kept shows at the
+    /// top. Not while a clip is open large, which a new list would move under it; the next keep after it reads it.
+    /// </summary>
+    private void OnQueue()
+    {
+        var kept = Queue.Ends().Kept;
+        if (kept == _keptByQueue || _viewing is not null || _disposed) return;
+        _keptByQueue = kept;
+        _ = InvokeAsync(async () =>
+        {
+            await LoadAsync(reset: true);
+            StateHasChanged();
+        });
+    }
 
     /// <summary>Reads a page. A reset starts again from the newest; otherwise the next page is added. A page that arrives after a newer question is dropped.</summary>
     private async Task LoadAsync(bool reset)
@@ -320,7 +345,7 @@
     private void GiveBackSoon() => _ = Task.Run(async () =>
     {
         await Task.Delay(TimeSpan.FromSeconds(3));
-        if (!Session.IsMaking && _viewing is null) OwnMemory.GiveBack();
+        if (!Session.IsMaking && !Queue.IsRunning && _viewing is null) OwnMemory.GiveBack();
     });
 
     /// <summary>The clip before (-1, newer) or after (+1, older) this one among those shown, or null.</summary>
@@ -423,6 +448,7 @@
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
+        Queue.Changed -= OnQueue;
         if (_video is null) return;
         try
         {

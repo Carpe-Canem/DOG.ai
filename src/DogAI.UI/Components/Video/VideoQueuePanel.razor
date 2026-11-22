@@ -1,0 +1,180 @@
+@using System.Globalization
+@implements IDisposable
+@inject VideoQueue Queue
+@inject DogAI.Core.Privacy.IAppLock AppLock
+
+@* The Video section's queue (M29 step 2), under the composer on the Make tab: the entries Add to queue made, each with
+   its first frame, its settings, how many clips of it, a mark for each clip done, and up, down and Remove; the seeds;
+   Keep every finished clip; Start queue, Stop after this clip, Cancel the clip, Clear queue. The queue itself is
+   VideoQueue (Core, memory only); the page starts it (it knows the engine, the model and the estimate). *@
+
+<Fold Id="video-queue" IconName="order" Title="Queue" Summary="@Summary" Class="video-queue">
+    <div class="video-queue-body" id="video-queue">
+        <p class="small video-queue-left" id="video-queue-left" role="status">@Left</p>
+        <ol class="video-queue-list" id="video-queue-list" aria-label="Clips in the queue">
+            @for (var i = 0; i < Queue.Entries.Count; i++)
+            {
+                var entry = Queue.Entries[i];
+                var first = i == 0;
+                var last = i == Queue.Entries.Count - 1;
+                var current = Queue.Current?.Entry == entry.Id;
+                <li class="video-queue-item @(current ? "current" : "")" data-entry="@entry.Id" @key="entry.Id">
+                    <span class="video-queue-thumb">
+                        @if (entry.Frame is not null)
+                        {
+                            <img src="@entry.Frame.Src" alt="Its first frame" />
+                        }
+                        else
+                        {
+                            <Icon Name="video" Size="18" />
+                        }
+                    </span>
+                    <div class="video-queue-text">
+                        <span class="video-queue-sentence" title="@entry.Sentence">@QueueWords.Short(entry.Sentence)</span>
+                        <span class="small video-queue-meta">@QueueWords.Settings(entry)
+                            @if (entry.Done.Count > 0 || current)
+                            {
+                                <span class="video-queue-marks">
+                                    @for (var n = 0; n < entry.Done.Count; n++)
+                                    {
+                                        var done = entry.Done[n];
+                                        var words = $"Clip {(n + 1).ToString(CultureInfo.InvariantCulture)}: {QueueWords.Mark(done)}";
+                                        <span class="video-queue-mark" data-end="@done.End.ToString().ToLowerInvariant()" role="img" aria-label="@words" title="@words">@MarkOf(done)</span>
+                                    }
+                                    @if (current)
+                                    {
+                                        <span class="video-queue-mark" data-end="making" role="img" aria-label="Being made" title="Being made">…</span>
+                                    }
+                                </span>
+                            }
+                        </span>
+                        @for (var n = 0; n < entry.Done.Count; n++)
+                        {
+                            var done = entry.Done[n];
+                            if (done.Why is not null)
+                            {
+                                <Warn Class="video-queue-why">Clip @((n + 1).ToString(CultureInfo.InvariantCulture)): @done.Why</Warn>
+                            }
+                        }
+                    </div>
+                    <label class="video-queue-times" title="@(Queue.Seeds == QueueSeeds.Same ? QueueWords.SameSeedOnce : "How many clips of it")">
+                        <span>Times</span>
+                        <input type="number" class="field" min="1" max="@VideoQueue.MaxTimes" value="@entry.Times" @key="@($"{entry.Id}-{entry.Times}-{_bump}")"
+                               disabled="@(Queue.Seeds == QueueSeeds.Same)" @onchange="e => SetTimes(entry, e)" />
+                    </label>
+                    <span class="video-queue-acts">
+                        <button type="button" class="icon-btn" data-act="up" disabled="@first" aria-label="Move up" title="Make it earlier" @onclick="() => Move(entry, -1)">↑</button>
+                        <button type="button" class="icon-btn" data-act="down" disabled="@last" aria-label="Move down" title="Make it later" @onclick="() => Move(entry, 1)">↓</button>
+                        <button type="button" class="icon-btn" data-act="remove" disabled="@current" aria-label="Remove"
+                                title="@(current ? "Its clip is being made: cancel the clip first" : "Take it out of the queue")" @onclick="() => Remove(entry)">×</button>
+                    </span>
+                </li>
+            }
+        </ol>
+
+        <div class="seg video-queue-seeds" role="group" aria-label="Seeds">
+            <button type="button" id="video-queue-seeds-new" class="@(Queue.Seeds == QueueSeeds.NewEach ? "active" : "")" aria-pressed="@(Queue.Seeds == QueueSeeds.NewEach ? "true" : "false")"
+                    disabled="@Queue.IsRunning" @onclick="() => SetSeeds(QueueSeeds.NewEach)">New seed for each clip</button>
+            <button type="button" id="video-queue-seeds-same" class="@(Queue.Seeds == QueueSeeds.Same ? "active" : "")" aria-pressed="@(Queue.Seeds == QueueSeeds.Same ? "true" : "false")"
+                    disabled="@Queue.IsRunning" @onclick="() => SetSeeds(QueueSeeds.Same)">The same seed for every clip</button>
+        </div>
+        <Hint id="video-queue-seed-line">@(Queue.Seeds == QueueSeeds.Same ? QueueWords.SameSeedLine(Queue.Seed ?? RowSeed) : QueueWords.NewSeedLine)</Hint>
+
+        <label class="check"><input type="checkbox" id="video-queue-keep" checked="@Queue.KeepEvery" @onchange="e => Queue.KeepEvery = e.Value is true" /> Keep every finished clip</label>
+        @if (!Queue.KeepEvery)
+        {
+            <Warn id="video-queue-strip">@QueueWords.StripOnly</Warn>
+        }
+        @if (AppLock.CanLock)
+        {
+            <Warn id="video-queue-lock">@QueueWords.LockNote @QueueWords.LockEndNote</Warn>
+        }
+
+        <div class="video-queue-buttons">
+            @if (Queue.IsRunning)
+            {
+                <button type="button" class="btn" id="video-queue-stop" aria-pressed="@(Queue.StopAfter ? "true" : "false")"
+                        title="@(Queue.StopAfter ? "The queue pauses when this clip is done; press again to go on after all" : "Let this clip finish, then pause the queue")"
+                        @onclick="() => Queue.StopAfterThisClip(!Queue.StopAfter)">@(Queue.StopAfter ? "Stopping after this clip" : "Stop after this clip")</button>
+                <button type="button" class="btn" id="video-queue-cancel" title="Stop this clip now; Start queue goes on with it" @onclick="Queue.Pause">Cancel the clip</button>
+            }
+            else
+            {
+                <button type="button" class="btn primary" id="video-queue-start" disabled="@(StartWhy is not null)" title="@(StartWhy ?? "Make the queue's clips one after another")"
+                        @onclick="OnStart">Start queue</button>
+                <button type="button" class="btn" id="video-queue-clear" title="Take every entry out of the queue" @onclick="Clear">Clear queue</button>
+            }
+        </div>
+        <Hint id="video-queue-run" About="the queue" Tip="@QueueWords.RunMore">@QueueWords.RunLine</Hint>
+        @if ((_problem ?? Note) is { } said)
+        {
+            <p class="small images-note" id="video-queue-note" role="status">@said</p>
+        }
+    </div>
+</Fold>
+
+@code {
+    /// <summary>What the clips not begun are expected to take, in words (the page works it out: it knows the card and the RAM).</summary>
+    [Parameter, EditorRequired] public string Left { get; set; } = "";
+
+    /// <summary>Why Start queue cannot be pressed now, or null.</summary>
+    [Parameter] public string? StartWhy { get; set; }
+
+    [Parameter] public EventCallback OnStart { get; set; }
+
+    /// <summary>The seed row's seed (a typed number or Keep), or null for New seed: used with the same seed for every clip.</summary>
+    [Parameter] public long? RowSeed { get; set; }
+
+    /// <summary>What the page has to say about the queue (it ended, it paused, an entry was added), or null.</summary>
+    [Parameter] public string? Note { get; set; }
+
+    private string? _problem;
+
+    /// <summary>Changed when a Times box is refused, so the box shows the queue's number again and not what was typed.</summary>
+    private int _bump;
+
+    private string Summary => Queue.IsRunning && Queue.Line() is { } line ? line : QueueWords.Summary(Queue.Count, Queue.DoneCount);
+
+    private static string MarkOf(QueueOutcome done) => done.End switch
+    {
+        QueueClipEnd.Kept => "✓",
+        QueueClipEnd.Skipped => "✕",
+        _ => done.Why is null ? "•" : "!",
+    };
+
+    protected override void OnInitialized() => Queue.Changed += Refresh;
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    private void SetTimes(QueueEntry entry, ChangeEventArgs e)
+    {
+        _problem = int.TryParse(e.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var times)
+            ? Queue.SetTimes(entry.Id, times)
+            : $"Times is a number from 1 to {VideoQueue.MaxTimes.ToString(CultureInfo.InvariantCulture)}.";
+        _bump++;
+    }
+
+    private void Move(QueueEntry entry, int by)
+    {
+        _problem = null;
+        Queue.Move(entry.Id, by);
+    }
+
+    private void Remove(QueueEntry entry)
+    {
+        _problem = Queue.Remove(entry.Id) ? null : "Its clip is being made: cancel the clip first.";
+    }
+
+    private void Clear()
+    {
+        _problem = Queue.Clear() ? null : QueueWords.WhileRunning;
+    }
+
+    private void SetSeeds(QueueSeeds seeds)
+    {
+        _problem = Queue.SetSeeds(seeds, seeds == QueueSeeds.Same ? RowSeed : null);
+        _bump++;
+    }
+
+    public void Dispose() => Queue.Changed -= Refresh;
+}
