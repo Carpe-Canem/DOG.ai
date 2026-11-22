@@ -881,7 +881,7 @@ public sealed class CardGuestsAndSizesTests : IDisposable
         Assert.Contains("up to twice as long", note);
         Assert.Contains("With about 12.0 GB free it is as fast as usual", note);
         var drawing = new VideoProgress(VideoStages.Drawing, 3, 20);
-        Assert.Equal("Drawing, step 3 of 20 " + VideoPanels.Crowded + " " + VideoPanels.FromDisk, VideoPanels.Doing(drawing, crowded: true, fromDisk: true));
+        Assert.Equal("Drawing, step 3 of 20. " + VideoPanels.Crowded + " " + VideoPanels.FromDisk, VideoPanels.Doing(drawing, crowded: true, fromDisk: true));
         Assert.Contains("up to twice as long", VideoPanels.FromDisk);
         // And the estimate: never warm, every step 3 seconds longer (a Faster clip's skipped steps read nothing).
         var (plain, slow) = (VideoEstimate.For(Quick), VideoEstimate.For(Quick, warm: true, fromDisk: true));
@@ -978,8 +978,8 @@ public sealed class CardGuestsAndSizesTests : IDisposable
         Assert.DoesNotContain("read from the disk", VideoMemory.UntriedCardNote(CardOf(16)));
         // While a clip is made on such a card the line does not blame another program.
         var drawing = new VideoProgress(VideoStages.Drawing, 3, 20);
-        Assert.Equal("Drawing, step 3 of 20 On a graphics card of this size nothing of the clip shows until it is done.", VideoPanels.Doing(drawing, crowded: true, alwaysPlanned: true));
-        Assert.Equal("Drawing, step 3 of 20 " + VideoPanels.Crowded, VideoPanels.Doing(drawing, crowded: true));
+        Assert.Equal("Drawing, step 3 of 20. On a graphics card of this size nothing of the clip shows until it is done.", VideoPanels.Doing(drawing, crowded: true, alwaysPlanned: true));
+        Assert.Equal("Drawing, step 3 of 20. " + VideoPanels.Crowded, VideoPanels.Doing(drawing, crowded: true));
         Assert.Equal("Drawing, step 3 of 20", VideoPanels.Doing(drawing, crowded: false, alwaysPlanned: true));
     }
 

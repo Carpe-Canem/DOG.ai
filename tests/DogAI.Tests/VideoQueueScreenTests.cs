@@ -21,6 +21,8 @@ public class VideoQueueScreenTests
         // A Start or a Draw still on its way when the page is left starts nothing (M29 step 5's review).
         Assert.Contains("var made = await Task.Run(() => Session.MakeAsync(Video, model, request, estimate, _left.Token));", page);
         Assert.Contains("var ended = await run;", page);
+        // Start stays "starting" until the run ends, so a second Start before the run is marked running starts nothing.
+        Assert.Contains("KeepQueuedAsync, _left.Token));\n            var ended = await run;", page);
         // Leaving the Video page pauses the queue (the owner's decision 1), beside the clip's own cancel.
         var dispose = page[page.IndexOf("public void Dispose()", StringComparison.Ordinal)..];
         Assert.Contains("Queue.Pause();", dispose[..dispose.IndexOf("Session.Cancel();", StringComparison.Ordinal)]);

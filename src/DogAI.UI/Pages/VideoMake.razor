@@ -637,8 +637,9 @@ else
         try
         {
             await PauseAsync();
+            // _starting stays set until the run ends: until the pool thread has marked the queue running, Busy is still
+            // false, and a second Start in between would be refused with "The queue is running" (M29 step 5's review).
             var run = Task.Run(() => Queue.RunAsync(Session, Video, model, request => EstimateFor(request), KeepQueuedAsync, _left.Token));
-            _starting = false;
             var ended = await run;
             var (made, kept, skipped) = Queue.Ends();
             _queueNote = ended == QueueState.Idle ? QueueWords.Ended(made, kept, skipped) + Afterwards(chatWasIn)

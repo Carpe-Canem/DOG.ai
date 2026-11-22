@@ -1301,7 +1301,7 @@ public class VideoCardTests : IDisposable
         Assert.Contains("--disable-image-metadata", planned);
 
         Assert.Equal("Drawing, step 3 of 20", VideoPanels.Doing(new VideoProgress(VideoStages.Drawing, 3, 20), crowded: false));
-        Assert.Equal("Drawing, step 3 of 20 Part of the graphics card is in use, so nothing of the clip shows until it is done, and it may take longer than was said.", VideoPanels.Doing(new VideoProgress(VideoStages.Drawing, 3, 20), crowded: true));
+        Assert.Equal("Drawing, step 3 of 20. Part of the graphics card is in use, so nothing of the clip shows until it is done, and it may take longer than was said.", VideoPanels.Doing(new VideoProgress(VideoStages.Drawing, 3, 20), crowded: true));
         Assert.Contains("every few steps", VideoPanels.WhileMaking(VideoDecoder.Fast));
         Assert.DoesNotContain("every few steps", VideoPanels.WhileMaking(VideoDecoder.Fast, crowded: true));
     }

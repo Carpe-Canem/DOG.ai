@@ -260,7 +260,18 @@ public sealed class VideoQueue
     /// Cancel the clip, and leaving the Video page (the owner's decision 1): the clip being made stops at once, as a
     /// clip is stopped today, and the queue pauses. That clip is not marked: it is made again when the queue goes on.
     /// </summary>
-    public void Pause() => _cts?.Cancel();
+    public void Pause()
+    {
+        // The run's finally may dispose the source between reading it and cancelling it (the page left just as the
+        // last clip ended): then there is nothing left to pause (M29 step 5's review).
+        try
+        {
+            _cts?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+    }
 
     /// <summary>
     /// Makes the queue's clips one after another, from where it paused, until every clip is done (it ends Idle), or it
