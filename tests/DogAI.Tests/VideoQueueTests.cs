@@ -322,6 +322,24 @@ public sealed class VideoQueueTests : IDisposable
     }
 
     [Fact]
+    public async Task Stop_after_the_last_clip_ends_the_queue_not_pauses_it()
+    {
+        // M29 step 5's review: with nothing left it said "paused" and the page offered "clip 2 of 1".
+        var queue = new VideoQueue();
+        var engine = new FakeVideoEngine { Hold = new TaskCompletionSource() };
+        Add(queue, "A.");
+
+        var run = queue.RunAsync(new VideoSession(), engine, _model, Estimate, null);
+        await engine.HeldOr(run);
+        queue.StopAfterThisClip();
+        engine.Hold.SetResult();
+
+        Assert.Equal(QueueState.Idle, await run);
+        Assert.Equal(QueueState.Idle, queue.State);
+        Assert.Equal(0, queue.LeftCount);
+    }
+
+    [Fact]
     public async Task A_queue_started_after_its_page_was_left_pauses_at_once()
     {
         // The page passes a token cancelled when it is left: a Start whose run begins after that makes nothing.

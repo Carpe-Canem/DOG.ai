@@ -363,6 +363,9 @@ public sealed class VideoQueue
             // Never left running: a flag left set would hold the idle lock off until DOG.ai closes.
             lock (_gate)
             {
+                // Stop after this clip, or a cancel while the last clip was kept, with nothing left: the queue is done,
+                // not paused (M29 step 5's review: the page said "Start queue goes on with clip 2 of 1").
+                if (ended == QueueState.Paused && LeftCount == 0) ended = QueueState.Idle;
                 _running = false;
                 State = ended;
                 Current = null;
