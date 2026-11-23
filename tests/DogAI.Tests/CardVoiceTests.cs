@@ -279,6 +279,65 @@ public sealed class CardVoiceTests : IDisposable
     }
 
     [Fact]
+    public void No_page_reads_a_js_answer_into_a_nullable_value_type()
+    {
+        // M30 step 5: InvokeAsync<double?> threw on a null answer ("Null object cannot be converted to a value type")
+        // and took the whole page down (Make a voice, when Windows' Open dialog was cancelled). Answer a number, or read
+        // a reference type.
+        var pattern = new System.Text.RegularExpressions.Regex(@"InvokeAsync<\s*(bool|byte|short|int|long|float|double|decimal)\s*\?\s*>");
+        var ui = Path.Combine(TestPaths.Repo, "src", "DogAI.UI");
+        var found = Directory.EnumerateFiles(ui, "*.*", SearchOption.AllDirectories)
+            .Where(f => (f.EndsWith(".razor", StringComparison.Ordinal) || f.EndsWith(".cs", StringComparison.Ordinal))
+                        && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                        && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
+            .Where(f => pattern.IsMatch(File.ReadAllText(f)))
+            .Select(Path.GetFileName)
+            .ToList();
+        Assert.Empty(found);
+    }
+
+    private sealed class HeldMeter(long free) : ICardMeter
+    {
+        public readonly TaskCompletionSource Release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int Reads;
+
+        public async Task<CardMemory?> ReadAsync(CancellationToken ct = default)
+        {
+            Interlocked.Increment(ref Reads);
+            await Release.Task.WaitAsync(ct);
+            return new CardMemory(24L << 30, free);
+        }
+    }
+
+    [Fact]
+    public async Task Two_voice_servers_never_measure_the_card_at_the_same_moment()
+    {
+        // M30 step 5: read-aloud warms a story's narrator and characters together; two servers measuring at once would
+        // both see the room only one has. The second measures only once the first's start is over.
+        var paths = new AppPaths(Path.Combine(_root, "data"));
+        var folder = ChatterboxFolder(Path.Combine(_root, "models", "voice"));
+        Directory.CreateDirectory(paths.VoiceEngineDirectory);
+        File.WriteAllText(Path.Combine(paths.VoiceEngineDirectory, "llama-server.exe"), "not run");
+        using var http = new LoopbackHttp();
+        var first = new HeldMeter(2L << 30);
+        var second = new HeldMeter(2L << 30);
+        using var a = new SpeechServer(http, new VoiceServerLocator(paths, readOverride: false), first, new CardDoor());
+        using var b = new SpeechServer(http, new VoiceServerLocator(paths, readOverride: false), second, new CardDoor());
+        var speakingA = a.SpeakAsync(folder, "Hello.");
+        for (var i = 0; i < 200 && Volatile.Read(ref first.Reads) == 0; i++) await Task.Delay(10);
+        Assert.Equal(1, Volatile.Read(ref first.Reads));
+        var speakingB = b.SpeakAsync(folder, "Hello.");
+        await Task.Delay(300);
+        Assert.Equal(0, Volatile.Read(ref second.Reads));
+        first.Release.SetResult();
+        await Assert.ThrowsAsync<CardVoiceAwayException>(() => speakingA);
+        for (var i = 0; i < 200 && Volatile.Read(ref second.Reads) == 0; i++) await Task.Delay(10);
+        Assert.Equal(1, Volatile.Read(ref second.Reads));
+        second.Release.SetResult();
+        await Assert.ThrowsAsync<CardVoiceAwayException>(() => speakingB);
+    }
+
+    [Fact]
     public async Task The_speech_server_stays_off_a_card_with_no_room_or_while_a_video_is_made_and_says_why()
     {
         var paths = new AppPaths(Path.Combine(_root, "data"));

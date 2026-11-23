@@ -115,6 +115,19 @@ public sealed class ReadAloud(ISpeechSynthesizer synthesizer, IAudioOutput outpu
         return session;
     }
 
+    /// <summary>Warms the cast's card voices once the narrator's warm-up is over (whatever its outcome). Never throws.</summary>
+    private async Task WarmAfterAsync(Task first, IReadOnlyList<VoiceId> voices, CancellationToken ct)
+    {
+        try { await first.ConfigureAwait(false); }
+        catch (Exception e) when (e is not OutOfMemoryException) { }
+        foreach (var voice in voices)
+        {
+            if (ct.IsCancellationRequested) return;
+            try { await synthesizer.WarmUpAsync(voice, ct).ConfigureAwait(false); }
+            catch (Exception e) when (e is not OutOfMemoryException) { }
+        }
+    }
+
     private async Task RunAsync(Session session, Task<VoiceId?> wanted, Task<VoiceCast?> wantedCast)
     {
         await Task.Yield(); // let the caller finish starting the session first
@@ -127,13 +140,13 @@ public sealed class ReadAloud(ISpeechSynthesizer synthesizer, IAudioOutput outpu
             var narrator = await synthesizer.ResolveAsync(await wanted.ConfigureAwait(false), ct).ConfigureAwait(false)
                            ?? throw new VoiceUnavailableException("No voice is available on this PC.");
             // A voice on the graphics card starts its engine now, while the first sentence is still being written.
-            _ = synthesizer.WarmUpAsync(narrator, ct);
+            var warming = synthesizer.WarmUpAsync(narrator, ct);
             var cast = await wantedCast.ConfigureAwait(false);
             // So do the characters' voices on the card (the owner's decision 12: a Chatterbox narrator and a cloned
-            // character switch without a load). A voice not on this PC starts nothing.
-            if (cast is not null)
-                foreach (var own in cast.Voices.OfType<VoiceId>().Where(v => CardVoices.OnCard(v.Kind) && !v.Equals(narrator)).Distinct())
-                    _ = synthesizer.WarmUpAsync(own, ct);
+            // character switch without a load), after the narrator's: the voice servers start one at a time, and
+            // the first piece is nearly always the narrator's. A voice not on this PC starts nothing.
+            if (cast is not null && cast.Voices.OfType<VoiceId>().Where(v => CardVoices.OnCard(v.Kind) && !v.Equals(narrator)).Distinct().ToList() is { Count: > 0 } others)
+                _ = WarmAfterAsync(warming, others, ct);
             ISpokenSplitter splitter = cast is { IsEmpty: false } ? new VoicedPieces(cast) : new SentencePieces();
             var voices = new Dictionary<int, VoiceId>();
 

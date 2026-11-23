@@ -302,15 +302,18 @@ public sealed class ClonedVoiceTests : IDisposable
         var voice = new WarmedVoice();
         using var reader = new ReadAloud(voice, new VoiceFlowTests.FakeSpeakers(), new VoiceFlowTests.MemorySettings());
         var cast = new VoiceCast([new DogAI.Core.Text.Person("Ann"), new DogAI.Core.Text.Person("Bo"), new DogAI.Core.Text.Person("Cy")], [cloned, kokoro, cloned]);
+        // The narrator's first, and the characters' only once it is over: the servers start one at a time, and the
+        // first piece is nearly always the narrator's.
+        voice.Hold = new TaskCompletionSource();
         reader.Speak("story", "The rain fell. \"Hello,\" said Ann.", narrator, cast);
+        for (var i = 0; i < 200 && voice.Count() == 0; i++) await Task.Delay(10);
+        await Task.Delay(200);
+        Assert.Equal([narrator], voice.Snapshot());
+        voice.Hold.SetResult();
         await reader.IdleAsync();
-        lock (voice.Warmed)
-        {
-            // Each card voice once (Cy's is Ann's), Kokoro's never (it is on the processor).
-            Assert.Equal(2, voice.Warmed.Count);
-            Assert.Contains(narrator, voice.Warmed);
-            Assert.Contains(cloned, voice.Warmed);
-        }
+        for (var i = 0; i < 200 && voice.Count() < 2; i++) await Task.Delay(10);
+        // Each card voice once (Cy's is Ann's), Kokoro's never (it is on the processor).
+        Assert.Equal([narrator, cloned], voice.Snapshot());
     }
 
     private sealed class WarmedVoice : ISpeechSynthesizer
@@ -326,10 +329,17 @@ public sealed class ClonedVoiceTests : IDisposable
         public Task<AudioClip> SynthesizeAsync(string text, VoiceId voice, float speed, CancellationToken ct = default) =>
             Task.FromResult(new AudioClip(new float[text.Length], 1000));
 
+        public TaskCompletionSource? Hold { get; set; }
+
+        public int Count() { lock (Warmed) return Warmed.Count; }
+
+        public List<VoiceId> Snapshot() { lock (Warmed) return [.. Warmed]; }
+
         public Task WarmUpAsync(VoiceId voice, CancellationToken ct = default)
         {
-            lock (Warmed) Warmed.Add(voice);
-            return Task.CompletedTask;
+            bool first;
+            lock (Warmed) { first = Warmed.Count == 0; Warmed.Add(voice); }
+            return first && Hold is { } hold ? hold.Task : Task.CompletedTask;
         }
     }
 

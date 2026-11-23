@@ -299,9 +299,17 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
         return samples;
     }
 
+    /// <summary>
+    /// One voice server measures the card and starts at a time, across both (M30 step 5): read-aloud warms a story's
+    /// narrator and its characters' voices together, and two servers measuring at the same moment would both see the
+    /// room only one of them has. The second measures once the first has loaded.
+    /// </summary>
+    private static readonly SemaphoreSlim StartTurn = new(1, 1);
+
     private async Task<(int Port, string Key)> EnsureStartedAsync(string folder, CancellationToken ct)
     {
         await _gate.WaitAsync(ct).ConfigureAwait(false);
+        var startTurn = false;
         try
         {
             if (_process is { } running && Alive(running) && _key is { } k && string.Equals(_runningFolder, folder, StringComparison.OrdinalIgnoreCase))
@@ -317,6 +325,8 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
 
             // Measured before it comes on: with too little free, llama.cpp would spill into Windows' shared memory
             // and every piece would crawl. Another voice reads instead.
+            await StartTurn.WaitAsync(ct).ConfigureAwait(false);
+            startTurn = true;
             if (_meter is not null && await _meter.ReadAsync(ct).ConfigureAwait(false) is { } card && card.FreeBytes < _voice.NeedBytes)
                 throw new CardVoiceAwayException(_voice.Words.NoRoom(card.FreeBytes));
 
@@ -386,6 +396,7 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
         }
         finally
         {
+            if (startTurn) StartTurn.Release();
             IsStarting = false;
             _gate.Release();
             Changed?.Invoke();
