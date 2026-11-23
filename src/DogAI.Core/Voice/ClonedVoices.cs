@@ -115,8 +115,15 @@ public static class ClonedVoices
 
     public const int MaxName = 40;
 
-    /// <summary>The largest file read when a clip is chosen from a file (a long recording is cut to its first 30 s).</summary>
-    public const long MaxFileBytes = 200L * 1024 * 1024;
+    /// <summary>
+    /// The largest file read when a clip is chosen from a file (a long recording is cut to its first 30 s). The page
+    /// decodes the whole file before it cuts it: an hour of MP3 (57 MB) took the browser control to 1.2 GB (M30 step 5),
+    /// so 100 MB keeps that near 2 GB.
+    /// </summary>
+    public const long MaxFileBytes = 100L * 1024 * 1024;
+
+    /// <summary>While a chosen file is being read in the page.</summary>
+    public const string ReadingFile = "Reading the recording… a long one takes a few seconds.";
 
     private const int HeaderBytes = 44;
 

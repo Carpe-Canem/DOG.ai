@@ -101,7 +101,7 @@ public sealed record CardVoiceModel(VoiceKind Kind, string Who, string GuestName
 {
     public static CardVoiceModel Chatterbox { get; } = new(VoiceKind.Chatterbox, "Chatterbox", "the Chatterbox voice", Voice.Chatterbox.NeedBytes);
 
-    public static CardVoiceModel Cloned { get; } = new(VoiceKind.Cloned, "The cloned voice", "the cloned voices (Qwen3-TTS)", QwenTts.NeedBytes);
+    public static CardVoiceModel Cloned { get; } = new(VoiceKind.Cloned, "The cloned voice", "the cloned-voice model (Qwen3-TTS)", QwenTts.NeedBytes);
 
     /// <summary>The same name in the middle of a sentence ("Chatterbox", "the cloned voice").</summary>
     public string Inside => Who.StartsWith("The ", StringComparison.Ordinal) ? "the " + Who[4..] : Who;

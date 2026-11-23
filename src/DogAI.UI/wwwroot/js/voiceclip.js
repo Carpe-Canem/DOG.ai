@@ -3,23 +3,29 @@
 // samples, at most the first maxSeconds. Two calls, as the video frame's: pickClip decodes and holds the sound here, in
 // memory, and answers its length; takeClip hands the samples over and lets them go. Nothing is kept or written.
 let held = null;
+// Each pick and each drop starts a new turn; a file still being read when its dialog closed (M30 step 5: an hour-long
+// recording takes seconds) finds its turn over and keeps nothing.
+let turn = 0;
 
 function drop() {
   held = null;
+  turn++;
 }
 
 // Resolves with the file's length in seconds, -1 for a file that is not sound the page can read, -2 for a file larger
-// than maxBytes (not read), and null when nothing was chosen.
+// than maxBytes (not read), and -3 when nothing was chosen or the dialog closed meanwhile (a number: C# reads the answer
+// as one, and a null there threw and took the page down, M30 step 5).
 export function pickClip(input, maxBytes, rate, maxSeconds) {
   drop();
+  const mine = turn;
   return new Promise(resolve => {
-    if (!input) { resolve(null); return; }
+    if (!input) { resolve(-3); return; }
     const done = async () => {
       input.removeEventListener('change', done);
       input.removeEventListener('cancel', cancelled);
       const file = input.files && input.files[0];
       input.value = '';
-      if (!file) { resolve(null); return; }
+      if (!file) { resolve(-3); return; }
       if (file.size > maxBytes) { resolve(-2); return; }
       try {
         const data = await file.arrayBuffer();
@@ -34,6 +40,7 @@ export function pickClip(input, maxBytes, rate, maxSeconds) {
         const pcm = new Uint8Array(length * 2);
         const view = new DataView(pcm.buffer);
         for (let i = 0; i < length; i++) view.setInt16(i * 2, Math.round(Math.max(-1, Math.min(1, mono[i])) * 32767), true);
+        if (mine !== turn) { resolve(-3); return; }
         held = pcm;
         resolve(sound.duration);
       } catch {
@@ -44,7 +51,7 @@ export function pickClip(input, maxBytes, rate, maxSeconds) {
     const cancelled = () => {
       input.removeEventListener('change', done);
       input.removeEventListener('cancel', cancelled);
-      resolve(null);
+      resolve(-3);
     };
     input.addEventListener('change', done);
     input.addEventListener('cancel', cancelled);

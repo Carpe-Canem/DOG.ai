@@ -74,7 +74,7 @@
         <div class="notice @(_bad ? "bad" : "ok")"><span>@_message</span></div>
     }
     <Warn Class="note">It needs an NVIDIA graphics card and a driver for CUDA 13.5.</Warn>
-    <Hint Class="note" About="how the voice engine is installed" Tip="@($"A newer llama.cpp than the chat engine’s, which can speak: build {VoiceEngine.Tag}, the one DOG.ai was tried with. Its two files (the CUDA 13.5 build and NVIDIA’s runtime for it) must match the checksums DOG.ai holds, or nothing is downloaded. A newer DOG.ai brings a newer build. The chat engine is not changed.")">Speaks voices on the graphics card (Chatterbox). It goes into @Paths.VoiceEngineDirectory.</Hint>
+    <Hint Class="note" About="how the voice engine is installed" Tip="@($"A newer llama.cpp than the chat engine’s, which can speak: build {VoiceEngine.Tag}, the one DOG.ai was tried with. Its two files (the CUDA 13.5 build and NVIDIA’s runtime for it) must match the checksums DOG.ai holds, or nothing is downloaded. A newer DOG.ai brings a newer build. The chat engine is not changed.")">Speaks voices on the graphics card (Chatterbox and cloned voices). It goes into @Paths.VoiceEngineDirectory.</Hint>
 </section>
 
 @code {
@@ -95,15 +95,15 @@
     private string State =>
         Speech.IsBusy ? "Speaking"
         : Speech.IsStarting ? "Starting"
-        : Speech.IsRunning ? "Running; " + Holding + " its memory on the graphics card until it has sat unused for " + Minutes(Speech.Chatterbox.IdleStop)
+        : Speech.IsRunning ? "Running; " + Holding + " memory on the graphics card until it has sat unused for " + Minutes(Speech.Chatterbox.IdleStop)
         : "Not running; it starts with the next thing Chatterbox or a cloned voice says";
 
-    /// <summary>"Chatterbox holds", "the cloned voices hold", or both.</summary>
+    /// <summary>"Chatterbox holds its", "the cloned voices hold their", or both.</summary>
     private string Holding => (Speech.Chatterbox.IsRunning, Speech.Cloned.IsRunning) switch
     {
-        (true, true) => "Chatterbox and the cloned voices each hold",
-        (false, true) => "the cloned voices hold",
-        _ => "Chatterbox holds",
+        (true, true) => "Chatterbox and the cloned voices each hold their",
+        (false, true) => "the cloned voices hold their",
+        _ => "Chatterbox holds its",
     };
 
     private static string Minutes(TimeSpan time) => time.TotalMinutes == 1 ? "a minute" : $"{time.TotalMinutes:0.#} minutes";

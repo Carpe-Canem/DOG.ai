@@ -37,7 +37,11 @@
             <button class="btn" id="make-voice-play" @onclick="PlayAsync">@(_playing is null ? "Listen to the clip" : "Stop")</button>
         </div>
     }
-    @if (_note is not null)
+    @if (_reading)
+    {
+        <p class="small" id="make-voice-reading" role="status">@ClonedVoices.ReadingFile</p>
+    }
+    else if (_note is not null)
     {
         <p class="small" id="make-voice-note" role="status">@_note</p>
     }
@@ -73,12 +77,12 @@
     private IJSObjectReference? _module;
     private byte[]? _clip;
     private string? _from, _note, _error, _name;
-    private bool _recording, _consent, _saving;
+    private bool _recording, _consent, _saving, _reading, _gone;
     private double _level;
     private CancellationTokenSource? _playing;
     private Timer? _ticker;
 
-    private bool Busy => _saving || _playing is not null;
+    private bool Busy => _saving || _reading || _playing is not null;
 
     private double Seconds
     {
@@ -169,20 +173,43 @@
     private async Task ChooseFileAsync()
     {
         _error = _note = null;
-        _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/DogAI.UI/js/voiceclip.js");
-        var length = await _module.InvokeAsync<double?>("pickClip", TimeSpan.FromHours(1),
-            [_file, ClonedVoices.MaxFileBytes, ClonedVoices.SampleRate, ClonedVoices.MaxSeconds]);
-        if (length is null) return;
-        if (length == -2) { _error = ClonedVoices.FileTooLarge; return; }
-        if (length < 0) { _error = ClonedVoices.FileNotSound; return; }
-        var pcm = await _module.InvokeAsync<byte[]?>("takeClip");
+        double length;
+        byte[]? pcm = null;
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/DogAI.UI/js/voiceclip.js");
+            // Reading a long recording takes a while (an hour of MP3: seconds, and a gigabyte in the page meanwhile).
+            _reading = true;
+            length = await _module.InvokeAsync<double>("pickClip", TimeSpan.FromHours(1),
+                [_file, ClonedVoices.MaxFileBytes, ClonedVoices.SampleRate, ClonedVoices.MaxSeconds]);
+            if (_gone || length == -3) return;
+            if (length == -2) { _error = ClonedVoices.FileTooLarge; return; }
+            if (length < 0) { _error = ClonedVoices.FileNotSound; return; }
+            pcm = await _module.InvokeAsync<byte[]?>("takeClip");
+        }
+        catch (Exception e) when (e is JSDisconnectedException or ObjectDisposedException or TaskCanceledException)
+        {
+            // The dialog closed while the file was still being read (M30 step 5: this took the page down).
+            return;
+        }
+        catch (JSException)
+        {
+            // Anything else the page could not do with the file: never the page's end.
+            if (!_gone) _error = ClonedVoices.FileNotSound;
+            return;
+        }
+        finally
+        {
+            _reading = false;
+        }
+        if (_gone) { if (pcm is not null) Array.Clear(pcm); return; }
         if (pcm is null || pcm.Length == 0) { _error = ClonedVoices.FileNotSound; return; }
         Forget();
         var samples = ClonedVoices.FromPcm16(pcm);
         Array.Clear(pcm);
         Take(samples, "from a recording");
         Array.Clear(samples);
-        if (_clip is not null && length > ClonedVoices.MaxSeconds + 0.5) _note = ClonedVoices.Shortened(length.Value);
+        if (_clip is not null && length > ClonedVoices.MaxSeconds + 0.5) _note = ClonedVoices.Shortened(length);
     }
 
     /// <summary>The sound as the clip to keep, or the reason it cannot be one.</summary>
@@ -259,6 +286,7 @@
 
     private async Task CloseAsync()
     {
+        _gone = true;
         await StopRecordingAsync();
         Forget();
         await OnClose.InvokeAsync();
@@ -266,6 +294,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        _gone = true;
         await StopRecordingAsync();
         Forget();
         if (_module is not null)
