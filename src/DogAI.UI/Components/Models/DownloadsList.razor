@@ -64,7 +64,9 @@ else
     {
         DownloadStatus.Running => $"{Sizes.Gb(j.BytesDone)} of {Sizes.Gb(j.TotalBytes)}" +
                                   (j.BytesPerSecond > 0 ? $" · {j.BytesPerSecond / 1024 / 1024:0.0} MB/s" : ""),
+        DownloadStatus.Verifying when j.Unpacking => "Unpacking…",
         DownloadStatus.Verifying => $"Checking the file: {Sizes.Gb(j.BytesVerified)} read",
+        DownloadStatus.Done when j.Unpack is { } u => "Downloaded, checked and unpacked · " + Path.Combine(j.Folder, u.Into),
         DownloadStatus.Done => "Downloaded and checked · " + j.MainPath,
         _ => $"{Sizes.Gb(j.BytesDone)} of {Sizes.Gb(j.TotalBytes)}",
     };

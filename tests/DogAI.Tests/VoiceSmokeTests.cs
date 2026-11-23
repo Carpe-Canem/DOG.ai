@@ -30,6 +30,8 @@ public sealed class VoiceSmokeTests
         {
             options.FirstOrDefault(o => o.Id is { Kind: VoiceKind.Kokoro, Speaker: "af_heart" }),
             options.FirstOrDefault(o => o.Id.Kind == VoiceKind.Piper),
+            options.FirstOrDefault(o => o.Id is { Kind: VoiceKind.Supertonic, Speaker: "M5" }),
+            options.FirstOrDefault(o => o.Id is { Kind: VoiceKind.Supertonic, Speaker: "F1" }),
             options.FirstOrDefault(o => o.Id.Kind == VoiceKind.Windows),
         }.OfType<VoiceOption>().ToList();
         Assert.NotEmpty(picks);
@@ -42,5 +44,52 @@ public sealed class VoiceSmokeTests
             var text = Transcript.Clean([heard.Text]).ToLowerInvariant();
             Assert.True(text.Contains("fox") && text.Contains("lazy dog"), $"{pick.Label}: heard \"{heard.Text}\"");
         }
+    }
+
+    /// <summary>
+    /// Supertonic 3 (M30 step 2): every voice speaks at about Kokoro's pace at the owner's speed 1 (the trial matched
+    /// them over seven passages), each is a voice of its own, and the fastest it is asked for (F3 at the owner's 2)
+    /// still says the words (it is held at 1.4).
+    /// </summary>
+    [Fact]
+    public async Task Supertonic_speaks_at_kokoros_pace_in_ten_voices()
+    {
+        if (ModelsDir is not { Length: > 0 } dir || !Directory.Exists(Path.Combine(dir, "voice"))) return;
+        var settings = new VoiceFlowTests.MemorySettings(new AppSettings { ModelsDirectory = dir, SpeechLanguage = "en" });
+        using var voices = new VoiceBox(settings);
+        var options = await voices.VoicesAsync();
+        var supertonic = options.Where(o => o.Id.Kind == VoiceKind.Supertonic).ToList();
+        if (supertonic.Count == 0) return;
+        Assert.Equal(SupertonicVoices.Names, supertonic.Select(o => o.Id.Speaker));
+        var kokoro = options.FirstOrDefault(o => o.Id is { Kind: VoiceKind.Kokoro, Speaker: "am_michael" });
+
+        const string passage = "The lighthouse keeper climbed the stairs every evening, counting each step, and lit the lamp before the boats came home.";
+        var lengths = new Dictionary<string, double>();
+        var clips = new List<float[]>();
+        foreach (var o in supertonic)
+        {
+            var clip = await voices.SynthesizeAsync(passage, o.Id, 1f);
+            lengths[o.Id.Speaker!] = clip.Duration.TotalSeconds;
+            clips.Add(clip.Samples);
+        }
+        if (kokoro is not null)
+        {
+            var k = (await voices.SynthesizeAsync(passage, kokoro.Id, 1f)).Duration.TotalSeconds;
+            Console.WriteLine($"Kokoro am_michael {k:0.00} s; " + string.Join(", ", lengths.Select(l => $"{l.Key} {l.Value:0.00} s")));
+            Assert.All(lengths, l => Assert.InRange(l.Value / k, 0.75, 1.3));
+        }
+        // Ten different voices: no two clips the same length to the sample and the same sound.
+        Assert.Equal(10, clips.Select(c => c.Length + ":" + c.Take(4000).Sum(Math.Abs).ToString("0.000")).Distinct().Count());
+
+        using var ears = new WhisperRecognizer(settings);
+        if (await ears.ModelPathAsync() is null) return;
+        var fast = await voices.SynthesizeAsync(Sentence, new VoiceId(VoiceKind.Supertonic, SupertonicVoices.Package, "F3"), 2f);
+        var heard = await ears.RecognizeAsync(Wav.Resample(fast.Samples, fast.SampleRate, VoiceActivity.SampleRate), "en");
+        var text = Transcript.Clean([heard.Text]).ToLowerInvariant();
+        // Whisper may mishear a word of a clear sentence (Kokoro's "rib bank"); a voice too fast loses half of them.
+        var said = Sentence.ToLowerInvariant().TrimEnd('.').Split(' ');
+        var got = text.Split([' ', '.', ',', '-'], StringSplitOptions.RemoveEmptyEntries).ToHashSet();
+        Assert.True(said.Count(got.Contains) >= 9, $"F3 at 2×: heard \"{heard.Text}\"");
+        Assert.InRange(fast.Duration.TotalSeconds, 2.9, 4); // at 1.4, not 2.7 (1.7 s)
     }
 }

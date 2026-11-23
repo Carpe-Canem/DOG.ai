@@ -137,6 +137,7 @@ else
     {
         DownloadStatus.Queued => "Waiting",
         DownloadStatus.Running => $"{job.Fraction:P0}" + (job.Remaining is { } left ? $" · {Left(left)} left" : ""),
+        DownloadStatus.Verifying when job.Unpacking => "Unpacking…",
         DownloadStatus.Verifying => "Checking file…",
         DownloadStatus.Paused => $"Paused at {job.Fraction:P0}",
         DownloadStatus.Failed => "Failed",

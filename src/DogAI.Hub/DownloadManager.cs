@@ -50,6 +50,15 @@ public sealed class DownloadJob
     /// <summary>The chat model a projector fetched on its own is for (Get picture input), by its path; null for anything else.</summary>
     public string? ForModel { get; init; }
 
+    /// <summary>
+    /// The single part is an archive to unpack once it has passed its check (a voice from GitHub, M30 step 2); null for
+    /// every other download. The job is Done only after it is unpacked and the archive deleted.
+    /// </summary>
+    public ArchiveUnpack? Unpack { get; init; }
+
+    /// <summary>True while the archive is being unpacked (the status stays Verifying).</summary>
+    [JsonIgnore] public bool Unpacking { get; internal set; }
+
     /// <summary>How many of the parts are the model itself.</summary>
     public int ModelParts => Parts.Count - (WithProjector && Parts.Count > 1 ? 1 : 0);
     public DownloadStatus Status { get; set; }
@@ -244,6 +253,9 @@ public sealed class DownloadManager : IDisposable
         {
             foreach (var part in job.Parts.Where(p => !p.Done))
                 FileTransfer.DeletePart(Path.Combine(job.Folder, part.FileName) + ".part");
+            // An archive that arrived but was not unpacked yet is only the download's own leftover.
+            if (job.Unpack is not null)
+                foreach (var part in job.Parts.Where(p => p.Done)) TryDelete(Path.Combine(job.Folder, part.FileName));
         }
         await SaveAsync().ConfigureAwait(false);
         Changed?.Invoke();
@@ -341,6 +353,22 @@ public sealed class DownloadManager : IDisposable
                 finished += part.Size;
                 job.BytesDone = finished;
                 await SaveAsync().ConfigureAwait(false);
+            }
+
+            if (job.Unpack is { } unpack)
+            {
+                job.Status = DownloadStatus.Verifying;
+                job.Unpacking = true;
+                Changed?.Invoke();
+                try
+                {
+                    await Task.Run(() => ArchiveUnpacker.Install(Path.Combine(job.Folder, job.Parts[0].FileName), job.Folder, unpack, ct), ct)
+                        .ConfigureAwait(false);
+                }
+                finally
+                {
+                    job.Unpacking = false;
+                }
             }
 
             job.Status = DownloadStatus.Done;

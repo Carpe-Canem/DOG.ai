@@ -88,7 +88,7 @@
     /// <summary>Still arriving: a voice whose download has not finished is not on this PC yet.</summary>
     private bool Downloading(string target) => Downloads.Jobs.Any(j => j.UseCase == VoiceUse && j.Status != DownloadStatus.Done &&
         (j.Parts[0].FileName.Equals(target, StringComparison.OrdinalIgnoreCase) ||
-         Path.GetFileName(j.Folder.TrimEnd('\\')).Equals(target, StringComparison.OrdinalIgnoreCase)));
+         (j.Unpack?.Into ?? Path.GetFileName(j.Folder.TrimEnd('\\'))).Equals(target, StringComparison.OrdinalIgnoreCase)));
 
     private async Task ScanAsync()
     {

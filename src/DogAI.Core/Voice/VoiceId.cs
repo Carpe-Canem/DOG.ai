@@ -11,11 +11,15 @@ public enum VoiceKind
 
     /// <summary>A downloaded Piper voice (one model, one voice).</summary>
     Piper,
+
+    /// <summary>A voice inside a downloaded Supertonic 3 package (one model, ten voices: F1 to F5, M1 to M5; M30 step 2).</summary>
+    Supertonic,
 }
 
 /// <summary>
 /// Names one voice, saved as text in settings, on characters and on stories:
-/// "windows:Microsoft Zira Desktop", "kokoro:kokoro-multi-lang-v1_0/af_heart", "piper:vits-piper-en_US-amy-medium".
+/// "windows:Microsoft Zira Desktop", "kokoro:kokoro-multi-lang-v1_0/af_heart", "piper:vits-piper-en_US-amy-medium",
+/// "supertonic:sherpa-onnx-supertonic-3-tts-int8-2026-05-11/M5".
 /// Downloaded voices are named by their folder inside the voice folder, so moving the models folder keeps them.
 /// </summary>
 public sealed record VoiceId(VoiceKind Kind, string Model, string? Speaker = null)
@@ -24,7 +28,9 @@ public sealed record VoiceId(VoiceKind Kind, string Model, string? Speaker = nul
     {
         VoiceKind.Windows => "windows:" + Model,
         VoiceKind.Kokoro => $"kokoro:{Model}/{Speaker}",
-        _ => "piper:" + Model,
+        VoiceKind.Supertonic => $"supertonic:{Model}/{Speaker}",
+        VoiceKind.Piper => "piper:" + Model,
+        _ => throw new InvalidOperationException($"Unknown voice kind {Kind}."),
     };
 
     /// <summary>Reads a saved voice name. Null for empty or unreadable text, which means "the default voice".</summary>
@@ -41,14 +47,34 @@ public sealed record VoiceId(VoiceKind Kind, string Model, string? Speaker = nul
             case "piper":
                 return rest.Contains('/') || rest.Contains('\\') ? null : new VoiceId(VoiceKind.Piper, rest);
             case "kokoro":
-                var slash = rest.LastIndexOf('/');
-                if (slash <= 0 || slash == rest.Length - 1) return null;
-                var folder = rest[..slash];
-                return folder.Contains('/') || folder.Contains('\\') ? null : new VoiceId(VoiceKind.Kokoro, folder, rest[(slash + 1)..]);
+                return InPack(VoiceKind.Kokoro, rest);
+            case "supertonic":
+                return InPack(VoiceKind.Supertonic, rest);
             default:
                 return null;
         }
     }
+
+    /// <summary>"folder/voice": one folder inside the voice folder, then the voice's name in that pack.</summary>
+    private static VoiceId? InPack(VoiceKind kind, string rest)
+    {
+        var slash = rest.LastIndexOf('/');
+        if (slash <= 0 || slash == rest.Length - 1) return null;
+        var folder = rest[..slash];
+        return folder.Contains('/') || folder.Contains('\\') ? null : new VoiceId(kind, folder, rest[(slash + 1)..]);
+    }
+
+    /// <summary>
+    /// The voice's name as lists show it: "Heart (American English, female)", "M5 (English, male)", a Piper voice's
+    /// title, or a Windows voice's own name.
+    /// </summary>
+    public string Describe() => Kind switch
+    {
+        VoiceKind.Kokoro => KokoroVoices.Describe(Speaker ?? ""),
+        VoiceKind.Supertonic => SupertonicVoices.Describe(Speaker ?? ""),
+        VoiceKind.Windows => Model.Replace("Microsoft ", ""),
+        _ => VoiceCatalog.Title(Model),
+    };
 }
 
 /// <summary>A voice that can be picked, with the words shown for it.</summary>

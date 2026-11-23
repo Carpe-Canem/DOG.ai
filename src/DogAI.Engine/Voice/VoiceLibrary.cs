@@ -46,8 +46,9 @@ public static class VoiceLibrary
         var packs = new List<VoicePack>();
         try
         {
+            // A folder whose name starts with a dot is DOG.ai's own (".unpacking", where an archive is unpacked first).
             foreach (var dir in Directory.EnumerateDirectories(folder).Order(StringComparer.OrdinalIgnoreCase))
-                if (ReadPack(dir) is { } pack) packs.Add(pack);
+                if (!Path.GetFileName(dir).StartsWith('.') && ReadPack(dir) is { } pack) packs.Add(pack);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -59,6 +60,12 @@ public static class VoiceLibrary
     {
         try
         {
+            // Supertonic has no tokens.txt: it is known by its own seven files.
+            if (SupertonicVoices.Files.All(f => File.Exists(Path.Combine(dir, f))))
+            {
+                var all = Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length);
+                return new VoicePack(dir, VoiceKind.Supertonic, Path.Combine(dir, "vector_estimator.int8.onnx"), SupertonicVoices.Names, all);
+            }
             if (!File.Exists(Path.Combine(dir, "tokens.txt"))) return null;
             var models = Directory.EnumerateFiles(dir, "*.onnx").ToList();
             if (models.Count == 0) return null;
@@ -86,6 +93,12 @@ public static class VoiceLibrary
         if (pack.Kind == VoiceKind.Piper)
         {
             yield return new VoiceOption(new VoiceId(VoiceKind.Piper, pack.Name), title, "Piper voices", VoiceCatalog.PiperLanguage(pack.Name));
+            yield break;
+        }
+        if (pack.Kind == VoiceKind.Supertonic)
+        {
+            foreach (var name in pack.Speakers)
+                yield return new VoiceOption(new VoiceId(VoiceKind.Supertonic, pack.Name, name), SupertonicVoices.Describe(name), title, "English");
             yield break;
         }
         // English voices first, then the rest in the pack's own order.

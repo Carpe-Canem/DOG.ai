@@ -5,6 +5,7 @@
 @inject ReplyVoice Voice
 @inject Dictation Dict
 @inject ISpeechRecognizer Recognizer
+@inject ISpeechSynthesizer Synth
 
 @if (_s is { } s)
 {
@@ -18,6 +19,10 @@
                 <span>Speed <span class="small speed-value">@s.VoiceSpeed.ToString("0.0#")×</span></span>
                 <input type="range" min="0.5" max="2" step="0.05" value="@s.VoiceSpeed.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                        @onchange="e => SaveAsync(s with { VoiceSpeed = Parse(e.Value, 1) })" aria-label="Speaking speed" />
+                @if (_supertonic)
+                {
+                    <Hint id="voice-speed-supertonic" Tip="@SupertonicVoices.SpeedMore">@SupertonicVoices.SpeedNote</Hint>
+                }
             </label>
         </div>
         <div class="two">
@@ -98,6 +103,7 @@
     ];
 
     private AppSettings? _s;
+    private bool _supertonic;
     private IReadOnlyList<string> _speakers = [];
     private IReadOnlyList<string> _microphones = [];
     private string? _speechModel;
@@ -110,6 +116,8 @@
         Dict.Changed += Refresh;
         Dict.Heard += OnHeard;
         _s = await SettingsStore.LoadAsync();
+        // Supertonic speaks no faster than 1.4 (M30 step 2): said beside the speed only when one of its voices is here.
+        _supertonic = (await Synth.VoicesAsync()).Any(v => v.Id.Kind == VoiceKind.Supertonic);
         (_speakers, _microphones) = await Task.Run(() => (Devices.Speakers(), Devices.Microphones()));
         _speechModel = await Recognizer.ModelPathAsync() is { } path ? Path.GetFileName(path) : null;
     }

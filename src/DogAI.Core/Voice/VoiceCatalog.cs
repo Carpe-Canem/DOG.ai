@@ -12,14 +12,23 @@ public enum VoiceModelUse
 
 /// <summary>
 /// A recommended voice download. <paramref name="File"/> set: one file from the repository goes straight into the
-/// voice folder (Whisper). Null: every file of the repository goes into a subfolder named <paramref name="Folder"/>.
+/// voice folder (Whisper). <paramref name="Archive"/> set: one pinned archive from GitHub, unpacked into a subfolder
+/// named <paramref name="Folder"/> (Supertonic). Neither: every file of the Hugging Face repository goes into a
+/// subfolder named <paramref name="Folder"/>.
 /// </summary>
 public sealed record VoiceDownload(VoiceModelUse Use, string Repo, string Title, string Blurb, long ApproxBytes, string Licence,
-    string? File = null, string? Folder = null, bool Recommended = false)
+    string? File = null, string? Folder = null, bool Recommended = false, VoiceArchive? Archive = null)
 {
     /// <summary>Where it ends up, relative to the voice folder: the file name or the subfolder name.</summary>
     public string Target => File ?? Folder ?? Repo.Split('/')[^1];
 }
+
+/// <summary>
+/// A voice that comes as one .tar.bz2 archive at a fixed address, with its exact size and SHA-256 (checked before it is
+/// unpacked). Only the files named in <paramref name="Files"/> are taken out of it, from its top folder.
+/// </summary>
+/// <param name="Required">The files without which nothing is installed.</param>
+public sealed record VoiceArchive(string Url, string FileName, long Bytes, string Sha256, IReadOnlyList<string> Files, IReadOnlyList<string> Required);
 
 /// <summary>
 /// The voice models DOG.ai recommends (researched 2026-11-12; sizes and licences checked on Hugging Face). Piper
@@ -28,6 +37,15 @@ public sealed record VoiceDownload(VoiceModelUse Use, string Repo, string Title,
 public static class VoiceCatalog
 {
     public const string WhisperRepo = "ggerganov/whisper.cpp";
+
+    /// <summary>Where Supertonic 3 comes from: sherpa-onnx's own release of its voices on GitHub.</summary>
+    public const string SupertonicRepo = "k2-fsa/sherpa-onnx";
+
+    /// <summary>Supertonic 3 as sherpa-onnx publishes it (int8; the size and checksum checked in M30 step 1).</summary>
+    public static VoiceArchive SupertonicArchive { get; } = new(
+        $"https://github.com/{SupertonicRepo}/releases/download/tts-models/{SupertonicVoices.Package}.tar.bz2",
+        SupertonicVoices.Package + ".tar.bz2", 128_774_318,
+        "82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427", SupertonicVoices.Unpacked, SupertonicVoices.Files);
 
     public static IReadOnlyList<VoiceDownload> All { get; } =
     [
@@ -44,6 +62,9 @@ public static class VoiceCatalog
         new(VoiceModelUse.Speaking, "csukuangfj/kokoro-multi-lang-v1_0", "Kokoro v1.0",
             "54 natural voices: English, Spanish, French, Hindi, Italian, Japanese, Portuguese, Chinese.",
             401_000_000, "Apache 2.0", Folder: "kokoro-multi-lang-v1_0", Recommended: true),
+        new(VoiceModelUse.Speaking, SupertonicRepo, "Supertonic 3",
+            "Ten natural English voices, five women and five men. Quick without a graphics card.",
+            SupertonicArchive.Bytes, "OpenRAIL-M", Folder: SupertonicVoices.Package, Archive: SupertonicArchive),
         new(VoiceModelUse.Speaking, "csukuangfj/vits-piper-en_US-joe-medium", "Piper: Joe (US English, male)",
             "A small, very quick voice.", 81_000_000, "CC0", Folder: "vits-piper-en_US-joe-medium"),
         new(VoiceModelUse.Speaking, "csukuangfj/vits-piper-en_GB-alba-medium", "Piper: Alba (Scottish English, female)",

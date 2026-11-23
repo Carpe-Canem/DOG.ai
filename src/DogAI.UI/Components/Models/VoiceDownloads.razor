@@ -78,7 +78,9 @@
 
     private DownloadJob? JobFor(VoiceDownload d) => _folder is null ? null : Downloads.Jobs.LastOrDefault(j =>
         j.Repo.Equals(d.Repo, StringComparison.OrdinalIgnoreCase) &&
-        (d.File is not null ? j.Parts[0].FileName.Equals(d.File, StringComparison.OrdinalIgnoreCase) : SamePath(j.Folder, Path.Combine(_folder, d.Target))));
+        (d.File is not null ? j.Parts[0].FileName.Equals(d.File, StringComparison.OrdinalIgnoreCase)
+         : d.Archive is not null ? j.Unpack?.Into.Equals(d.Target, StringComparison.OrdinalIgnoreCase) == true && SamePath(j.Folder, _folder)
+         : SamePath(j.Folder, Path.Combine(_folder, d.Target))));
 
     protected override async Task OnInitializedAsync()
     {
@@ -114,6 +116,23 @@
         _starting.Add(d.Target);
         try
         {
+            if (d.Archive is { } archive)
+            {
+                // A pinned archive from GitHub (Supertonic): no file list to read, its size and checksum are DOG.ai's own.
+                // A failed earlier try is taken off the list first, or it would hold the same file name.
+                foreach (var old in Downloads.Jobs.Where(j => j.Status == DownloadStatus.Failed && j.Unpack?.Into == d.Target))
+                    await Downloads.RemoveAsync(old.Id);
+                await Downloads.EnqueueAsync(new DownloadJob
+                {
+                    Repo = d.Repo,
+                    Title = d.Title,
+                    UseCase = VoiceTab.VoiceUse,
+                    Folder = _folder,
+                    Parts = [new DownloadPart { Url = archive.Url, FileName = archive.FileName, Size = archive.Bytes, Sha256 = archive.Sha256 }],
+                    Unpack = new ArchiveUnpack { Into = d.Target, Files = archive.Files, Required = archive.Required },
+                });
+                return;
+            }
             var files = await Hf.FilesAsync(d.Repo);
             var parts = d.File is not null
                 ? files.Where(f => f.Path.Equals(d.File, StringComparison.Ordinal)).ToList()

@@ -8,7 +8,7 @@ using SherpaOnnx;
 namespace DogAI.Engine.Voice;
 
 /// <summary>
-/// Speaks with Kokoro and Piper voices (sherpa-onnx, on the processor) and with the voices that come with Windows.
+/// Speaks with Kokoro, Piper and Supertonic voices (sherpa-onnx, on the processor) and with the voices that come with Windows.
 /// A downloaded voice is loaded the first time it speaks and let go after ten idle minutes. One piece of text is
 /// turned into sound at a time.
 /// </summary>
@@ -71,7 +71,12 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
 
         var pack = (await PacksAsync(ct).ConfigureAwait(false)).FirstOrDefault(p => p.Name.Equals(voice.Model, StringComparison.OrdinalIgnoreCase))
                    ?? throw new VoiceUnavailableException($"The voice \"{VoiceCatalog.Title(voice.Model)}\" is not downloaded any more.");
-        var speaker = pack.Kind == VoiceKind.Kokoro ? pack.Speakers.ToList().IndexOf(voice.Speaker ?? "") : 0;
+        var speaker = pack.Kind switch
+        {
+            VoiceKind.Kokoro => pack.Speakers.ToList().IndexOf(voice.Speaker ?? ""),
+            VoiceKind.Supertonic => SupertonicVoices.Sid(voice.Speaker ?? ""),
+            _ => 0,
+        };
         if (speaker < 0) throw new VoiceUnavailableException($"The voice pack has no voice called {voice.Speaker}.");
 
         await _gate.WaitAsync(ct).ConfigureAwait(false);
@@ -83,7 +88,9 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
                 // When the voice cannot pronounce the text, sherpa-onnx returns an empty result whose properties throw.
                 try
                 {
-                    var audio = tts.Generate(text, speed, speaker);
+                    var audio = pack.Kind == VoiceKind.Supertonic
+                        ? tts.GenerateWithConfig(text, SupertonicRequest(voice.Speaker ?? "", speaker, speed), (_, _, _, _) => 1)
+                        : tts.Generate(text, speed, speaker);
                     if (audio is null || audio.NumSamples <= 0 || audio.SampleRate <= 0)
                         throw new VoiceUnavailableException($"The voice \"{VoiceCatalog.Title(pack.Name)}\" could not say that text.");
                     return new AudioClip(audio.Samples, audio.SampleRate);
@@ -117,7 +124,12 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
             oldest.Value.Tts.Dispose();
             _loaded.Remove(oldest.Key);
         }
-        var config = pack.Kind == VoiceKind.Kokoro ? KokoroConfig(pack, language) : PiperConfig(pack);
+        var config = pack.Kind switch
+        {
+            VoiceKind.Kokoro => KokoroConfig(pack, language),
+            VoiceKind.Supertonic => SupertonicConfig(pack),
+            _ => PiperConfig(pack),
+        };
         config.Model.NumThreads = Math.Clamp(Environment.ProcessorCount / 4, 2, 8);
         config.Model.Provider = "cpu";
         config.MaxNumSentences = 1;
@@ -135,8 +147,47 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
             tts.Dispose();
             throw new VoiceUnavailableException($"The voice \"{VoiceCatalog.Title(pack.Name)}\" could not be loaded. Its files may be incomplete.");
         }
+        if (pack.Kind == VoiceKind.Supertonic && tts.NumSpeakers != SupertonicVoices.Names.Count)
+        {
+            var found = tts.NumSpeakers;
+            tts.Dispose();
+            throw new VoiceUnavailableException(
+                $"The voice \"{VoiceCatalog.Title(pack.Name)}\" holds {found} voices where DOG.ai expects {SupertonicVoices.Names.Count}. Download it again in Models.");
+        }
         _loaded[key] = (tts, DateTime.UtcNow);
         return tts;
+    }
+
+    /// <summary>
+    /// Supertonic's package (M30 step 2): four int8 models, its settings, its character table and the ten voices'
+    /// styles. It is asked through <see cref="SupertonicRequest"/>, never through Generate's plain speed and speaker.
+    /// </summary>
+    private static OfflineTtsConfig SupertonicConfig(VoicePack pack)
+    {
+        string In(string name) => Path.Combine(pack.Folder, name);
+        var config = new OfflineTtsConfig();
+        config.Model.Supertonic.DurationPredictor = In("duration_predictor.int8.onnx");
+        config.Model.Supertonic.TextEncoder = In("text_encoder.int8.onnx");
+        config.Model.Supertonic.VectorEstimator = In("vector_estimator.int8.onnx");
+        config.Model.Supertonic.Vocoder = In("vocoder.int8.onnx");
+        config.Model.Supertonic.TtsJson = In("tts.json");
+        config.Model.Supertonic.UnicodeIndexer = In("unicode_indexer.bin");
+        config.Model.Supertonic.VoiceStyle = In("voice.bin");
+        return config;
+    }
+
+    /// <summary>One sentence for Supertonic: its voice number, eight steps, English, and the voice's own pace times the
+    /// owner's speed (so every voice speaks at Kokoro's pace at the owner's 1.0).</summary>
+    internal static OfflineTtsGenerationConfig SupertonicRequest(string name, int sid, float ownerSpeed)
+    {
+        var request = new OfflineTtsGenerationConfig
+        {
+            Sid = sid,
+            NumSteps = SupertonicVoices.Steps,
+            Speed = SupertonicVoices.Speed(name, ownerSpeed),
+        };
+        request.Extra["lang"] = SupertonicVoices.Language;
+        return request;
     }
 
     private static OfflineTtsConfig KokoroConfig(VoicePack pack, string language)
