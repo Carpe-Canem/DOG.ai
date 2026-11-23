@@ -195,11 +195,13 @@ public static class ClonedVoices
     /// <summary>The tick the owner must give before a voice is made.</summary>
     public const string ConsentTick = "This is my own voice, or the person whose voice it is has agreed to it being copied.";
 
-    public const string About =
-        "Record someone speaking for 5 to 30 seconds, or choose a recording, and DOG.ai makes a voice from it that can read replies, characters and stories.";
+    public const string About = "Make a voice from 5 to 30 seconds of someone speaking.";
 
     public const string AboutMore =
-        "Speak naturally, in a quiet room, in the voice you want copied. The clip is kept only inside DOG.ai's database (locked with it when the lock is on), never as a file of its own. The voice speaks with Qwen3-TTS on the graphics card.";
+        "Record someone in DOG.ai, or choose a recording; the voice made from it can read replies, characters and stories. Speak naturally, in a quiet room, in the voice you want copied. The clip is kept only inside DOG.ai's database (locked with it when the lock is on), never as a file of its own. The voice speaks with Qwen3-TTS on the graphics card.";
+
+    /// <summary>When talking to DOG.ai took the microphone while a clip was being recorded.</summary>
+    public const string RecordingTaken = "The recording stopped: something else took the microphone.";
 
     /// <summary>"0:14" for a clip's length.</summary>
     public static string Length(double seconds)

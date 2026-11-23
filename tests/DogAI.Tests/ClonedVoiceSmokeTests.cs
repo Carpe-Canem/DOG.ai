@@ -30,6 +30,60 @@ public sealed class ClonedVoiceSmokeTests(ITestOutputHelper output)
         "looked at the broken masts and the scattered nets along the shore, and without a word began to gather what the sea had left them, " +
         "until the last of the light faded behind the purple hills.";
 
+    /// <summary>
+    /// Text that is not a plain sentence (step 2's list, and digits): each piece is said or refused in words, the engine
+    /// keeps running, and the cap on a piece's length (<see cref="QwenTts.FramesFor"/>) never cuts what would be said
+    /// with no cap: the same piece with a high cap comes out no longer.
+    /// </summary>
+    [Fact]
+    public async Task Awkward_text_and_digits_are_said_whole_under_the_cap()
+    {
+        if (Folder is not { Length: > 0 } folder || Server is not { Length: > 0 } || !File.Exists(Server) || Source is not { Length: > 0 } source) return;
+        var heardClip = Wav.Read(await File.ReadAllBytesAsync(source));
+        var clip = ClonedVoices.Clip(heardClip.Samples, heardClip.SampleRate);
+        using var http = new LoopbackHttp();
+        using var server = new SpeechServer(http, new VoiceServerLocator(new AppPaths(Path.GetTempPath())), voice: CardVoiceModel.Cloned);
+        WhisperRecognizer? ears = Ears is { Length: > 0 } models && Directory.Exists(Path.Combine(models, "voice"))
+            ? new WhisperRecognizer(new VoiceFlowTests.MemorySettings(new AppSettings { ModelsDirectory = models, SpeechLanguage = "en" }))
+            : null;
+        try
+        {
+            string[] texts = ["🙂🎉", "…", "—", "$12.50 on 3/4/2026, 45% off!", "Привет, как дела?", "こんにちは、元気ですか。", "A", "(*)", "<b>bold</b> and `code`",
+                "1 2 3 4 5 6 7 8 9 10.", "Call 0800 123 4567 before 11:45 on 23/11/2026, ref 88-21-07."];
+            foreach (var text in texts)
+            {
+                try
+                {
+                    var said = await server.SpeakAsync(folder, text, clip);
+                    var free = await server.AskUncappedAsync(folder, text, clip);
+                    output.WriteLine($"\"{text}\" ({text.Length} letters, cap {QwenTts.FramesFor(text)} frames): {said.Duration.TotalSeconds:0.00} s; with a cap of 2,000: {free.Duration.TotalSeconds:0.00} s");
+                    Assert.InRange(said.Duration.TotalSeconds, 0.05, 60);
+                    // Cut means: the capped piece ran to its cap while the same piece with a high cap ended by itself, later.
+                    // (With a high cap a piece can also run on to it: the emoji line ran 160 s once. That is what the cap is for.)
+                    var cap = QwenTts.FramesFor(text) / QwenTts.FramesPerSecond;
+                    var freeRanOn = free.Duration.TotalSeconds >= 2000 / QwenTts.FramesPerSecond - 0.5;
+                    Assert.False(said.Duration.TotalSeconds >= cap - 0.2 && !freeRanOn && free.Duration.TotalSeconds > said.Duration.TotalSeconds + 0.5,
+                        $"\"{text}\" was cut by the cap: {said.Duration.TotalSeconds:0.00} s against {free.Duration.TotalSeconds:0.00} s");
+                    if (ears is not null && text.StartsWith("1 2 3", StringComparison.Ordinal))
+                    {
+                        var heard = Transcript.Clean([(await ears.RecognizeAsync(Wav.Resample(said.Samples, said.SampleRate, VoiceActivity.SampleRate), "en")).Text]).ToLowerInvariant();
+                        output.WriteLine($"  heard \"{heard}\"");
+                        Assert.True(heard.Contains("10") || heard.Contains("ten"), $"heard \"{heard}\"");
+                    }
+                }
+                catch (VoiceUnavailableException e)
+                {
+                    output.WriteLine($"\"{text}\": refused: {e.Message}");
+                }
+                Assert.True(server.IsRunning, $"the engine stopped after \"{text}\"");
+            }
+        }
+        finally
+        {
+            ears?.Dispose();
+        }
+    }
+
     [Fact]
     public async Task A_cloned_voice_speaks_with_one_slot_steps_off_for_a_video_and_comes_back_warm()
     {

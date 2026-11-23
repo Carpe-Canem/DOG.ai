@@ -134,7 +134,14 @@
     private async Task TickAsync()
     {
         if (!_recording) return;
-        if (Seconds >= ClonedVoices.MaxSeconds) await StopRecordingAsync();
+        if (!Mic.IsRecording)
+        {
+            // Talking to DOG.ai (the key that works in every program) stopped the shared microphone: what was heard so
+            // far is kept if it is long enough, and the dialog says why it stopped.
+            await StopRecordingAsync();
+            _note = ClonedVoices.RecordingTaken;
+        }
+        else if (Seconds >= ClonedVoices.MaxSeconds) await StopRecordingAsync();
         StateHasChanged();
     }
 

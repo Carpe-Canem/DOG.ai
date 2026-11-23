@@ -412,10 +412,11 @@ public sealed class CardVoiceTests : IDisposable
         // Both speech servers are guests of the card (M30 step 4).
         var app = File.ReadAllText(Path.Combine(Src(), "DogAI.App", "App.xaml.cs"));
         Assert.Contains(".Concat(sp.GetRequiredService<DogAI.Engine.Voice.SpeechServers>().All)", app);
-        Assert.Equal([VoiceKind.Chatterbox, VoiceKind.Cloned], new SpeechServers(
-            new SpeechServer(new LoopbackHttp(), new VoiceServerLocator(new AppPaths(Path.GetTempPath()), readOverride: false)),
-            new SpeechServer(new LoopbackHttp(), new VoiceServerLocator(new AppPaths(Path.GetTempPath()), readOverride: false), voice: CardVoiceModel.Cloned))
-            .All.Select(s => s.Voice.Kind));
+        using var http = new LoopbackHttp();
+        using var servers = new SpeechServers(
+            new SpeechServer(http, new VoiceServerLocator(new AppPaths(Path.GetTempPath()), readOverride: false)),
+            new SpeechServer(http, new VoiceServerLocator(new AppPaths(Path.GetTempPath()), readOverride: false), voice: CardVoiceModel.Cloned));
+        Assert.Equal([VoiceKind.Chatterbox, VoiceKind.Cloned], servers.All.Select(s => s.Voice.Kind));
     }
 
     [Fact]
