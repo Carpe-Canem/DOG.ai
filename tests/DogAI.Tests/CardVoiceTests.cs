@@ -293,6 +293,17 @@ public sealed class CardVoiceTests : IDisposable
             Assert.False(server.IsBusy);
         }
 
+        // With room, a program Windows will not start (here a text file) is a failed start: away, never a raw error,
+        // and the warm-up read-aloud starts returns quietly.
+        using (var server = new SpeechServer(http, new VoiceServerLocator(paths, readOverride: false), new Meter(20L << 30), new CardDoor()))
+        {
+            var away = await Assert.ThrowsAsync<CardVoiceAwayException>(() => server.SpeakAsync(folder, "Hello."));
+            Assert.StartsWith("Chatterbox could not start: ", away.Message);
+            await server.WarmUpAsync(folder);
+            Assert.False(server.IsRunning);
+            Assert.False(server.IsBusy);
+        }
+
         var door = new CardDoor();
         door.Close();
         var meter = new Meter(20L << 30);
@@ -307,13 +318,14 @@ public sealed class CardVoiceTests : IDisposable
         }
     }
 
-    private sealed class AwayCard(string why) : ICardSpeech
+    private sealed class AwayCard(string why, bool onePiece = false) : ICardSpeech
     {
         public int Asked { get; private set; }
 
         public Task<AudioClip> SpeakAsync(string folder, string text, CancellationToken ct = default)
         {
             Asked++;
+            if (onePiece) throw new VoiceUnavailableException("Chatterbox could not say that text.");
             throw new CardVoiceAwayException(why);
         }
 
@@ -346,6 +358,11 @@ public sealed class CardVoiceTests : IDisposable
         Assert.True(clip.Samples.Length > 0);
         Assert.Equal(1, card.Asked);
         Assert.Equal($"{CardVoiceWords.Video} {standIn.Describe()} reads meanwhile.", box.StandIn);
+
+        // A piece Chatterbox cannot say is said by the stand-in too: a reading never stops there.
+        using var picky = new VoiceBox(settings, new AwayCard("", onePiece: true));
+        Assert.True((await picky.SynthesizeAsync("Hello again.", chatterbox, 1f)).Samples.Length > 0);
+        Assert.Equal($"{CardVoiceWords.OnePiece} {standIn.Describe()} reads meanwhile.", picky.StandIn);
     }
 
     private sealed class StandInVoice : ISpeechSynthesizer

@@ -28,6 +28,35 @@ public sealed class ChatterboxSmokeTests(ITestOutputHelper output)
         "looked at the broken masts and the scattered nets along the shore, and without a word began to gather what the sea had left them, " +
         "until the last of the light faded behind the purple hills.";
 
+    /// <summary>
+    /// Text that is not a plain sentence (step 2's list): each piece is said, or refused in words
+    /// (<see cref="VoiceUnavailableException"/>, which the stand-in then says); the engine never stops over one, and
+    /// Chatterbox still speaks after them all.
+    /// </summary>
+    [Fact]
+    public async Task Awkward_text_is_said_or_refused_in_words_and_chatterbox_keeps_speaking()
+    {
+        if (Folder is not { Length: > 0 } folder || Server is not { Length: > 0 } || !File.Exists(Server)) return;
+        using var http = new LoopbackHttp();
+        using var server = new SpeechServer(http, new VoiceServerLocator(new AppPaths(Path.GetTempPath())));
+        string[] texts = ["🙂🎉", "…", "—", "$12.50 on 3/4/2026, 45% off!", "Привет, как дела?", "こんにちは、元気ですか。", "A", "(*)", "<b>bold</b> and `code`"];
+        foreach (var text in texts)
+        {
+            try
+            {
+                var clip = await server.SpeakAsync(folder, text);
+                output.WriteLine($"\"{text}\": {clip.Duration.TotalSeconds:0.00} s");
+                Assert.InRange(clip.Duration.TotalSeconds, 0.05, 60);
+            }
+            catch (VoiceUnavailableException e)
+            {
+                output.WriteLine($"\"{text}\": refused: {e.Message}");
+            }
+            Assert.True(server.IsRunning, $"the engine stopped after \"{text}\"");
+        }
+        Assert.InRange((await server.SpeakAsync(folder, Sentence)).Duration.TotalSeconds, 2, 10);
+    }
+
     [Fact]
     public async Task Chatterbox_speaks_steps_off_for_a_video_and_comes_back()
     {

@@ -121,6 +121,8 @@ public static class CardVoiceWords
 
     public static string Failed(string why) => "Chatterbox could not start: " + why;
 
+    public const string OnePiece = "Chatterbox could not say one piece of the text.";
+
     /// <summary>"…. Kokoro's Heart (American English, female) reads meanwhile."</summary>
     public static string StandingIn(string why, VoiceId standIn) => $"{why} {standIn.Describe()} reads meanwhile.";
 

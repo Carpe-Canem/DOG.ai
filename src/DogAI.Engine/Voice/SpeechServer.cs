@@ -154,13 +154,15 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
                             _lastUse = DateTime.UtcNow;
                         }
                     }
-                    catch (HttpRequestException) when (attempt == 0 && !ct.IsCancellationRequested)
+                    catch (Exception e) when (e is HttpRequestException or IOException && attempt == 0 && !ct.IsCancellationRequested)
                     {
-                        // The program stopped between two pieces (let go for a picture, or it died): start it once more.
+                        // The program stopped between two pieces (let go for a picture) or while it spoke (it died):
+                        // start it once more.
                         await StopAsync(port).ConfigureAwait(false);
                     }
-                    catch (HttpRequestException e)
+                    catch (Exception e) when (e is HttpRequestException or IOException && !ct.IsCancellationRequested)
                     {
+                        await StopAsync(port).ConfigureAwait(false);
                         throw new CardVoiceAwayException(CardVoiceWords.Failed("it stopped answering (" + e.Message + ")."), e);
                     }
                 }
@@ -185,8 +187,9 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
             if (_door is not null && entry is null) return;
             await EnsureStartedAsync(folder, ct).ConfigureAwait(false);
         }
-        catch (Exception e) when (e is CardVoiceAwayException or VoiceUnavailableException or OperationCanceledException or HttpRequestException)
+        catch (Exception e) when (e is not OutOfMemoryException)
         {
+            // Never thrown on: the first piece meets the same reason and has another voice say it.
         }
         finally
         {
@@ -312,6 +315,13 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
         {
             if (_key is null) StopProcess();
             throw;
+        }
+        catch (Exception e) when (e is not (CardVoiceAwayException or VoiceUnavailableException or OutOfMemoryException))
+        {
+            // A program Windows will not start (damaged, blocked, not a program at all), a port taken, a refused
+            // health check: the voice is away, and another voice reads.
+            StopProcess();
+            throw new CardVoiceAwayException(CardVoiceWords.Failed(e.Message), e);
         }
         finally
         {

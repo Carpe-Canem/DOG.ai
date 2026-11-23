@@ -148,11 +148,14 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
             _standIn = null;
             return clip;
         }
-        catch (CardVoiceAwayException away)
+        catch (Exception e) when (e is CardVoiceAwayException or VoiceUnavailableException)
         {
+            // Away (no engine, a video, no room, a failed start), or this one piece could not be said: another voice
+            // says it, so a reading never stops for a card voice.
+            var why = e is CardVoiceAwayException ? e.Message : CardVoiceWords.OnePiece;
             var standIn = await StandInVoiceAsync(ct).ConfigureAwait(false)
-                          ?? throw new VoiceUnavailableException(away.Message, away);
-            _standIn = CardVoiceWords.StandingIn(away.Message, standIn);
+                          ?? throw new VoiceUnavailableException(why, e);
+            _standIn = CardVoiceWords.StandingIn(why, standIn);
             return await SynthesizeAsync(text, standIn, speed, ct).ConfigureAwait(false);
         }
     }
