@@ -85,8 +85,21 @@ public interface IMicrophone
 
     bool IsRecording { get; }
 
+    /// <summary>The rate <see cref="Samples"/> come at: 16 kHz, unless a cloned voice's clip is being recorded.</summary>
+    int SampleRate => 16_000;
+
     /// <summary>Starts recording from the device named in settings (or the Windows default). Throws <see cref="VoiceUnavailableException"/>.</summary>
     Task StartAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// The same at another rate (a cloned voice's clip is recorded at 24 kHz, M30 step 4). Throws
+    /// <see cref="VoiceUnavailableException"/> with <see cref="InUse"/> while it already records at another rate.
+    /// </summary>
+    Task StartAsync(int sampleRate, CancellationToken ct = default) =>
+        sampleRate == 16_000 ? StartAsync(ct) : throw new VoiceUnavailableException("This microphone records only at 16 kHz.");
+
+    /// <summary>What the owner reads when the microphone is busy with the other kind of recording.</summary>
+    public const string InUse = "The microphone is busy: a voice clip is being recorded, or you are talking to DOG.ai. Finish that first.";
 
     void Stop();
 }

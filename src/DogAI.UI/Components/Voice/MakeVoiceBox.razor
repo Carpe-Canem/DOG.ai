@@ -1,0 +1,276 @@
+@* Make a voice from a clip (M30 step 4): record someone speaking for 5 to 30 seconds, or choose a recording; listen to
+   it; give it a name; tick that the voice may be copied. The clip is held here, in memory, until the voice is made (then
+   it is kept in the database only) or the dialog closes. A file is opened only by the page (voiceclip.js), never by C#,
+   and what comes back is written anew as DOG.ai's own WAV (ClonedVoices.Clip). *@
+@implements IAsyncDisposable
+@inject IClonedVoiceStore Store
+@inject IMicrophone Mic
+@inject IAudioOutput Output
+@inject Dictation Dict
+@inject IJSRuntime JS
+
+<Modal Title="Make a voice" Class="make-voice" OnClose="CloseAsync">
+    <p class="small cloned-consent" id="make-voice-consent-line">@ClonedVoices.Consent</p>
+    <Hint Tip="@ClonedVoices.AboutMore">Record 5 to 30 seconds of someone speaking naturally, or choose a recording.</Hint>
+
+    <div class="row make-voice-source">
+        @if (_recording)
+        {
+            <button class="btn primary" id="make-voice-stop" @onclick="StopRecordingAsync">Stop recording</button>
+            <span class="meter level" aria-hidden="true"><i style="width:@((int)(_level * 100))%"></i></span>
+            <span class="small" id="make-voice-time" role="status">@ClonedVoices.Length(Seconds) of @ClonedVoices.Length(ClonedVoices.MaxSeconds)</span>
+        }
+        else
+        {
+            <button class="btn @(_clip is null ? "primary" : "")" id="make-voice-record" disabled="@Busy" @onclick="RecordAsync">
+                @(_clip is null ? "Record" : "Record again")
+            </button>
+            <button class="btn" id="make-voice-file" disabled="@Busy" @onclick="ChooseFileAsync">Choose a recording…</button>
+            <input type="file" class="make-voice-input" accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac,.opus,.webm" hidden @ref="_file" />
+        }
+    </div>
+
+    @if (_clip is not null)
+    {
+        <div class="row make-voice-clip" id="make-voice-clip">
+            <span>Clip: <b>@ClonedVoices.Length(ClonedVoices.SecondsOf(_clip))</b> @(_from)</span>
+            <button class="btn" id="make-voice-play" @onclick="PlayAsync">@(_playing is null ? "Listen to the clip" : "Stop")</button>
+        </div>
+    }
+    @if (_note is not null)
+    {
+        <p class="small" id="make-voice-note" role="status">@_note</p>
+    }
+
+    <label class="make-voice-name">
+        Name
+        <input class="field" id="make-voice-name" maxlength="@ClonedVoices.MaxName" placeholder="For example: Grandad reading" @bind="_name" @bind:event="oninput" />
+    </label>
+    <label class="check" id="make-voice-consent">
+        <input type="checkbox" @bind="_consent" />
+        <span>@ClonedVoices.ConsentTick</span>
+    </label>
+
+    @if (_error is not null)
+    {
+        <div class="notice bad" role="alert" id="make-voice-error"><span>@_error</span></div>
+    }
+    <div class="row end">
+        <button class="btn" id="make-voice-cancel" @onclick="CloseAsync">Cancel</button>
+        <button class="btn primary" id="make-voice-save" disabled="@(!CanMake)" @onclick="MakeAsync">@(_saving ? "Making…" : "Make the voice")</button>
+    </div>
+</Modal>
+
+@code {
+    /// <summary>Raised with the new voice once it is kept; the dialog is then closed by its host.</summary>
+    [Parameter] public EventCallback<ClonedVoice> OnMade { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private readonly List<float> _samples = [];
+    private readonly object _lock = new();
+    private ElementReference _file;
+    private IJSObjectReference? _module;
+    private byte[]? _clip;
+    private string? _from, _note, _error, _name;
+    private bool _recording, _consent, _saving;
+    private double _level;
+    private CancellationTokenSource? _playing;
+    private Timer? _ticker;
+
+    private bool Busy => _saving || _playing is not null;
+
+    private double Seconds
+    {
+        get { lock (_lock) return _samples.Count / (double)ClonedVoices.SampleRate; }
+    }
+
+    private bool CanMake => !_saving && !_recording && _clip is not null && _consent && ClonedVoices.NameProblem(_name) is null;
+
+    private async Task RecordAsync()
+    {
+        _error = _note = null;
+        Forget();
+        // Talking to DOG.ai shares the microphone: it stops first, so this clip is the only thing recorded.
+        if (Dict.IsOn) Dict.Stop();
+        lock (_lock) _samples.Clear();
+        Mic.Samples += OnSamples;
+        Mic.Failed += OnFailed;
+        try
+        {
+            await Mic.StartAsync(ClonedVoices.SampleRate);
+        }
+        catch (VoiceUnavailableException e)
+        {
+            Mic.Samples -= OnSamples;
+            Mic.Failed -= OnFailed;
+            _error = e.Message;
+            return;
+        }
+        _recording = true;
+        _ticker = new Timer(_ => _ = InvokeAsync(TickAsync), null, TimeSpan.FromMilliseconds(250), TimeSpan.FromMilliseconds(250));
+    }
+
+    private void OnSamples(float[] samples)
+    {
+        lock (_lock)
+        {
+            // Never more than the clip may hold; Tick stops the recording at the limit.
+            var room = (int)(ClonedVoices.MaxSeconds * ClonedVoices.SampleRate) - _samples.Count;
+            if (room > 0) _samples.AddRange(room >= samples.Length ? samples : samples[..room]);
+        }
+        var peak = 0f;
+        foreach (var s in samples) peak = Math.Max(peak, Math.Abs(s));
+        _level = Math.Min(1, peak * 1.5);
+    }
+
+    private void OnFailed(string why) => _ = InvokeAsync(async () =>
+    {
+        await StopRecordingAsync();
+        _error = why;
+        StateHasChanged();
+    });
+
+    private async Task TickAsync()
+    {
+        if (!_recording) return;
+        if (Seconds >= ClonedVoices.MaxSeconds) await StopRecordingAsync();
+        StateHasChanged();
+    }
+
+    private Task StopRecordingAsync()
+    {
+        if (!_recording) return Task.CompletedTask;
+        _recording = false;
+        _ticker?.Dispose();
+        _ticker = null;
+        Mic.Stop();
+        Mic.Samples -= OnSamples;
+        Mic.Failed -= OnFailed;
+        float[] samples;
+        lock (_lock)
+        {
+            samples = _samples.ToArray();
+            _samples.Clear();
+        }
+        Take(samples, "recorded here");
+        Array.Clear(samples);
+        _level = 0;
+        return Task.CompletedTask;
+    }
+
+    private async Task ChooseFileAsync()
+    {
+        _error = _note = null;
+        _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/DogAI.UI/js/voiceclip.js");
+        var length = await _module.InvokeAsync<double?>("pickClip", TimeSpan.FromHours(1),
+            [_file, ClonedVoices.MaxFileBytes, ClonedVoices.SampleRate, ClonedVoices.MaxSeconds]);
+        if (length is null) return;
+        if (length == -2) { _error = ClonedVoices.FileTooLarge; return; }
+        if (length < 0) { _error = ClonedVoices.FileNotSound; return; }
+        var pcm = await _module.InvokeAsync<byte[]?>("takeClip");
+        if (pcm is null || pcm.Length == 0) { _error = ClonedVoices.FileNotSound; return; }
+        Forget();
+        var samples = ClonedVoices.FromPcm16(pcm);
+        Array.Clear(pcm);
+        Take(samples, "from a recording");
+        Array.Clear(samples);
+        if (_clip is not null && length > ClonedVoices.MaxSeconds + 0.5) _note = ClonedVoices.Shortened(length.Value);
+    }
+
+    /// <summary>The sound as the clip to keep, or the reason it cannot be one.</summary>
+    private void Take(float[] samples, string from)
+    {
+        var clip = ClonedVoices.Clip(samples, ClonedVoices.SampleRate);
+        if (ClonedVoices.Problem(clip) is { } problem)
+        {
+            Array.Clear(clip);
+            _error = problem;
+            return;
+        }
+        _clip = clip;
+        _from = from;
+    }
+
+    private async Task PlayAsync()
+    {
+        if (_playing is { } now)
+        {
+            now.Cancel();
+            return;
+        }
+        if (_clip is null) return;
+        var cts = _playing = new CancellationTokenSource();
+        try
+        {
+            await Output.PlayAsync(Wav.Read(_clip), cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (VoiceUnavailableException e)
+        {
+            _error = e.Message;
+        }
+        finally
+        {
+            _playing = null;
+            cts.Dispose();
+        }
+    }
+
+    private async Task MakeAsync()
+    {
+        if (!CanMake || _clip is null) return;
+        _saving = true;
+        _error = null;
+        try
+        {
+            var made = await Store.AddAsync(_name!, _clip);
+            Forget();
+            await OnMade.InvokeAsync(made);
+        }
+        catch (InvalidOperationException e)
+        {
+            _error = e.Message;
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    /// <summary>Lets the clip go: its bytes are overwritten, so no copy waits in memory for the collector.</summary>
+    private void Forget()
+    {
+        _playing?.Cancel();
+        if (_clip is not null) Array.Clear(_clip);
+        _clip = null;
+        _from = null;
+        _note = null;
+    }
+
+    private async Task CloseAsync()
+    {
+        await StopRecordingAsync();
+        Forget();
+        await OnClose.InvokeAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await StopRecordingAsync();
+        Forget();
+        if (_module is not null)
+        {
+            try
+            {
+                await _module.InvokeVoidAsync("dropClip");
+                await _module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+    }
+}

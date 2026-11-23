@@ -3,10 +3,13 @@ using DogAI.Core.Voice;
 
 namespace DogAI.Engine.Voice;
 
-/// <summary>A downloaded voice: one Kokoro pack (many speakers), one Piper voice, Supertonic 3, or Chatterbox Turbo.</summary>
+/// <summary>
+/// A downloaded voice: one Kokoro pack (many speakers), one Piper voice, Supertonic 3, Chatterbox Turbo, or Qwen3-TTS
+/// (kind <see cref="VoiceKind.Cloned"/>: the model the owner's cloned voices speak with; it has no voices of its own).
+/// </summary>
 /// <param name="Folder">The pack's folder; its name is what <see cref="VoiceId.Model"/> holds.</param>
 /// <param name="ModelFile">The .onnx file (a .gguf for Chatterbox).</param>
-/// <param name="Projector">Chatterbox only: the projector .gguf that turns its tokens into sound.</param>
+/// <param name="Projector">Chatterbox and Qwen3-TTS: the projector .gguf that turns its tokens into sound.</param>
 public sealed record VoicePack(string Folder, VoiceKind Kind, string ModelFile, IReadOnlyList<string> Speakers, long SizeBytes, string? Projector = null)
 {
     public string Name => Path.GetFileName(Folder);
@@ -61,7 +64,7 @@ public static class VoiceLibrary
     {
         try
         {
-            if (ReadChatterbox(dir) is { } chatterbox) return chatterbox;
+            if (ReadCardVoice(dir) is { } onCard) return onCard;
             // Supertonic has no tokens.txt: it is known by its own seven files.
             if (SupertonicVoices.Files.All(f => File.Exists(Path.Combine(dir, f))))
             {
@@ -89,25 +92,36 @@ public static class VoiceLibrary
     }
 
     /// <summary>
-    /// Chatterbox Turbo (M30 step 3), known by its headers, never by its file names: a model whose <c>general.name</c> is
-    /// "chatterbox-turbo" and a projector whose sound part is Chatterbox's, both at the top of the folder. A folder
-    /// holding only one of them is not a voice yet (a download still arriving leaves .part files, which are not .gguf).
+    /// The voices the voice engine speaks on the graphics card, known by their headers, never by their file names, both
+    /// files at the top of the folder. Chatterbox Turbo (M30 step 3): a model whose <c>general.name</c> is
+    /// "chatterbox-turbo" and a projector whose sound part is Chatterbox's. Qwen3-TTS (M30 step 4): a model of the
+    /// "qwen3tts" architecture and a projector with its sound part and its speaker encoder (without which nothing can
+    /// be cloned). A folder holding only one of the two files is not a voice yet (a download still arriving leaves .part
+    /// files, which are not .gguf).
     /// </summary>
-    private static VoicePack? ReadChatterbox(string dir)
+    private static VoicePack? ReadCardVoice(string dir)
     {
-        string? model = null, projector = null;
+        string? chatterbox = null, chatterboxProjector = null, qwen = null, qwenProjector = null;
         foreach (var file in Directory.EnumerateFiles(dir, "*.gguf").Order(StringComparer.OrdinalIgnoreCase))
         {
             if (GgufReader.TryRead(file) is not { } info) continue;
             if (string.Equals(info.Type, "mmproj", StringComparison.OrdinalIgnoreCase))
             {
-                if (string.Equals(info.GenAudioProjectorType, Chatterbox.ProjectorType, StringComparison.OrdinalIgnoreCase)) projector ??= file;
+                if (string.Equals(info.GenAudioProjectorType, Chatterbox.ProjectorType, StringComparison.OrdinalIgnoreCase)) chatterboxProjector ??= file;
+                else if (string.Equals(info.GenAudioProjectorType, QwenTts.ProjectorType, StringComparison.OrdinalIgnoreCase)
+                         && string.Equals(info.AudioProjectorType, QwenTts.SpeakerEncoderType, StringComparison.OrdinalIgnoreCase)) qwenProjector ??= file;
             }
-            else if (string.Equals(info.Name, Chatterbox.HeaderName, StringComparison.OrdinalIgnoreCase)) model ??= file;
+            else if (string.Equals(info.Name, Chatterbox.HeaderName, StringComparison.OrdinalIgnoreCase)) chatterbox ??= file;
+            else if (string.Equals(info.Architecture, QwenTts.Architecture, StringComparison.OrdinalIgnoreCase)) qwen ??= file;
         }
-        if (model is null || projector is null) return null;
-        return new VoicePack(dir, VoiceKind.Chatterbox, model, [Chatterbox.Speaker], new FileInfo(model).Length + new FileInfo(projector).Length, projector);
+        if (chatterbox is not null && chatterboxProjector is not null)
+            return new VoicePack(dir, VoiceKind.Chatterbox, chatterbox, [Chatterbox.Speaker], Size(chatterbox, chatterboxProjector), chatterboxProjector);
+        if (qwen is not null && qwenProjector is not null)
+            return new VoicePack(dir, VoiceKind.Cloned, qwen, [], Size(qwen, qwenProjector), qwenProjector);
+        return null;
     }
+
+    private static long Size(string model, string projector) => new FileInfo(model).Length + new FileInfo(projector).Length;
 
     /// <summary>The voices a pack offers, as picker entries.</summary>
     public static IEnumerable<VoiceOption> Options(VoicePack pack)
@@ -124,6 +138,8 @@ public static class VoiceLibrary
                 CardVoices.Mark(VoiceKind.Chatterbox));
             yield break;
         }
+        // Qwen3-TTS has no voices of its own: the owner's cloned voices are listed from the database (VoiceBox).
+        if (pack.Kind == VoiceKind.Cloned) yield break;
         if (pack.Kind == VoiceKind.Supertonic)
         {
             foreach (var name in pack.Speakers)

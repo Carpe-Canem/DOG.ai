@@ -46,7 +46,7 @@ public class HelpLinesTests
         "Components/Library/AssistantPanel.razor", "Components/Library/BackupSettings.razor", "Components/Library/PrivacySettings.razor",
         "Components/Library/PromptPicker.razor", "Components/Library/WindowsSettings.razor",
         "Components/Stories/BranchMapView.razor", "Components/Stories/StoryStatePanel.razor", "Components/Stories/StoryThread.razor",
-        "Components/Voice/VoiceSettings.razor",
+        "Components/Voice/VoiceSettings.razor", "Components/Voice/ClonedVoicesBox.razor", "Components/Voice/MakeVoiceBox.razor",
         "Components/JumpBox.razor", "Components/LinkGuard.razor", "Components/ModelPicker.razor",
     ];
 

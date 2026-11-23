@@ -30,7 +30,8 @@ public sealed class VoiceServerLocator(AppPaths paths, bool readOverride = true)
 }
 
 /// <summary>
-/// The speech server (M30 step 3): the voice engine's llama-server with Chatterbox Turbo loaded, on the graphics card,
+/// A speech server (M30 step 3; one per card voice model since step 4, the owner's decision 12: Chatterbox Turbo, and
+/// Qwen3-TTS for the owner's cloned voices): the voice engine's llama-server with one model loaded, on the graphics card,
 /// on its own loopback port with a key of its own. It starts with the first piece a card voice is asked to say and
 /// stays loaded beside the chat model while voices are in use (the owner's decision 6): it stops after
 /// <see cref="IdleStop"/> without a piece. It is a <see cref="ICardGuest"/>: when a picture or a returning chat model
@@ -61,11 +62,15 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
     private DateTime _lastUse = DateTime.UtcNow;
     private int _busy;
     private int _answering;
+    private int _warmed;
+    private readonly CardVoiceModel _voice;
 
     /// <param name="meter">Measures the card before the voice comes onto it; null where nothing is measured (tests).</param>
     /// <param name="door">Asked before every piece; null where nothing shares the card (tests).</param>
-    public SpeechServer(LoopbackHttp http, VoiceServerLocator locator, ICardMeter? meter = null, CardDoor? door = null)
+    /// <param name="voice">The model it speaks; Chatterbox when not given.</param>
+    public SpeechServer(LoopbackHttp http, VoiceServerLocator locator, ICardMeter? meter = null, CardDoor? door = null, CardVoiceModel? voice = null)
     {
+        _voice = voice ?? CardVoiceModel.Chatterbox;
         _http = http;
         _locator = locator;
         _meter = meter;
@@ -96,7 +101,10 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
     /// <summary>True while a piece is being said: it must not be let go.</summary>
     public bool IsBusy => Volatile.Read(ref _busy) > 0;
 
-    string ICardGuest.Name => "the Chatterbox voice";
+    /// <summary>The model it speaks.</summary>
+    public CardVoiceModel Voice => _voice;
+
+    string ICardGuest.Name => _voice.GuestName;
 
     bool ICardGuest.HoldsMemory => IsRunning;
 
@@ -110,6 +118,30 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
         "--host", "127.0.0.1", "--port", port.ToString(CultureInfo.InvariantCulture),
         "-c", "8192", "--no-webui", "--offline",
     ];
+
+    /// <summary>
+    /// The start arguments for a model, pinned by a test: Chatterbox's as above; Qwen3-TTS's the same with one server
+    /// slot (<c>-np 1</c>, M30 step 4: the engine keeps about 1.2 GB of RAM per slot and opened four, 7.4 GB; with one,
+    /// 3.8 GB, and DOG.ai asks one piece at a time).
+    /// </summary>
+    public static IReadOnlyList<string> Arguments(CardVoiceModel voice, string model, string projector, int port) =>
+        voice.Kind == VoiceKind.Cloned ? [.. Arguments(model, projector, port), "-np", "1"] : Arguments(model, projector, port);
+
+    /// <summary>
+    /// The request for one piece of a cloned voice (M30 step 4), pinned by a test: the clip as kept, in base64 in the
+    /// body (never a path, so nothing is written for it), 16-bit sound streamed, a cap on its length
+    /// (<see cref="QwenTts.FramesFor"/>) and the trial's seed. No speed (the engine refuses one for Qwen3-TTS), no voice
+    /// name and no transcript (its projector clones from the sound alone: the owner's decision 13).
+    /// </summary>
+    public static string ClonedRequestBody(string text, byte[] clip, int? frames = null) => JsonSerializer.Serialize(new Dictionary<string, object>
+    {
+        ["input"] = text,
+        ["speaker_ref_b64"] = Convert.ToBase64String(clip),
+        ["response_format"] = "pcm16",
+        ["stream"] = true,
+        ["n_predict"] = frames ?? QwenTts.FramesFor(text),
+        ["seed"] = 1234,
+    });
 
     /// <summary>
     /// The request for one piece, pinned by a test: its one voice, 16-bit sound streamed as it is made, a cap on its
@@ -126,16 +158,20 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
         ["seed"] = 1234,
     });
 
-    public async Task<AudioClip> SpeakAsync(string folder, string text, CancellationToken ct = default)
+    public Task<AudioClip> SpeakAsync(string folder, string text, CancellationToken ct = default) => SpeakAsync(folder, text, null, ct);
+
+    /// <param name="clip">A cloned voice's clip (Qwen3-TTS); not used by Chatterbox.</param>
+    public async Task<AudioClip> SpeakAsync(string folder, string text, byte[]? clip, CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(text)) throw new VoiceUnavailableException("Chatterbox could not say that text.");
+        if (string.IsNullOrWhiteSpace(text)) throw new VoiceUnavailableException($"{_voice.Who} could not say that text.");
+        if (_voice.Kind == VoiceKind.Cloned && clip is null) throw new VoiceUnavailableException(_voice.Words.Gone);
         Interlocked.Increment(ref _busy);
         try
         {
             // Every piece takes working memory on the card, so it asks at the door each time; a video that is asked
             // for meanwhile waits for the piece, then sends the voice off the card.
             IDisposable? entry = null;
-            if (_door is not null && (entry = _door.Enter()) is null) throw new CardVoiceAwayException(CardVoiceWords.Video);
+            if (_door is not null && (entry = _door.Enter()) is null) throw new CardVoiceAwayException(_voice.Words.Video);
             using (entry)
             {
                 for (var attempt = 0; ; attempt++)
@@ -146,7 +182,7 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
                         Interlocked.Increment(ref _answering);
                         try
                         {
-                            return await AskAsync(port, key, text, ct).ConfigureAwait(false);
+                            return await AskAsync(port, key, Body(text, clip), ct).ConfigureAwait(false);
                         }
                         finally
                         {
@@ -163,7 +199,7 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
                     catch (Exception e) when (e is HttpRequestException or IOException && !ct.IsCancellationRequested)
                     {
                         await StopAsync(port).ConfigureAwait(false);
-                        throw new CardVoiceAwayException(CardVoiceWords.Failed("it stopped answering (" + e.Message + ")."), e);
+                        throw new CardVoiceAwayException(_voice.Words.Failed("it stopped answering (" + e.Message + ")."), e);
                     }
                 }
             }
@@ -178,14 +214,26 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
     /// Starts the engine ahead of the first piece (read-aloud asks while the reply's first sentence is being written),
     /// when it can be on the card now. Any reason it cannot is said by the piece itself.
     /// </summary>
-    public async Task WarmUpAsync(string folder, CancellationToken ct = default)
+    public Task WarmUpAsync(string folder, CancellationToken ct = default) => WarmUpAsync(folder, null, ct);
+
+    /// <summary>
+    /// The same for a cloned voice: after the start, one tiny piece is said and thrown away, since the first piece after
+    /// a load took twice as long as the rest (M30 step 4: 1.43 s against 0.7 s).
+    /// </summary>
+    public async Task WarmUpAsync(string folder, byte[]? clip, CancellationToken ct = default)
     {
         Interlocked.Increment(ref _busy);
         try
         {
             using var entry = _door?.Enter();
             if (_door is not null && entry is null) return;
-            await EnsureStartedAsync(folder, ct).ConfigureAwait(false);
+            var (port, key) = await EnsureStartedAsync(folder, ct).ConfigureAwait(false);
+            if (_voice.Kind == VoiceKind.Cloned && clip is not null && Interlocked.Exchange(ref _warmed, 1) == 0)
+            {
+                Interlocked.Increment(ref _answering);
+                try { await AskAsync(port, key, ClonedRequestBody("Hello.", clip, frames: 12), ct).ConfigureAwait(false); }
+                finally { Interlocked.Decrement(ref _answering); }
+            }
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -203,18 +251,21 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
     [GeneratedRegex(@"channels=(\d+)")]
     private static partial Regex ChannelsPattern();
 
-    private async Task<AudioClip> AskAsync(int port, string key, string text, CancellationToken ct)
+    private string Body(string text, byte[]? clip) =>
+        _voice.Kind == VoiceKind.Cloned && clip is not null ? ClonedRequestBody(text, clip) : RequestBody(text);
+
+    private async Task<AudioClip> AskAsync(int port, string key, string body, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, $"http://127.0.0.1:{port}/tts")
         {
-            Content = new StringContent(RequestBody(text), Encoding.UTF8, "application/json"),
+            Content = new StringContent(body, Encoding.UTF8, "application/json"),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
         using var response = await _http.Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
             // A refused text (the engine says why in its answer, which holds no piece of the text).
-            throw new VoiceUnavailableException($"Chatterbox could not say that text (the voice engine answered {(int)response.StatusCode}).");
+            throw new VoiceUnavailableException($"{_voice.Who} could not say that text (the voice engine answered {(int)response.StatusCode}).");
         }
         var type = response.Content.Headers.ContentType?.ToString() ?? "";
         var rate = RatePattern().Match(type) is { Success: true } r ? int.Parse(r.Groups[1].Value, CultureInfo.InvariantCulture) : 24_000;
@@ -223,7 +274,7 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
         using var bytes = new MemoryStream();
         await stream.CopyToAsync(bytes, ct).ConfigureAwait(false);
         var samples = Pcm16(bytes.GetBuffer().AsSpan(0, (int)bytes.Length), channels);
-        if (samples.Length == 0) throw new VoiceUnavailableException("Chatterbox could not say that text.");
+        if (samples.Length == 0) throw new VoiceUnavailableException($"{_voice.Who} could not say that text.");
         return new AudioClip(samples, rate);
     }
 
@@ -250,15 +301,17 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
                 return (_port, k);
             StopProcess();
 
-            var exe = _locator.Find() ?? throw new CardVoiceAwayException(CardVoiceWords.NoEngine);
+            var exe = _locator.Find() ?? throw new CardVoiceAwayException(_voice.Words.NoEngine);
             var pack = VoiceLibrary.ReadPack(folder);
-            if (pack is not { Kind: VoiceKind.Chatterbox, Projector: { } projector })
-                throw new VoiceUnavailableException($"The voice \"{Chatterbox.Title}\" is not downloaded any more.");
+            if (pack is null || pack.Kind != _voice.Kind || pack.Projector is not { } projector)
+                throw new VoiceUnavailableException(_voice.Kind == VoiceKind.Cloned
+                    ? $"The voice \"{QwenTts.Title}\" is not downloaded any more."
+                    : $"The voice \"{Chatterbox.Title}\" is not downloaded any more.");
 
             // Measured before it comes on: with too little free, llama.cpp would spill into Windows' shared memory
             // and every piece would crawl. Another voice reads instead.
-            if (_meter is not null && await _meter.ReadAsync(ct).ConfigureAwait(false) is { } card && card.FreeBytes < Chatterbox.NeedBytes)
-                throw new CardVoiceAwayException(CardVoiceWords.NoRoom(card.FreeBytes));
+            if (_meter is not null && await _meter.ReadAsync(ct).ConfigureAwait(false) is { } card && card.FreeBytes < _voice.NeedBytes)
+                throw new CardVoiceAwayException(_voice.Words.NoRoom(card.FreeBytes));
 
             IsStarting = true;
             Changed?.Invoke();
@@ -272,7 +325,7 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
                 RedirectStandardError = true,
                 WorkingDirectory = Path.GetDirectoryName(exe)!,
             };
-            foreach (var arg in Arguments(pack.ModelFile, projector, port)) start.ArgumentList.Add(arg);
+            foreach (var arg in Arguments(_voice, pack.ModelFile, projector, port)) start.ArgumentList.Add(arg);
             EngineEnvironment.Clean(start);
             start.Environment["LLAMA_API_KEY"] = key;
 
@@ -295,19 +348,20 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
                 {
                     var why = EngineFailure.StartProblem(process.ExitCode) ?? ExitMessage("the voice engine stopped while starting.");
                     StopProcess();
-                    throw new CardVoiceAwayException(CardVoiceWords.Failed(why));
+                    throw new CardVoiceAwayException(_voice.Words.Failed(why));
                 }
                 if (await api.HealthAsync(ct).ConfigureAwait(false) == true) break;
                 if (clock.Elapsed > StartTimeout)
                 {
                     StopProcess();
-                    throw new CardVoiceAwayException(CardVoiceWords.Failed("it took too long to start."));
+                    throw new CardVoiceAwayException(_voice.Words.Failed("it took too long to start."));
                 }
                 await Task.Delay(150, ct).ConfigureAwait(false);
             }
             _port = port;
             _key = key;
             _runningFolder = folder;
+            _warmed = 0;
             _lastUse = DateTime.UtcNow;
             return (port, key);
         }
@@ -321,7 +375,7 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
             // A program Windows will not start (damaged, blocked, not a program at all), a port taken, a refused
             // health check: the voice is away, and another voice reads.
             StopProcess();
-            throw new CardVoiceAwayException(CardVoiceWords.Failed(e.Message), e);
+            throw new CardVoiceAwayException(_voice.Words.Failed(e.Message), e);
         }
         finally
         {
@@ -443,5 +497,48 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
         _idleTimer.Dispose();
         StopProcess();
         _job.Dispose();
+    }
+}
+
+/// <summary>
+/// The two speech servers (M30 step 4, the owner's decision 12): Chatterbox's and the cloned voices' (Qwen3-TTS). Each
+/// loads its model when its voices are first used and lets it go when idle, so a story with Chatterbox as narrator and
+/// a cloned voice for a character switches between them with no load. What stops one stops both where the voice engine
+/// itself changes (a chat engine update, a voice engine install).
+/// </summary>
+public sealed class SpeechServers(SpeechServer chatterbox, SpeechServer cloned) : IDisposable
+{
+    public SpeechServer Chatterbox { get; } = chatterbox;
+
+    public SpeechServer Cloned { get; } = cloned;
+
+    public IReadOnlyList<SpeechServer> All => [Chatterbox, Cloned];
+
+    /// <summary>Raised when either starts or stops. May come from a background thread.</summary>
+    public event Action? Changed
+    {
+        add { Chatterbox.Changed += value; Cloned.Changed += value; }
+        remove { Chatterbox.Changed -= value; Cloned.Changed -= value; }
+    }
+
+    public bool IsRunning => Chatterbox.IsRunning || Cloned.IsRunning;
+
+    public bool IsStarting => Chatterbox.IsStarting || Cloned.IsStarting;
+
+    public bool IsBusy => Chatterbox.IsBusy || Cloned.IsBusy;
+
+    /// <summary>The one that speaks a voice of this kind.</summary>
+    public SpeechServer For(VoiceKind kind) => kind == VoiceKind.Cloned ? Cloned : Chatterbox;
+
+    public async Task StopAsync()
+    {
+        await Chatterbox.StopAsync().ConfigureAwait(false);
+        await Cloned.StopAsync().ConfigureAwait(false);
+    }
+
+    public void Dispose()
+    {
+        Chatterbox.Dispose();
+        Cloned.Dispose();
     }
 }

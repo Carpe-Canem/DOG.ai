@@ -185,7 +185,7 @@ public class InterfaceTests
         var ui = Path.Combine(root!.FullName, "src", "DogAI.UI");
         var files = new[]
         {
-            "Pages/Settings.razor", "Components/Voice/VoiceSettings.razor", "Components/Images/PictureSettings.razor",
+            "Pages/Settings.razor", "Components/Voice/VoiceSettings.razor", "Components/Voice/ClonedVoicesBox.razor", "Components/Images/PictureSettings.razor",
             "Components/Library/PrivacySettings.razor", "Components/Library/WindowsSettings.razor", "Components/Library/BackupSettings.razor",
         };
         var text = string.Concat(files.Select(f => File.ReadAllText(Path.Combine(ui, f))));

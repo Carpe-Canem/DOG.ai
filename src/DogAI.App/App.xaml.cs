@@ -291,7 +291,8 @@ public partial class App : Application
         // room, and "Unload everything" lets them go.
         services.AddSingleton(sp => new DogAI.Core.Images.CardCoordinator(sp.GetRequiredService<DogAI.Engine.Images.ImageServer>(),
             sp.GetRequiredService<EngineManager>(), sp.GetRequiredService<DogAI.Core.Images.ICardMeter>(),
-            guests: new DogAI.Core.Images.ICardGuest[] { sp.GetRequiredService<EmbeddingServer>(), sp.GetRequiredService<DogAI.Engine.Voice.SpeechServer>() }
+            guests: new DogAI.Core.Images.ICardGuest[] { sp.GetRequiredService<EmbeddingServer>() }
+                .Concat(sp.GetRequiredService<DogAI.Engine.Voice.SpeechServers>().All)
                 .Concat(sp.GetRequiredService<DogAI.Core.Voice.ISpeechRecognizer>() is DogAI.Core.Images.ICardGuest speech ? [speech] : []),
             video: sp.GetRequiredService<DogAI.Engine.Video.VideoServer>(),
             door: sp.GetRequiredService<DogAI.Core.Images.CardDoor>()));
@@ -346,15 +347,20 @@ public partial class App : Application
     {
         services.AddSingleton<DogAI.Engine.Voice.AudioDevices>();
         services.AddSingleton<DogAI.Core.Voice.IAudioDevices>(sp => sp.GetRequiredService<DogAI.Engine.Voice.AudioDevices>());
-        // Voices on the graphics card (M30 step 3): the voice engine's speech server, a guest of the card like the
-        // search model, asking at the same door and measuring the card before it comes on.
+        // Voices on the graphics card (M30 steps 3 and 4): the voice engine's speech servers, one for Chatterbox and one
+        // for the owner's cloned voices (Qwen3-TTS), each a guest of the card like the search model, asking at the same
+        // door and measuring the card before it comes on.
         services.AddSingleton<DogAI.Engine.Voice.VoiceServerLocator>();
-        services.AddSingleton(sp => new DogAI.Engine.Voice.SpeechServer(sp.GetRequiredService<LoopbackHttp>(),
-            sp.GetRequiredService<DogAI.Engine.Voice.VoiceServerLocator>(), sp.GetRequiredService<DogAI.Core.Images.ICardMeter>(),
-            sp.GetRequiredService<DogAI.Core.Images.CardDoor>()));
-        services.AddSingleton<DogAI.Core.Voice.ICardSpeech>(sp => sp.GetRequiredService<DogAI.Engine.Voice.SpeechServer>());
+        services.AddSingleton(sp =>
+        {
+            DogAI.Engine.Voice.SpeechServer Server(DogAI.Core.Voice.CardVoiceModel voice) => new(sp.GetRequiredService<LoopbackHttp>(),
+                sp.GetRequiredService<DogAI.Engine.Voice.VoiceServerLocator>(), sp.GetRequiredService<DogAI.Core.Images.ICardMeter>(),
+                sp.GetRequiredService<DogAI.Core.Images.CardDoor>(), voice);
+            return new DogAI.Engine.Voice.SpeechServers(Server(DogAI.Core.Voice.CardVoiceModel.Chatterbox), Server(DogAI.Core.Voice.CardVoiceModel.Cloned));
+        });
         services.AddSingleton<DogAI.Core.Voice.ISpeechSynthesizer>(sp => new DogAI.Engine.Voice.VoiceBox(
-            sp.GetRequiredService<ISettingsStore>(), sp.GetRequiredService<DogAI.Core.Voice.ICardSpeech>()));
+            sp.GetRequiredService<ISettingsStore>(), sp.GetRequiredService<DogAI.Engine.Voice.SpeechServers>().Chatterbox,
+            sp.GetRequiredService<DogAI.Engine.Voice.SpeechServers>().Cloned, sp.GetRequiredService<DogAI.Core.Voice.IClonedVoiceStore>()));
         services.AddSingleton<DogAI.Core.Voice.ISpeechRecognizer, DogAI.Engine.Voice.WhisperRecognizer>();
         services.AddSingleton<DogAI.Core.Voice.IMicrophone>(sp =>
             Environment.GetEnvironmentVariable(TestMicVariable) is { Length: > 0 } wav

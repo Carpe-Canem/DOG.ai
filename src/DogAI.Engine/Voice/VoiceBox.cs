@@ -27,20 +27,49 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
     private IReadOnlyList<VoiceOption>? _windowsVoices;
     private (string? Folder, DateTime At, IReadOnlyList<VoicePack> Packs)? _packs;
     private readonly ICardSpeech? _card;
+    private readonly ICardSpeech? _cloned;
+    private readonly IClonedVoiceStore? _clones;
+    private readonly Dictionary<long, byte[]> _clips = [];
     private volatile string? _standIn;
 
-    /// <param name="card">Speaks the voices on the graphics card; null where there is none (tests): they then always stand aside.</param>
-    public VoiceBox(ISettingsStore settings, ICardSpeech? card = null)
+    /// <param name="card">Speaks Chatterbox on the graphics card; null where there is none (tests): it then always stands aside.</param>
+    /// <param name="cloned">Speaks the owner's cloned voices on the graphics card (Qwen3-TTS, M30 step 4); null the same way.</param>
+    /// <param name="clones">The owner's cloned voices (names and clips); null where there are none (tests).</param>
+    public VoiceBox(ISettingsStore settings, ICardSpeech? card = null, ICardSpeech? cloned = null, IClonedVoiceStore? clones = null)
     {
         _settings = settings;
         _card = card;
+        _cloned = cloned;
+        _clones = clones;
+        if (clones is not null) clones.Changed += ForgetClips;
         _idleTimer = new Timer(_ => UnloadIdle(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
     }
 
     public async Task<IReadOnlyList<VoiceOption>> VoicesAsync(CancellationToken ct = default)
     {
         var packs = await PacksAsync(ct).ConfigureAwait(false);
-        return await Task.Run(() => packs.SelectMany(VoiceLibrary.Options).Concat(WindowsVoices()).ToList(), ct).ConfigureAwait(false);
+        // The owner's cloned voices are listed while Qwen3-TTS is on this PC: without it they cannot speak.
+        var cloned = packs.Any(p => p.Kind == VoiceKind.Cloned) && _clones is not null
+            ? (await _clones.ListAsync(ct).ConfigureAwait(false))
+                .Select(v => new VoiceOption(VoiceId.Cloned(v.Id), v.Name, ClonedVoices.Group, null, CardVoices.Mark(VoiceKind.Cloned))).ToList()
+            : [];
+        return await Task.Run(() => packs.SelectMany(VoiceLibrary.Options).Concat(cloned).Concat(WindowsVoices()).ToList(), ct).ConfigureAwait(false);
+    }
+
+    /// <summary>A cloned voice's clip is held in memory once it has spoken, until a voice is added, renamed or deleted.</summary>
+    private void ForgetClips()
+    {
+        lock (_clips) _clips.Clear();
+    }
+
+    private async Task<byte[]?> ClipAsync(VoiceId voice, CancellationToken ct)
+    {
+        if (voice.ClonedId is not { } id || _clones is null) return null;
+        lock (_clips)
+            if (_clips.TryGetValue(id, out var held)) return held;
+        var clip = await _clones.ClipAsync(id, ct).ConfigureAwait(false);
+        if (clip is not null) lock (_clips) _clips[id] = clip;
+        return clip;
     }
 
     /// <summary>Forget the remembered list of downloaded voices (after a download or delete).</summary>
@@ -85,7 +114,7 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
         {
             case VoiceKind.Windows:
                 return await Task.Run(() => SpeakWithWindows(text, voice.Model, speed), ct).ConfigureAwait(false);
-            case VoiceKind.Chatterbox:
+            case VoiceKind.Chatterbox or VoiceKind.Cloned:
                 return await OnCardAsync(text, voice, speed, ct).ConfigureAwait(false);
             case VoiceKind.Kokoro or VoiceKind.Piper or VoiceKind.Supertonic:
                 break;
@@ -138,13 +167,15 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
     /// </summary>
     private async Task<AudioClip> OnCardAsync(string text, VoiceId voice, float speed, CancellationToken ct)
     {
-        var pack = (await PacksAsync(ct).ConfigureAwait(false))
-                       .FirstOrDefault(p => p.Kind == voice.Kind && p.Name.Equals(voice.Model, StringComparison.OrdinalIgnoreCase))
-                   ?? throw new VoiceUnavailableException($"The voice \"{voice.Describe()}\" is not downloaded any more.");
+        var model = voice.Kind == VoiceKind.Cloned ? CardVoiceModel.Cloned : CardVoiceModel.Chatterbox;
+        var (pack, reference) = await CardPackAsync(voice, ct).ConfigureAwait(false);
+        if (pack is null) throw new VoiceUnavailableException($"The voice \"{voice.Describe()}\" is not downloaded any more.");
+        if (voice.Kind == VoiceKind.Cloned && reference is null) throw new VoiceUnavailableException(model.Words.Gone);
         try
         {
-            if (_card is null) throw new CardVoiceAwayException(CardVoiceWords.NoEngine);
-            var clip = await _card.SpeakAsync(pack.Folder, text, ct).ConfigureAwait(false);
+            var speech = voice.Kind == VoiceKind.Cloned ? _cloned : _card;
+            if (speech is null) throw new CardVoiceAwayException(model.Words.NoEngine);
+            var clip = await speech.SpeakAsync(pack.Folder, text, reference, ct).ConfigureAwait(false);
             _standIn = null;
             return clip;
         }
@@ -152,7 +183,7 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
         {
             // Away (no engine, a video, no room, a failed start), or this one piece could not be said: another voice
             // says it, so a reading never stops for a card voice.
-            var why = e is CardVoiceAwayException ? e.Message : CardVoiceWords.OnePiece;
+            var why = e is CardVoiceAwayException ? e.Message : model.Words.OnePiece;
             var standIn = await StandInVoiceAsync(ct).ConfigureAwait(false)
                           ?? throw new VoiceUnavailableException(why, e);
             _standIn = CardVoiceWords.StandingIn(why, standIn);
@@ -162,16 +193,29 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
 
     public async Task WarmUpAsync(VoiceId voice, CancellationToken ct = default)
     {
-        if (_card is null || !CardVoices.OnCard(voice.Kind)) return;
+        var speech = voice.Kind == VoiceKind.Cloned ? _cloned : _card;
+        if (speech is null || !CardVoices.OnCard(voice.Kind)) return;
         try
         {
-            var pack = (await PacksAsync(ct).ConfigureAwait(false))
-                .FirstOrDefault(p => p.Kind == voice.Kind && p.Name.Equals(voice.Model, StringComparison.OrdinalIgnoreCase));
-            if (pack is not null) await _card.WarmUpAsync(pack.Folder, ct).ConfigureAwait(false);
+            var (pack, reference) = await CardPackAsync(voice, ct).ConfigureAwait(false);
+            if (pack is not null) await speech.WarmUpAsync(pack.Folder, reference, ct).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch (Exception e) when (e is OperationCanceledException or IOException or InvalidOperationException)
         {
+            // Never thrown on: the first piece meets the same reason and has another voice say it.
         }
+    }
+
+    /// <summary>
+    /// A card voice's model folder, and a cloned voice's clip: Chatterbox by its folder; a cloned voice by the Qwen3-TTS
+    /// folder (any one: its voices are the owner's, not the folder's) and the clip kept in the database.
+    /// </summary>
+    private async Task<(VoicePack? Pack, byte[]? Clip)> CardPackAsync(VoiceId voice, CancellationToken ct)
+    {
+        var packs = await PacksAsync(ct).ConfigureAwait(false);
+        if (voice.Kind == VoiceKind.Cloned)
+            return (packs.FirstOrDefault(p => p.Kind == VoiceKind.Cloned), await ClipAsync(voice, ct).ConfigureAwait(false));
+        return (packs.FirstOrDefault(p => p.Kind == voice.Kind && p.Name.Equals(voice.Model, StringComparison.OrdinalIgnoreCase)), null);
     }
 
     /// <summary>
@@ -369,6 +413,7 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
 
     public void Dispose()
     {
+        if (_clones is not null) _clones.Changed -= ForgetClips;
         _idleTimer.Dispose();
         _gate.Wait();
         foreach (var entry in _loaded.Values) entry.Tts.Dispose();

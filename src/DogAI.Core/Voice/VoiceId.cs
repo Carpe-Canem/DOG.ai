@@ -19,6 +19,12 @@ public enum VoiceKind
     /// Chatterbox Turbo's one voice (M30 step 3), spoken on the graphics card by the voice engine: "chatterbox:&lt;folder&gt;/default".
     /// </summary>
     Chatterbox,
+
+    /// <summary>
+    /// A voice the owner made from a clip (M30 step 4), spoken by Qwen3-TTS on the graphics card: "cloned:&lt;id&gt;", the
+    /// id of its row in the database (its name and clip are there).
+    /// </summary>
+    Cloned,
 }
 
 /// <summary>
@@ -36,6 +42,7 @@ public sealed record VoiceId(VoiceKind Kind, string Model, string? Speaker = nul
         VoiceKind.Supertonic => $"supertonic:{Model}/{Speaker}",
         VoiceKind.Chatterbox => $"chatterbox:{Model}/{Speaker}",
         VoiceKind.Piper => "piper:" + Model,
+        VoiceKind.Cloned => "cloned:" + Model,
         _ => throw new InvalidOperationException($"Unknown voice kind {Kind}."),
     };
 
@@ -58,10 +65,19 @@ public sealed record VoiceId(VoiceKind Kind, string Model, string? Speaker = nul
                 return InPack(VoiceKind.Supertonic, rest);
             case "chatterbox":
                 return InPack(VoiceKind.Chatterbox, rest);
+            case "cloned":
+                return long.TryParse(rest, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id) && id > 0
+                    ? Cloned(id) : null;
             default:
                 return null;
         }
     }
+
+    /// <summary>The cloned voice kept as row <paramref name="id"/>.</summary>
+    public static VoiceId Cloned(long id) => new(VoiceKind.Cloned, id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>The row id of a cloned voice; null for any other kind.</summary>
+    public long? ClonedId => Kind == VoiceKind.Cloned && long.TryParse(Model, System.Globalization.CultureInfo.InvariantCulture, out var id) ? id : null;
 
     /// <summary>"folder/voice": one folder inside the voice folder, then the voice's name in that pack.</summary>
     private static VoiceId? InPack(VoiceKind kind, string rest)
@@ -81,6 +97,8 @@ public sealed record VoiceId(VoiceKind Kind, string Model, string? Speaker = nul
         VoiceKind.Kokoro => KokoroVoices.Describe(Speaker ?? ""),
         VoiceKind.Supertonic => SupertonicVoices.Describe(Speaker ?? ""),
         VoiceKind.Chatterbox => Chatterbox.VoiceLabel,
+        // Its name is the owner's, in the database: lists carry it on the VoiceOption.
+        VoiceKind.Cloned => "A cloned voice",
         VoiceKind.Windows => Model.Replace("Microsoft ", ""),
         VoiceKind.Piper => VoiceCatalog.Title(Model),
         _ => VoiceCatalog.Title(Model),

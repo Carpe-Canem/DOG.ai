@@ -4,7 +4,7 @@
 @inject DownloadManager Downloads
 @inject ISettingsStore SettingsStore
 @inject ISpeechSynthesizer Voices
-@inject DogAI.Engine.Voice.SpeechServer Speech
+@inject DogAI.Engine.Voice.SpeechServers Speech
 
 @foreach (var (listening, heading, none) in Sections)
 {
@@ -31,6 +31,10 @@
                         @if (o.Kind is { } kind && CardVoices.Mark(kind) is { } mark)
                         {
                             <div class="model-meta card-mark" data-card="@o.Target">@mark</div>
+                        }
+                        @if (o.Kind == VoiceKind.Cloned)
+                        {
+                            <div class="model-meta" id="cloned-make-here">Make voices from a clip in <a href="settings/voice">Settings › Voice › Your voices</a>.</div>
                         }
                     </div>
                     <div class="actions">
@@ -59,6 +63,10 @@
 {
     <Modal Title="Delete this voice model?" OnClose="() => _confirmDelete = null">
         <p>This permanently deletes <b>@doomed.Title</b> (@Sizes.Gb(doomed.Size)) from <b>@_folder</b>. It does not go to the Recycle Bin. You can download it again later.</p>
+        @if (_found.FirstOrDefault(f => f.Target == doomed.Target)?.Kind == VoiceKind.Cloned)
+        {
+            <p id="cloned-kept-note">The voices you made stay in DOG.ai: they speak again once it is downloaded again.</p>
+        }
         <div class="row end">
             <button class="btn" @onclick="() => _confirmDelete = null">Keep it</button>
             <button class="btn danger" @onclick="DeleteAsync">Delete</button>
@@ -129,7 +137,7 @@
         try
         {
             // A voice on the graphics card is spoken by the speech server, which holds its files open: it stops first.
-            if (_found.Any(f => f.Target == doomed.Target && f.Kind is { } k && CardVoices.OnCard(k))) await Speech.StopAsync();
+            if (_found.FirstOrDefault(f => f.Target == doomed.Target)?.Kind is { } k && CardVoices.OnCard(k)) await Speech.For(k).StopAsync();
             await Task.Run(() =>
             {
                 if (File.Exists(path)) File.Delete(path);

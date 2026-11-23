@@ -44,6 +44,7 @@ public static class SettingsCatalog
         new(Voice, "set-speech-language", "Language you speak", "language dictation speech recognition whisper"),
         new(Voice, "set-hands-free", "Hands-free listening", "hands free sensitivity noise quiet room"),
         new(Voice, "set-speech-model", "Speech recognition", "whisper dictation microphone try listening model"),
+        new(Voice, "set-cloned-voices", "Your voices", "clone cloned copy voice make a voice record clip qwen own voice"),
         new(Pictures, "pictures-checkpoint", "Checkpoint", "pictures images model draw sdxl"),
         new(Pictures, "pictures-quality", "Quality to start at", "pictures draft standard fine steps"),
         new(Pictures, "pictures-size", "Start pictures at", "pictures size small normal resolution pixels larger"),

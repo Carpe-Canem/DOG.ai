@@ -868,6 +868,32 @@ namespace DogAI.Data.Migrations
                     b.ToTable("Clips");
                 });
 
+            modelBuilder.Entity("DogAI.Core.Voice.ClonedVoice", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("Clip")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("Seconds")
+                        .HasColumnType("REAL");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ClonedVoices");
+                });
+
             modelBuilder.Entity("DogAI.Data.SettingEntry", b =>
                 {
                     b.Property<string>("Key")

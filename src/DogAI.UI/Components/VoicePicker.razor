@@ -3,6 +3,7 @@
 @implements IDisposable
 @inject ISpeechSynthesizer Voices
 @inject ReadAloud Reader
+@inject IClonedVoiceStore Clones
 
 <span class="voice-pick">
     <select class="field" aria-label="@Label" value="@(Value ?? "")" @onchange="OnChange">
@@ -52,8 +53,23 @@
     protected override async Task OnInitializedAsync()
     {
         Reader.Changed += Refresh;
-        _voices = await Voices.VoicesAsync();
+        // A voice made, renamed or deleted in Settings › Voice › Your voices shows here at once (M30 step 4).
+        Clones.Changed += OnClonesChanged;
+        await LoadAsync();
     }
+
+    private async Task LoadAsync()
+    {
+        _voices = await Voices.VoicesAsync();
+        _cloned = (await Clones.ListAsync()).ToDictionary(v => v.Id, v => v.Name);
+    }
+
+    private void OnClonesChanged() => _ = InvokeAsync(async () =>
+    {
+        Voices.Refresh();
+        await LoadAsync();
+        StateHasChanged();
+    });
 
     private void Refresh() => _ = InvokeAsync(StateHasChanged);
 
@@ -70,9 +86,21 @@
         else Reader.Speak(TryKey, Sample, VoiceId.Parse(Value));
     }
 
-    private static string Missing(string saved) => VoiceId.Parse(saved) is { } id
-        ? $"{id.Describe()} (not on this PC: the default is used)"
-        : "Unknown voice (the default is used)";
+    private Dictionary<long, string> _cloned = [];
 
-    public void Dispose() => Reader.Changed -= Refresh;
+    private string Missing(string saved) => VoiceId.Parse(saved) switch
+    {
+        // A cloned voice is kept while Qwen3-TTS is gone; one deleted is gone for good.
+        { ClonedId: { } cloned } => _cloned.TryGetValue(cloned, out var name)
+            ? $"{name} ({QwenTts.ShortName} is not on this PC: the default is used)"
+            : "A deleted cloned voice (the default is used)",
+        { } id => $"{id.Describe()} (not on this PC: the default is used)",
+        null => "Unknown voice (the default is used)",
+    };
+
+    public void Dispose()
+    {
+        Reader.Changed -= Refresh;
+        Clones.Changed -= OnClonesChanged;
+    }
 }

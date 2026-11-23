@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.IO.Compression;
 using System.Text.Json;
 using DogAI.Core;
@@ -244,8 +245,13 @@ public sealed class CardVoiceTests : IDisposable
         Assert.Equal(200, Chatterbox.FramesFor(""));
         Assert.Equal(4096, Chatterbox.FramesFor(new string('a', 5000)));
 
+        // Since M30 step 4 the file also holds the cloned voices' request, on purpose: Chatterbox's body above still has
+        // no sample, and the only sample anywhere is the clip in base64 in the body (ClonedVoiceTests pins it). Never a
+        // path to a clip, never a transcript, never a speed.
         var source = File.ReadAllText(Path.Combine(Src(), "DogAI.Engine", "Voice", "SpeechServer.cs"));
-        Assert.DoesNotContain("speaker_ref", source);
+        Assert.Equal(1, Regex.Matches(source, "speaker_ref").Count);
+        Assert.Contains("[\"speaker_ref_b64\"] = Convert.ToBase64String(clip)", source);
+        Assert.DoesNotContain("speaker_ref_text", source);
         Assert.DoesNotContain("\"speed\"", source);
         Assert.Contains("EngineEnvironment.Clean(start)", source);
         Assert.Contains("EngineEnvironment.StartQuietly(process)", source);
@@ -401,10 +407,15 @@ public sealed class CardVoiceTests : IDisposable
         var box = File.ReadAllText(Path.Combine(Src(), "DogAI.Engine", "Voice", "VoiceBox.cs"));
         Assert.Contains("VoiceKind.Piper => PiperConfig(pack)", box);
         Assert.Contains("VoiceKind.Piper => 0", box);
-        Assert.Contains("case VoiceKind.Chatterbox:", box);
+        Assert.Contains("case VoiceKind.Chatterbox or VoiceKind.Cloned:", box);
         Assert.DoesNotContain("_ => PiperConfig", box);
+        // Both speech servers are guests of the card (M30 step 4).
         var app = File.ReadAllText(Path.Combine(Src(), "DogAI.App", "App.xaml.cs"));
-        Assert.Contains("sp.GetRequiredService<DogAI.Engine.Voice.SpeechServer>() }", app);
+        Assert.Contains(".Concat(sp.GetRequiredService<DogAI.Engine.Voice.SpeechServers>().All)", app);
+        Assert.Equal([VoiceKind.Chatterbox, VoiceKind.Cloned], new SpeechServers(
+            new SpeechServer(new LoopbackHttp(), new VoiceServerLocator(new AppPaths(Path.GetTempPath()), readOverride: false)),
+            new SpeechServer(new LoopbackHttp(), new VoiceServerLocator(new AppPaths(Path.GetTempPath()), readOverride: false), voice: CardVoiceModel.Cloned))
+            .All.Select(s => s.Voice.Kind));
     }
 
     [Fact]

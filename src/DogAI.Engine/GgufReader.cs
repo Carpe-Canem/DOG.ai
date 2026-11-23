@@ -68,6 +68,12 @@ public sealed record GgufInfo
     /// </summary>
     public string? GenAudioProjectorType { get; init; }
 
+    /// <summary>
+    /// A projector's part that hears sound (<c>clip.audio.projector_type</c>): "qwen3tts_spkenc", Qwen3-TTS's speaker
+    /// encoder, which a cloned voice needs (M30 step 4). Null for anything else.
+    /// </summary>
+    public string? AudioProjectorType { get; init; }
+
     /// <summary>A projector for pictures, by its header.</summary>
     public bool IsVisionProjector => string.Equals(Type, "mmproj", StringComparison.OrdinalIgnoreCase) && HasVisionEncoder && ProjectionDim is > 0;
 
@@ -178,6 +184,7 @@ public static partial class GgufReader
                 ProjectionDim = ToInt(values.GetValueOrDefault("clip.vision.projection_dim")),
                 HasVisionEncoder = values.GetValueOrDefault("clip.has_vision_encoder") is true,
                 GenAudioProjectorType = values.GetValueOrDefault("clip.gen.audio.projector_type") as string,
+                AudioProjectorType = values.GetValueOrDefault("clip.audio.projector_type") as string,
             };
         }
         catch (EndOfStreamException)
@@ -351,6 +358,7 @@ public static partial class GgufReader
     private static bool IsWanted(string key) =>
         key.StartsWith("general.", StringComparison.Ordinal) ||
         key == "clip.gen.audio.projector_type" ||
+        key == "clip.audio.projector_type" ||
         key == "tokenizer.chat_template" ||
         key.EndsWith(".context_length", StringComparison.Ordinal) ||
         key.EndsWith(".block_count", StringComparison.Ordinal) ||

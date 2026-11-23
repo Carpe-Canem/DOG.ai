@@ -4,7 +4,7 @@
    together: the page passes Blocked while another installs and hears Working while this one does. *@
 @implements IDisposable
 @inject VoiceEngineUpdater VoiceUpdater
-@inject DogAI.Engine.Voice.SpeechServer Speech
+@inject DogAI.Engine.Voice.SpeechServers Speech
 @inject DogAI.Engine.Voice.VoiceServerLocator VoiceLocator
 @inject ModelsContext Ctx
 @inject OnlineGate Gate
@@ -95,8 +95,16 @@
     private string State =>
         Speech.IsBusy ? "Speaking"
         : Speech.IsStarting ? "Starting"
-        : Speech.IsRunning ? "Running; Chatterbox holds its memory on the graphics card until it has sat unused for " + Minutes(Speech.IdleStop)
-        : "Not running; it starts with the next thing a Chatterbox voice says";
+        : Speech.IsRunning ? "Running; " + Holding + " its memory on the graphics card until it has sat unused for " + Minutes(Speech.Chatterbox.IdleStop)
+        : "Not running; it starts with the next thing Chatterbox or a cloned voice says";
+
+    /// <summary>"Chatterbox holds", "the cloned voices hold", or both.</summary>
+    private string Holding => (Speech.Chatterbox.IsRunning, Speech.Cloned.IsRunning) switch
+    {
+        (true, true) => "Chatterbox and the cloned voices each hold",
+        (false, true) => "the cloned voices hold",
+        _ => "Chatterbox holds",
+    };
 
     private static string Minutes(TimeSpan time) => time.TotalMinutes == 1 ? "a minute" : $"{time.TotalMinutes:0.#} minutes";
 

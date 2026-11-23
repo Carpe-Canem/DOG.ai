@@ -43,30 +43,42 @@ public sealed class AudioDevices : IAudioDevices
     }
 }
 
-/// <summary>The microphone, recorded as 16 kHz mono (what Whisper wants) in 50 ms pieces.</summary>
+/// <summary>
+/// The microphone, recorded as 16 kHz mono (what Whisper wants) in 50 ms pieces, or at another rate for a cloned voice's
+/// clip (24 kHz, M30 step 4).
+/// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class Microphone(ISettingsStore settings, AudioDevices devices) : IMicrophone, IDisposable
 {
     private readonly object _lock = new();
     private WaveIn? _device;
+    private int _rate = VoiceActivity.SampleRate;
 
     public event Action<float[]>? Samples;
     public event Action<string>? Failed;
 
     public bool IsRecording { get { lock (_lock) return _device is not null; } }
 
-    public async Task StartAsync(CancellationToken ct = default)
+    public int SampleRate { get { lock (_lock) return _rate; } }
+
+    public Task StartAsync(CancellationToken ct = default) => StartAsync(VoiceActivity.SampleRate, ct);
+
+    public async Task StartAsync(int sampleRate, CancellationToken ct = default)
     {
         var wanted = (await settings.LoadAsync(ct).ConfigureAwait(false)).Microphone;
         lock (_lock)
         {
-            if (_device is not null) return;
+            if (_device is not null)
+            {
+                if (_rate == sampleRate) return;
+                throw new VoiceUnavailableException(IMicrophone.InUse);
+            }
             var names = devices.Microphones();
             if (names.Count == 0) throw new VoiceUnavailableException("No microphone was found. Plug one in, or check Windows sound settings.");
             var device = new WaveIn
             {
                 DeviceNumber = AudioDevices.Find(names, wanted),
-                WaveFormat = new WaveFormat(VoiceActivity.SampleRate, 16, 1),
+                WaveFormat = new WaveFormat(sampleRate, 16, 1),
                 BufferMilliseconds = 50,
                 NumberOfBuffers = 4,
             };
@@ -83,6 +95,7 @@ public sealed class Microphone(ISettingsStore settings, AudioDevices devices) : 
                                                     ". Windows may be blocking it: check Settings → Privacy & security → Microphone.", e);
             }
             _device = device;
+            _rate = sampleRate;
         }
     }
 
@@ -162,15 +175,25 @@ public sealed class Speakers(ISettingsStore settings, AudioDevices devices) : IA
 public sealed class RecordingMicrophone(string wavPath) : IMicrophone
 {
     private CancellationTokenSource? _cts;
+    private int _rate = VoiceActivity.SampleRate;
 
     public event Action<float[]>? Samples;
     public event Action<string>? Failed;
 
     public bool IsRecording => _cts is not null;
 
-    public Task StartAsync(CancellationToken ct = default)
+    public int SampleRate => _rate;
+
+    public Task StartAsync(CancellationToken ct = default) => StartAsync(VoiceActivity.SampleRate, ct);
+
+    public Task StartAsync(int sampleRate, CancellationToken ct = default)
     {
-        if (_cts is not null) return Task.CompletedTask;
+        if (_cts is not null)
+        {
+            if (_rate == sampleRate) return Task.CompletedTask;
+            throw new VoiceUnavailableException(IMicrophone.InUse);
+        }
+        _rate = sampleRate;
         AudioClip clip;
         try
         {
@@ -180,11 +203,11 @@ public sealed class RecordingMicrophone(string wavPath) : IMicrophone
         {
             throw new VoiceUnavailableException("The test recording could not be read: " + e.Message, e);
         }
-        var samples = Wav.Resample(clip.Samples, clip.SampleRate, VoiceActivity.SampleRate);
+        var samples = Wav.Resample(clip.Samples, clip.SampleRate, sampleRate);
         var cts = _cts = new CancellationTokenSource();
         _ = Task.Run(async () =>
         {
-            const int piece = VoiceActivity.SampleRate / 20; // 50 ms
+            var piece = sampleRate / 20; // 50 ms
             var silence = new float[piece];
             try
             {

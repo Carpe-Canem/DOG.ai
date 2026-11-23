@@ -6,6 +6,7 @@ using DogAI.Core.Images;
 using DogAI.Core.Models;
 using DogAI.Core.Stories;
 using DogAI.Core.Video;
+using DogAI.Core.Voice;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Design;
@@ -33,6 +34,7 @@ public sealed partial class DogDbContext(DbContextOptions<DogDbContext> options)
     public DbSet<Picture> Pictures => Set<Picture>();
     public DbSet<AttachedPicture> AttachedPictures => Set<AttachedPicture>();
     public DbSet<Clip> Clips => Set<Clip>();
+    public DbSet<ClonedVoice> ClonedVoices => Set<ClonedVoice>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -163,6 +165,12 @@ public sealed partial class DogDbContext(DbContextOptions<DogDbContext> options)
             e.Ignore(c => c.Joined);
             e.Ignore(c => c.TotalFrames);
             e.Ignore(c => c.Seconds);
+        });
+        // The owner's cloned voices (M30 step 4). The clip is the last column, as images and videos are: lists never read it.
+        model.Entity<ClonedVoice>(e =>
+        {
+            e.Property(v => v.Name).HasMaxLength(DogAI.Core.Voice.ClonedVoices.MaxName);
+            e.Property(v => v.Clip).IsRequired();
         });
         model.Entity<ModelRecord>(e =>
         {

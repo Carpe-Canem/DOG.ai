@@ -31,6 +31,7 @@ public static class DataServices
         services.AddSingleton<DogAI.Core.Documents.ICollectionStore, SqliteCollectionStore>();
         services.AddSingleton<DogAI.Core.Images.IPictureStore, SqlitePictureStore>();
         services.AddSingleton<DogAI.Core.Video.IClipStore, SqliteClipStore>();
+        services.AddSingleton<DogAI.Core.Voice.IClonedVoiceStore, SqliteClonedVoiceStore>();
         services.AddSingleton<IDocumentStore>(sp => (SqliteSettingsStore)sp.GetRequiredService<ISettingsStore>());
         return services;
     }

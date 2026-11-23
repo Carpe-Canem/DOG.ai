@@ -1,0 +1,208 @@
+@* Settings › Voice › Your voices (M30 step 4): the voices the owner made from a clip, spoken by Qwen3-TTS on the
+   graphics card. Listen, rename, delete, and Make a voice. Their names and clips are in the database only. *@
+@implements IDisposable
+@inject IClonedVoiceStore Store
+@inject ISettingsStore SettingsStore
+@inject ReadAloud Reader
+@inject DogAI.Engine.Voice.VoiceServerLocator VoiceLocator
+@inject ISpeechSynthesizer Synth
+
+<div class="cloned-voices" id="set-cloned-voices">
+    <p class="small cloned-consent" id="cloned-consent">@ClonedVoices.Consent</p>
+    <Hint Tip="@ClonedVoices.AboutMore">@ClonedVoices.About</Hint>
+    @if (_looked && !_model)
+    {
+        <Warn id="cloned-no-model">Making a voice needs @QwenTts.Title. Get it in <a href="@ModelsPlaces.Address(ModelsPlaces.GetVoice)">@ModelsPlaces.GetVoiceName</a>.</Warn>
+    }
+    else if (_looked && !_engine)
+    {
+        <Warn id="cloned-no-engine">Cloned voices speak through the voice engine, which is not installed: <a href="@ModelsPlaces.Address(ModelsPlaces.Engines)">@ModelsPlaces.EnginesName</a>.</Warn>
+    }
+
+    @if (_voices.Count > 0)
+    {
+        <div class="models cloned-list" id="cloned-list">
+            @foreach (var voice in _voices)
+            {
+                var v = voice;
+                var key = TryKey(v.Id);
+                <div class="model cloned-voice" data-cloned="@v.Id">
+                    <div class="li-text">
+                        @if (_renaming == v.Id)
+                        {
+                            <input class="field cloned-rename" maxlength="@ClonedVoices.MaxName" aria-label="New name" @bind="_newName" @bind:event="oninput"
+                                   @onkeydown="e => OnRenameKeyAsync(e, v)" />
+                        }
+                        else
+                        {
+                            <div class="model-name">@v.Name</div>
+                        }
+                        <div class="model-meta">Made from a clip of @ClonedVoices.Length(v.Seconds) · @v.CreatedAt.ToLocalTime().ToString("d MMM yyyy") · @CardVoices.Mark(VoiceKind.Cloned)</div>
+                        @if (Reader.Key == key && Reader.Notice is { } notice)
+                        {
+                            <Hint Class="voice-standin">@notice</Hint>
+                        }
+                    </div>
+                    <div class="actions">
+                        @if (_renaming == v.Id)
+                        {
+                            <button class="btn primary" data-act="rename-save" disabled="@(ClonedVoices.NameProblem(_newName) is not null)" @onclick="() => RenameAsync(v)">Save</button>
+                            <button class="btn" data-act="rename-cancel" @onclick="CancelRename">Cancel</button>
+                        }
+                        else
+                        {
+                            <button class="btn" data-act="listen" disabled="@(!_model)" @onclick="() => Listen(v)">@(Reader.Key == key ? "Stop" : "Listen")</button>
+                            <MoreMenu Label="@($"More for {v.Name}")">
+                                <button class="menu-item" data-act="rename" @onclick="() => StartRename(v)">Rename</button>
+                                <button class="menu-item danger" data-act="delete" @onclick="() => _doomed = v">Delete…</button>
+                            </MoreMenu>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    else if (_looked)
+    {
+        <p class="note" id="cloned-none">No voices made yet.</p>
+    }
+    @if (_error is not null)
+    {
+        <div class="notice bad" role="alert" id="cloned-error"><span>@_error</span></div>
+    }
+    @if (_made is not null)
+    {
+        <p class="small" id="cloned-made" role="status">@_made</p>
+    }
+    <div class="row">
+        <button class="btn" id="cloned-make" disabled="@(!_model)" title="@(_model ? "" : ClonedVoices.NoModel)" @onclick="() => { _making = true; _made = null; }">Make a voice…</button>
+    </div>
+</div>
+
+@if (_making)
+{
+    <MakeVoiceBox OnMade="MadeAsync" OnClose="() => _making = false" />
+}
+
+@if (_doomed is { } doomed)
+{
+    <Modal Title="Delete this voice?" OnClose="() => _doomed = null">
+        <p>This permanently deletes <b>@doomed.Name</b> and the clip it was made from. Characters and stories that used it are read with the default voice instead.</p>
+        <div class="row end">
+            <button class="btn" id="cloned-delete-no" @onclick="() => _doomed = null">Keep it</button>
+            <button class="btn danger" id="cloned-delete-yes" @onclick="DeleteAsync">Delete</button>
+        </div>
+    </Modal>
+}
+
+@code {
+    private const string Sample = "Hello! This is how I sound when I read replies aloud.";
+
+    private IReadOnlyList<ClonedVoice> _voices = [];
+    private bool _looked, _model, _engine, _making;
+    private long? _renaming;
+    private string? _newName, _error, _made;
+    private ClonedVoice? _doomed;
+
+    private static string TryKey(long id) => "cloned-try-" + id;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Store.Changed += OnChanged;
+        Reader.Changed += Refresh;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _voices = await Store.ListAsync();
+        var folder = (await SettingsStore.LoadAsync()).VoiceFolder();
+        _model = await Task.Run(() => DogAI.Engine.Voice.VoiceLibrary.Packs(folder).Any(p => p.Kind == VoiceKind.Cloned));
+        _engine = VoiceLocator.Find() is not null;
+        _looked = true;
+    }
+
+    private void OnChanged() => _ = InvokeAsync(async () =>
+    {
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    private void Listen(ClonedVoice v)
+    {
+        var key = TryKey(v.Id);
+        if (Reader.Key == key) Reader.Stop();
+        else Reader.Speak(key, Sample, VoiceId.Cloned(v.Id));
+    }
+
+    private async Task MadeAsync(ClonedVoice made)
+    {
+        _making = false;
+        _made = $"\"{made.Name}\" is made. Press Listen to hear it; it is in every voice list now.";
+        // The voice lists remember what they found for a little while: they look again now.
+        Synth.Refresh();
+        await LoadAsync();
+    }
+
+    private void StartRename(ClonedVoice v)
+    {
+        _renaming = v.Id;
+        _newName = v.Name;
+        _error = null;
+    }
+
+    private Task OnRenameKeyAsync(KeyboardEventArgs e, ClonedVoice v) => e.Key switch
+    {
+        "Enter" => RenameAsync(v),
+        "Escape" => CancelRename(),
+        _ => Task.CompletedTask,
+    };
+
+    private Task CancelRename()
+    {
+        _renaming = null;
+        _newName = null;
+        return Task.CompletedTask;
+    }
+
+    private async Task RenameAsync(ClonedVoice v)
+    {
+        if (ClonedVoices.NameProblem(_newName) is not null) return;
+        try
+        {
+            await Store.RenameAsync(v.Id, _newName!);
+            _renaming = null;
+        }
+        catch (InvalidOperationException e)
+        {
+            _error = e.Message;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_doomed is not { } doomed) return;
+        _doomed = null;
+        _error = null;
+        if (Reader.Key == TryKey(doomed.Id)) Reader.Stop();
+        try
+        {
+            await Store.DeleteAsync(doomed.Id);
+            // The server holds no clip of its own (each piece brings it), so nothing else needs to forget it.
+            Synth.Refresh();
+            _made = $"\"{doomed.Name}\" is deleted.";
+        }
+        catch (Exception e) when (e is InvalidOperationException or IOException)
+        {
+            _error = "Could not delete it: " + e.Message;
+        }
+    }
+
+    public void Dispose()
+    {
+        Store.Changed -= OnChanged;
+        Reader.Changed -= Refresh;
+    }
+}

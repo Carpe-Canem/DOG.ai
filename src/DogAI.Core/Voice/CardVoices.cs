@@ -68,7 +68,7 @@ public static class CardVoices
 {
     public static bool OnCard(VoiceKind kind) => kind switch
     {
-        VoiceKind.Chatterbox => true,
+        VoiceKind.Chatterbox or VoiceKind.Cloned => true,
         VoiceKind.Windows or VoiceKind.Kokoro or VoiceKind.Piper or VoiceKind.Supertonic => false,
         _ => false,
     };
@@ -76,13 +76,37 @@ public static class CardVoices
     /// <summary>"Uses the graphics card · about 2.5 GB" for a card voice, else null.</summary>
     public static string? Mark(VoiceKind kind) => kind switch
     {
-        VoiceKind.Chatterbox => $"Uses the graphics card · about {Chatterbox.AboutGb:0.0} GB",
+        VoiceKind.Chatterbox => MarkOf(Chatterbox.AboutGb),
+        VoiceKind.Cloned => MarkOf(QwenTts.AboutGb),
         VoiceKind.Windows or VoiceKind.Kokoro or VoiceKind.Piper or VoiceKind.Supertonic => null,
         _ => null,
     };
 
+    private static string MarkOf(double gb) => $"Uses the graphics card · about {gb.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} GB";
+
     /// <summary>The line under Settings › Voice's speed while a card voice is on this PC.</summary>
     public const string SpeedNote = "Chatterbox speaks at its own pace: the speed does not change it.";
+
+    /// <summary>The same while Qwen3-TTS is on this PC (M30 step 4: the engine refuses a speed for it too).</summary>
+    public const string ClonedSpeedNote = "Cloned voices speak at their own pace: the speed does not change them.";
+}
+
+/// <summary>
+/// One model the voice engine speaks on the graphics card, with what differs between them (M30 step 4, the owner's
+/// decision 12: each has a speech server of its own, loaded while its voices are in use).
+/// </summary>
+/// <param name="Who">What the owner reads it as, at the start of a sentence: "Chatterbox", "The cloned voice".</param>
+/// <param name="GuestName">What the card's log and "Unload everything" call it.</param>
+public sealed record CardVoiceModel(VoiceKind Kind, string Who, string GuestName, long NeedBytes)
+{
+    public static CardVoiceModel Chatterbox { get; } = new(VoiceKind.Chatterbox, "Chatterbox", "the Chatterbox voice", Voice.Chatterbox.NeedBytes);
+
+    public static CardVoiceModel Cloned { get; } = new(VoiceKind.Cloned, "The cloned voice", "the cloned voices (Qwen3-TTS)", QwenTts.NeedBytes);
+
+    /// <summary>The same name in the middle of a sentence ("Chatterbox", "the cloned voice").</summary>
+    public string Inside => Who.StartsWith("The ", StringComparison.Ordinal) ? "the " + Who[4..] : Who;
+
+    public CardVoiceWordsFor Words => new(this);
 }
 
 /// <summary>
@@ -91,7 +115,7 @@ public static class CardVoices
 /// </summary>
 public sealed class CardVoiceAwayException(string message, Exception? inner = null) : Exception(message, inner);
 
-/// <summary>Speaks with a voice on the graphics card (Chatterbox through the voice engine). Implemented in DogAI.Engine.</summary>
+/// <summary>Speaks with a voice on the graphics card (Chatterbox or a cloned voice, through the voice engine). Implemented in DogAI.Engine.</summary>
 public interface ICardSpeech
 {
     /// <summary>
@@ -101,32 +125,61 @@ public interface ICardSpeech
     /// <param name="folder">The voice's folder (both its files are in it).</param>
     Task<AudioClip> SpeakAsync(string folder, string text, CancellationToken ct = default);
 
+    /// <summary>
+    /// The same with a clip to clone (a cloned voice: its WAV as kept, M30 step 4). A model that clones nothing says
+    /// the piece in its own voice.
+    /// </summary>
+    Task<AudioClip> SpeakAsync(string folder, string text, byte[]? clip, CancellationToken ct = default) => SpeakAsync(folder, text, ct);
+
     /// <summary>Starts the engine for this voice if it can be on the card now; does nothing otherwise. Never throws.</summary>
     Task WarmUpAsync(string folder, CancellationToken ct = default);
+
+    /// <summary>The same for a cloned voice, whose first piece then comes as quickly as the rest.</summary>
+    Task WarmUpAsync(string folder, byte[]? clip, CancellationToken ct = default) => WarmUpAsync(folder, ct);
 
     /// <summary>Stops the engine (before its folder is replaced, or the voice deleted).</summary>
     Task StopAsync();
 }
 
-/// <summary>The words the owner reads when a card voice is away and another reads in its place.</summary>
+/// <summary>The words the owner reads when Chatterbox is away and another voice reads in its place.</summary>
 public static class CardVoiceWords
 {
-    public static string NoEngine =>
-        $"Chatterbox needs the voice engine, which is not installed. Install it in {ModelsPlaces.EnginesName}.";
+    private static readonly CardVoiceWordsFor Chatterbox = new(CardVoiceModel.Chatterbox);
 
-    public const string Video = "A video is being made, so Chatterbox keeps off the graphics card until it is done.";
+    public static string NoEngine => Chatterbox.NoEngine;
 
-    public static string NoRoom(long freeBytes) =>
-        $"The graphics card has no room for Chatterbox now (about {Gb(freeBytes)} free; it needs about {Gb(Chatterbox.NeedBytes)}).";
+    public static string Video => Chatterbox.Video;
 
-    public static string Failed(string why) => "Chatterbox could not start: " + why;
+    public static string NoRoom(long freeBytes) => Chatterbox.NoRoom(freeBytes);
 
-    public const string OnePiece = "Chatterbox could not say one piece of the text.";
+    public static string Failed(string why) => Chatterbox.Failed(why);
+
+    public static string OnePiece => Chatterbox.OnePiece;
 
     /// <summary>"…. Kokoro's Heart (American English, female) reads meanwhile."</summary>
     public static string StandingIn(string why, VoiceId standIn) => $"{why} {standIn.Describe()} reads meanwhile.";
 
-    private static string Gb(long bytes) => (bytes / (1024.0 * 1024 * 1024)).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " GB";
+    internal static string Gb(long bytes) => (bytes / (1024.0 * 1024 * 1024)).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " GB";
+}
+
+/// <summary>The words for one card voice model: Chatterbox's are step 3's, word for word.</summary>
+public sealed class CardVoiceWordsFor(CardVoiceModel model)
+{
+    public string NoEngine =>
+        $"{model.Who} needs the voice engine, which is not installed. Install it in {ModelsPlaces.EnginesName}.";
+
+    public string Video => $"A video is being made, so {model.Inside} keeps off the graphics card until it is done.";
+
+    public string NoRoom(long freeBytes) =>
+        $"The graphics card has no room for {model.Inside} now (about {CardVoiceWords.Gb(freeBytes)} free; it needs about {CardVoiceWords.Gb(model.NeedBytes)}).";
+
+    public string Failed(string why) => $"{model.Who} could not start: " + why;
+
+    public string OnePiece => $"{model.Who} could not say one piece of the text.";
+
+    public string Gone => model.Kind == VoiceKind.Cloned
+        ? "That cloned voice is not in DOG.ai any more."
+        : $"The voice \"{Voice.Chatterbox.Title}\" is not downloaded any more.";
 }
 
 /// <summary>

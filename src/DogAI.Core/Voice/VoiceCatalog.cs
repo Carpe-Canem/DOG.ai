@@ -70,6 +70,8 @@ public static class VoiceCatalog
             SupertonicArchive.Bytes, "OpenRAIL-M", Folder: SupertonicVoices.Package, Archive: SupertonicArchive),
         new(VoiceModelUse.Speaking, Chatterbox.Repo, Chatterbox.Title, Chatterbox.Blurb,
             Chatterbox.Files.Sum(f => f.Bytes), Chatterbox.Licence, Folder: Chatterbox.Folder, Pinned: Chatterbox.Files, Kind: VoiceKind.Chatterbox),
+        new(VoiceModelUse.Speaking, QwenTts.Repo, QwenTts.Title, QwenTts.Blurb,
+            QwenTts.Files.Sum(f => f.Bytes), QwenTts.Licence, Folder: QwenTts.Folder, Pinned: QwenTts.Files, Kind: VoiceKind.Cloned),
         new(VoiceModelUse.Speaking, "csukuangfj/vits-piper-en_US-joe-medium", "Piper: Joe (US English, male)",
             "A small, very quick voice.", 81_000_000, "CC0", Folder: "vits-piper-en_US-joe-medium"),
         new(VoiceModelUse.Speaking, "csukuangfj/vits-piper-en_GB-alba-medium", "Piper: Alba (Scottish English, female)",

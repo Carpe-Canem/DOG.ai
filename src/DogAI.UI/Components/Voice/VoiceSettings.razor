@@ -27,6 +27,10 @@
                 {
                     <Hint id="voice-speed-card">@CardVoices.SpeedNote</Hint>
                 }
+                @if (_cloned)
+                {
+                    <Hint id="voice-speed-cloned">@CardVoices.ClonedSpeedNote</Hint>
+                }
             </label>
         </div>
         <div class="two">
@@ -107,7 +111,7 @@
     ];
 
     private AppSettings? _s;
-    private bool _supertonic, _onCard;
+    private bool _supertonic, _onCard, _cloned;
     private IReadOnlyList<string> _speakers = [];
     private IReadOnlyList<string> _microphones = [];
     private string? _speechModel;
@@ -123,8 +127,9 @@
         // Supertonic speaks no faster than 1.4 (M30 step 2): said beside the speed only when one of its voices is here.
         var voices = await Synth.VoicesAsync();
         _supertonic = voices.Any(v => v.Id.Kind == VoiceKind.Supertonic);
-        // Chatterbox takes no speed at all (M30 step 3: the engine refuses one).
-        _onCard = voices.Any(v => CardVoices.OnCard(v.Id.Kind));
+        // Chatterbox and cloned voices take no speed at all (M30 steps 3 and 4: the engine refuses one).
+        _onCard = voices.Any(v => v.Id.Kind == VoiceKind.Chatterbox);
+        _cloned = voices.Any(v => v.Id.Kind == VoiceKind.Cloned);
         (_speakers, _microphones) = await Task.Run(() => (Devices.Speakers(), Devices.Microphones()));
         _speechModel = await Recognizer.ModelPathAsync() is { } path ? Path.GetFileName(path) : null;
     }
