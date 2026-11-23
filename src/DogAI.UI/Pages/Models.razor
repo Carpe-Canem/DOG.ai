@@ -259,7 +259,7 @@ else
     {
         ModelsPlaces.Get => "Recommended, Hugging Face, pictures, video, voice",
         ModelsPlaces.OnThisPc => $"{_libraryCount} chat {(_libraryCount == 1 ? "model" : "models")} · {Sizes.Gb(_librarySize)}",
-        _ => Updater.InstalledTag is { } tag ? $"llama.cpp {tag}" : "Chat engine, picture engine",
+        _ => Updater.InstalledTag is { } tag ? $"llama.cpp {tag}" : "Chat, picture and voice engines",
     };
 
     private IEnumerable<string> HardwareChips

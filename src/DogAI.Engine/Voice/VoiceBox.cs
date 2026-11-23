@@ -10,7 +10,9 @@ namespace DogAI.Engine.Voice;
 /// <summary>
 /// Speaks with Kokoro, Piper and Supertonic voices (sherpa-onnx, on the processor) and with the voices that come with Windows.
 /// A downloaded voice is loaded the first time it speaks and let go after ten idle minutes. One piece of text is
-/// turned into sound at a time.
+/// turned into sound at a time. Chatterbox (M30 step 3) is handed to the speech server on the graphics card
+/// (<see cref="ICardSpeech"/>); when it cannot be on the card, another voice says the piece and <see cref="StandIn"/>
+/// says why.
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
@@ -24,10 +26,14 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
     private readonly Timer _idleTimer;
     private IReadOnlyList<VoiceOption>? _windowsVoices;
     private (string? Folder, DateTime At, IReadOnlyList<VoicePack> Packs)? _packs;
+    private readonly ICardSpeech? _card;
+    private volatile string? _standIn;
 
-    public VoiceBox(ISettingsStore settings)
+    /// <param name="card">Speaks the voices on the graphics card; null where there is none (tests): they then always stand aside.</param>
+    public VoiceBox(ISettingsStore settings, ICardSpeech? card = null)
     {
         _settings = settings;
+        _card = card;
         _idleTimer = new Timer(_ => UnloadIdle(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
     }
 
@@ -50,6 +56,12 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
         return packs;
     }
 
+    /// <summary>
+    /// Why the last piece meant for a card voice was said by another, with the voice that said it, or null once a card
+    /// voice has spoken again.
+    /// </summary>
+    public string? StandIn => _standIn;
+
     public async Task<VoiceId?> ResolveAsync(VoiceId? wanted, CancellationToken ct = default)
     {
         var settings = await _settings.LoadAsync(ct).ConfigureAwait(false);
@@ -58,16 +70,28 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
         if (Has(wanted)) return wanted;
         var chosen = VoiceId.Parse(settings.Voice);
         if (Has(chosen)) return chosen;
-        // Without a choice: Kokoro's preferred voice, then any downloaded voice, then Windows.
-        return voices.FirstOrDefault(v => v.Id is { Kind: VoiceKind.Kokoro, Speaker: KokoroVoices.Preferred })?.Id
-               ?? voices.FirstOrDefault(v => v.Id.Kind != VoiceKind.Windows)?.Id
-               ?? voices.FirstOrDefault()?.Id;
+        // Without a choice: Kokoro's preferred voice, then any downloaded voice, then Windows. A voice on the graphics
+        // card is never picked by itself (M30 step 3): it holds 2.5 GB of the card, so only the owner's choice puts it there.
+        var processor = voices.Where(v => !CardVoices.OnCard(v.Id.Kind)).ToList();
+        return processor.FirstOrDefault(v => v.Id is { Kind: VoiceKind.Kokoro, Speaker: KokoroVoices.Preferred })?.Id
+               ?? processor.FirstOrDefault(v => v.Id.Kind != VoiceKind.Windows)?.Id
+               ?? processor.FirstOrDefault()?.Id;
     }
 
     public async Task<AudioClip> SynthesizeAsync(string text, VoiceId voice, float speed, CancellationToken ct = default)
     {
         speed = Math.Clamp(speed, 0.5f, 2f);
-        if (voice.Kind == VoiceKind.Windows) return await Task.Run(() => SpeakWithWindows(text, voice.Model, speed), ct).ConfigureAwait(false);
+        switch (voice.Kind)
+        {
+            case VoiceKind.Windows:
+                return await Task.Run(() => SpeakWithWindows(text, voice.Model, speed), ct).ConfigureAwait(false);
+            case VoiceKind.Chatterbox:
+                return await OnCardAsync(text, voice, speed, ct).ConfigureAwait(false);
+            case VoiceKind.Kokoro or VoiceKind.Piper or VoiceKind.Supertonic:
+                break;
+            default:
+                throw new VoiceUnavailableException($"DOG.ai cannot speak with the voice \"{voice.Describe()}\".");
+        }
 
         var pack = (await PacksAsync(ct).ConfigureAwait(false)).FirstOrDefault(p => p.Name.Equals(voice.Model, StringComparison.OrdinalIgnoreCase))
                    ?? throw new VoiceUnavailableException($"The voice \"{VoiceCatalog.Title(voice.Model)}\" is not downloaded any more.");
@@ -75,7 +99,8 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
         {
             VoiceKind.Kokoro => pack.Speakers.ToList().IndexOf(voice.Speaker ?? ""),
             VoiceKind.Supertonic => SupertonicVoices.Sid(voice.Speaker ?? ""),
-            _ => 0,
+            VoiceKind.Piper => 0,
+            _ => throw new VoiceUnavailableException($"The voice \"{VoiceCatalog.Title(pack.Name)}\" is not a sherpa-onnx voice."),
         };
         if (speaker < 0) throw new VoiceUnavailableException($"The voice pack has no voice called {voice.Speaker}.");
 
@@ -107,6 +132,60 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
         }
     }
 
+    /// <summary>
+    /// A piece for a voice on the graphics card. When the card voice cannot be there now (no voice engine, a video being
+    /// made, no room, a failed start), the stand-in voice says it, and <see cref="StandIn"/> says why.
+    /// </summary>
+    private async Task<AudioClip> OnCardAsync(string text, VoiceId voice, float speed, CancellationToken ct)
+    {
+        var pack = (await PacksAsync(ct).ConfigureAwait(false))
+                       .FirstOrDefault(p => p.Kind == voice.Kind && p.Name.Equals(voice.Model, StringComparison.OrdinalIgnoreCase))
+                   ?? throw new VoiceUnavailableException($"The voice \"{voice.Describe()}\" is not downloaded any more.");
+        try
+        {
+            if (_card is null) throw new CardVoiceAwayException(CardVoiceWords.NoEngine);
+            var clip = await _card.SpeakAsync(pack.Folder, text, ct).ConfigureAwait(false);
+            _standIn = null;
+            return clip;
+        }
+        catch (CardVoiceAwayException away)
+        {
+            var standIn = await StandInVoiceAsync(ct).ConfigureAwait(false)
+                          ?? throw new VoiceUnavailableException(away.Message, away);
+            _standIn = CardVoiceWords.StandingIn(away.Message, standIn);
+            return await SynthesizeAsync(text, standIn, speed, ct).ConfigureAwait(false);
+        }
+    }
+
+    public async Task WarmUpAsync(VoiceId voice, CancellationToken ct = default)
+    {
+        if (_card is null || !CardVoices.OnCard(voice.Kind)) return;
+        try
+        {
+            var pack = (await PacksAsync(ct).ConfigureAwait(false))
+                .FirstOrDefault(p => p.Kind == voice.Kind && p.Name.Equals(voice.Model, StringComparison.OrdinalIgnoreCase));
+            if (pack is not null) await _card.WarmUpAsync(pack.Folder, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    /// <summary>
+    /// Who reads while a card voice cannot: the default voice from settings when it is not a card voice itself, else
+    /// Kokoro's preferred voice, else any downloaded voice on the processor, else a Windows voice.
+    /// </summary>
+    public async Task<VoiceId?> StandInVoiceAsync(CancellationToken ct = default)
+    {
+        var settings = await _settings.LoadAsync(ct).ConfigureAwait(false);
+        var voices = (await VoicesAsync(ct).ConfigureAwait(false)).Where(v => !CardVoices.OnCard(v.Id.Kind)).ToList();
+        var chosen = VoiceId.Parse(settings.Voice);
+        if (chosen is not null && voices.Any(v => v.Id == chosen)) return chosen;
+        return voices.FirstOrDefault(v => v.Id is { Kind: VoiceKind.Kokoro, Speaker: KokoroVoices.Preferred })?.Id
+               ?? voices.FirstOrDefault(v => v.Id.Kind != VoiceKind.Windows)?.Id
+               ?? voices.FirstOrDefault()?.Id;
+    }
+
     /// <summary>Gets a loaded voice, loading it if needed. Called under the gate.</summary>
     private OfflineTts Load(VoicePack pack, string? speaker)
     {
@@ -128,7 +207,8 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
         {
             VoiceKind.Kokoro => KokoroConfig(pack, language),
             VoiceKind.Supertonic => SupertonicConfig(pack),
-            _ => PiperConfig(pack),
+            VoiceKind.Piper => PiperConfig(pack),
+            _ => throw new VoiceUnavailableException($"The voice \"{VoiceCatalog.Title(pack.Name)}\" is not a sherpa-onnx voice."),
         };
         config.Model.NumThreads = Math.Clamp(Environment.ProcessorCount / 4, 2, 8);
         config.Model.Provider = "cpu";

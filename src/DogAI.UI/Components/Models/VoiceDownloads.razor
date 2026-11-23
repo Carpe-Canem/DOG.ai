@@ -5,6 +5,7 @@
 @inject OnlineGate Gate
 @inject HuggingFaceClient Hf
 @inject ISettingsStore SettingsStore
+@inject DogAI.Engine.Voice.VoiceServerLocator VoiceLocator
 
 @foreach (var (use, heading, intro) in Sections)
 {
@@ -21,6 +22,14 @@
                         <div class="model-name">@d.Title@if (d.Recommended) {<span class="rec">Best pick</span>}</div>
                         <div class="model-meta">@d.Blurb</div>
                         <div class="model-meta">@(installed is { } size ? Sizes.Gb(size) : "≈ " + Sizes.Gb(d.ApproxBytes)) · @d.Licence · @d.Repo</div>
+                        @if (d.Kind is { } kind && CardVoices.Mark(kind) is { } mark)
+                        {
+                            <div class="model-meta card-mark" data-card="@d.Target">@mark</div>
+                            @if (!_voiceEngine)
+                            {
+                                <Warn Class="voice-engine-missing">It speaks through the voice engine, which is not installed yet: <a href="@ModelsPlaces.Address(ModelsPlaces.Engines)">@ModelsPlaces.EnginesName</a>.</Warn>
+                            }
+                        }
                     </div>
                     <div class="actions">
                         @if (JobFor(d) is { } job && job.Status != DownloadStatus.Done)
@@ -65,6 +74,7 @@
     ];
 
     private string? _folder, _error;
+    private bool _voiceEngine;
     private IReadOnlyList<(string Target, long Size)> _found = [];
     private readonly HashSet<string> _starting = new(StringComparer.OrdinalIgnoreCase);
 
@@ -97,6 +107,7 @@
     {
         var settings = await SettingsStore.LoadAsync();
         _folder = settings.VoiceFolder();
+        _voiceEngine = VoiceLocator.Find() is not null;
         var folder = _folder;
         _found = await Task.Run(() =>
             VoiceLibrary.SpeechModels(folder).Select(m => (m.Name, m.SizeBytes))
@@ -131,6 +142,15 @@
                     Parts = [new DownloadPart { Url = archive.Url, FileName = archive.FileName, Size = archive.Bytes, Sha256 = archive.Sha256 }],
                     Unpack = new ArchiveUnpack { Into = d.Target, Files = archive.Files, Required = archive.Required },
                 });
+                return;
+            }
+            if (d.Pinned is { Count: > 0 })
+            {
+                // Exactly the pinned files (Chatterbox), each checked against its size and SHA-256: refused before
+                // anything is fetched when Hugging Face holds another form of them.
+                foreach (var old in Downloads.Jobs.Where(j => j.Status == DownloadStatus.Failed && SamePath(j.Folder, Path.Combine(_folder, d.Target))))
+                    await Downloads.RemoveAsync(old.Id);
+                await Downloads.EnqueueAsync(VoiceDownloadJobs.Pinned(d, _folder, await Hf.FilesAsync(d.Repo), VoiceTab.VoiceUse));
                 return;
             }
             var files = await Hf.FilesAsync(d.Repo);

@@ -138,19 +138,28 @@ public sealed partial class EngineUpdater(HttpClient http, AppPaths paths)
             if (hadEngine) Directory.Move(previous, paths.EngineDirectory);
             throw;
         }
-        // The picture engine lives in a subfolder of the engine folder; it comes across to the new one.
-        var images = Path.Combine(previous, AppPaths.ImageEngineFolderName);
-        if (Directory.Exists(images))
+        // The picture engine and the voice engine live in subfolders of the engine folder; they come across to the new
+        // one. Each is moved before the old folder is deleted, so neither is ever lost with it.
+        var left = new List<string>();
+        foreach (var (folder, target, what) in new[]
+                 {
+                     (AppPaths.ImageEngineFolderName, paths.ImageEngineDirectory, "picture engine"),
+                     (AppPaths.VoiceEngineFolderName, paths.VoiceEngineDirectory, "voice engine"),
+                 })
         {
+            var old = Path.Combine(previous, folder);
+            if (!Directory.Exists(old)) continue;
             try
             {
-                Directory.Move(images, paths.ImageEngineDirectory);
+                Directory.Move(old, target);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                throw new HubException($"llama.cpp {release.Tag} is installed, but the picture engine could not be moved into the new engine folder ({e.Message}). It was left in {previous}.");
+                left.Add($"the {what} could not be moved into the new engine folder ({e.Message})");
             }
         }
+        if (left.Count > 0)
+            throw new HubException($"llama.cpp {release.Tag} is installed, but {string.Join(", and ", left)}. It was left in {previous}.");
         DeleteFolder(previous);
         DeleteFolder(staged);
         DeleteFolder(work);

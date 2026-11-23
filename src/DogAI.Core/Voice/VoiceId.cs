@@ -14,6 +14,11 @@ public enum VoiceKind
 
     /// <summary>A voice inside a downloaded Supertonic 3 package (one model, ten voices: F1 to F5, M1 to M5; M30 step 2).</summary>
     Supertonic,
+
+    /// <summary>
+    /// Chatterbox Turbo's one voice (M30 step 3), spoken on the graphics card by the voice engine: "chatterbox:&lt;folder&gt;/default".
+    /// </summary>
+    Chatterbox,
 }
 
 /// <summary>
@@ -29,6 +34,7 @@ public sealed record VoiceId(VoiceKind Kind, string Model, string? Speaker = nul
         VoiceKind.Windows => "windows:" + Model,
         VoiceKind.Kokoro => $"kokoro:{Model}/{Speaker}",
         VoiceKind.Supertonic => $"supertonic:{Model}/{Speaker}",
+        VoiceKind.Chatterbox => $"chatterbox:{Model}/{Speaker}",
         VoiceKind.Piper => "piper:" + Model,
         _ => throw new InvalidOperationException($"Unknown voice kind {Kind}."),
     };
@@ -50,6 +56,8 @@ public sealed record VoiceId(VoiceKind Kind, string Model, string? Speaker = nul
                 return InPack(VoiceKind.Kokoro, rest);
             case "supertonic":
                 return InPack(VoiceKind.Supertonic, rest);
+            case "chatterbox":
+                return InPack(VoiceKind.Chatterbox, rest);
             default:
                 return null;
         }
@@ -72,11 +80,14 @@ public sealed record VoiceId(VoiceKind Kind, string Model, string? Speaker = nul
     {
         VoiceKind.Kokoro => KokoroVoices.Describe(Speaker ?? ""),
         VoiceKind.Supertonic => SupertonicVoices.Describe(Speaker ?? ""),
+        VoiceKind.Chatterbox => Chatterbox.VoiceLabel,
         VoiceKind.Windows => Model.Replace("Microsoft ", ""),
+        VoiceKind.Piper => VoiceCatalog.Title(Model),
         _ => VoiceCatalog.Title(Model),
     };
 }
 
 /// <summary>A voice that can be picked, with the words shown for it.</summary>
 /// <param name="Group">Heading in pickers: "Windows", or the voice pack's name.</param>
-public sealed record VoiceOption(VoiceId Id, string Label, string Group, string? Language = null);
+/// <param name="Card">"Uses the graphics card · about 2.5 GB" for a voice on the graphics card (<see cref="CardVoices.Mark"/>), else null.</param>
+public sealed record VoiceOption(VoiceId Id, string Label, string Group, string? Language = null, string? Card = null);

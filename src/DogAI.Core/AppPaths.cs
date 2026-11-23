@@ -164,6 +164,15 @@ public sealed class AppPaths
     /// <summary>Name of <see cref="ImageEngineDirectory"/> inside the engine folder.</summary>
     public const string ImageEngineFolderName = "images";
 
+    /// <summary>
+    /// DOG.ai's copy of the voice engine (M30 step 3): a llama.cpp build of its own, pinned, used only for voices on the
+    /// graphics card. A subfolder of the engine folder like the picture engine; updating the chat engine carries it across.
+    /// </summary>
+    public string VoiceEngineDirectory => Path.Combine(EngineDirectory, VoiceEngineFolderName);
+
+    /// <summary>Name of <see cref="VoiceEngineDirectory"/> inside the engine folder.</summary>
+    public const string VoiceEngineFolderName = "voice";
+
     /// <summary>The models folder a portable install always uses.</summary>
     public string? PortableModelsDirectory => PortableHome is null ? null : Path.Combine(PortableHome, "models");
 

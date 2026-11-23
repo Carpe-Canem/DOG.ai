@@ -13,11 +13,14 @@ public enum VoiceModelUse
 /// <summary>
 /// A recommended voice download. <paramref name="File"/> set: one file from the repository goes straight into the
 /// voice folder (Whisper). <paramref name="Archive"/> set: one pinned archive from GitHub, unpacked into a subfolder
-/// named <paramref name="Folder"/> (Supertonic). Neither: every file of the Hugging Face repository goes into a
-/// subfolder named <paramref name="Folder"/>.
+/// named <paramref name="Folder"/> (Supertonic). <paramref name="Pinned"/> set: exactly those files of the Hugging Face
+/// repository, each with its pinned size and SHA-256, into a subfolder named <paramref name="Folder"/> (Chatterbox). None
+/// of these: every file of the Hugging Face repository goes into a subfolder named <paramref name="Folder"/>.
 /// </summary>
+/// <param name="Kind">The kind of voice it brings, for the mark beside voices that use the graphics card.</param>
 public sealed record VoiceDownload(VoiceModelUse Use, string Repo, string Title, string Blurb, long ApproxBytes, string Licence,
-    string? File = null, string? Folder = null, bool Recommended = false, VoiceArchive? Archive = null)
+    string? File = null, string? Folder = null, bool Recommended = false, VoiceArchive? Archive = null,
+    IReadOnlyList<PinnedFile>? Pinned = null, VoiceKind? Kind = null)
 {
     /// <summary>Where it ends up, relative to the voice folder: the file name or the subfolder name.</summary>
     public string Target => File ?? Folder ?? Repo.Split('/')[^1];
@@ -65,6 +68,8 @@ public static class VoiceCatalog
         new(VoiceModelUse.Speaking, SupertonicRepo, "Supertonic 3",
             "Ten natural English voices, five women and five men. Quick without a graphics card.",
             SupertonicArchive.Bytes, "OpenRAIL-M", Folder: SupertonicVoices.Package, Archive: SupertonicArchive),
+        new(VoiceModelUse.Speaking, Chatterbox.Repo, Chatterbox.Title, Chatterbox.Blurb,
+            Chatterbox.Files.Sum(f => f.Bytes), Chatterbox.Licence, Folder: Chatterbox.Folder, Pinned: Chatterbox.Files, Kind: VoiceKind.Chatterbox),
         new(VoiceModelUse.Speaking, "csukuangfj/vits-piper-en_US-joe-medium", "Piper: Joe (US English, male)",
             "A small, very quick voice.", 81_000_000, "CC0", Folder: "vits-piper-en_US-joe-medium"),
         new(VoiceModelUse.Speaking, "csukuangfj/vits-piper-en_GB-alba-medium", "Piper: Alba (Scottish English, female)",

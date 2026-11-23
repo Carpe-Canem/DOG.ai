@@ -448,6 +448,8 @@
             }
             if (Dict.IsOn) return ("Listening… press the microphone again (or let go of Ctrl+Space) when you are done.", false);
             if (Reader.Problem is { } r) return ("Could not read aloud: " + r, true);
+            // A voice on the graphics card could not be there and another reads in its place (M30 step 3): not a problem.
+            if (Reader.IsSpeaking && Reader.Notice is { } n) return (n, false);
             return null;
         }
     }

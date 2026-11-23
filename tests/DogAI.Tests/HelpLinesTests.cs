@@ -31,7 +31,7 @@ public class HelpLinesTests
         "Components/Models/DownloadsList.razor", "Components/Models/DownloadsTray.razor", "Components/Models/EngineTab.razor",
         "Components/Models/FilterBar.razor", "Components/Models/FitBadge.razor", "Components/Models/GetVideoTab.razor",
         "Components/Models/ImagesTab.razor", "Components/Models/LibraryTab.razor", "Components/Models/PictureDownloads.razor",
-        "Components/Models/PictureEngineBox.razor", "Components/Models/RecommendedTab.razor", "Components/Models/RepoView.razor",
+        "Components/Models/PictureEngineBox.razor", "Components/Models/VoiceEngineBox.razor", "Components/Models/RecommendedTab.razor", "Components/Models/RepoView.razor",
         "Components/Models/VideoTab.razor", "Components/Models/VoiceDownloads.razor", "Components/Models/VoiceTab.razor",
         // Step 5: chats, characters, stories, the editors, Personas, Assistants and prompts, Documents, Search, Settings.
         "Pages/General.razor", "Pages/Characters.razor", "Pages/GroupChat.razor", "Pages/CharacterEditor.razor",
@@ -39,7 +39,7 @@ public class HelpLinesTests
         "Pages/Settings.razor", "Pages/Story.razor", "Pages/StoryEditor.razor",
         "Components/Chat/AttachedPictureView.razor", "Components/Chat/ChatThread.razor", "Components/Chat/MemoryPanel.razor",
         "Components/Chat/NoAnswerNote.razor", "Components/Chat/RoleplayPanels.razor", "Components/Chat/StyleEditor.razor",
-        "Components/Chat/StylePanel.razor",
+        "Components/Chat/StylePanel.razor", "Components/VoicePicker.razor",
         "Components/Characters/AvatarCropper.razor", "Components/Characters/CharacterList.razor",
         "Components/Documents/DocumentsPanel.razor", "Components/Documents/PassageViewer.razor", "Components/Documents/SearchModelPanel.razor",
         "Components/Images/LooksBox.razor", "Components/Images/MessagePictures.razor", "Components/Images/PictureSettings.razor",

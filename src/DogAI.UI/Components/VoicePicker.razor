@@ -1,4 +1,5 @@
-@* Picks a voice (Windows voices and downloaded ones) with a button to hear it. "Default voice" saves null. *@
+@* Picks a voice (Windows voices and downloaded ones) with a button to hear it. "Default voice" saves null. A voice on
+   the graphics card (Chatterbox, M30 step 3) says so in the list, and in a line under it while it is chosen. *@
 @implements IDisposable
 @inject ISpeechSynthesizer Voices
 @inject ReadAloud Reader
@@ -13,7 +14,7 @@
             <optgroup label="@group.Key">
                 @foreach (var v in group)
                 {
-                    <option value="@v.Id.ToString()" selected="@(v.Id.ToString() == Value)">@v.Label</option>
+                    <option value="@v.Id.ToString()" selected="@(v.Id.ToString() == Value)">@(v.Card is { } card ? $"{v.Label} · {card}" : v.Label)</option>
                 }
             </optgroup>
         }
@@ -24,6 +25,14 @@
     </select>
     <button type="button" class="btn" @onclick="TryAsync" title="Hear this voice">@(Reader.Key == TryKey ? "Stop" : "Listen")</button>
 </span>
+@if (Chosen?.Card is { } mark)
+{
+    <Hint Class="voice-card-mark" Tip="It stays loaded beside the chat model while voices are in use, and gives its memory back after ten minutes unused. A picture or a video can send it off the card for a while.">@mark. When the card has no room, another voice reads meanwhile.</Hint>
+}
+@if (Reader.Key == TryKey && Reader.Notice is { } notice)
+{
+    <Hint Class="voice-standin">@notice</Hint>
+}
 
 @code {
     /// <summary>The saved voice (a VoiceId as text), or null for the default.</summary>
@@ -36,6 +45,8 @@
     [Parameter] public string Sample { get; set; } = "Hello! This is how I sound when I read replies aloud.";
 
     private const string TryKey = "voice-try";
+
+    private VoiceOption? Chosen => _voices.FirstOrDefault(v => v.Id.ToString() == Value);
     private IReadOnlyList<VoiceOption> _voices = [];
 
     protected override async Task OnInitializedAsync()

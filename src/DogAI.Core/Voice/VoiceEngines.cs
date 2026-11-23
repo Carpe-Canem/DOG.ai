@@ -24,6 +24,18 @@ public interface ISpeechSynthesizer
     /// <summary>Forget the remembered list of downloaded voices, after one is downloaded or deleted.</summary>
     void Refresh();
 
+    /// <summary>
+    /// Why the last piece meant for a voice on the graphics card was said by another voice, naming that voice (M30 step
+    /// 3), or null once a card voice has spoken again. Not a problem: reading goes on.
+    /// </summary>
+    string? StandIn => null;
+
+    /// <summary>
+    /// Gets a voice ready before its first piece (a voice on the graphics card starts its engine, about 1.5 s), while
+    /// the reply's first sentence is still being written. Never throws; a voice that cannot be ready says so when it speaks.
+    /// </summary>
+    Task WarmUpAsync(VoiceId voice, CancellationToken ct = default) => Task.CompletedTask;
+
     /// <param name="speed">1 is normal; 0.5 to 2.</param>
     Task<AudioClip> SynthesizeAsync(string text, VoiceId voice, float speed, CancellationToken ct = default);
 }

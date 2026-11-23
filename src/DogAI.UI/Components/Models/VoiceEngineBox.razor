@@ -1,0 +1,192 @@
+@* The voice engine (M30 step 3, the owner's decision 7): a second copy of llama.cpp, only for voices on the graphics
+   card, pinned to the build the trial tested (VoiceEngine.Tag). Lives on Models › Engines under the picture engine.
+   A llama.cpp update moves the engine folder and carries engine\voice across, so the three installs never run
+   together: the page passes Blocked while another installs and hears Working while this one does. *@
+@implements IDisposable
+@inject VoiceEngineUpdater VoiceUpdater
+@inject DogAI.Engine.Voice.SpeechServer Speech
+@inject DogAI.Engine.Voice.VoiceServerLocator VoiceLocator
+@inject ModelsContext Ctx
+@inject OnlineGate Gate
+@inject OnlineSession Session
+@inject AppPaths Paths
+
+<section class="group" id="voice-engine">
+    <h3 class="group-title">Voice engine</h3>
+    <div class="about">
+        <div class="kv"><span>Program</span><span>@(_exe ?? "Not installed")</span></div>
+        @if (VoiceUpdater.InstalledTag is { } tag)
+        {
+            <div class="kv"><span>DOG.ai’s copy</span><span>llama.cpp @tag</span></div>
+        }
+        else if (_exe is not null)
+        {
+            <div class="kv"><span>Source</span><span>Set for testing (@DogAI.Engine.Voice.VoiceServerLocator.OverrideVariable)</span></div>
+        }
+        @if (_exe is not null)
+        {
+            <div class="kv"><span>Now</span><span id="voice-state">@State</span></div>
+        }
+    </div>
+    @if (!Gate.IsOnline)
+    {
+        <p class="note">@(_exe is null ? "Go online at the top of this page to install it." : "Go online at the top of this page to check it.")</p>
+    }
+    else if (!_checked)
+    {
+        <div class="row"><button class="btn @(_exe is null ? "primary" : "")" id="voice-engine-check" disabled="@_busy" @onclick="CheckAsync">@(_busy ? "Checking…" : "Check for the voice engine")</button></div>
+    }
+    else
+    {
+        @if (_release is { } release)
+        {
+            <div class="model has-fit">
+                <div class="li-text">
+                    <div class="model-name">llama.cpp @release.Tag (@release.Flavor)</div>
+                    <div class="model-meta">Speaks Chatterbox · @Sizes.Gb(release.TotalBytes) download, including NVIDIA’s CUDA runtime@(release.Published is { } p ? $" · released {p:d MMM yyyy}" : "")</div>
+                </div>
+                @if (_installing)
+                {
+                    <div class="progress wide">
+                        <div class="meter"><i style="width:@Percent(release)%"></i></div>
+                        <span>@_step</span>
+                    </div>
+                }
+                else if (VoiceUpdater.IsCurrent)
+                {
+                    <span class="chip">Up to date</span>
+                    <button class="btn" id="voice-engine-again" disabled="@Blocked" title="Downloads the same version again and replaces DOG.ai’s copy, for when its files are damaged or incomplete" @onclick="InstallAsync">Install again</button>
+                }
+                else
+                {
+                    <button class="btn primary" id="voice-engine-install" disabled="@Blocked" @onclick="InstallAsync">@(VoiceUpdater.IsInstalled ? "Update" : "Install")</button>
+                }
+            </div>
+        }
+        else if (_note is not null)
+        {
+            <div class="notice"><span>@_note</span></div>
+        }
+        <div class="row"><button class="btn" disabled="@(_busy || _installing)" @onclick="CheckAsync">@(_busy ? "Checking…" : "Check again")</button></div>
+    }
+    @if (_message is not null)
+    {
+        <div class="notice @(_bad ? "bad" : "ok")"><span>@_message</span></div>
+    }
+    <Warn Class="note">It needs an NVIDIA graphics card and a driver for CUDA 13.5.</Warn>
+    <Hint Class="note" About="how the voice engine is installed" Tip="@($"A newer llama.cpp than the chat engine’s, which can speak: build {VoiceEngine.Tag}, the one DOG.ai was tried with. Its two files (the CUDA 13.5 build and NVIDIA’s runtime for it) must match the checksums DOG.ai holds, or nothing is downloaded. A newer DOG.ai brings a newer build. The chat engine is not changed.")">Speaks voices on the graphics card (Chatterbox). It goes into @Paths.VoiceEngineDirectory.</Hint>
+</section>
+
+@code {
+    /// <summary>Another engine is being installed: this one must wait (a chat engine update moves this engine's folder).</summary>
+    [Parameter] public bool Blocked { get; set; }
+
+    /// <summary>Raised when an install here starts (true) and ends (false).</summary>
+    [Parameter] public EventCallback<bool> Working { get; set; }
+
+    private EngineRelease? _release;
+    private bool _busy, _checked, _bad, _installing;
+    private string? _message, _exe, _step, _note;
+    private long _done;
+
+    private string Percent(EngineRelease release) => release.TotalBytes == 0 ? "0"
+        : (_done * 100.0 / release.TotalBytes).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+
+    private string State =>
+        Speech.IsBusy ? "Speaking"
+        : Speech.IsStarting ? "Starting"
+        : Speech.IsRunning ? "Running; Chatterbox holds its memory on the graphics card until it has sat unused for " + Minutes(Speech.IdleStop)
+        : "Not running; it starts with the next thing a Chatterbox voice says";
+
+    private static string Minutes(TimeSpan time) => time.TotalMinutes == 1 ? "a minute" : $"{time.TotalMinutes:0.#} minutes";
+
+    protected override void OnInitialized()
+    {
+        _exe = VoiceLocator.Find();
+        Gate.Changed += Refresh;
+        Speech.Changed += Refresh;
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    private async Task CheckAsync()
+    {
+        _busy = true;
+        _message = _note = null;
+        _release = null;
+        try
+        {
+            _release = await VoiceUpdater.CheckAsync(Ctx.Hardware.DriverCuda);
+        }
+        catch (Exception e) when (e is HubException or HttpRequestException or OfflineException or HostNotAllowedException or System.Text.Json.JsonException or OperationCanceledException)
+        {
+            _note = e switch
+            {
+                HttpRequestException => "Could not reach GitHub: " + e.Message,
+                OperationCanceledException => "The check stopped because DOG.ai went offline.",
+                _ => e.Message,
+            };
+        }
+        finally
+        {
+            _checked = true;
+            _busy = false;
+        }
+    }
+
+    private async Task InstallAsync()
+    {
+        if (_release is not { } release || _installing || Blocked) return;
+        _installing = true;
+        await Working.InvokeAsync(true);
+        _message = null;
+        _done = 0;
+        _step = "Downloading…";
+        using var work = Session.BeginWork();
+        using var cts = new CancellationTokenSource();
+        Action stop = () => cts.Cancel();
+        Session.Closed += stop;
+        try
+        {
+            await Task.Run(async () =>
+            {
+                // Only the voice engine stops (its files are replaced); the chat and picture models stay loaded.
+                await Speech.StopAsync();
+                await VoiceUpdater.InstallAsync(release, n =>
+                {
+                    _done = n;
+                    _step = n >= release.TotalBytes ? "Unpacking…" : $"{n * 100 / Math.Max(1, release.TotalBytes)}%";
+                    _ = InvokeAsync(StateHasChanged);
+                }, cts.Token);
+            });
+            _exe = VoiceLocator.Find();
+            Say($"llama.cpp {release.Tag} is installed as the voice engine.");
+        }
+        catch (OperationCanceledException)
+        {
+            Say("The install stopped because DOG.ai went offline. The voice engine was not changed; it continues from where it stopped next time.", bad: true);
+        }
+        catch (Exception e) when (e is HubException or HttpRequestException or OfflineException or HostNotAllowedException or IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Say("The voice engine was not changed: " + e.Message, bad: true);
+        }
+        finally
+        {
+            Session.Closed -= stop;
+            _installing = false;
+            await Working.InvokeAsync(false);
+        }
+    }
+
+    private void Say(string text, bool bad = false)
+    {
+        _message = text;
+        _bad = bad;
+    }
+
+    public void Dispose()
+    {
+        Gate.Changed -= Refresh;
+        Speech.Changed -= Refresh;
+    }
+}

@@ -4,6 +4,7 @@
 @inject DownloadManager Downloads
 @inject ISettingsStore SettingsStore
 @inject ISpeechSynthesizer Voices
+@inject DogAI.Engine.Voice.SpeechServer Speech
 
 @foreach (var (listening, heading, none) in Sections)
 {
@@ -27,6 +28,10 @@
                             <div class="model-meta">@known.Blurb</div>
                         }
                         <div class="model-meta">@(o.Listening ? "Speech recognition" : "Voice") · @Sizes.Gb(o.Size)</div>
+                        @if (o.Kind is { } kind && CardVoices.Mark(kind) is { } mark)
+                        {
+                            <div class="model-meta card-mark" data-card="@o.Target">@mark</div>
+                        }
                     </div>
                     <div class="actions">
                         @if (o.Listening && !inUse)
@@ -68,7 +73,7 @@
         (false, "Voices", "No downloaded voices yet; replies are read with Windows’ own voices."),
     ];
 
-    private sealed record Found(string Target, long Size, bool Listening);
+    private sealed record Found(string Target, long Size, bool Listening, VoiceKind? Kind = null);
 
     private string? _folder;
     private string? _speechModel;
@@ -97,7 +102,7 @@
         var folder = _folder;
         _found = await Task.Run(() =>
             VoiceLibrary.SpeechModels(folder).Select(m => new Found(m.Name, m.SizeBytes, true))
-                .Concat(VoiceLibrary.Packs(folder).Select(p => new Found(p.Name, p.SizeBytes, false)))
+                .Concat(VoiceLibrary.Packs(folder).Select(p => new Found(p.Name, p.SizeBytes, false, p.Kind)))
                 .ToList());
         // The speech model used: the chosen one, else the first found (as the recognizer picks).
         var speech = VoiceLibrary.SpeechModels(folder);
@@ -123,6 +128,8 @@
         var path = Path.Combine(_folder, doomed.Target);
         try
         {
+            // A voice on the graphics card is spoken by the speech server, which holds its files open: it stops first.
+            if (_found.Any(f => f.Target == doomed.Target && f.Kind is { } k && CardVoices.OnCard(k))) await Speech.StopAsync();
             await Task.Run(() =>
             {
                 if (File.Exists(path)) File.Delete(path);

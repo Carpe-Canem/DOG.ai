@@ -33,7 +33,7 @@ public static partial class ModelLibrary
     {
         var found = new Dictionary<string, ModelFile>(StringComparer.OrdinalIgnoreCase);
         var roots = directories.Where(d => !string.IsNullOrWhiteSpace(d)).Select(d => d!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var skipped = roots.Select(VideoFolderOf).OfType<string>().ToList();
+        var skipped = roots.Select(VideoFolderOf).Concat(roots.Select(VoiceFolderOf)).OfType<string>().ToList();
         foreach (var directory in roots)
         {
             if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory)) continue;
@@ -65,6 +65,22 @@ public static partial class ModelLibrary
         if (videoFolders.Count == 0) return false;
         var full = System.IO.Path.GetFullPath(path);
         return videoFolders.Any(v => full.StartsWith(v, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// The voice folder inside a models folder (M30 step 3): Chatterbox Turbo's two files are .gguf, and its model's
+    /// header reads like a small chat model's (architecture gpt2), so it would be offered as one.
+    /// </summary>
+    private static string? VoiceFolderOf(string directory)
+    {
+        try
+        {
+            return System.IO.Path.Combine(System.IO.Path.GetFullPath(directory), "voice") + System.IO.Path.DirectorySeparatorChar;
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The video models folder inside a models folder, ending in a separator, or null for a folder that cannot be one.</summary>

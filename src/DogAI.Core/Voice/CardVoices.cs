@@ -1,0 +1,159 @@
+using DogAI.Core.Models;
+
+namespace DogAI.Core.Voice;
+
+/// <summary>A file DOG.ai downloads only in the form it was tried with: its exact size and SHA-256.</summary>
+public sealed record PinnedFile(string Name, long Bytes, string Sha256);
+
+/// <summary>
+/// Chatterbox Turbo (M30 step 3): one English voice spoken on the graphics card by the voice engine (a llama.cpp build
+/// of its own, <see cref="VoiceEngine"/>). The two files are ggml-org's, pinned as the trial heard and timed them (M30
+/// step 1: preferred over Kokoro in 6 of 7 passages; 0.10 to 0.15 of its playing time to make, also beside a writing
+/// chat model; 2.2 to 2.7 GB of graphics memory).
+/// </summary>
+public static class Chatterbox
+{
+    public const string Title = "Chatterbox Turbo";
+
+    /// <summary>The Hugging Face repository both files come from.</summary>
+    public const string Repo = "ggml-org/chatterbox-turbo-GGUF";
+
+    /// <summary>Its folder in the voice folder (what <see cref="VoiceId.Model"/> holds).</summary>
+    public const string Folder = "chatterbox-turbo-GGUF";
+
+    /// <summary>Its one built-in voice, as the engine names it.</summary>
+    public const string Speaker = "default";
+
+    public static PinnedFile Model { get; } = new("chatterbox-turbo-Q8_0.gguf", 481_791_712,
+        "c3b93d3c65327ef5affbdf6c7975475782bb29bc70357c7e863e2d564cadf70f");
+
+    public static PinnedFile Projector { get; } = new("mmproj-chatterbox-turbo-F16.gguf", 555_371_392,
+        "de86b2ead959ba7ffc487ac2ba278e99aed0ef3b5bd04f083352b36c9b86738f");
+
+    public static IReadOnlyList<PinnedFile> Files { get; } = [Model, Projector];
+
+    /// <summary>How the files are told apart from any other GGUF: the model's <c>general.name</c> …</summary>
+    public const string HeaderName = "chatterbox-turbo";
+
+    /// <summary>… and the projector's <c>clip.gen.audio.projector_type</c> (the part that turns its tokens into sound).</summary>
+    public const string ProjectorType = "chatterbox";
+
+    /// <summary>What it holds on the graphics card, as the trial measured it (2.2 to 2.7 GB), for the mark beside it.</summary>
+    public const double AboutGb = 2.5;
+
+    /// <summary>
+    /// The free graphics memory it must find before it comes onto the card: its peak in the trial (2.76 GB) and a
+    /// quarter of a gigabyte. With less, llama.cpp would spill into Windows' shared memory and crawl, so another voice
+    /// reads instead (<see cref="CardVoiceWords.NoRoom"/>).
+    /// </summary>
+    public const long NeedBytes = 3L * 1024 * 1024 * 1024;
+
+    /// <summary>The name a list shows for its voice.</summary>
+    public const string VoiceLabel = "Chatterbox (English)";
+
+    public const string Blurb = "One very natural English voice. It runs on the graphics card, beside the chat model.";
+
+    public const string Licence = "MIT";
+
+    /// <summary>
+    /// The most sound frames a piece may be given (<c>n_predict</c>): the engine makes about 24 a second and a sentence of
+    /// 88 letters took 113. Four frames a letter leaves room three times over, and a voice that runs on (the trial's
+    /// lesson with a cloned voice) stops within a few seconds of where the words would have ended.
+    /// </summary>
+    public static int FramesFor(string text) => Math.Clamp(200 + 4 * text.Length, 200, 4096);
+}
+
+/// <summary>The kinds of voice that need the graphics card, and the mark shown beside them wherever voices are chosen.</summary>
+public static class CardVoices
+{
+    public static bool OnCard(VoiceKind kind) => kind switch
+    {
+        VoiceKind.Chatterbox => true,
+        VoiceKind.Windows or VoiceKind.Kokoro or VoiceKind.Piper or VoiceKind.Supertonic => false,
+        _ => false,
+    };
+
+    /// <summary>"Uses the graphics card · about 2.5 GB" for a card voice, else null.</summary>
+    public static string? Mark(VoiceKind kind) => kind switch
+    {
+        VoiceKind.Chatterbox => $"Uses the graphics card · about {Chatterbox.AboutGb:0.0} GB",
+        VoiceKind.Windows or VoiceKind.Kokoro or VoiceKind.Piper or VoiceKind.Supertonic => null,
+        _ => null,
+    };
+
+    /// <summary>The line under Settings › Voice's speed while a card voice is on this PC.</summary>
+    public const string SpeedNote = "Chatterbox speaks at its own pace: the speed does not change it.";
+}
+
+/// <summary>
+/// Thrown by the card voice when it cannot speak now but another voice can read meanwhile: the voice engine is not
+/// installed, a video is being made, the card has no room, the engine would not start. The message is for the owner.
+/// </summary>
+public sealed class CardVoiceAwayException(string message, Exception? inner = null) : Exception(message, inner);
+
+/// <summary>Speaks with a voice on the graphics card (Chatterbox through the voice engine). Implemented in DogAI.Engine.</summary>
+public interface ICardSpeech
+{
+    /// <summary>
+    /// One piece of text as sound. Throws <see cref="CardVoiceAwayException"/> when the voice cannot be on the card now
+    /// (another voice reads meanwhile), <see cref="VoiceUnavailableException"/> when this text cannot be said.
+    /// </summary>
+    /// <param name="folder">The voice's folder (both its files are in it).</param>
+    Task<AudioClip> SpeakAsync(string folder, string text, CancellationToken ct = default);
+
+    /// <summary>Starts the engine for this voice if it can be on the card now; does nothing otherwise. Never throws.</summary>
+    Task WarmUpAsync(string folder, CancellationToken ct = default);
+
+    /// <summary>Stops the engine (before its folder is replaced, or the voice deleted).</summary>
+    Task StopAsync();
+}
+
+/// <summary>The words the owner reads when a card voice is away and another reads in its place.</summary>
+public static class CardVoiceWords
+{
+    public static string NoEngine =>
+        $"Chatterbox needs the voice engine, which is not installed. Install it in {ModelsPlaces.EnginesName}.";
+
+    public const string Video = "A video is being made, so Chatterbox keeps off the graphics card until it is done.";
+
+    public static string NoRoom(long freeBytes) =>
+        $"The graphics card has no room for Chatterbox now (about {Gb(freeBytes)} free; it needs about {Gb(Chatterbox.NeedBytes)}).";
+
+    public static string Failed(string why) => "Chatterbox could not start: " + why;
+
+    /// <summary>"…. Kokoro's Heart (American English, female) reads meanwhile."</summary>
+    public static string StandingIn(string why, VoiceId standIn) => $"{why} {standIn.Describe()} reads meanwhile.";
+
+    private static string Gb(long bytes) => (bytes / (1024.0 * 1024 * 1024)).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " GB";
+}
+
+/// <summary>
+/// The voice engine (M30 step 3, the owner's decision 7): a second copy of llama.cpp used only for voices, pinned to a
+/// build the trial tested, since the stable release the chat engine uses cannot speak yet. Its files are pinned too, so
+/// what is installed is exactly what was tried. A newer pin comes with a newer DOG.ai, tried the same way.
+/// </summary>
+public static class VoiceEngine
+{
+    public const string Tag = "b12651";
+
+    public const string Flavor = "CUDA 13.5";
+
+    /// <summary>The CUDA version the build needs from the graphics driver.</summary>
+    public static readonly Version NeedsCuda = new(13, 5);
+
+    public static PinnedFile Program { get; } = new("llama-b12651-bin-win-cuda-13.5-x64.zip", 225_702_093,
+        "5ad87e0771f3a129f6461b5fc706d8c2c5e5b71b2bd1f953a4221ca4d7797fef");
+
+    public static PinnedFile Runtime { get; } = new("cudart-llama-bin-win-cuda-13.5-x64.zip", 426_314_199,
+        "c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba");
+
+    public static string UrlOf(PinnedFile file) => $"https://github.com/ggml-org/llama.cpp/releases/download/{Tag}/{file.Name}";
+
+    /// <summary>What to say instead of offering it when this PC cannot run it. Null when it can.</summary>
+    public static string? Unsuitable(Version? driverCuda) => driverCuda switch
+    {
+        null => "The voice engine needs an NVIDIA graphics card, and no NVIDIA driver was found.",
+        { } v when v < NeedsCuda => $"The voice engine needs a graphics driver that supports CUDA {NeedsCuda}; this one supports CUDA {v}. Update the NVIDIA driver, then check again.",
+        _ => null,
+    };
+}

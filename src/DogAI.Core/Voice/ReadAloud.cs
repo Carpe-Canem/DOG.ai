@@ -28,6 +28,12 @@ public sealed class ReadAloud(ISpeechSynthesizer synthesizer, IAudioOutput outpu
     /// <summary>Why reading last stopped early, in plain words. Cleared when something new starts.</summary>
     public string? Problem { get; private set; }
 
+    /// <summary>
+    /// While a voice on the graphics card cannot be there and another voice reads in its place: why, and which voice
+    /// reads (<see cref="ISpeechSynthesizer.StandIn"/>). Not a problem: reading goes on. Cleared when something new starts.
+    /// </summary>
+    public string? Notice { get; private set; }
+
     /// <summary>Raised when reading starts or stops, or a problem appears. May come from a background thread.</summary>
     public event Action? Changed;
 
@@ -104,6 +110,7 @@ public sealed class ReadAloud(ISpeechSynthesizer synthesizer, IAudioOutput outpu
         }
         foreach (var s in old) s.Cancel();
         Problem = null;
+        Notice = null;
         Changed?.Invoke();
         return session;
     }
@@ -119,6 +126,8 @@ public sealed class ReadAloud(ISpeechSynthesizer synthesizer, IAudioOutput outpu
             var speed = (float)Math.Clamp(current.VoiceSpeed, 0.5, 2);
             var narrator = await synthesizer.ResolveAsync(await wanted.ConfigureAwait(false), ct).ConfigureAwait(false)
                            ?? throw new VoiceUnavailableException("No voice is available on this PC.");
+            // A voice on the graphics card starts its engine now, while the first sentence is still being written.
+            _ = synthesizer.WarmUpAsync(narrator, ct);
             var cast = await wantedCast.ConfigureAwait(false);
             ISpokenSplitter splitter = cast is { IsEmpty: false } ? new VoicedPieces(cast) : new SentencePieces();
             var voices = new Dictionary<int, VoiceId>();
@@ -157,6 +166,11 @@ public sealed class ReadAloud(ISpeechSynthesizer synthesizer, IAudioOutput outpu
                 {
                     voices[piece.Speaker!.Value] = narrator;
                     clip = await synthesizer.SynthesizeAsync(words, narrator, speed, ct).ConfigureAwait(false);
+                }
+                if (CardVoices.OnCard(voice.Kind) && synthesizer.StandIn != Notice)
+                {
+                    Notice = synthesizer.StandIn;
+                    Changed?.Invoke();
                 }
                 await clips.Writer.WriteAsync(clip, ct).ConfigureAwait(false);
             }

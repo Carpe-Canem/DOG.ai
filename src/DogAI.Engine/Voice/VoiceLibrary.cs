@@ -3,10 +3,11 @@ using DogAI.Core.Voice;
 
 namespace DogAI.Engine.Voice;
 
-/// <summary>A downloaded voice: one Kokoro pack (many speakers) or one Piper voice.</summary>
+/// <summary>A downloaded voice: one Kokoro pack (many speakers), one Piper voice, Supertonic 3, or Chatterbox Turbo.</summary>
 /// <param name="Folder">The pack's folder; its name is what <see cref="VoiceId.Model"/> holds.</param>
-/// <param name="ModelFile">The .onnx file.</param>
-public sealed record VoicePack(string Folder, VoiceKind Kind, string ModelFile, IReadOnlyList<string> Speakers, long SizeBytes)
+/// <param name="ModelFile">The .onnx file (a .gguf for Chatterbox).</param>
+/// <param name="Projector">Chatterbox only: the projector .gguf that turns its tokens into sound.</param>
+public sealed record VoicePack(string Folder, VoiceKind Kind, string ModelFile, IReadOnlyList<string> Speakers, long SizeBytes, string? Projector = null)
 {
     public string Name => Path.GetFileName(Folder);
 }
@@ -60,6 +61,7 @@ public static class VoiceLibrary
     {
         try
         {
+            if (ReadChatterbox(dir) is { } chatterbox) return chatterbox;
             // Supertonic has no tokens.txt: it is known by its own seven files.
             if (SupertonicVoices.Files.All(f => File.Exists(Path.Combine(dir, f))))
             {
@@ -86,6 +88,27 @@ public static class VoiceLibrary
         }
     }
 
+    /// <summary>
+    /// Chatterbox Turbo (M30 step 3), known by its headers, never by its file names: a model whose <c>general.name</c> is
+    /// "chatterbox-turbo" and a projector whose sound part is Chatterbox's, both at the top of the folder. A folder
+    /// holding only one of them is not a voice yet (a download still arriving leaves .part files, which are not .gguf).
+    /// </summary>
+    private static VoicePack? ReadChatterbox(string dir)
+    {
+        string? model = null, projector = null;
+        foreach (var file in Directory.EnumerateFiles(dir, "*.gguf").Order(StringComparer.OrdinalIgnoreCase))
+        {
+            if (GgufReader.TryRead(file) is not { } info) continue;
+            if (string.Equals(info.Type, "mmproj", StringComparison.OrdinalIgnoreCase))
+            {
+                if (string.Equals(info.GenAudioProjectorType, Chatterbox.ProjectorType, StringComparison.OrdinalIgnoreCase)) projector ??= file;
+            }
+            else if (string.Equals(info.Name, Chatterbox.HeaderName, StringComparison.OrdinalIgnoreCase)) model ??= file;
+        }
+        if (model is null || projector is null) return null;
+        return new VoicePack(dir, VoiceKind.Chatterbox, model, [Chatterbox.Speaker], new FileInfo(model).Length + new FileInfo(projector).Length, projector);
+    }
+
     /// <summary>The voices a pack offers, as picker entries.</summary>
     public static IEnumerable<VoiceOption> Options(VoicePack pack)
     {
@@ -93,6 +116,12 @@ public static class VoiceLibrary
         if (pack.Kind == VoiceKind.Piper)
         {
             yield return new VoiceOption(new VoiceId(VoiceKind.Piper, pack.Name), title, "Piper voices", VoiceCatalog.PiperLanguage(pack.Name));
+            yield break;
+        }
+        if (pack.Kind == VoiceKind.Chatterbox)
+        {
+            yield return new VoiceOption(new VoiceId(VoiceKind.Chatterbox, pack.Name, Chatterbox.Speaker), Chatterbox.VoiceLabel, title, "English",
+                CardVoices.Mark(VoiceKind.Chatterbox));
             yield break;
         }
         if (pack.Kind == VoiceKind.Supertonic)

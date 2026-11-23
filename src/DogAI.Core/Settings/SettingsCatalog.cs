@@ -36,7 +36,7 @@ public static class SettingsCatalog
         new(Chats, Chat.ChatOptions.GeneralAnchor, Chat.ChatOptions.GeneralSwitch, "thinking reasoning general chat slow empty answer level limit budget short long answer now"),
         new(Chats, Chat.ChatOptions.RoleplayAnchor, Chat.ChatOptions.RoleplaySwitch, "thinking reasoning character group roleplay slow empty answer level limit budget short long answer now"),
         new(Chats, Chat.ChatOptions.StoryAnchor, Chat.ChatOptions.StorySwitch, "thinking reasoning story passage slow level limit budget short long answer now"),
-        new(Voice, "set-voice", "Default voice", "voice text to speech tts kokoro piper supertonic speak"),
+        new(Voice, "set-voice", "Default voice", "voice text to speech tts kokoro piper supertonic chatterbox speak"),
         new(Voice, "set-voice-speed", "Speaking speed", "voice speed rate fast slow"),
         new(Voice, "set-speakers", "Speakers", "audio output headphones sound device"),
         new(Voice, "set-microphone", "Microphone", "audio input mic recording device"),
