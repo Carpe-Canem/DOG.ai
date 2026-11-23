@@ -81,6 +81,23 @@ public sealed class VoiceSmokeTests
         // Ten different voices: no two clips the same length to the sample and the same sound.
         Assert.Equal(10, clips.Select(c => c.Length + ":" + c.Take(4000).Sum(Math.Abs).ToString("0.000")).Distinct().Count());
 
+        // What replies hold besides plain sentences: each either speaks or is refused in words, never anything worse.
+        var m5 = new VoiceId(VoiceKind.Supertonic, SupertonicVoices.Package, "M5");
+        foreach (var odd in new[] { "🙂🎉", "…", "—", "$12.50 on 3/4/2026, 45% off!", "Привет, как дела?", "日本語のテキスト", "a", "  ", "(*)", "<b>bold</b> & co" })
+        {
+            try
+            {
+                var clip = await voices.SynthesizeAsync(odd, m5, 1f);
+                Console.WriteLine($"\"{odd}\": {clip.Duration.TotalSeconds:0.00} s");
+                Assert.True(clip.SampleRate > 0 && clip.Samples.Length > 0);
+            }
+            catch (VoiceUnavailableException e)
+            {
+                Console.WriteLine($"\"{odd}\": refused: {e.Message}");
+            }
+        }
+        Assert.InRange((await voices.SynthesizeAsync(Sentence, m5, 1f)).Duration.TotalSeconds, 2, 10); // still speaks after them
+
         using var ears = new WhisperRecognizer(settings);
         if (await ears.ModelPathAsync() is null) return;
         var fast = await voices.SynthesizeAsync(Sentence, new VoiceId(VoiceKind.Supertonic, SupertonicVoices.Package, "F3"), 2f);
