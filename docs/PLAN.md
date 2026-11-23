@@ -1285,6 +1285,45 @@ Looked at and not in the trial unless the owner asks: **Breeze TTS 2** (7.2 GB; 
 - **Measured on every passage:** time to the first sound and to the end, the passage's playing time; for card voices: graphics memory held idle and while speaking, time to load, and whether it fits beside Qwen3.5 9B at 8,192 tokens and beside the picture model; for Drama 3 also with its experts in RAM, at 64 and 32 GB; for processor voices: processor time, memory.
 - **Voice per line:** the story passage spoken as narrator plus two characters, timed, no reload.
 - **Cloning:** each model that clones, from the same three clips, with and without the transcript where it takes one.
+- **Changed before the first sample (2026-11-23), default 5:** no LibriVox reader is cloned. Their recordings are public domain, but a clone imitates an identifiable person, which needs that person's consent (the Fish Audio licence says so outright, IV(b)). The three clips are made-up voices: Kokoro's `am_michael` and `bf_emma` reading a paragraph of their own (21 to 22 s), and the first 15 s of `bria.wav`, the sample voice Kyutai ships with Pocket TTS for this use (its transcript by Whisper large-v3 turbo).
+
+### Step 1: measurements (2026-11-23, before the listening)
+
+All downloads checked against their published SHA-256 (32.9 GB in `D:\dogai-b-data\m30\downloads`). Licences read: Supertonic 3 OpenRAIL (use restrictions only), Pocket TTS CC-BY 4.0 (credit Kyutai), Kokoro and Qwen3-TTS Apache 2.0, Chatterbox MIT, Fish Audio S2 Pro research licence and Drama 3 Fish Audio Community Licence (both fine for non-commercial use; Drama 3's asks for "Built with Fish Audio" where it is used, a notice file, consent for any real person's voice, no removing its watermark, no training other voice models on its output).
+
+Run by hand on this PC (RTX 4090, 64 GB): processor voices through the installed sherpa-onnx 1.13.8 from a console program over `DogAI.Engine` (VoiceBox's thread count, `SentenceSplitter` and `SpeechText` cut each passage as read-aloud does, one request per piece); card voices through llama.cpp pre-release **b12651** (CUDA 13.5) `llama-server` `/tts`, streamed, one request per piece, `-c 8192`. "Made/played" is the time to make a passage over its playing time (under 0.5 is the bar; over 1 falls behind read-aloud). "First sound" is the first piece's first audio, for passages 2 to 6 (passage 7 is one 60-word sentence, a single piece).
+
+| Voice | Runs on | First sound | Made / played | Graphics memory | Notes |
+|---|---|---|---|---|---|
+| **Kokoro v1.0** (today's, `af_heart`, `am_michael`) | processor | 0.2 to 0.9 s (p7 3.7 s) | 0.17 to 0.20 | none | load 2.4 s, 0.65 GB of RAM |
+| Kokoro v1.1 (`af_maple`) | processor | 0.4 to 1.0 s | 0.22 | none | adds only three English voices (af_maple, af_sol, bf_vale); the rest are Chinese. Its English skips a sound it has no symbol for (ɚ, "Skip unknown phonemes", many times a passage) |
+| **Supertonic 3** (F1, M1; 8 steps) | processor | 0.45 to 1.1 s (p7 4.0 s) | 0.15 to 0.23 | none | load 0.6 s, 0.3 to 0.4 GB of RAM; ten voices (F1 to F5, M1 to M5); speaks about a third slower than Kokoro |
+| **Pocket TTS** (clone only) | processor | 0.3 to 1.6 s (p7 5.8 to 6.5 s) | 0.29 to 0.35 | none | 0.9 GB of RAM; needs a voice clip for every voice (no built-in voices in this package). **Ran on** in the short lines with two of the three clips: a 4.5-second line came out 14 s and 41 s long |
+| **Chatterbox Turbo**, its own voice | card | 0.2 to 0.7 s (p7 2.2 s) | 0.10 to 0.15 | 2.2 to 2.7 GB | load 1.4 s; one built-in voice ("default") |
+| Chatterbox Turbo, cloned | card | 1.9 to 2.7 s (p7 4.3 s) | 0.19 to 0.87 | the same | the server reads the clip again for every request: about 2 s more per piece |
+| Chatterbox Turbo, its own voice | **processor** (`-ngl 0 --device none`) | 1.5 to 2.1 s | 0.51 to 0.55 | none | keeps up with playback, just over the bar; 1.9 to 3.2 GB of RAM |
+| **Qwen3-TTS 1.7B Base** (clone only) | card | 0.35 to 1.4 s (with the transcript, p1 1.7 s) | 0.23 to 0.38 | 4.5 to 4.6 GB | load 1.9 s; the server's RAM grew from 1.9 to 7.4 GB over 28 requests (not explained) |
+| Qwen3-TTS, cloned | processor | 3.4 to 4.1 s | 1.10 to 1.13 | none | **falls behind** |
+| **Fish Audio S2 Pro**, own and cloned | card | 0.2 to 0.7 s | 0.51 to 0.63 | 8.4 to 8.7 GB | load 4.8 s, 44.1 kHz. Without a clip its voice is chosen at random. **The clone of the Kokoro man ran on in every piece** (never stopped, each piece to the cap: a paragraph came out 9½ minutes long before the cap was set); the other two clones were fine |
+| **Fish Audio Drama 3**, its own voice | card, experts of 12 of its 40 layers in RAM (`--n-cpu-moe 12`) | 0.6 to 1.7 s | 0.66 to 0.76 | 17.7 to 18.0 GB, and 15 to 20 GB of RAM | Left to llama.cpp's own placement it filled the card to 23.8 of 24 GB and made speech 18 to 26 times **slower** than it plays (stopped). **Cannot clone** with ggml-org's file ("this model has no voice encoder"): the codec's encoder half would have to be converted again from the 38.7 GB original |
+
+**Beside the chat model** (Qwen3.5 9B Q8_0 at 8,192 tokens with its projector, installed engine b12359, 11.2 GB of the card with Windows'; the chat model writing a long story the whole time the voice spoke, as during read-aloud):
+
+| Voice | Card in all | Made / played | Chat model's speed |
+|---|---|---|---|
+| (chat model alone) | 11.2 GB | | 78 tokens a second |
+| Chatterbox Turbo, own voice | 13.5 GB | 0.22 to 0.26 | 68 |
+| Qwen3-TTS, cloned | 15.9 GB | 0.56 to 0.70 (just past the bar) | 53 to 71 |
+| Fish Audio S2 Pro | 19.9 GB | **1.22 to 1.25: falls behind** | 44 to 77 |
+| Drama 3 | does not fit beside it | | |
+
+With the picture model (6.6 GB) also loaded, only Chatterbox would leave room (about 20 GB in all).
+
+**Voice per line:** every llama.cpp model takes the voice (or the clip) with each request, and sherpa-onnx takes the speaker number or the clip with each call, so a narrator and two characters need no reload; what a switch costs is the per-request cost above (a Chatterbox clip about 2 s, a Qwen3-TTS clip with its transcript about 0.5 s). Not timed as a passage of its own.
+
+**Not done:** Drama 3's clones (above); its runs at 32 GB of RAM (it does not sit beside a chat model at 64 GB either); Breeze TTS 2 (Python only, by default 4).
+
+**The listening** (blind, `D:\dogai-b-data\m30\judge`, served on loopback by `tools\judge_server.py`; the key in `judge\key.json`): round 1, 42 pairs, each voice against today's Kokoro voice on the seven passages; round 2, 12 clones (Pocket, Chatterbox, Qwen3-TTS, S2 Pro × the three clips) against their clip, on the story passage; round 3, 28 pairs, each model's clone of the Kyutai voice against Kokoro. Results below once the owner has listened.
 
 ## M29: Video queue and other video models (planned 2026-11-22; after M28)
 
