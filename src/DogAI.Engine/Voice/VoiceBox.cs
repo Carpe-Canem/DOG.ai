@@ -198,11 +198,14 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
         try
         {
             var (pack, reference) = await CardPackAsync(voice, ct).ConfigureAwait(false);
-            if (pack is not null) await speech.WarmUpAsync(pack.Folder, reference, ct).ConfigureAwait(false);
+            // A cloned voice that was deleted starts nothing: its pieces are read by another voice.
+            if (pack is null || (voice.Kind == VoiceKind.Cloned && reference is null)) return;
+            await speech.WarmUpAsync(pack.Folder, reference, ct).ConfigureAwait(false);
         }
-        catch (Exception e) when (e is OperationCanceledException or IOException or InvalidOperationException)
+        catch (Exception e) when (e is not OutOfMemoryException)
         {
-            // Never thrown on: the first piece meets the same reason and has another voice say it.
+            // Never thrown on (nobody waits for a warm-up): the first piece meets the same reason, the database's
+            // included, and has another voice say it or says why.
         }
     }
 

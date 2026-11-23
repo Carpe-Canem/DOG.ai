@@ -286,6 +286,51 @@ public sealed class ClonedVoiceTests : IDisposable
         Assert.NotEqual(id, await box.ResolveAsync(id));
         Assert.Equal("That cloned voice is not in DOG.ai any more.",
             (await Assert.ThrowsAsync<VoiceUnavailableException>(() => box.SynthesizeAsync("Again.", id, 1f))).Message);
+        // A warm-up for it starts nothing (M30 step 5: it used to start the 4.6 GB server with no clip).
+        await box.WarmUpAsync(id);
+        Assert.Single(cloned.Warmed);
+    }
+
+    [Fact]
+    public async Task A_storys_narrator_and_its_characters_voices_on_the_card_are_all_warmed_before_the_first_piece()
+    {
+        // The owner's decision 12: a Chatterbox narrator and a cloned character switch without a load, so read-aloud
+        // starts both servers while the passage's first sentence is still being written (M30 step 5).
+        var narrator = new VoiceId(VoiceKind.Chatterbox, Chatterbox.Folder, Chatterbox.Speaker);
+        var cloned = VoiceId.Cloned(7);
+        var kokoro = new VoiceId(VoiceKind.Kokoro, "kokoro", "am_michael");
+        var voice = new WarmedVoice();
+        using var reader = new ReadAloud(voice, new VoiceFlowTests.FakeSpeakers(), new VoiceFlowTests.MemorySettings());
+        var cast = new VoiceCast([new DogAI.Core.Text.Person("Ann"), new DogAI.Core.Text.Person("Bo"), new DogAI.Core.Text.Person("Cy")], [cloned, kokoro, cloned]);
+        reader.Speak("story", "The rain fell. \"Hello,\" said Ann.", narrator, cast);
+        await reader.IdleAsync();
+        lock (voice.Warmed)
+        {
+            // Each card voice once (Cy's is Ann's), Kokoro's never (it is on the processor).
+            Assert.Equal(2, voice.Warmed.Count);
+            Assert.Contains(narrator, voice.Warmed);
+            Assert.Contains(cloned, voice.Warmed);
+        }
+    }
+
+    private sealed class WarmedVoice : ISpeechSynthesizer
+    {
+        public readonly List<VoiceId> Warmed = [];
+
+        public Task<IReadOnlyList<VoiceOption>> VoicesAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<VoiceOption>>([]);
+
+        public Task<VoiceId?> ResolveAsync(VoiceId? wanted, CancellationToken ct = default) => Task.FromResult(wanted);
+
+        public void Refresh() { }
+
+        public Task<AudioClip> SynthesizeAsync(string text, VoiceId voice, float speed, CancellationToken ct = default) =>
+            Task.FromResult(new AudioClip(new float[text.Length], 1000));
+
+        public Task WarmUpAsync(VoiceId voice, CancellationToken ct = default)
+        {
+            lock (Warmed) Warmed.Add(voice);
+            return Task.CompletedTask;
+        }
     }
 
     [Fact]
@@ -422,8 +467,13 @@ public sealed class ClonedVoiceTests : IDisposable
             await store.DeleteAsync(made.Id);
             Assert.Empty(await store.ListAsync());
             Assert.Null(await store.ClipAsync(made.Id));
+
+            // An id is never given again (M30 step 5): a character that kept a deleted voice's id must not speak in
+            // the next voice made.
+            var next = await store.AddAsync("Someone else", clip);
+            Assert.True(next.Id > made.Id);
         });
-        Assert.Equal(3, changes);
+        Assert.Equal(4, changes);
     }
 
     [Fact]

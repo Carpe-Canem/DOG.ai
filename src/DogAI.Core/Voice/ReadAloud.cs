@@ -129,6 +129,11 @@ public sealed class ReadAloud(ISpeechSynthesizer synthesizer, IAudioOutput outpu
             // A voice on the graphics card starts its engine now, while the first sentence is still being written.
             _ = synthesizer.WarmUpAsync(narrator, ct);
             var cast = await wantedCast.ConfigureAwait(false);
+            // So do the characters' voices on the card (the owner's decision 12: a Chatterbox narrator and a cloned
+            // character switch without a load). A voice not on this PC starts nothing.
+            if (cast is not null)
+                foreach (var own in cast.Voices.OfType<VoiceId>().Where(v => CardVoices.OnCard(v.Kind) && !v.Equals(narrator)).Distinct())
+                    _ = synthesizer.WarmUpAsync(own, ct);
             ISpokenSplitter splitter = cast is { IsEmpty: false } ? new VoicedPieces(cast) : new SentencePieces();
             var voices = new Dictionary<int, VoiceId>();
 

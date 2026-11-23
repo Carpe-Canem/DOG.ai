@@ -6,6 +6,7 @@
 @inject Dictation Dict
 @inject ISpeechRecognizer Recognizer
 @inject ISpeechSynthesizer Synth
+@inject IClonedVoiceStore Clones
 
 @if (_s is { } s)
 {
@@ -124,15 +125,28 @@
         Dict.Changed += Refresh;
         Dict.Heard += OnHeard;
         _s = await SettingsStore.LoadAsync();
+        await ReadSpeedNotesAsync();
+        // The first voice made in Your voices, on this same page, brings its note at once (M30 step 5).
+        Clones.Changed += OnClonesChanged;
+        (_speakers, _microphones) = await Task.Run(() => (Devices.Speakers(), Devices.Microphones()));
+        _speechModel = await Recognizer.ModelPathAsync() is { } path ? Path.GetFileName(path) : null;
+    }
+
+    private async Task ReadSpeedNotesAsync()
+    {
         // Supertonic speaks no faster than 1.4 (M30 step 2): said beside the speed only when one of its voices is here.
         var voices = await Synth.VoicesAsync();
         _supertonic = voices.Any(v => v.Id.Kind == VoiceKind.Supertonic);
         // Chatterbox and cloned voices take no speed at all (M30 steps 3 and 4: the engine refuses one).
         _onCard = voices.Any(v => v.Id.Kind == VoiceKind.Chatterbox);
         _cloned = voices.Any(v => v.Id.Kind == VoiceKind.Cloned);
-        (_speakers, _microphones) = await Task.Run(() => (Devices.Speakers(), Devices.Microphones()));
-        _speechModel = await Recognizer.ModelPathAsync() is { } path ? Path.GetFileName(path) : null;
     }
+
+    private void OnClonesChanged() => _ = InvokeAsync(async () =>
+    {
+        await ReadSpeedNotesAsync();
+        StateHasChanged();
+    });
 
     private async Task SaveAsync(AppSettings changed)
     {
@@ -184,6 +198,7 @@
         Voice.Changed -= Refresh;
         Dict.Changed -= Refresh;
         Dict.Heard -= OnHeard;
+        Clones.Changed -= OnClonesChanged;
         if (Dict.IsOn) Dict.Stop();
     }
 }

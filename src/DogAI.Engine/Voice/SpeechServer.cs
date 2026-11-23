@@ -210,10 +210,6 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
         }
     }
 
-    /// <summary>
-    /// Starts the engine ahead of the first piece (read-aloud asks while the reply's first sentence is being written),
-    /// when it can be on the card now. Any reason it cannot is said by the piece itself.
-    /// </summary>
     /// <summary>For the real-engine test only: a cloned piece with a cap far above <see cref="QwenTts.FramesFor"/>, to see that the cap cuts nothing.</summary>
     internal async Task<AudioClip> AskUncappedAsync(string folder, string text, byte[] clip, CancellationToken ct = default)
     {
@@ -221,6 +217,10 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
         return await AskAsync(port, key, ClonedRequestBody(text, clip, frames: 2000), ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Starts the engine ahead of the first piece (read-aloud asks while the reply's first sentence is being written),
+    /// when it can be on the card now. Any reason it cannot is said by the piece itself.
+    /// </summary>
     public Task WarmUpAsync(string folder, CancellationToken ct = default) => WarmUpAsync(folder, null, ct);
 
     /// <summary>
