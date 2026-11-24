@@ -25,7 +25,7 @@
                 <div class="model video-file" data-role="@GetVideoTab.RoleId(file.Role)" data-status="@file.Status.ToString().ToLowerInvariant()">
                     <div class="li-text">
                         <div class="model-name">@file.Download.Title<span class="video-file-word">@Word(file)</span></div>
-                        <div class="model-meta">@VideoDownloads.AboutOf(file.Role)</div>
+                        <div class="model-meta"><Marked Text="@VideoDownloads.AboutOf(file.Role)" /></div>
                         <div class="model-meta video-path">@file.Download.Folder\@file.Download.FileName@(file.Size > 0 ? " · " + Sizes.Gb(file.Size) : "")</div>
                         @if (file.Status == VideoFileStatus.Wrong || file.Unusual)
                         {
@@ -44,7 +44,7 @@
         </div>
         @if (_look.AnyThere && DeleteBlocked is { } why)
         {
-            <p class="small" id="video-delete-why">@why</p>
+            <p class="small" id="video-delete-why"><Marked Text="@(why)" /></p>
         }
     }
 </section>
@@ -75,7 +75,7 @@
 
 @if (_error is not null)
 {
-    <div class="notice bad" id="video-error"><span>@_error</span></div>
+    <div class="notice bad" id="video-error"><span><Marked Text="@(_error)" /></span></div>
 }
 <Hint Class="note" About="the video models folder">
     <ChildContent>Video models are in <b>@(_root ?? "the models folder")</b>.</ChildContent>

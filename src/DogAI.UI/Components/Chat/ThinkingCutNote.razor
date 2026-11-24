@@ -3,10 +3,10 @@
 @if (Cut is not null)
 {
     <p class="thinking-note small" role="note" data-cut="@Kind">
-        @Cut.Text
+        <Marked Text="@Cut.Text" />
         @if (Cut.Kind == ThinkingCutKind.EngineIgnored)
         {
-            <text> Update it in <a href="@ModelsPlaces.Address(ModelsPlaces.Engines)">@ModelsPlaces.EnginesName</a> to use thinking limits and Answer now.</text>
+            <text> Update it in <a href="@ModelsPlaces.Address(ModelsPlaces.Engines)">@ModelsPlaces.EnginesName</a> to use thinking limits and <UiName>Answer now</UiName>.</text>
         }
     </p>
 }

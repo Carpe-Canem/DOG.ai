@@ -1,0 +1,9 @@
+@* The name of a control written inside .razor help text (M32 step 2): "Press <UiName>Keep</UiName> under …". Shown in
+   the same look as a name set apart in a string from Core (Marked). The name must be a label on some screen: a test
+   (ScreenNamesTests) checks every one. *@
+
+<b class="ui-name">@ChildContent</b>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

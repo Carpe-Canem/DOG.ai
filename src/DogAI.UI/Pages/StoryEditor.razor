@@ -125,7 +125,7 @@
 
         <div class="editor-tab" data-tab="@EditorTabs.Cast" hidden="@(_tab != EditorTabs.Cast)">
             <div class="field-block">
-                <div class="field-label">Character cards <Hint Inline Tip="From your Characters list. A card's lore is sent when it comes up. Editing a card later changes the story too." About="character cards in a story">Sent with every passage.</Hint></div>
+                <div class="field-label">Character cards <Hint Inline Tip="From your **Characters** list. A card's lore is sent when it comes up. Editing a card later changes the story too." About="character cards in a story">Sent with every passage.</Hint></div>
                 @foreach (var link in _s.Characters)
                 {
                     var character = Card(link.CharacterId);
@@ -160,7 +160,7 @@
                 }
                 else if (_all.Count == 0)
                 {
-                    <Hint>No characters yet: make or import one in Characters.</Hint>
+                    <Hint>No characters yet: make or import one in <UiName>Characters</UiName>.</Hint>
                 }
                 @if (Cast.Count > 1)
                 {
@@ -237,7 +237,7 @@
         <div class="editor-foot save-bar">
             @if (_error is not null)
             {
-                <div class="notice bad" id="editor-error"><span>@_error</span></div>
+                <div class="notice bad" id="editor-error"><span><Marked Text="@(_error)" /></span></div>
             }
             <div class="row">
                 <button class="btn primary" id="editor-save" disabled="@(_saving || _draftCts is not null)" @onclick="SaveAsync">@(StoryId is null ? "Create story" : "Save")</button>
@@ -519,7 +519,7 @@
     private RenderFragment Area(string label, string hint, Func<string> get, Action<string> set, int rows, string? more = null) => __builder =>
     {
         <label class="field-block">
-            <span class="field-label">@label <Hint Inline Tip="@more" About="@label">@hint</Hint></span>
+            <span class="field-label">@label <Hint Inline Tip="@more" About="@label"><Marked Text="@(hint)" /></Hint></span>
             <textarea class="field" rows="@rows" value="@get()" @onchange="e => set(e.Value?.ToString() ?? string.Empty)"></textarea>
         </label>
     };

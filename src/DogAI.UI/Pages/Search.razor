@@ -28,7 +28,7 @@
     }
     else if (_failed is not null)
     {
-        <div class="notice bad"><span>@_failed</span></div>
+        <div class="notice bad"><span><Marked Text="@(_failed)" /></span></div>
     }
     else if (_hits is { Count: 0 } && !_busy)
     {

@@ -52,11 +52,11 @@
 
 @if (_error is not null)
 {
-    <div class="notice bad"><span>@_error</span></div>
+    <div class="notice bad"><span><Marked Text="@(_error)" /></span></div>
 }
 <Hint Class="note" About="voices">
     <ChildContent>Voice models are in <b>@(_folder ?? "the models folder")</b>; Windows’ own voices work without one.</ChildContent>
-    <More>Default voice, microphone and speakers: <a href="settings/voice">Settings › Voice</a>. A character’s own voice is chosen in its editor (Looks and voice), and a story’s narrator in the story’s setup (World and style).</More>
+    <More>Default voice, microphone and speakers: <a href="settings/voice">Settings › Voice</a>. A character’s own voice is chosen in its editor (<UiName>Looks and voice</UiName>), and a story’s narrator in the story’s setup (<UiName>World and style</UiName>).</More>
 </Hint>
 
 @if (_confirmDelete is { } doomed)

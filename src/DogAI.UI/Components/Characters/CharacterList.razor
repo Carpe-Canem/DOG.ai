@@ -13,11 +13,11 @@
 </div>
 @if (_error is not null)
 {
-    <div class="notice bad list-notice"><span>@_error</span><button class="btn" @onclick="() => _error = null">OK</button></div>
+    <div class="notice bad list-notice"><span><Marked Text="@(_error)" /></span><button class="btn" @onclick="() => _error = null">OK</button></div>
 }
 @if (_note is not null)
 {
-    <div class="notice list-notice" id="import-note"><span>@_note</span><button class="btn" @onclick="() => _note = null">OK</button></div>
+    <div class="notice list-notice" id="import-note"><span><Marked Text="@(_note)" /></span><button class="btn" @onclick="() => _note = null">OK</button></div>
 }
 @if (_all.Count > 8)
 {

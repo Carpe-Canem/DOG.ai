@@ -35,8 +35,8 @@
 @if (_collection is not { } collection)
 {
     <EmptyState IconName="general" Title="Collections">
-        A set of files that any chat or story can search.<span class="hint-tail"> <InfoButton About="collections">Such as manuals, notes or a story's world. Make one here, then tick it under Documents in a chat's side panel.
-        For files only one chat needs, use Add files in that chat.</InfoButton></span>
+        A set of files that any chat or story can search.<span class="hint-tail"> <InfoButton About="collections">Such as manuals, notes or a story's world. Make one here, then tick it under <UiName>Documents</UiName> in a chat's side panel.
+        For files only one chat needs, use <UiName>Add files</UiName> in that chat.</InfoButton></span>
         <span class="row center-row empty-action"><button class="btn primary" @onclick="CreateAsync">New collection</button></span>
     </EmptyState>
 }
@@ -59,7 +59,7 @@ else
             <div class="list-head"><h3 class="group-title">Files</h3><button class="btn primary" disabled="@_adding" @onclick="AddFilesAsync">@(_adding ? "Adding…" : "Add files…")</button></div>
             @foreach (var problem in _problems)
             {
-                <div class="notice bad"><span>@problem</span></div>
+                <div class="notice bad"><span><Marked Text="@(problem)" /></span></div>
             }
             @if (_documents.Count == 0)
             {
@@ -96,7 +96,7 @@ else
             </div>
             @if (_searchProblem is { } why)
             {
-                <div class="notice bad"><span>@why</span></div>
+                <div class="notice bad"><span><Marked Text="@(why)" /></span></div>
             }
             @if (_results is { } results)
             {
@@ -273,7 +273,7 @@ else
         {
             if (await Library.ModelIdAsync() is null)
             {
-                _searchProblem = "There is no document search model yet. Get one in " + ModelsPlaces.RecommendedName + ", under Document search.";
+                _searchProblem = "There is no document search model yet. Get one in " + ScreenNames.Name(ModelsPlaces.RecommendedName) + ", under **Document search**.";
                 _results = null;
                 return;
             }

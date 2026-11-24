@@ -162,7 +162,7 @@ public static class PictureLevels
     }
 
     /// <summary>Said after a picture that <see cref="StartSizeAsync"/> started Small in place of Normal.</summary>
-    public const string StartedSmall = "Drawn Small: at Normal size the chat model would have been set aside. Make larger keeps the picture and adds detail.";
+    public const string StartedSmall = "Drawn **Small**: at **Normal** size the chat model would have been set aside. **Make larger** keeps the picture and adds detail.";
 
     /// <summary>Said after Make larger chose <see cref="LargerFallbackScale"/>.</summary>
     public const string LargerFellBack = "Made larger ×1.25: ×1.5 would have set the chat model aside.";

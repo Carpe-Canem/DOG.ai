@@ -52,7 +52,7 @@
     <AsideRegion Place="video" Hideable="false" Title="Video">
         <section class="panel images-about" id="video-kept-about">
             <GroupHead Title="Kept videos" IconName="info" />
-            <Hint>@VideoPanels.KeptAbout</Hint>
+            <Hint><Marked Text="@(VideoPanels.KeptAbout)" /></Hint>
         </section>
     </AsideRegion>
 }
@@ -87,14 +87,14 @@ else
                     <div class="images-empty" id="video-working">
                         <Icon Name="video" Size="40" />
                         <p>Making the clip…</p>
-                        <p class="small" id="video-working-note">@VideoPanels.WhileMaking(Session.Making?.Decoder ?? VideoDecoder.Fast, Coordinator.IsVideoCrowded)</p>
+                        <p class="small" id="video-working-note"><Marked Text="@VideoPanels.WhileMaking(Session.Making?.Decoder ?? VideoDecoder.Fast, Coordinator.IsVideoCrowded)" /></p>
                     </div>
                 }
                 else if (busy)
                 {
                     <div class="images-empty" id="video-working">
                         <Icon Name="video" Size="40" />
-                        <p>@QueueWords.Between(Queue.KeepEvery)</p>
+                        <p><Marked Text="@QueueWords.Between(Queue.KeepEvery)" /></p>
                     </div>
                 }
                 else if (shown is null && Session.Frame is not null)
@@ -156,7 +156,7 @@ else
                     <button class="btn" id="video-keep" disabled title="This clip is kept">Kept</button>
                 }
                 <button class="btn" id="video-continue" disabled="@(_continuing || LikeBlocked is not null)"
-                        title="@(LikeBlocked ?? "Start the next clip from this clip’s last frame, with the same sentence for you to change")"
+                        title="@(LikeBlocked is not null ? ScreenNames.Plain(LikeBlocked) : "Start the next clip from this clip’s last frame, with the same sentence for you to change")"
                         @onclick="() => ContinueAsync(shown)">Continue the clip</button>
                 @if (shown.Continues is not null)
                 {
@@ -170,16 +170,16 @@ else
             </div>
             @if (shown.Continues is not null && joinWhy is not null && joinWhy != JoinReading)
             {
-                <p class="small images-note" id="video-join-why">@joinWhy</p>
+                <p class="small images-note" id="video-join-why"><Marked Text="@(joinWhy)" /></p>
             }
         }
         @if (_error is not null)
         {
-            <div class="notice bad" id="video-error"><span>@_error</span></div>
+            <div class="notice bad" id="video-error"><span><Marked Text="@(_error)" /></span></div>
         }
         @if (_note is not null && !busy)
         {
-            <p class="small images-note" id="video-note" role="status">@_note</p>
+            <p class="small images-note" id="video-note" role="status"><Marked Text="@(_note)" /></p>
         }
     </div>
 }
@@ -212,12 +212,12 @@ else
             </div>
             @if (Session.Frame is not null)
             {
-                <Warn Class="video-loose" id="video-loose">@VideoPanels.AboutFrame(Session.Frame)</Warn>
+                <Warn Class="video-loose" id="video-loose"><Marked Text="@(VideoPanels.AboutFrame(Session.Frame))" /></Warn>
             }
             <div class="images-send">
                 <button class="btn" id="video-write" disabled="@Busy" title="@(Busy ? VideoWriting.WhileMaking : VideoWriting.ButtonTitle)"
                         @onclick="() => _writerOpen = true">@VideoWriting.Button</button>
-                <span class="small images-status" id="video-status" role="status">@MakeStatus</span>
+                <span class="small images-status" id="video-status" role="status"><Marked Text="@(MakeStatus)" /></span>
                 <span class="video-add">
                     <label class="video-add-times" title="@(Queue.Seeds == QueueSeeds.Same ? QueueWords.SameSeedOnce : "How many clips of it the queue makes")">
                         <span>Times</span>
@@ -234,7 +234,7 @@ else
                 else
                 {
                     <button class="btn primary" id="video-draw" disabled="@(Problems.Count > 0 || Queue.IsRunning)"
-                            title="@(Queue.IsRunning ? QueueWords.RunLine : Problems.Count > 0 ? string.Join(" ", Problems) : "Make the clip: " + Estimate().Words())"
+                            title="@(Queue.IsRunning ? ScreenNames.Plain(QueueWords.RunLine) : Problems.Count > 0 ? ScreenNames.Plain(string.Join(" ", Problems)) : "Make the clip: " + Estimate().Words())"
                             @onclick="DrawAsync">Draw</button>
                 }
             </div>
@@ -248,11 +248,11 @@ else
             {
                 @* Too little free RAM for the model on a card that keeps it off the card (M24): said before Draw. A
                    Quick clip with 14 GB of the card free is still made, up to twice as slowly; any other would be refused. *@
-                <Warn id="video-slow" role="status">@SlowLine</Warn>
+                <Warn id="video-slow" role="status"><Marked Text="@(SlowLine)" /></Warn>
             }
             @if (!Session.IsMaking && FieldProblems.Count > 0)
             {
-                <p class="small bad-text" id="video-problems" role="alert">@string.Join(" ", FieldProblems)</p>
+                <p class="small bad-text" id="video-problems" role="alert"><Marked Text="@string.Join(" ", FieldProblems)" /></p>
             }
         </div>
         @if (Queue.Entries.Count > 0)
@@ -283,7 +283,7 @@ else
             }
             @if (VideoMemory.IsUntriedCard(CardTotal))
             {
-                <Warn id="video-small-card">@VideoMemory.UntriedCardNote(CardTotal)</Warn>
+                <Warn id="video-small-card"><Marked Text="@(VideoMemory.UntriedCardNote(CardTotal))" /></Warn>
             }
         </Fold>
 
@@ -307,20 +307,20 @@ else
         <Fold Id="@VideoPanels.Faster" IconName="bolt" ChangedFrom="@(ChangedMark.Faster(_controls.Faster) ? ChangedMark.FasterDefault : null)" Title="@VideoPanels.Title(VideoPanels.Faster)" Summary="@VideoPanels.FasterSummary(_controls.Faster)" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Faster)" Level="4" Class="panel images-fold video-fold">
             <label class="check"><input type="checkbox" id="video-faster-on" checked="@_controls.Faster" disabled="@Busy"
                                         @onchange="e => SetAsync(_controls with { Faster = e.Value is true })" /> Make clips faster</label>
-            <Hint id="video-faster-about" About="Faster" Tip="@VideoPanels.FasterMore">@VideoPanels.FasterAbout</Hint>
+            <Hint id="video-faster-about" About="Faster" Tip="@VideoPanels.FasterMore"><Marked Text="@(VideoPanels.FasterAbout)" /></Hint>
         </Fold>
 
         <Fold Id="@VideoPanels.Seed" IconName="seed" Title="@VideoPanels.Title(VideoPanels.Seed)" Summary="@VideoPanels.SeedSummary(_controls.Seed)" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Seed)" Level="4" Class="panel images-fold video-fold">
             <SeedRow Id="video-seed" Original="@SeedOriginal" Value="@_seed" ValueChanged="SeedChangedAsync" />
             @if (SeedLine() is not null)
             {
-                <Hint>@SeedLine()</Hint>
+                <Hint><Marked Text="@(SeedLine())" /></Hint>
             }
         </Fold>
 
         <section class="panel images-about" id="video-about">
             <GroupHead Title="About clips" IconName="info" />
-            <Hint About="clips" Tip="@VideoPanels.AboutClipsMore">@VideoPanels.AboutClips</Hint>
+            <Hint About="clips" Tip="@VideoPanels.AboutClipsMore"><Marked Text="@(VideoPanels.AboutClips)" /></Hint>
         </section>
     </AsideRegion>
 }
@@ -768,7 +768,7 @@ else
     private string? SeedLine() =>
         _controls?.Seed is not null ? "The same sentence and settings give the same clip."
         : SeedOriginal < 0 ? null
-        : $"Keep takes {SeedOriginal.ToString(CultureInfo.InvariantCulture)}, the seed of the clip {(Offered is not null ? "put back" : "shown")}.";
+        : $"**Keep** takes {SeedOriginal.ToString(CultureInfo.InvariantCulture)}, the seed of the clip {(Offered is not null ? "put back" : "shown")}.";
 
     private async Task SeedChangedAsync(SeedChoice choice)
     {
@@ -783,7 +783,7 @@ else
     {
         await SetAsync(_controls with { Seed = shown.Result.Seed });
         _seed = SeedChoice.Keep;
-        _note = $"The next clip starts from seed {shown.Result.Seed.ToString(CultureInfo.InvariantCulture)}. Press New seed under Seed for new ones.";
+        _note = $"The next clip starts from seed {shown.Result.Seed.ToString(CultureInfo.InvariantCulture)}. Press **New seed** under **Seed** for new ones.";
     }
 
     // ── The first frame ──
@@ -1056,9 +1056,9 @@ else
 
     /// <summary>Why Make one like this cannot be pressed now, or null.</summary>
     private string? LikeBlocked =>
-        Session.IsMaking ? "A clip is being made in Make. Wait for it, or cancel it there."
+        Session.IsMaking ? "A clip is being made in **Make**. Wait for it, or cancel it there."
         : Queue.IsRunning ? QueueWords.WhileRunning
-        : _ready && !CanMake ? "Clips cannot be made on this PC now: the Make tab says what is missing."
+        : _ready && !CanMake ? "Clips cannot be made on this PC now: the **Make** tab says what is missing."
         : null;
 
     /// <summary>

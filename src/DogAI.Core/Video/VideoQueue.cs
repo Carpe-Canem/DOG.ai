@@ -478,7 +478,7 @@ public static class QueueWords
     public const string SameSeedOnce =
         "With the same seed for every clip each entry is made once: the same sentence, frame and seed make the same clip.";
 
-    public const string WhileRunning = "The queue is running. Cancel the clip or let it stop first.";
+    public const string WhileRunning = "The queue is running. **Cancel the clip** or let it stop first.";
 
     public const string NothingLeft = "Nothing in the queue is left to make.";
 
@@ -499,7 +499,7 @@ public static class QueueWords
     /// <summary>The line under the seed choice with the same seed for every clip.</summary>
     public static string SameSeedLine(long? seed) => seed is { } s
         ? $"Every clip is made from seed {s.ToString(CultureInfo.InvariantCulture)}."
-        : "One seed is chosen when the queue starts. Set one under Seed to use yours.";
+        : "One seed is chosen when the queue starts. Set one under **Seed** to use yours.";
 
     public const string NewSeedLine = "Each clip gets a seed of its own, so each clip of an entry is another clip.";
 
@@ -563,7 +563,7 @@ public static class QueueWords
 
     /// <summary>Said when the queue paused: where Start queue goes on.</summary>
     public static string Paused(int next, int count) =>
-        $"The queue is paused. Start queue goes on with clip {next.ToString(CultureInfo.InvariantCulture)} of {count.ToString(CultureInfo.InvariantCulture)}.";
+        $"The queue is paused. **Start queue** goes on with clip {next.ToString(CultureInfo.InvariantCulture)} of {count.ToString(CultureInfo.InvariantCulture)}.";
 
     /// <summary>Said when Add to queue took what the page shows.</summary>
     public static string Added(QueueEntry entry) =>
@@ -573,13 +573,13 @@ public static class QueueWords
     public const string LastClip = "This is the queue's last clip.";
 
     /// <summary>Between two clips of a running queue.</summary>
-    public static string Between(bool keeping) => keeping ? "Keeping the clip in Kept videos…" : "Starting the next clip…";
+    public static string Between(bool keeping) => keeping ? "Keeping the clip in **Kept videos**…" : "Starting the next clip…";
 
     /// <summary>The line under the queue's buttons; the rest behind its ⓘ.</summary>
-    public const string RunLine = "Draw is off while the queue runs.";
+    public const string RunLine = "**Draw** is off while the queue runs.";
 
     public const string RunMore =
-        "Cancel the clip pauses the queue, and so does leaving the Video page; Start queue then goes on with that clip. Stop after this clip lets it finish first. A Draw pressed while the queue waits pauses it until that clip is done. A clip that is refused or fails is marked, and the queue goes on.";
+        "**Cancel the clip** pauses the queue, and so does leaving the **Video** page; **Start queue** then goes on with that clip. **Stop after this clip** lets it finish first. A Draw pressed while the queue waits pauses it until that clip is done. A clip that is refused or fails is marked, and the queue goes on.";
 
     private static string Clips(int n) => $"{n.ToString(CultureInfo.InvariantCulture)} {(n == 1 ? "clip" : "clips")}";
 }

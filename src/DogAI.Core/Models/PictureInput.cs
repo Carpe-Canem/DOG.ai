@@ -12,7 +12,7 @@ public static class PictureInput
 
     /// <summary>Get picture input while DOG.ai is offline.</summary>
     public static string GoOnline(string repo) =>
-        $"DOG.ai looks for the file in {repo}, where this model came from. That needs DOG.ai to go online (to Hugging Face only) while you are in Models.";
+        $"DOG.ai looks for the file in {repo}, where this model came from. That needs DOG.ai to go online (to Hugging Face only) while you are in **Models**.";
 
     /// <summary>Get picture input's offer, with everything the owner is agreeing to.</summary>
     public static string Offer(string file, long bytes, string repo, string folder, string model) =>
@@ -33,7 +33,7 @@ public static class PictureInput
 
     /// <param name="inMemory">The model is in memory (or set aside) now, started without the file: it sees only from its next load.</param>
     public static string Arrived(string model, bool inMemory = false) => inMemory
-        ? $"{model} has its picture input now. It is in memory without it, so it can see pictures from its next load (after Unload everything, or when another model has been loaded)."
+        ? $"{model} has its picture input now. It is in memory without it, so it can see pictures from its next load (after **Unload everything**, or when another model has been loaded)."
         : $"{model} can see pictures now. It is loaded with its picture input from now on.";
 
     /// <summary>The row's line while its projector downloads.</summary>
@@ -78,7 +78,7 @@ public static class PictureInput
     /// <summary>The defaults block's note when the General default has no projector.</summary>
     public static string GeneralCannotSee(string model) =>
         $"{model}, the General default, cannot see pictures. Models marked “{Projectors.Label}” can; for one downloaded in DOG.ai, " +
-        "⋯ › Get picture input looks for its file.";
+        "⋯ › **Get picture input** looks for its file.";
 
     private static string List(IReadOnlyList<(string Name, long Bytes)> files) =>
         Join(files.Select(f => $"{f.Name} ({Sizes.Gb(f.Bytes)})").ToList());

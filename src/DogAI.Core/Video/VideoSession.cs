@@ -628,7 +628,7 @@ public static class VideoPanels
     public static readonly IReadOnlyList<(string Id, string Title)> Tabs = [(Address, "Make"), (KeptAddress, "Kept videos")];
 
     /// <summary>The short note in the side panel of the Kept videos tab (in place of the controls).</summary>
-    public const string KeptAbout = "Kept inside DOG.ai and locked with the rest. Only Save as a file takes one out.";
+    public const string KeptAbout = "Kept inside DOG.ai and locked with the rest. Only **Save as a file** takes one out.";
 
     // Where a first frame came from, as the Make tab says it ("From a kept picture · Wide · 1216 × 832").
     public const string FromFile = "a file", FromTry = "a picture in Images", FromKeptPicture = "a kept picture",
@@ -642,8 +642,8 @@ public static class VideoPanels
 
     /// <summary>The note on the Make tab after a picture was handed over to start a clip.</summary>
     public static string Arrived(VideoFrame frame) => frame.Continues
-        ? $"The next clip will start from {frame.From}. Change the sentence below to say what happens next, then press Draw."
-        : $"The clip will start from {frame.From}. Say below what moves, then press Draw.";
+        ? $"The next clip will start from {frame.From}. Change the sentence below to say what happens next, then press **Draw**."
+        : $"The clip will start from {frame.From}. Say below what moves, then press **Draw**.";
 
     /// <summary>
     /// Said while the last frame of a clip is held as the next clip's first frame. The M21 trial, three continuations
@@ -663,7 +663,7 @@ public static class VideoPanels
     /// </summary>
     public static string KeptCount(int total, int shown)
     {
-        if (total <= 0) return "No kept videos yet. Clips you keep on the Make tab show here.";
+        if (total <= 0) return "No kept videos yet. Clips you keep on the **Make** tab show here.";
         var count = total.ToString("N0", CultureInfo.InvariantCulture);
         var head = total == 1 ? "1 kept video" : $"{count} kept videos";
         return shown < total ? $"{head} · showing {shown.ToString("N0", CultureInfo.InvariantCulture)}" : head;
@@ -696,18 +696,18 @@ public static class VideoPanels
     public static string PutBack(VideoLike like, bool betterOffered)
     {
         var what = like.Frame is null ? "sentence, quality and shape" : "sentence, first frame, quality and shape";
-        var faster = like.Controls.Faster ? ", with Faster and a new seed" : ", with a new seed";
+        var faster = like.Controls.Faster ? ", with **Faster** and a new seed" : ", with a new seed";
         var quick = like.Controls.Quality == VideoQuality.Better && !betterOffered;
         // The seed is not put back (M28): it is offered, one press on Keep away.
-        var keep = like.Seed >= 0 ? $" Press Keep under Seed for its own seed ({like.Seed.ToString(CultureInfo.InvariantCulture)})." : "";
+        var keep = like.Seed >= 0 ? $" Press **Keep** under **Seed** for its own seed ({like.Seed.ToString(CultureInfo.InvariantCulture)})." : "";
         // A joined clip keeps only its last part's request (the owner's decision, 2026-11-18): that is what comes back.
         if (like.Parts > 1)
             return $"The kept video is {ClipsJoined(like.Parts)}, and only its last clip can be made again. That clip’s {what} are back{faster}: " +
-                (quick ? "it was made at Better, which this card cannot make, so Draw makes a last five seconds like it at Quick, not the whole video."
-                    : "Draw makes a last five seconds like it, not the whole video.") + keep;
+                (quick ? "it was made at **Better**, which this card cannot make, so **Draw** makes a last five seconds like it at **Quick**, not the whole video."
+                    : "**Draw** makes a last five seconds like it, not the whole video.") + keep;
         return $"The kept video’s {what} are back{faster}: " +
-            (quick ? "it was made at Better, which this card cannot make, so Draw makes a clip like it at Quick." : "Draw makes another clip like it.") +
-            (quick || like.Seed < 0 ? keep : $" Press Keep under Seed for the same clip (seed {like.Seed.ToString(CultureInfo.InvariantCulture)}).");
+            (quick ? "it was made at **Better**, which this card cannot make, so **Draw** makes a clip like it at **Quick**." : "**Draw** makes another clip like it.") +
+            (quick || like.Seed < 0 ? keep : $" Press **Keep** under **Seed** for the same clip (seed {like.Seed.ToString(CultureInfo.InvariantCulture)}).");
     }
 
     // ── Joined clips (M22) ──
@@ -799,11 +799,11 @@ public static class VideoPanels
     /// The line under the Faster tick. The M21 trial: a whole Quick clip 32 to 39% faster, a Better one 23 to 26%
     /// (decoding cannot be made faster); side by side the same clip, the finest hair lines a little softer at Quick.
     /// </summary>
-    public const string FasterAbout = "About a third faster at Quick and a quarter at Better; a little softer.";
+    public const string FasterAbout = "About a third faster at **Quick** and a quarter at **Better**; a little softer.";
 
     /// <summary>Behind the ⓘ of <see cref="FasterAbout"/> (M28 step 4).</summary>
     public const string FasterMore =
-        "The same clip to the eye, fine lines a little softer. A clip made with it records it, and Make one like this puts Faster back on.";
+        "The same clip to the eye, fine lines a little softer. A clip made with it records it, and **Make one like this** puts **Faster** back on.";
 
     /// <summary>The About clips group's line, and the rest behind its ⓘ.</summary>
     public const string AboutClips = "Five seconds at 24 frames a second, without sound.";
@@ -812,7 +812,7 @@ public static class VideoPanels
         "The chat model is set aside while a clip is made and comes back with your next message. Clips stay in memory until you keep one; kept clips are inside DOG.ai, locked with the rest when the lock is on.";
 
     /// <summary>Behind the ⓘ of the Shape group.</summary>
-    public const string ShapeMore = "DOG.ai’s own picture sizes, so a picture drawn in Images can start a clip without being cut.";
+    public const string ShapeMore = "DOG.ai’s own picture sizes, so a picture drawn in **Images** can start a clip without being cut.";
 
     /// <summary>
     /// The note on the Make tab after Continue the clip: where the next clip starts, and, for a kept clip made at
@@ -820,7 +820,7 @@ public static class VideoPanels
     /// </summary>
     public static string Continued(VideoContinue next, bool betterOffered) =>
         Arrived(next.Frame) + (next.Controls.Quality == VideoQuality.Better && !betterOffered
-            ? " It was made at Better, which this card cannot make, so the next clip is made at Quick."
+            ? " It was made at **Better**, which this card cannot make, so the next clip is made at **Quick**."
             : "") + (next.Parts >= VideoClips.MaxParts ? ContinuedFull : "");
 
     public static bool OpensByDefault(string id) => Folds.FirstOrDefault(f => f.Id == id) is { Id: not null } f ? f.Open : true;
@@ -925,7 +925,7 @@ public static class VideoPanels
     public static string WhileMaking(VideoDecoder decoder, bool crowded = false) =>
         crowded ? "Nothing of it shows until it is done; the bar below says how far it is."
         : decoder == VideoDecoder.Fast ? "Its frames show here every few steps while it is drawn."
-        : "At Better nothing of it shows until it is done; the bar below says how far it is.";
+        : "At **Better** nothing of it shows until it is done; the bar below says how far it is.";
 
     /// <summary>The note after a clip: how long it took against what was said before.</summary>
     public static string Done(VideoTry t) =>

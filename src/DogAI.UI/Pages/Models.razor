@@ -151,11 +151,11 @@ else
                 </div>
                 @if (UnloadBlocked is { } blocked)
                 {
-                    <div class="small" id="unload-all-why">@blocked</div>
+                    <div class="small" id="unload-all-why"><Marked Text="@(blocked)" /></div>
                 }
                 else if (_unloaded is { } done)
                 {
-                    <div class="small" id="unload-all-note">@done</div>
+                    <div class="small" id="unload-all-note"><Marked Text="@(done)" /></div>
                 }
                 else
                 {
@@ -170,7 +170,7 @@ else
                 <Hint id="fit-context-note" About="the context size"><ChildContent>Judged for @Ctx.Context.ToString("N0") tokens of context.</ChildContent><More>The context size models load with. Change it in <a href="@ModelsPlaces.Address(ModelsPlaces.Library)">On this PC › Chat models › Default models</a>.</More></Hint>
                 @if (Ctx.PictureNeed is { } pictureNeed && Ctx.PictureCheckpoint is { } checkpoint)
                 {
-                    <Hint id="fit-pictures-note" About="the Fits beside pictures mark" Tip="@(BesidePictures.Rule(checkpoint, pictureNeed) + " " + BesidePictures.RuleMore)">@BesidePictures.Short</Hint>
+                    <Hint id="fit-pictures-note" About="the Fits beside pictures mark" Tip="@(BesidePictures.Rule(checkpoint, pictureNeed) + " " + BesidePictures.RuleMore)"><Marked Text="@(BesidePictures.Short)" /></Hint>
                 }
             </div>
         }

@@ -25,7 +25,7 @@
             <div class="model has-fit" data-download="@d.SaveAs">
                 <div class="li-text">
                     <div class="model-name">@d.Title@if (d.Recommended) {<span class="rec">Best pick</span>}</div>
-                    <div class="model-meta">@d.Blurb</div>
+                    <div class="model-meta"><Marked Text="@d.Blurb" /></div>
                     <div class="model-meta">@KindTitle(d.Folder) · @Sizes.Gb(d.Bytes) · @d.Licence · @d.Repo</div>
                 </div>
                 <div class="actions">
@@ -55,7 +55,7 @@
 
 @if (_error is not null)
 {
-    <div class="notice bad"><span>@_error</span></div>
+    <div class="notice bad"><span><Marked Text="@(_error)" /></span></div>
 }
 
 <Hint Class="note" About="these downloads">

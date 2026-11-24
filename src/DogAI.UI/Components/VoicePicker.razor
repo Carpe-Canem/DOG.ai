@@ -32,7 +32,7 @@
 }
 @if (Reader.Key == TryKey && Reader.Notice is { } notice)
 {
-    <Hint Class="voice-standin">@notice</Hint>
+    <Hint Class="voice-standin"><Marked Text="@(notice)" /></Hint>
 }
 
 @code {

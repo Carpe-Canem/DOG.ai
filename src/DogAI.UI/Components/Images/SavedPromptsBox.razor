@@ -56,7 +56,7 @@
             @Error()
             @if (_note is { } note)
             {
-                <p class="small" id="saved-note" role="status">@note</p>
+                <p class="small" id="saved-note" role="status"><Marked Text="@(note)" /></p>
             }
         </div>
 
@@ -133,7 +133,7 @@
     {
         @if (_error is { } error)
         {
-            <p class="small bad-text" id="saved-error" role="alert">@error</p>
+            <p class="small bad-text" id="saved-error" role="alert"><Marked Text="@(error)" /></p>
         }
     };
 

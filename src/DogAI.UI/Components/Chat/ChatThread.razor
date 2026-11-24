@@ -109,7 +109,7 @@
     }
     @if (Problem is { } problem)
     {
-        <div class="notice bad"><span>@problem</span><button class="btn" @onclick="DismissProblem">Dismiss</button></div>
+        <div class="notice bad"><span><Marked Text="@(problem)" /></span><button class="btn" @onclick="DismissProblem">Dismiss</button></div>
     }
 </div>
 
@@ -377,7 +377,7 @@
         }
         @if (sources.Note is { } note)
         {
-            <p class="small sources-note">@note</p>
+            <p class="small sources-note"><Marked Text="@note" /></p>
         }
     };
 

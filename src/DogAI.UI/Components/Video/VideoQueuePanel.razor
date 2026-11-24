@@ -61,7 +61,7 @@
                     </span>
                     @foreach (var why in QueueWords.Whys(entry.Done))
                     {
-                        <Warn Class="video-queue-why">@why</Warn>
+                        <Warn Class="video-queue-why"><Marked Text="@(why)" /></Warn>
                     }
                 </li>
             }
@@ -93,9 +93,9 @@
         </div>
         @if (Queue.Seeds == QueueSeeds.Same)
         {
-            <Hint id="video-queue-seed-line">@QueueWords.SameSeedLine(Queue.Seed ?? RowSeed)</Hint>
+            <Hint id="video-queue-seed-line"><Marked Text="@QueueWords.SameSeedLine(Queue.Seed ?? RowSeed)" /></Hint>
         }
-        <Hint id="video-queue-run" About="the queue" Tip="@QueueWords.RunMore"><span id="video-queue-left">@Left</span> · @QueueWords.RunLine</Hint>
+        <Hint id="video-queue-run" About="the queue" Tip="@QueueWords.RunMore"><span id="video-queue-left">@Left</span> · <Marked Text="@QueueWords.RunLine" /></Hint>
         @if (Queue.Room == 0)
         {
             @* Add to queue is off then: why, visible (finished clips count until they are cleared or removed). *@
@@ -103,15 +103,15 @@
         }
         @if (!Queue.KeepEvery)
         {
-            <Warn id="video-queue-strip">@QueueWords.StripOnly</Warn>
+            <Warn id="video-queue-strip"><Marked Text="@(QueueWords.StripOnly)" /></Warn>
         }
         @if (AppLock.CanLock)
         {
-            <Warn id="video-queue-lock">@QueueWords.LockNote</Warn>
+            <Warn id="video-queue-lock"><Marked Text="@(QueueWords.LockNote)" /></Warn>
         }
         @if ((_problem ?? Note) is { } said)
         {
-            <p class="small images-note" id="video-queue-note" role="status">@said</p>
+            <p class="small images-note" id="video-queue-note" role="status"><Marked Text="@(said)" /></p>
         }
     </div>
 </Fold>
@@ -153,7 +153,7 @@
     {
         _problem = int.TryParse(e.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var times)
             ? Queue.SetTimes(entry.Id, times)
-            : $"Times is a number from 1 to {VideoQueue.MaxTimes.ToString(CultureInfo.InvariantCulture)}.";
+            : $"**Times** is a number from 1 to {VideoQueue.MaxTimes.ToString(CultureInfo.InvariantCulture)}.";
         _bump++;
     }
 

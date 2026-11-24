@@ -1,3 +1,4 @@
+using DogAI.Core.Text;
 using DogAI.Core;
 using DogAI.Core.Images;
 using DogAI.Data;
@@ -113,12 +114,12 @@ public sealed class KeptPicturesTabTests : IDisposable
     [Fact]
     public void The_tab_says_how_many_and_what_a_picture_was_drawn_with()
     {
-        Assert.Equal("No kept pictures yet. Pictures you keep on the Make tab show here.", ImagesPanels.KeptCount(0, 0, false));
-        Assert.Equal("No kept picture matches.", ImagesPanels.KeptCount(0, 0, true));
-        Assert.Equal("1 kept picture", ImagesPanels.KeptCount(1, 1, false));
-        Assert.Equal("18 kept pictures", ImagesPanels.KeptCount(18, 18, false));
-        Assert.Equal("1,312 kept pictures · showing 40", ImagesPanels.KeptCount(1312, 40, false));
-        Assert.Equal("3 found", ImagesPanels.KeptCount(3, 3, true));
+        Assert.Equal("No kept pictures yet. Pictures you keep on the Make tab show here.", ScreenNames.Plain(ImagesPanels.KeptCount(0, 0, false)));
+        Assert.Equal("No kept picture matches.", ScreenNames.Plain(ImagesPanels.KeptCount(0, 0, true)));
+        Assert.Equal("1 kept picture", ScreenNames.Plain(ImagesPanels.KeptCount(1, 1, false)));
+        Assert.Equal("18 kept pictures", ScreenNames.Plain(ImagesPanels.KeptCount(18, 18, false)));
+        Assert.Equal("1,312 kept pictures · showing 40", ScreenNames.Plain(ImagesPanels.KeptCount(1312, 40, false)));
+        Assert.Equal("3 found", ScreenNames.Plain(ImagesPanels.KeptCount(3, 3, true)));
 
         Assert.Equal("nova", ImagesPanels.CheckpointName("illustrious/nova.safetensors"));
         Assert.Equal("nova", ImagesPanels.CheckpointName(@"illustrious\nova.safetensors"));

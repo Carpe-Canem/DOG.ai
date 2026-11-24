@@ -56,11 +56,11 @@
     }
     @if (_note is not null)
     {
-        <p class="small" id="looks-note">@_note</p>
+        <p class="small" id="looks-note"><Marked Text="@(_note)" /></p>
     }
     @if (_error is not null)
     {
-        <div class="notice bad" id="looks-error"><span>@_error</span></div>
+        <div class="notice bad" id="looks-error"><span><Marked Text="@(_error)" /></span></div>
     }
     @if (_loraFiles.Count > 0 || Value.Lora is not null)
     {
@@ -218,7 +218,7 @@
                 }
                 if (!ready)
                 {
-                    _error = "No model is loaded. Load one with the model button in Characters, then try again.";
+                    _error = "No model is loaded. Load one with the model button in **Characters**, then try again.";
                     return;
                 }
             }

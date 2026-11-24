@@ -1,3 +1,4 @@
+using DogAI.Core.Text;
 using System.Text;
 using DogAI.Core.Images;
 using DogAI.Core.Video;
@@ -546,20 +547,20 @@ public class JoinedClipCheckTests
 
         Assert.Equal("The kept video is 2 clips joined, and only its last clip can be made again. That clip’s sentence, first frame, quality and shape " +
             "are back, with Faster and a new seed: Draw makes a last five seconds like it, not the whole video. Press Keep under Seed for its own seed (4321).",
-            VideoPanels.PutBack(like, betterOffered: true));
+            ScreenNames.Plain(VideoPanels.PutBack(like, betterOffered: true)));
         // At Better on a card that cannot make Better.
         var better = VideoRequest.For("The waves roll.", VideoQuality.Better, PictureShape.Wide, 9, TestJpegs.Make(1216, 832));
         var large = Clip.Of(ClipOwners.Video, 0, VideoFiles.Wan22, better,
             new VideoResult(JoinedFiles.Join(JoinedFiles.Join(TestWebm.Engine("A", 1216, 832), TestWebm.Engine("B", 1216, 832, seed: 2)), TestWebm.Engine("C", 1216, 832, seed: 3)), 1216, 832, 361, 24, 9), parts: 3);
         Assert.Empty(large.Problems());
-        var said = VideoPanels.PutBack(VideoLike.Of(large).Like!, betterOffered: false);
+        var said = ScreenNames.Plain(VideoPanels.PutBack(VideoLike.Of(large).Like!, betterOffered: false));
         Assert.StartsWith("The kept video is 3 clips joined, and only its last clip can be made again.", said);
         Assert.Contains("it was made at Better, which this card cannot make, so Draw makes a last five seconds like it at Quick, not the whole video.", said);
         // A single clip's note.
         var single = Clip.Of(ClipOwners.Video, 0, VideoFiles.Wan22, Request(5), new VideoResult(TestWebm.Make(), 960, 640, 121, 24, 5));
         Assert.Equal(1, VideoLike.Of(single).Like!.Parts);
         Assert.Equal("The kept video’s sentence, quality and shape are back, with a new seed: Draw makes another clip like it. Press Keep under Seed for the same clip (seed 5).",
-            VideoPanels.PutBack(VideoLike.Of(single).Like!, betterOffered: true));
+            ScreenNames.Plain(VideoPanels.PutBack(VideoLike.Of(single).Like!, betterOffered: true)));
     }
 
     [Fact]

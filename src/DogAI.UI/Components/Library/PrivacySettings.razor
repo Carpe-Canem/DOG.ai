@@ -13,7 +13,7 @@
     {
         case LockStatus.Off:
             <Hint Tip="Nobody can read it without the password: chats, characters, stories, documents and settings, not on this PC, not from a copy of the data folder, not from a backup. Models are not encrypted; they are public downloads." About="the lock">With a password, everything DOG.ai keeps is stored encrypted.</Hint>
-            <Warn>@LostSentence</Warn>
+            <Warn><Marked Text="@(LostSentence)" /></Warn>
             <div class="row"><button class="btn primary" @onclick="StartTurnOn">Lock DOG.ai with a password…</button></div>
             break;
 
@@ -39,7 +39,7 @@
 
         default:
             <Hint>Your data is locked: DOG.ai asks for the password at every start and after every lock.</Hint>
-            <Warn>@LostSentence</Warn>
+            <Warn><Marked Text="@(LostSentence)" /></Warn>
             <div class="row">
                 <button class="btn primary" @onclick="AppLock.LockNow">Lock now</button>
                 <span class="small hint">or press <b>Ctrl+L</b> anywhere in DOG.ai</span>
@@ -70,7 +70,7 @@
     }
     @if (_note is not null)
     {
-        <div class="notice @(_noteBad ? "bad" : "ok")" role="status"><span>@_note</span></div>
+        <div class="notice @(_noteBad ? "bad" : "ok")" role="status"><span><Marked Text="@(_note)" /></span></div>
     }
 </div>
 
@@ -84,7 +84,7 @@
                     @if (_flow == Flow.TurnOn)
                     {
                         <p>Choose a password. You will type it every time DOG.ai starts (or use Windows Hello, once it is set up).</p>
-                        <Warn>@LostSentence</Warn>
+                        <Warn><Marked Text="@(LostSentence)" /></Warn>
                     }
                     @if (_flow is Flow.ChangePassword or Flow.NewRecoveryKey or Flow.TurnOff)
                     {
@@ -165,7 +165,7 @@
             }
             @if (_problem is not null)
             {
-                <div class="notice bad" role="alert"><span>@_problem</span></div>
+                <div class="notice bad" role="alert"><span><Marked Text="@(_problem)" /></span></div>
             }
         </div>
     </Modal>

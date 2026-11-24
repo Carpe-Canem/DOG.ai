@@ -9,7 +9,7 @@
 
 <div class="cloned-voices" id="set-cloned-voices">
     <p class="small cloned-consent" id="cloned-consent">@ClonedVoices.Consent</p>
-    <Hint Tip="@ClonedVoices.AboutMore">@ClonedVoices.About</Hint>
+    <Hint Tip="@ClonedVoices.AboutMore"><Marked Text="@(ClonedVoices.About)" /></Hint>
     @if (_looked && !_model)
     {
         <Warn id="cloned-no-model">Making a voice needs @QwenTts.Title. Get it in <a href="@ModelsPlaces.Address(ModelsPlaces.GetVoice)">@ModelsPlaces.GetVoiceName</a>.</Warn>
@@ -40,7 +40,7 @@
                         <div class="model-meta">Made from a clip of @ClonedVoices.Length(v.Seconds) · @v.CreatedAt.ToLocalTime().ToString("d MMM yyyy") · @CardVoices.Mark(VoiceKind.Cloned)</div>
                         @if (Reader.Key == key && Reader.Notice is { } notice)
                         {
-                            <Hint Class="voice-standin">@notice</Hint>
+                            <Hint Class="voice-standin"><Marked Text="@(notice)" /></Hint>
                         }
                     </div>
                     <div class="actions">
@@ -68,7 +68,7 @@
     }
     @if (_error is not null)
     {
-        <div class="notice bad" role="alert" id="cloned-error"><span>@_error</span></div>
+        <div class="notice bad" role="alert" id="cloned-error"><span><Marked Text="@(_error)" /></span></div>
     }
     @if (_made is not null)
     {
@@ -140,7 +140,7 @@
     private async Task MadeAsync(ClonedVoice made)
     {
         _making = false;
-        _made = $"\"{made.Name}\" is made. Press Listen to hear it; it is in every voice list now.";
+        _made = $"\"{ScreenNames.Value(made.Name)}\" is made. Press **Listen** to hear it; it is in every voice list now.";
         // The voice lists remember what they found for a little while: they look again now.
         Synth.Refresh();
         await LoadAsync();

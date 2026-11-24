@@ -27,7 +27,7 @@ else
 {
     <Modal Title="@TooLargeDownload.Title" OnClose="() => _confirm = false">
         <p id="too-large-warning">@TooLargeDownload.Warning(asked.Quant is { Length: > 0 } q ? $"{Repo.Split('/')[^1]} ({q})" : asked.Name, asked.Size + (Projector?.Size ?? 0), Ctx.Context, fit, Ctx.Budget)</p>
-        <Hint>@TooLargeDownload.Advice</Hint>
+        <Hint><Marked Text="@(TooLargeDownload.Advice)" /></Hint>
         <div class="modal-foot">
             <span></span>
             <div class="row">
@@ -39,7 +39,7 @@ else
 }
 @if (_error is not null)
 {
-    <div class="notice bad span-all"><span>@_error</span></div>
+    <div class="notice bad span-all"><span><Marked Text="@(_error)" /></span></div>
 }
 
 @code {

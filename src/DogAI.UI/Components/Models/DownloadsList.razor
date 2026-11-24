@@ -5,13 +5,13 @@
 @* The list of downloads, shown in the tray that opens from the Models header (DownloadsTray). *@
 @if (Downloads.Jobs.Count == 0)
 {
-    <Hint Class="note" id="downloads-none" About="downloads" Tip="Models you download from Get models appear here. Each file is checked against its published checksum before it is used.">No downloads.</Hint>
+    <Hint Class="note" id="downloads-none" About="downloads" Tip="Models you download from **Get models** appear here. Each file is checked against its published checksum before it is used.">No downloads.</Hint>
 }
 else
 {
     @if (!Gate.IsOnline && Downloads.Jobs.Any(j => j.Status is DownloadStatus.Paused or DownloadStatus.Queued))
     {
-        <div class="notice"><span>DOG.ai is offline. Go online to continue paused downloads.</span></div>
+        <div class="notice"><span>DOG.ai is offline. <UiName>Go online</UiName> to continue paused downloads.</span></div>
     }
     <div class="models" id="downloads-list">
         @foreach (var job in Downloads.Jobs)

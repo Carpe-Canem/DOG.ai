@@ -1,3 +1,4 @@
+using DogAI.Core.Text;
 using System.IO.Compression;
 using System.Text;
 using DogAI.Core;
@@ -695,7 +696,7 @@ public sealed class ClipStoreTests : IDisposable
             var again = VideoRequest.For(like.Sentence, like.Kept.Quality, like.Kept.Shape, like.Kept.Seed!.Value, like.Frame?.Bytes, like.Kept.Faster); // Keep pressed (M28)
             Assert.Equal(asked[0], SdApi.VideoBody(again, one.Seed).ToJsonString());
             Assert.Equal(1, like.Parts);
-            Assert.Contains("Draw makes another clip like it", VideoPanels.PutBack(like, true));
+            Assert.Contains("Draw makes another clip like it", ScreenNames.Plain(VideoPanels.PutBack(like, true)));
 
             // The ids go on where the old table stopped: the removed clip's id is not given out again. A joined
             // clip is kept beside the old ones.

@@ -94,9 +94,9 @@ public static class VideoDownloads
     public static string AboutOf(VideoFileRole role) => role switch
     {
         VideoFileRole.Model => "Draws the clip.",
-        VideoFileRole.Vae => "Turns a Better clip into frames, and reads a first frame.",
+        VideoFileRole.Vae => "Turns a **Better** clip into frames, and reads a first frame.",
         VideoFileRole.TextEncoder => "Reads the sentence.",
-        _ => "Turns a Quick clip into frames in a second or two, and shows the clip while it is made.",
+        _ => "Turns a **Quick** clip into frames in a second or two, and shows the clip while it is made.",
     };
 
     /// <summary>A card is taken as 16 GB when it is within this of it (<see cref="VideoMemory.CardSizeSlack"/>).</summary>

@@ -9,7 +9,8 @@
 #   pwsh tools/guide-read.ps1 -CompareOnly                       compare again with the text saved by the last walk
 #
 # What it writes into -Out (never into the repo): <screen>.txt (what is visible, every text on the page hidden parts
-# included, and titles, labels and placeholders), <screen>.png with -Shots, run.log. Each screen's line in run.log says
+# included, titles, labels and placeholders, the controls' labels for tools/screen-labels.ps1, and the names set apart
+# that are visible, each with its line: M32), <screen>.png with -Shots, run.log. Each screen's line in run.log says
 # whether anything reaches past the window's right edge. Look at the pictures with
 #   pwsh tools/guide-sheets.ps1 -From <Out> -Out <another folder>
 #
@@ -50,7 +51,7 @@ window.W = {
   item: async (title) => { const a = [...document.querySelectorAll("a.li, .list .li")].find(a => (a.querySelector(".li-title")?.textContent.trim() ?? "").startsWith(title)); a?.click(); await W.sleep(1800); return a ? "opened " + title : "NOT FOUND " + title; },
   btn: async (text, scope) => { const b = [...(scope ? document.querySelector(scope) : document).querySelectorAll("button, a.btn, a")].find(b => b.textContent.trim().startsWith(text)); b?.click(); await W.sleep(1500); return b ? "clicked " + text : "NOT FOUND " + text; },
   click: async (sel) => { const e = document.querySelector(sel); e?.click(); await W.sleep(1500); return e ? "clicked " + sel : "NOT FOUND " + sel; },
-  dump: () => { const attrs = [...document.querySelectorAll("[title],[aria-label],[placeholder]")].map(e => [e.getAttribute("title"), e.getAttribute("aria-label"), e.getAttribute("placeholder")].filter(x => x).join(" | ")); return "VISIBLE:\n" + document.body.innerText + "\n\nALL TEXT:\n" + document.body.textContent.replace(/\s+/g, " ") + "\n\nATTRS:\n" + [...new Set(attrs)].join("\n"); },
+  dump: () => { const attrs = [...document.querySelectorAll("[title],[aria-label],[placeholder]")].map(e => [e.getAttribute("title"), e.getAttribute("aria-label"), e.getAttribute("placeholder")].filter(x => x).join(" | ")); return "VISIBLE:\n" + document.body.innerText + "\n\nALL TEXT:\n" + document.body.textContent.replace(/\s+/g, " ") + "\n\nATTRS:\n" + [...new Set(attrs)].join("\n") + "\n\nLABELS:\n" + [...new Set([...document.querySelectorAll("button, a, label, legend, option, h1, h2, h3, h4, th, summary, [role=tab], .fold-name, .card-name, .part-label")].filter(e => !e.closest(".thread, .msg, .passage, .li, .kept-grid, .jump-item, .images-tries, .lora-row, .lora-item")).map(e => (e.innerText || e.textContent || "").split("\n")[0].trim()).filter(t => t && t.length <= 60))].join("\n") + "\n\nNAMES:\n" + [...document.querySelectorAll(".ui-name")].filter(e => e.offsetParent).map(e => e.textContent.trim() + " | " + (e.closest("p, span.small, .notice, .info-text, li, div")?.innerText ?? "").replace(/\s+/g, " ").slice(0, 160)).join("\n"); },
   edges: () => { const over = [...document.querySelectorAll("body *")].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && r.right > innerWidth + 1 && getComputedStyle(e).position !== "fixed" && !e.closest("[hidden]"); }).slice(0, 5).map(e => e.tagName + "." + e.className + " " + Math.round(e.getBoundingClientRect().right)); return innerWidth + " wide; past the edge: " + (over.join("; ") || "nothing"); }
 }; "helpers"
 '@

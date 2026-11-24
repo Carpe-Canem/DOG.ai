@@ -41,7 +41,13 @@ else
         if (ChildContent is not null) builder.AddContent(2, " ");
         builder.OpenComponent<InfoButton>(3);
         builder.AddAttribute(4, nameof(InfoButton.About), About);
-        builder.AddAttribute(5, nameof(InfoButton.ChildContent), More ?? (RenderFragment)(b => b.AddContent(0, Tip)));
+        // A Tip is DOG.ai's own wording: names written **Keep** in it are set apart (M32 step 2).
+        builder.AddAttribute(5, nameof(InfoButton.ChildContent), More ?? (RenderFragment)(b =>
+        {
+            b.OpenComponent<Marked>(0);
+            b.AddAttribute(1, nameof(Marked.Text), Tip);
+            b.CloseComponent();
+        }));
         builder.CloseComponent();
         builder.CloseElement();
     };

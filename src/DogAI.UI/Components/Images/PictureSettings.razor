@@ -30,7 +30,7 @@
                 <option value="@q" selected="@(q == P.Quality)">@PictureLevels.Title(q)</option>
             }
         </select>
-        <Hint Inline Tip="Each picture can be drawn again at another quality." About="the quality">@PictureLevels.Blurb(P.Quality)</Hint>
+        <Hint Inline Tip="Each picture can be drawn again at another quality." About="the quality"><Marked Text="@(PictureLevels.Blurb(P.Quality))" /></Hint>
     </label>
     <label>
         <span class="label-text">Start pictures at @if (ChangedMark.Picture(P, p => p.Size)) { <ChangedDot Default="@PictureLevels.Title(PicturePreferences.Default.Size)" /> }</span>
@@ -40,7 +40,7 @@
                 <option value="@z" selected="@(z == P.Size)">@PictureLevels.Title(z) (@SizeText(z))</option>
             }
         </select>
-        <span class="small" id="pictures-size-blurb">@PictureLevels.Blurb(P.Size)<span class="hint-tail"> <InfoButton About="the size pictures start at">Small is 640 × 960 tall, 960 × 640 wide and 768 × 768 square; Normal is 832 × 1216, 1216 × 832 and 1024 × 1024. Make larger redraws a picture from its seed with more detail, so its layout stays. With Normal chosen, a picture starts Small when only Small fits beside the chat model, so the chat model stays loaded; the picture says so. The Images section remembers its own size once you pick one there.</InfoButton></span></span>
+        <span class="small" id="pictures-size-blurb">@PictureLevels.Blurb(P.Size)<span class="hint-tail"> <InfoButton About="the size pictures start at"><UiName>Small</UiName> is 640 × 960 tall, 960 × 640 wide and 768 × 768 square; <UiName>Normal</UiName> is 832 × 1216, 1216 × 832 and 1024 × 1024. <UiName>Make larger</UiName> redraws a picture from its seed with more detail, so its layout stays. With <UiName>Normal</UiName> chosen, a picture starts <UiName>Small</UiName> when only <UiName>Small</UiName> fits beside the chat model, so the chat model stays loaded; the picture says so. The <UiName>Images</UiName> section remembers its own size once you pick one there.</InfoButton></span></span>
     </label>
     <div class="field-block wide-field">
         <span class="field-label" id="rating-label">Rating pictures aim for @if (ChangedMark.Picture(P, p => p.Rating)) { <ChangedDot Default="@PictureRatings.Title(PicturePreferences.Default.Rating)" /> }</span>
@@ -56,7 +56,7 @@
         <span class="small" id="rating-blurb">@PictureRatings.Blurb(P.Rating) Checkpoints do not always obey.<span class="hint-tail"> <InfoButton About="the rating">The rating’s words go into the prompt and the words of the ratings above it into the negative prompt; the chat model is told the rating when it plans a picture. The words per rating are on each checkpoint’s card in @ModelsPlaces.PicturesName.</InfoButton></span></span>
         @if (!Extra.IsOn)
         {
-            <span class="small" id="rating-tags-note">@TagsNote</span>
+            <span class="small" id="rating-tags-note"><Marked Text="@(TagsNote)" /></span>
         }
     </div>
     <label class="check wide-field">

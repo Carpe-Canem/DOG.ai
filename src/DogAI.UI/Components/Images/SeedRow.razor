@@ -17,7 +17,7 @@
     </div>
     @if (Value.Problem is { } problem)
     {
-        <span class="small seed-note" id="@($"{Id}-note")" role="alert">@problem</span>
+        <span class="small seed-note" id="@($"{Id}-note")" role="alert"><Marked Text="@problem" /></span>
     }
 </div>
 

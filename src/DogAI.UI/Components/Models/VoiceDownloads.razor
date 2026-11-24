@@ -11,7 +11,7 @@
 {
     <section class="group">
         <h3 class="group-title">@heading</h3>
-        <Hint Class="note">@intro</Hint>
+        <Hint Class="note"><Marked Text="@(intro)" /></Hint>
         <div class="models">
             @foreach (var item in VoiceCatalog.All.Where(d => d.Use == use))
             {
@@ -59,7 +59,7 @@
 
 @if (_error is not null)
 {
-    <div class="notice bad"><span>@_error</span></div>
+    <div class="notice bad"><span><Marked Text="@(_error)" /></span></div>
 }
 <Hint Class="note" About="voices">
     <ChildContent>Listening and speaking run on this PC; nothing you say or hear leaves it.</ChildContent>

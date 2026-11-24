@@ -36,7 +36,7 @@ public sealed class PresetCatalog(IDocumentStore? documents = null)
     /// <summary>Adds a new style or replaces an existing user style. Built-in styles cannot be changed.</summary>
     public async Task<SamplerPreset> SaveAsync(SamplerPreset preset, CancellationToken ct = default)
     {
-        if (IsBuiltIn(preset.Id)) throw new InvalidOperationException("Built-in styles cannot be changed. Make a copy instead.");
+        if (IsBuiltIn(preset.Id)) throw new InvalidOperationException("Built-in styles cannot be changed. **Make a copy** instead.");
         var name = preset.Name.Trim();
         if (name.Length == 0) throw new InvalidOperationException("Give the style a name.");
 

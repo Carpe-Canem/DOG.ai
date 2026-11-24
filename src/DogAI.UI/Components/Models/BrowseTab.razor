@@ -7,7 +7,7 @@
 @if (!Gate.IsOnline)
 {
     <EmptyState IconName="models" Title="Go online to browse">
-        Press Go online at the top; leaving Models goes offline again.
+        Press <UiName>Go online</UiName> at the top; leaving <UiName>Models</UiName> goes offline again.
     </EmptyState>
 }
 else
@@ -29,7 +29,7 @@ else
 
     @if (_error is not null)
     {
-        <div class="notice bad"><span>@_error</span></div>
+        <div class="notice bad"><span><Marked Text="@(_error)" /></span></div>
     }
     else if (_busy && _results.Count == 0)
     {

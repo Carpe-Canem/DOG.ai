@@ -39,7 +39,7 @@
 
 @if (_status is not null)
 {
-    <div class="notice @(_statusBad ? "bad" : "ok")" id="library-status"><span>@_status</span></div>
+    <div class="notice @(_statusBad ? "bad" : "ok")" id="library-status"><span><Marked Text="@_status" /></span></div>
 }
 
 <section class="group">
@@ -155,7 +155,7 @@
         <div id="picture-input-get">
             @if (!Gate.IsOnline)
             {
-                <p id="picture-input-offline">@PictureInput.GoOnline(_getFor.Repo)</p>
+                <p id="picture-input-offline"><Marked Text="@PictureInput.GoOnline(_getFor.Repo)" /></p>
             }
             else if (_getLooking)
             {
@@ -168,11 +168,11 @@
             else if (_getFile is not null)
             {
                 <p id="picture-input-offer">@PictureInput.Offer(_getFile.Path.Split('/')[^1], _getFile.Size, _getFor.Repo, _getFor.Folder, _getFor.Model)</p>
-                <Hint>@PictureInput.OfferMore(_getFile.Size)</Hint>
+                <Hint><Marked Text="@(PictureInput.OfferMore(_getFile.Size))" /></Hint>
             }
             @if (_getError is not null)
             {
-                <div class="notice bad" id="picture-input-error"><span>@_getError</span></div>
+                <div class="notice bad" id="picture-input-error"><span><Marked Text="@(_getError)" /></span></div>
             }
         </div>
         <div class="modal-foot">

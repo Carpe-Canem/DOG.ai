@@ -1,3 +1,4 @@
+using DogAI.Core.Text;
 using System.Text.RegularExpressions;
 using DogAI.Core.Chat;
 using DogAI.Core.Images;
@@ -84,12 +85,13 @@ public class HelpLinesTests
     }
 
     /// <summary>The words of a Hint written in place (no expression, no markup inside): its one line.</summary>
-    private static readonly Regex Written = new(@"<Hint(?<attrs>[^>]*)>(?<text>[^<@]+)</Hint>", RegexOptions.CultureInvariant);
+    // A name set apart inside it (<UiName>, M32 step 2) counts as its words.
+    private static readonly Regex Written = new(@"<Hint(?<attrs>[^>]*)>(?<text>(?:[^<@]|</?UiName>)+)</Hint>", RegexOptions.CultureInvariant);
 
     [Fact]
     public void A_hint_written_in_place_is_one_short_line()
     {
-        var all = Converted.SelectMany(f => Written.Matches(Ui(f)).Select(m => (f, Text: Regex.Replace(m.Groups["text"].Value, @"\s+", " ").Trim()))).ToList();
+        var all = Converted.SelectMany(f => Written.Matches(Ui(f)).Select(m => (f, Text: Regex.Replace(Regex.Replace(m.Groups["text"].Value, "</?UiName>", ""), @"\s+", " ").Trim()))).ToList();
         Assert.NotEmpty(all);
         var tooLong = all.Where(h => h.Text.Length > MaxLine).Select(h => $"{h.f}: {h.Text.Length} {h.Text}").ToList();
         Assert.True(tooLong.Count == 0, "Longer than one short line (put the rest in Tip or More):\n" + string.Join("\n", tooLong));
@@ -168,7 +170,8 @@ public class HelpLinesTests
     {
         // The standing warnings of the rest of the app (default 2: every warning stays visible).
         var privacy = Ui("Components/Library/PrivacySettings.razor");
-        Assert.Equal(4, Regex.Matches(privacy, @"<Warn>@LostSentence").Count);
+        // Since M32 step 2 the line goes through Marked (names set apart).
+        Assert.Equal(4, Regex.Matches(privacy, @"<Warn>(@LostSentence|<Marked Text=""@\(LostSentence\)"" />)").Count);
         Assert.Contains("<Warn>Your data will be stored as plain files again", privacy);
         Assert.Contains("<Warn>A new recovery key replaces the old one", privacy);
         Assert.Contains("<Warn>Links written by a model or found in a model card can point anywhere.</Warn>", Ui("Components/LinkGuard.razor"));
@@ -203,8 +206,8 @@ public class HelpLinesTests
     public void The_faster_line_no_longer_says_make_one_like_this_makes_the_clip_again()
     {
         // Wrong since M28 step 2 (a put-back takes a new seed): Make one like this puts Faster back on.
-        Assert.DoesNotContain("makes it again", VideoPanels.FasterAbout + VideoPanels.FasterMore);
-        Assert.Contains("puts Faster back on", VideoPanels.FasterMore);
+        Assert.DoesNotContain("makes it again", VideoPanels.FasterAbout + ScreenNames.Plain(VideoPanels.FasterMore));
+        Assert.Contains("puts Faster back on", ScreenNames.Plain(VideoPanels.FasterMore));
     }
 
     /// <summary>An ⓘ written right after a line's text, not inside the span that keeps it on the line's last word.</summary>

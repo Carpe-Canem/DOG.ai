@@ -1,3 +1,4 @@
+using DogAI.Core.Text;
 using DogAI.Core.Images;
 using DogAI.Core.Video;
 using DogAI.Engine.Images;
@@ -359,9 +360,9 @@ public class VideoSecondRoundTests
         var shown = new VideoTry(1, made, new VideoResult(TestWebm.Make(960, 640), 960, 640, 121, 24, 5), TimeSpan.FromSeconds(100), 100);
         var frame = VideoContinue.Of(shown, TestJpegs.Make(960, 640)).Next!.Frame;
 
-        Assert.Equal("The next clip will start from the end of the clip before. Change the sentence below to say what happens next, then press Draw.", VideoPanels.Arrived(frame));
+        Assert.Equal("The next clip will start from the end of the clip before. Change the sentence below to say what happens next, then press Draw.", ScreenNames.Plain(VideoPanels.Arrived(frame)));
         Assert.Equal("The next clip will start from the end of the kept video. Change the sentence below to say what happens next, then press Draw.",
-            VideoPanels.Arrived(VideoContinue.Of(shown.ToKeep(), TestJpegs.Make(960, 640)).Next!.Frame));
+            ScreenNames.Plain(VideoPanels.Arrived(VideoContinue.Of(shown.ToKeep(), TestJpegs.Make(960, 640)).Next!.Frame)));
         // One line: softer, drifts, after two it shows, change the sentence.
         Assert.Equal(
             "Each continued clip is a little softer than the one before and drifts further from the first picture: after two it shows. " +
@@ -371,7 +372,7 @@ public class VideoSecondRoundTests
         // Any other first frame is said as before.
         var (file, _) = VideoFrame.Of(TestJpegs.Make(1216, 832), VideoPanels.FromFile);
         Assert.False(file!.Continues);
-        Assert.Equal("The clip will start from a file. Say below what moves, then press Draw.", VideoPanels.Arrived(file));
+        Assert.Equal("The clip will start from a file. Say below what moves, then press Draw.", ScreenNames.Plain(VideoPanels.Arrived(file)));
         Assert.Equal(VideoPanels.FollowsLoosely, VideoPanels.AboutFrame(file));
         // A kept clip's own first frame, put back by Make one like this, is not a continuation.
         var kept = Kept(VideoRequest.For("A wolf.", VideoQuality.Quick, PictureShape.Wide, 5, frame.Bytes));
@@ -388,8 +389,8 @@ public class VideoSecondRoundTests
         Assert.Equal("Faster", VideoPanels.Title(VideoPanels.Faster));
         Assert.Equal("Off", VideoPanels.FasterSummary(false));
         Assert.Equal("On", VideoPanels.FasterSummary(true));
-        Assert.Contains("a third faster at Quick and a quarter at Better", VideoPanels.FasterAbout);
-        Assert.Contains("a little softer", VideoPanels.FasterAbout);
+        Assert.Contains("a third faster at Quick and a quarter at Better", ScreenNames.Plain(VideoPanels.FasterAbout));
+        Assert.Contains("a little softer", ScreenNames.Plain(VideoPanels.FasterAbout));
 
         // The line under the quality follows the choice; without it, it says what it said before M21.
         Assert.Equal(VideoPanels.Blurb(VideoQuality.Quick, PictureShape.Wide), VideoPanels.Blurb(VideoQuality.Quick, PictureShape.Wide, faster: false));
@@ -413,10 +414,10 @@ public class VideoSecondRoundTests
         var fast = VideoLike.Of(Kept(VideoRequest.For("A wolf.", VideoQuality.Better, PictureShape.Wide, 5, faster: true))).Like!;
         Assert.True(fast.Controls.Faster);
         Assert.Equal("The kept video’s sentence, quality and shape are back, with Faster and a new seed: Draw makes another clip like it. Press Keep under Seed for the same clip (seed 4321).",
-            VideoPanels.PutBack(fast, betterOffered: true));
-        Assert.Contains("are back, with Faster and a new seed: it was made at Better, which this card cannot make, so Draw makes a clip like it at Quick", VideoPanels.PutBack(fast, betterOffered: false));
+            ScreenNames.Plain(VideoPanels.PutBack(fast, betterOffered: true)));
+        Assert.Contains("are back, with Faster and a new seed: it was made at Better, which this card cannot make, so Draw makes a clip like it at Quick", ScreenNames.Plain(VideoPanels.PutBack(fast, betterOffered: false)));
         var plain = VideoLike.Of(Kept(VideoRequest.For("A wolf.", VideoQuality.Quick, PictureShape.Wide, 5))).Like!;
-        Assert.DoesNotContain("Faster", VideoPanels.PutBack(plain, true));
+        Assert.DoesNotContain("Faster", ScreenNames.Plain(VideoPanels.PutBack(plain, true)));
     }
 
     [Fact]
@@ -427,11 +428,11 @@ public class VideoSecondRoundTests
         Assert.True(next.Controls.Faster);
         Assert.Null(next.Controls.Seed);
         Assert.Equal(VideoQuality.Better, next.Controls.Quality);
-        Assert.Equal(VideoPanels.Arrived(next.Frame), VideoPanels.Continued(next, betterOffered: true));
-        Assert.EndsWith("so the next clip is made at Quick.", VideoPanels.Continued(next, betterOffered: false));
+        Assert.Equal(ScreenNames.Plain(VideoPanels.Arrived(next.Frame)), ScreenNames.Plain(VideoPanels.Continued(next, betterOffered: true)));
+        Assert.EndsWith("so the next clip is made at Quick.", ScreenNames.Plain(VideoPanels.Continued(next, betterOffered: false)));
         var quick = VideoContinue.Of(Kept(VideoRequest.For("A wolf.", VideoQuality.Quick, PictureShape.Tall, 5)), TestJpegs.Make(640, 960)).Next!;
         Assert.False(quick.Controls.Faster);
-        Assert.Equal(VideoPanels.Arrived(quick.Frame), VideoPanels.Continued(quick, betterOffered: false));
+        Assert.Equal(ScreenNames.Plain(VideoPanels.Arrived(quick.Frame)), ScreenNames.Plain(VideoPanels.Continued(quick, betterOffered: false)));
     }
 
     [Fact]

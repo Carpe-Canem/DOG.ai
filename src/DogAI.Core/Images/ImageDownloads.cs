@@ -36,6 +36,6 @@ public static class ImageDownloads
             "SDXL offset LoRA", "Stability AI's small example LoRA: deeper darks and brighter lights.", 49_553_604, "CreativeML Open RAIL++-M"),
         // Checked on Hugging Face on 2026-11-15 and tried on this PC (M16 step 5): the engine reads it as a .safetensors file.
         new(ImageFolders.Upscalers, "Comfy-Org/Real-ESRGAN_repackaged", "RealESRGAN_x4plus.safetensors", "RealESRGAN_x4plus.safetensors",
-            "Real-ESRGAN x4plus", "An upscaler: Images › Upscale makes a picture four times larger with it.", 66_857_836, "BSD 3-Clause"),
+            "Real-ESRGAN x4plus", "An upscaler: **Images › Upscale** makes a picture four times larger with it.", 66_857_836, "BSD 3-Clause"),
     ];
 }

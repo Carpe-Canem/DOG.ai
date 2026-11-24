@@ -84,7 +84,7 @@ else if (ChatId is null)
 
         @if (_notice is not null)
         {
-            <div class="notice bad"><span>@_notice</span><button class="btn" @onclick="() => _notice = null">Dismiss</button></div>
+            <div class="notice bad"><span><Marked Text="@(_notice)" /></span><button class="btn" @onclick="() => _notice = null">Dismiss</button></div>
         }
         <div class="row">
             <button class="btn primary" disabled="@(_picked.Count < 2 || _busy)" @onclick="CreateAsync">Start the group chat</button>

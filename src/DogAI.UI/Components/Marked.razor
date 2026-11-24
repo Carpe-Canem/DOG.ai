@@ -1,0 +1,20 @@
+@* A line of DOG.ai's own wording with the names of controls set apart (M32 step 2): **Keep** in the string is shown
+   as a name (b.ui-name), everything else as plain text. Never MarkupString: the line is built as elements, so a value
+   filled in from outside can only ever be text (and ScreenNames.Value keeps it from opening a name). *@
+
+@foreach (var piece in ScreenNames.Pieces(Text))
+{
+    if (piece.IsName)
+    {
+        <b class="ui-name">@piece.Text</b>
+    }
+    else
+    {
+        @piece.Text
+    }
+}
+
+@code {
+    /// <summary>The line, with **names** set apart.</summary>
+    [Parameter] public string? Text { get; set; }
+}

@@ -92,7 +92,7 @@ else if (_conversation.Id == 0)
         </div>
         @if (_notice is not null)
         {
-            <div class="notice bad"><span>@_notice</span><button class="btn" @onclick="() => _notice = null">Dismiss</button></div>
+            <div class="notice bad"><span><Marked Text="@(_notice)" /></span><button class="btn" @onclick="() => _notice = null">Dismiss</button></div>
         }
 
         <h4 class="group-title">Chats</h4>

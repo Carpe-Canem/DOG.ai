@@ -40,7 +40,7 @@
             <div class="model has-fit image-file" data-file="@c.RelativePath">
                 <div class="li-text">
                     <div class="model-name">@c.Name@if (c.RelativePath == _chosen) {<span class="rec">Drawing with this</span>}</div>
-                    <div class="model-meta">@c.Verdict.Note · @Sizes.Gb(c.SizeBytes)</div>
+                    <div class="model-meta"><Marked Text="@c.Verdict.Note" /> · @Sizes.Gb(c.SizeBytes)</div>
                     <div class="model-meta">@SettingsLine(settings) · @(Catalog.IsChanged(c.RelativePath) ? "your settings" : $"{FamilyNames.Title(settings.Family)} defaults")</div>
                     @if (Catalog.StyleLorasFor(c.RelativePath) is { Count: > 0 } styles)
                     {
@@ -83,7 +83,7 @@
                         }
                         @if (_cardError is not null)
                         {
-                            <div class="notice bad"><span>@_cardError</span></div>
+                            <div class="notice bad"><span><Marked Text="@(_cardError)" /></span></div>
                         }
                         <div class="row">
                             <button class="btn primary" @onclick="() => SaveCheckpointAsync(c)">Save</button>
@@ -118,7 +118,7 @@
                         <option value="@q">@PictureLevels.Title(q)</option>
                     }
                 </select>
-                <Hint Inline>@PictureLevels.Blurb(_quality)</Hint>
+                <Hint Inline><Marked Text="@(PictureLevels.Blurb(_quality))" /></Hint>
             </label>
             <label>
                 Size
@@ -128,7 +128,7 @@
                         <option value="@z">@PictureLevels.Title(z)</option>
                     }
                 </select>
-                <Hint Inline>@PictureLevels.Blurb(TestSize)</Hint>
+                <Hint Inline><Marked Text="@(PictureLevels.Blurb(TestSize))" /></Hint>
             </label>
             <label>
                 Shape
@@ -169,7 +169,7 @@
         </div>
         @if (_testNote is not null)
         {
-            <p class="note" id="test-picture-note">@_testNote</p>
+            <p class="note" id="test-picture-note"><Marked Text="@(_testNote)" /></p>
         }
         @if (_testPicture is not null)
         {
@@ -184,7 +184,7 @@
             </div>
             @if (_keepNote is not null)
             {
-                <p class="note" id="keep-note">@_keepNote</p>
+                <p class="note" id="keep-note"><Marked Text="@(_keepNote)" /></p>
             }
             <div class="models" id="kept-pictures">
                 @foreach (var kept in _kept)
@@ -252,7 +252,7 @@
         }
         @if (_groupNote is not null)
         {
-            <p class="small" id="loras-group-note" role="status">@_groupNote</p>
+            <p class="small" id="loras-group-note" role="status"><Marked Text="@(_groupNote)" /></p>
         }
         <datalist id="lora-groups">
             @foreach (var g in LoraNotes.GroupsOffered(Catalog.OwnGroups, _loraFiles.Select(f => LoraNotes.FolderGroup(f.Path))))
@@ -301,7 +301,7 @@
                         <label class="wide-field">
                             Trigger words
                             <input class="field" id="lora-words" @bind="ld.TriggerWords" />
-                            <Hint Inline>@TriggerSource(l)</Hint>
+                            <Hint Inline><Marked Text="@(TriggerSource(l))" /></Hint>
                         </label>
                         <label>
                             Default strength
@@ -348,7 +348,7 @@
                     <div class="model image-file @(o.Usable ? "" : "unusable")" data-file="@o.RelativePath">
                         <div class="li-text">
                             <div class="model-name">@Path.GetFileName(o.RelativePath)</div>
-                            <div class="model-meta">@o.Verdict.Note</div>
+                            <div class="model-meta"><Marked Text="@o.Verdict.Note" /></div>
                             @if (o.Misplaced is { } home)
                             {
                                 <div class="model-meta">It is in @(o.Folder.Length == 0 ? "the image folder itself" : $"the {o.Folder} folder"); move it to the <b>@home</b> folder to use it.</div>
@@ -363,7 +363,7 @@
 
     @if (_error is not null)
     {
-        <div class="notice bad"><span>@_error</span></div>
+        <div class="notice bad"><span><Marked Text="@(_error)" /></span></div>
     }
 
     <section class="group">

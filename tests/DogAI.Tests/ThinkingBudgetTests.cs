@@ -256,7 +256,7 @@ public sealed class ThinkingCutTests
     {
         Assert.Equal(ThinkingCutKind.AnswerNow, Kind(2000, null, now: true));
         Assert.Equal(ThinkingCutKind.AnswerNow, Kind(500, 512, now: true));
-        Assert.Contains("Answer now after 2,000 tokens", ThinkingCut.Of(new ThinkingFacts { Tokens = 2000, AnswerNow = true })!.Text);
+        Assert.Contains("Answer now after 2,000 tokens", DogAI.Core.Text.ScreenNames.Plain(ThinkingCut.Of(new ThinkingFacts { Tokens = 2000, AnswerNow = true })!.Text));
     }
 
     [Fact]

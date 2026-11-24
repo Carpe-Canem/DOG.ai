@@ -21,7 +21,7 @@
             @onclick="AnimateAsync">@(_working ? "Opening Video…" : "Animate…")</button>
     @if (_problem is not null)
     {
-        <span class="small bad-text animate-problem" id="@($"{Id}-problem")" role="alert">@_problem</span>
+        <span class="small bad-text animate-problem" id="@($"{Id}-problem")" role="alert"><Marked Text="@_problem" /></span>
     }
 }
 
@@ -77,7 +77,7 @@
         {
             if (Session.IsMaking)
             {
-                _problem = "A clip is being made in Video. Wait for it, or cancel it there.";
+                _problem = "A clip is being made in **Video**. Wait for it, or cancel it there.";
                 return;
             }
             var bytes = await Picture();

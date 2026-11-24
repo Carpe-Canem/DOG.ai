@@ -22,7 +22,7 @@
         <div class="split-body">
             @if (ReadOnly)
             {
-                <div class="notice"><span>Built-in styles can't be changed. Make a copy to adjust one.</span>
+                <div class="notice"><span>Built-in styles can't be changed. <UiName>Make a copy</UiName> to adjust one.</span>
                     <button class="btn" @onclick="Copy">Make a copy</button></div>
             }
             <div class="form-grid">
@@ -39,7 +39,7 @@
             </div>
             @if (_error is not null)
             {
-                <div class="notice bad"><span>@_error</span></div>
+                <div class="notice bad"><span><Marked Text="@(_error)" /></span></div>
             }
             <div class="modal-foot">
                 <div class="row">
@@ -155,7 +155,7 @@
             <input class="field" type="number" step="@step.ToString(System.Globalization.CultureInfo.InvariantCulture)" disabled="@ReadOnly"
                    value="@get().ToString(System.Globalization.CultureInfo.InvariantCulture)"
                    @onchange="e => { if (double.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v)) set(v); _saved = false; }" />
-            <Hint Inline Tip="@more" About="@label">@help</Hint>
+            <Hint Inline Tip="@more" About="@label"><Marked Text="@(help)" /></Hint>
         </label>
     };
 }

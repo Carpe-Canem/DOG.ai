@@ -41,11 +41,11 @@
 
 @if (!Gate.IsOnline)
 {
-    <div class="notice"><span>Go online to see this model’s files.</span></div>
+    <div class="notice"><span><UiName>Go online</UiName> to see this model’s files.</span></div>
 }
 else if (_error is not null)
 {
-    <div class="notice bad"><span>@_error</span></div>
+    <div class="notice bad"><span><Marked Text="@(_error)" /></span></div>
 }
 else if (_variants is null)
 {

@@ -24,7 +24,7 @@
     }
     else if (Missing() is { } missing)
     {
-        <div class="notice" id="maker-missing"><span>@missing</span></div>
+        <div class="notice" id="maker-missing"><span><Marked Text="@missing" /></span></div>
         @if (_tries.All.Count > 0)
         {
             @Strip()
@@ -71,7 +71,7 @@
                 </select>
             </label>
         </div>
-        <p class="small" id="maker-with">@WithLine()</p>
+        <p class="small" id="maker-with"><Marked Text="@WithLine()" /></p>
 
         <div class="row">
             @if (Busy)
@@ -98,7 +98,7 @@
             }
             @if (StatusText is { } status)
             {
-                <span class="small" id="maker-status">@status</span>
+                <span class="small" id="maker-status"><Marked Text="@(status)" /></span>
             }
             else if (!Busy && Chat.IsBusy)
             {
@@ -108,7 +108,7 @@
 
         @if (_error is not null)
         {
-            <div class="notice bad" id="maker-error"><span>@_error</span></div>
+            <div class="notice bad" id="maker-error"><span><Marked Text="@(_error)" /></span></div>
         }
 
         @if (_review is { } review && !Busy)
@@ -127,7 +127,7 @@
                 </div>
                 @if (_placeNote is not null)
                 {
-                    <p class="small" id="maker-place-note">@_placeNote</p>
+                    <p class="small" id="maker-place-note"><Marked Text="@(_placeNote)" /></p>
                 }
                 @NotesLine(review.Planned.Notes, "maker-notes")
                 <label class="field-block">
@@ -164,7 +164,7 @@
             @if (_editing && !Busy)
             {
                 <div class="maker-edit" id="maker-edit-box">
-                    <Hint About="edit and redraw" Tip="With the seed kept, a different quality alone keeps the picture and draws it faster or finer; a different shape or prompt changes more. A new seed gives another take on it. The picture you started from stays as it is until you use another one.">Drawn as a new try. Keep under Seed keeps the picture close.</Hint>
+                    <Hint About="edit and redraw" Tip="With the seed kept, a different quality alone keeps the picture and draws it faster or finer; a different shape or prompt changes more. A new seed gives another take on it. The picture you started from stays as it is until you use another one.">Drawn as a new try. <UiName>Keep</UiName> under <UiName>Seed</UiName> keeps the picture close.</Hint>
                     <label class="field-block">
                         <span class="field-label">Prompt</span>
                         <textarea class="field" id="maker-edit-prompt" rows="4" @bind="_editPrompt"></textarea>
@@ -178,7 +178,7 @@
                                     <option value="@q">@PictureLevels.Title(q)</option>
                                 }
                             </select>
-                            <Hint Inline>@PictureLevels.Blurb(_editQuality)</Hint>
+                            <Hint Inline><Marked Text="@(PictureLevels.Blurb(_editQuality))" /></Hint>
                         </label>
                         <label>
                             Size
@@ -188,7 +188,7 @@
                                     <option value="@z">@PictureLevels.Title(z)</option>
                                 }
                             </select>
-                            <Hint Inline>@PictureLevels.Blurb(_editSize)</Hint>
+                            <Hint Inline><Marked Text="@(PictureLevels.Blurb(_editSize))" /></Hint>
                         </label>
                         <label>
                             Shape
@@ -238,7 +238,7 @@
         }
         else if (!Busy && _review is null)
         {
-            <Hint>@Intro</Hint>
+            <Hint><Marked Text="@(Intro)" /></Hint>
         }
 
         @if (_tries.All.Count > 1 || (_tries.All.Count == 1 && Busy))
@@ -392,10 +392,10 @@
     private string WithLine()
     {
         var line = "Rating " + PictureRatings.Title(_prefs.Rating) +
-                   (_styleLoras.Count > 0 ? " · style LoRAs: " + string.Join(", ", _styleLoras.Select(l => Catalog.NameOf(l.Path))) : "");
+                   (_styleLoras.Count > 0 ? " · style LoRAs: " + string.Join(", ", _styleLoras.Select(l => ScreenNames.Value(Catalog.NameOf(l.Path)))) : "");
         if (_checkpoint is { } c && MakerCheckpoint.DiffersFromSettings(c.RelativePath, CheckpointPaths(), Catalog)
             && Catalog.ChosenAmong(CheckpointPaths()) is { } settings)
-            line += $" · Picked here until DOG.ai closes or is locked; Settings › Pictures keeps {Path.GetFileNameWithoutExtension(settings)}.";
+            line += $" · Picked here until DOG.ai closes or is locked; **Settings › Pictures** keeps {ScreenNames.Value(Path.GetFileNameWithoutExtension(settings))}.";
         return line;
     }
 
@@ -407,9 +407,9 @@
     private bool Installed(PictureTry t) => CardOf(t.Checkpoint) is not null && _engine is not null;
 
     private string? Missing() =>
-        _engine is null ? "The picture engine is not installed. Install it in " + ModelsPlaces.EnginesName + "."
-        : _root is null ? "No models folder is set. Choose one in Models."
-        : _checkpoint is null || _settings is null ? "There is no checkpoint to draw with. Download one in " + ModelsPlaces.GetPicturesName + ", or put a .safetensors checkpoint in the checkpoints folder (" + ModelsPlaces.PicturesName + " opens it)."
+        _engine is null ? "The picture engine is not installed. Install it in " + ScreenNames.Name(ModelsPlaces.EnginesName) + "."
+        : _root is null ? "No models folder is set. Choose one in **Models**."
+        : _checkpoint is null || _settings is null ? "There is no checkpoint to draw with. Download one in " + ScreenNames.Name(ModelsPlaces.GetPicturesName) + ", or put a .safetensors checkpoint in the checkpoints folder (" + ScreenNames.Name(ModelsPlaces.PicturesName) + " opens it)."
         : null;
 
     private void Refresh() => _ = InvokeAsync(StateHasChanged);

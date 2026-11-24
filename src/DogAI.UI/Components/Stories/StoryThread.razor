@@ -154,7 +154,7 @@
     }
     @if (Problem is { } problem)
     {
-        <div class="notice bad"><span>@problem</span><button class="btn" @onclick="DismissProblem">Dismiss</button></div>
+        <div class="notice bad"><span><Marked Text="@(problem)" /></span><button class="btn" @onclick="DismissProblem">Dismiss</button></div>
     }
     @if (!Interactive && _selection is { } selected && !Chat.IsBusy && _revise is null)
     {
@@ -204,7 +204,7 @@
         }
         @if (revise.Problem is not null)
         {
-            <div class="notice bad"><span>@revise.Problem</span></div>
+            <div class="notice bad"><span><Marked Text="@(revise.Problem)" /></span></div>
         }
         <div class="modal-foot">
             <div class="row">

@@ -53,16 +53,16 @@ public static class BesidePictures
 
     /// <summary>The line in "How fit is judged".</summary>
     public static string Rule(string checkpoint, long pictureNeed) =>
-        $"{Label}: the model, plus about {Sizes.Gb(pictureNeed)} for a Standard picture with {checkpoint}, fits in graphics memory together. " +
+        $"{Label}: the model, plus about {Sizes.Gb(pictureNeed)} for a **Standard** picture with {DogAI.Core.Text.ScreenNames.Value(checkpoint)}, fits in graphics memory together. " +
         "Other models are set aside while a picture is drawn.";
 
     /// <summary>The rule's one line in How fit is judged (M28 step 4); <see cref="Rule"/> and <see cref="RuleMore"/> are behind its ⓘ.</summary>
-    public const string Short = Label + ": the model and a Standard picture fit in graphics memory together.";
+    public const string Short = Label + ": the model and a **Standard** picture fit in graphics memory together.";
 
     /// <summary>The rest of the rule, behind its ⓘ.</summary>
     public const string RuleMore =
         "It is judged from a model’s size until the model has been loaded once at this context size, then from the graphics memory it really took, which is often less. " +
-        "A Fine picture needs more room and can still set a marked model aside.";
+        "A **Fine** picture needs more room and can still set a marked model aside.";
 }
 
 /// <summary>Wording for downloading a model that is judged too large for this PC.</summary>

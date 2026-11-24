@@ -24,7 +24,7 @@
     else
     {
         <p class="note" id="extra-tags-state">
-            <b>Off.</b> Tags DOG.ai’s own list leaves out are dropped from pictures.<span class="hint-tail"> <InfoButton About="extra tags">DOG.ai’s own tag list leaves some tags out, so tags of that kind written by the chat model are dropped. Adding the full tag list brings them back, for pictures at the two highest ratings in Settings › Pictures.</InfoButton></span>
+            <b>Off.</b> Tags DOG.ai’s own list leaves out are dropped from pictures.<span class="hint-tail"> <InfoButton About="extra tags">DOG.ai’s own tag list leaves some tags out, so tags of that kind written by the chat model are dropped. Adding the full tag list brings them back, for pictures at the two highest ratings in <UiName>Settings › Pictures</UiName>.</InfoButton></span>
         </p>
         @if (Job is { Status: not (DownloadStatus.Done or DownloadStatus.Failed) } job)
         {
@@ -86,7 +86,7 @@
     }
     @if ((_error ?? Extra.Problem ?? (Job is { Status: DownloadStatus.Failed } failed ? "The download did not finish: " + failed.Message : null)) is { } problem)
     {
-        <div class="notice bad" id="extra-tags-error"><span>@problem</span></div>
+        <div class="notice bad" id="extra-tags-error"><span><Marked Text="@(problem)" /></span></div>
     }
     <Hint Class="note" About="the full list" Tip="General and species tags with 100 posts or more. What you type in a Looks box is never checked either way.">Only tags are added, never artist, character or series names.</Hint>
 </section>

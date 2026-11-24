@@ -14,16 +14,16 @@
 <div class="kept kept-videos" id="kept-videos">
     @if (Making is { } making)
     {
-        <p class="small kept-drawing" id="kept-videos-making" role="status">@making · <a class="link-text" href="@VideoPanels.Address">Make</a></p>
+        <p class="small kept-drawing" id="kept-videos-making" role="status"><Marked Text="@making" /> · <a class="link-text" href="@VideoPanels.Address">Make</a></p>
     }
 
     @if (_error is { } error)
     {
-        <div class="notice bad" id="kept-videos-error"><span>@error</span></div>
+        <div class="notice bad" id="kept-videos-error"><span><Marked Text="@(error)" /></span></div>
     }
     @if (_note is { } note)
     {
-        <p class="small kept-note" id="kept-videos-note" role="status">@note</p>
+        <p class="small kept-note" id="kept-videos-note" role="status"><Marked Text="@(note)" /></p>
     }
 
     @if (!_loaded)
@@ -34,7 +34,7 @@
     {
         <div class="kept-empty" id="kept-videos-none">
             <Icon Name="video" Size="40" />
-            <p>@VideoPanels.KeptCount(0, 0)</p>
+            <p><Marked Text="@VideoPanels.KeptCount(0, 0)" /></p>
         </div>
     }
     else
@@ -67,7 +67,7 @@
         <div class="kept-foot">
             @if (_items.Count > 0)
             {
-                <span class="small" id="kept-videos-count">@VideoPanels.KeptCount(_total, _items.Count)</span>
+                <span class="small" id="kept-videos-count"><Marked Text="@VideoPanels.KeptCount(_total, _items.Count)" /></span>
             }
             @if (_hasMore)
             {
@@ -85,7 +85,7 @@
         <p class="small kept-meta" id="kept-clip-meta">@VideoPanels.KeptMeta(viewed, Local(viewed.CreatedAt))</p>
         @if (viewed.Joined)
         {
-            <Hint id="kept-clip-joined" About="joined clips" Tip="@VideoPanels.JoinLine">@VideoPanels.JoinedAbout(viewed.Parts)</Hint>
+            <Hint id="kept-clip-joined" About="joined clips" Tip="@VideoPanels.JoinLine"><Marked Text="@(VideoPanels.JoinedAbout(viewed.Parts))" /></Hint>
         }
         <div class="kept-prompts">
             <div><span class="field-label">@(viewed.Joined ? "Sentence of its last clip" : "Sentence")</span><p class="kept-text" id="kept-clip-sentence">@viewed.Prompt</p></div>
@@ -97,12 +97,12 @@
         </div>
         @if (_viewError is { } viewError)
         {
-            <div class="notice bad" id="kept-clip-error"><span>@viewError</span></div>
+            <div class="notice bad" id="kept-clip-error"><span><Marked Text="@(viewError)" /></span></div>
         }
         <div class="row kept-acts">
-            <button class="btn primary" id="kept-clip-like" disabled="@(LikeBlocked is not null || _busy)" title="@(LikeBlocked ?? VideoPanels.LikeTitle(viewed.Parts))"
+            <button class="btn primary" id="kept-clip-like" disabled="@(LikeBlocked is not null || _busy)" title="@(LikeBlocked is not null ? ScreenNames.Plain(LikeBlocked) : VideoPanels.LikeTitle(viewed.Parts))"
                     @onclick="() => HandOverAsync(viewed, Like)">Make one like this</button>
-            <button class="btn" id="kept-clip-continue" disabled="@(LikeBlocked is not null || _busy)" title="@(LikeBlocked ?? "Start a new clip from this video’s last frame, with its sentence for you to change")"
+            <button class="btn" id="kept-clip-continue" disabled="@(LikeBlocked is not null || _busy)" title="@(LikeBlocked is not null ? ScreenNames.Plain(LikeBlocked) : "Start a new clip from this video’s last frame, with its sentence for you to change")"
                     @onclick="() => HandOverAsync(viewed, ContinueClip)">Continue the clip</button>
             <button class="btn" id="kept-clip-save" disabled="@_busy" title="Save this video as a WebM file" @onclick="() => SaveAsync(viewed)">Save as a file…</button>
             @if (_confirmRemove)

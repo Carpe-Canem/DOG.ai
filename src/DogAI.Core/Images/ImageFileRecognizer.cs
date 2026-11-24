@@ -168,7 +168,7 @@ public static class ImageFileRecognizer
         {
             var by = UpscalerScale(header);
             return new ImageFileVerdict(ImageFileKind.Upscaler,
-                $"Upscaler (ESRGAN kind{(by is { } n ? $", enlarges ×{n}" : "")}). Upscale in Images uses it from the top of the upscalers folder.", Enlarges: by);
+                $"Upscaler (ESRGAN kind{(by is { } n ? $", enlarges ×{n}" : "")}). **Upscale** in **Images** uses it from the top of the upscalers folder.", Enlarges: by);
         }
 
         if (keys.Any(k => k.StartsWith("double_blocks.", StringComparison.Ordinal))) return Unusable("A Flux model. DOG.ai draws with SDXL checkpoints only for now.");

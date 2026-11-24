@@ -33,7 +33,7 @@
         <textarea class="field" rows="2" name="negative" value="@Draft.Negative" @onchange="e => Set(Draft with { Negative = Text(e) })"></textarea>
     </label>
     <div class="field-block wide-field">
-        <span class="field-label">Rating words <Hint Inline About="rating words" Tip="The rating chosen in Settings › Pictures goes into the prompt; the ones above it go into the negative prompt. Leave a level empty if the checkpoint has no word for it.">The words this checkpoint knows for each rating.</Hint></span>
+        <span class="field-label">Rating words <Hint Inline About="rating words" Tip="The rating chosen in **Settings › Pictures** goes into the prompt; the ones above it go into the negative prompt. Leave a level empty if the checkpoint has no word for it.">The words this checkpoint knows for each rating.</Hint></span>
         <div class="rating-words">
             @foreach (var r in Enum.GetValues<PictureRating>())
             {
@@ -45,7 +45,7 @@
                 </label>
             }
         </div>
-        <Hint Inline>@RatingSource(Draft.Family)</Hint>
+        <Hint Inline><Marked Text="@(RatingSource(Draft.Family))" /></Hint>
     </div>
     <label>
         Sampler
@@ -129,7 +129,7 @@
     private static string RatingSource(ImageFamily family) => family switch
     {
         ImageFamily.NoobAI => "These follow NoobAI’s model card and Danbooru’s own rating names.",
-        ImageFamily.Pony => "The three rating words Pony’s author names; Pony has none for Sensitive.",
+        ImageFamily.Pony => "The three rating words Pony’s author names; Pony has none for **Sensitive**.",
         ImageFamily.Illustrious => "Danbooru’s own rating names, which Illustrious’ pictures were tagged with.",
         _ => "Plain SDXL was not trained with rating words.",
     };

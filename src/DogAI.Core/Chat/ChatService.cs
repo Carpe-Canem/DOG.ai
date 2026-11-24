@@ -371,7 +371,7 @@ public sealed partial class ChatService(IChatStore store, IChatEngine engine, Pr
         var tree = new MessageTree(await store.GetMessagesAsync(conversationId, ct));
         var leaf = tree.ResolveLeaf(conversation.ActiveLeafId);
         var who = GroupTurns.Next(await TurnMembersAsync(conversationId, ct), tree.PathTo(leaf))
-                  ?? throw new InvalidOperationException("This group has no members. Add a character first.");
+                  ?? throw new InvalidOperationException("This group has no members. **Add a character** first.");
         await GenerateAsync(conversationId, leaf, speakerId: who);
     }
 
@@ -811,7 +811,7 @@ public sealed partial class ChatService(IChatStore store, IChatEngine engine, Pr
         var speaker = members.FirstOrDefault(c => c.Id == speakerId)
                       ?? (speakerId is { } sid ? await characters!.GetAsync(sid, ct) : null)
                       ?? members.FirstOrDefault()
-                      ?? throw new InvalidOperationException("This group has no members. Add a character first.");
+                      ?? throw new InvalidOperationException("This group has no members. **Add a character** first.");
         var others = members.Where(c => c.Id != speaker.Id).ToList();
 
         // Names for every reply on the branch, including members who have left.

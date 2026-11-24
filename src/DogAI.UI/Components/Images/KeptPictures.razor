@@ -41,11 +41,11 @@
 
     @if (_error is { } error)
     {
-        <div class="notice bad" id="kept-error"><span>@error</span></div>
+        <div class="notice bad" id="kept-error"><span><Marked Text="@(error)" /></span></div>
     }
     @if (_note is { } note)
     {
-        <p class="small kept-note" id="kept-note" role="status">@note</p>
+        <p class="small kept-note" id="kept-note" role="status"><Marked Text="@(note)" /></p>
     }
 
     @if (!_loaded)
@@ -56,7 +56,7 @@
     {
         <div class="kept-empty" id="@(Filtered ? "kept-nomatch" : "kept-none")">
             <Icon Name="images" Size="40" />
-            <p>@ImagesPanels.KeptCount(0, 0, Filtered)</p>
+            <p><Marked Text="@ImagesPanels.KeptCount(0, 0, Filtered)" /></p>
         </div>
     }
     else
@@ -83,7 +83,7 @@
         <div class="kept-foot">
             @if (_items.Count > 0)
             {
-                <span class="small" id="kept-count">@ImagesPanels.KeptCount(_total, _items.Count, Filtered)</span>
+                <span class="small" id="kept-count"><Marked Text="@ImagesPanels.KeptCount(_total, _items.Count, Filtered)" /></span>
             }
             @if (_hasMore)
             {
@@ -107,14 +107,14 @@
         </div>
         @if (_viewError is { } viewError)
         {
-            <div class="notice bad" id="kept-view-error"><span>@viewError</span></div>
+            <div class="notice bad" id="kept-view-error"><span><Marked Text="@(viewError)" /></span></div>
         }
         <div class="row kept-acts">
             <button class="btn primary" id="kept-like" disabled="@(LikeBlocked is not null || _busy)" title="@(LikeBlocked ?? "Its checkpoint, prompts and settings go to the Make tab with a new seed (Keep under Seed takes its own)")"
                     @onclick="() => LikeAsync(viewed)">Make one like this</button>
             <button class="btn" id="kept-write" disabled="@_busy" title="The chat model looks at this picture and writes a prompt for one like it (Write it for me on the Make tab)"
                     @onclick="() => WriteAsync(viewed)">Write a prompt from it…</button>
-            <button class="btn" id="kept-upscale" disabled="@(UpscaleBlocked is not null || _busy)" title="@(UpscaleBlocked ?? "Make a larger picture from this one; it is kept as a new picture beside this one")"
+            <button class="btn" id="kept-upscale" disabled="@(UpscaleBlocked is not null || _busy)" title="@(UpscaleBlocked is not null ? ScreenNames.Plain(UpscaleBlocked) : "Make a larger picture from this one; it is kept as a new picture beside this one")"
                     @onclick="() => UpscaleAsync(viewed)">Upscale…</button>
             <AnimateButton Id="kept-animate" Picture="() => Task.FromResult(viewed.Image)" From="@VideoPanels.FromKeptPicture"
                            Blocked="@(Drawing is not null ? "A Draw is going on in Make. Wait for it, or cancel it there: leaving Images stops it." : _busy ? "Wait a moment." : null)" />

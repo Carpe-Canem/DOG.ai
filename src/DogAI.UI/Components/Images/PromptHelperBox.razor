@@ -49,11 +49,11 @@
             </div>
             <Hint id="writer-picture-about" About="the picture">
                 <ChildContent>@FromPicture.About</ChildContent>
-                <More>@FromPicture.AboutMore A kept picture: open it in <a class="link-text" href="@ImagesPanels.KeptAddress">Kept pictures</a> and press Write a prompt from it.</More>
+                <More>@FromPicture.AboutMore A kept picture: open it in <a class="link-text" href="@ImagesPanels.KeptAddress">Kept pictures</a> and press <UiName>Write a prompt from it</UiName>.</More>
             </Hint>
             @if (_pickNote is { } pickNote)
             {
-                <p class="small bad-text" id="writer-picture-note" role="alert">@pickNote</p>
+                <p class="small bad-text" id="writer-picture-note" role="alert"><Marked Text="@(pickNote)" /></p>
             }
             @if (CannotSee() is { } blind)
             {
@@ -71,8 +71,8 @@
         }
         <Hint id="writer-about" About="what the model writes">
             <ChildContent>@(Style == PromptStyle.Tags ? "Tags, each looked up in the tag list" : "Plain words"), rated @PictureRatings.Title(Rating), with no quality words.</ChildContent>
-            <More>The chat model writes @(Style == PromptStyle.Tags ? "tags for this checkpoint" : "a prompt in plain words for this checkpoint"), keeping to the rating in Settings › Pictures.
-                It uses the chat model in memory, else the default for General (<a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName</a>).</More>
+            <More>The chat model writes @(Style == PromptStyle.Tags ? "tags for this checkpoint" : "a prompt in plain words for this checkpoint"), keeping to the rating in <UiName>Settings › Pictures</UiName>.
+                It uses the chat model in memory, else the default for <UiName>General</UiName> (<a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName</a>).</More>
         </Hint>
         <div class="row writer-row">
             @if (Working)
@@ -88,7 +88,7 @@
         </div>
         @if (_error is { } error)
         {
-            <div class="notice bad" id="writer-error"><span>@error</span></div>
+            <div class="notice bad" id="writer-error"><span><Marked Text="@(error)" /></span></div>
         }
         @if (_draft is { } draft)
         {

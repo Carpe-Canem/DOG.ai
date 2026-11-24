@@ -18,15 +18,15 @@
         }
         else if (Allowed && note.MoreRoomHelps)
         {
-            <Hint About="getting an answer"><ChildContent>Choose a shorter level or a larger context, then press @Again.</ChildContent><More>The level is <a href="settings/chats">@ChatOptions.SwitchFor(Mode)</a> in Settings › Chats and stories (it is @ThinkingLevels.Name(Level) now); the context size is in <a href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName</a>.</More></Hint>
+            <Hint About="getting an answer"><ChildContent>Choose a shorter level or a larger context, then press <UiName>@Again</UiName>.</ChildContent><More>The level is <a href="settings/chats">@ChatOptions.SwitchFor(Mode)</a> in <UiName>Settings › Chats and stories</UiName> (it is @ThinkingLevels.Name(Level) now); the context size is in <a href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName</a>.</More></Hint>
         }
         else if (Allowed)
         {
-            <Hint>Press @Again, or choose Off for <a href="settings/chats">@ChatOptions.SwitchFor(Mode)</a>.</Hint>
+            <Hint>Press <UiName>@Again</UiName>, or choose <UiName>Off</UiName> for <a href="settings/chats">@ChatOptions.SwitchFor(Mode)</a>.</Hint>
         }
         else if (note.MoreRoomHelps)
         {
-            <Hint About="a model that thinks anyway"><ChildContent>Set a larger context in <a href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName</a>, then press @Again.</ChildContent><More>Thinking is off here now. If this keeps happening, the model cannot be told not to think.</More></Hint>
+            <Hint About="a model that thinks anyway"><ChildContent>Set a larger context in <a href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName</a>, then press <UiName>@Again</UiName>.</ChildContent><More>Thinking is off here now. If this keeps happening, the model cannot be told not to think.</More></Hint>
         }
         else
         {

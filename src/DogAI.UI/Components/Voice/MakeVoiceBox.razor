@@ -43,7 +43,7 @@
     }
     else if (_note is not null)
     {
-        <p class="small" id="make-voice-note" role="status">@_note</p>
+        <p class="small" id="make-voice-note" role="status"><Marked Text="@(_note)" /></p>
     }
 
     <label class="make-voice-name">
@@ -57,7 +57,7 @@
 
     @if (_error is not null)
     {
-        <div class="notice bad" role="alert" id="make-voice-error"><span>@_error</span></div>
+        <div class="notice bad" role="alert" id="make-voice-error"><span><Marked Text="@(_error)" /></span></div>
     }
     <div class="row end">
         <button class="btn" id="make-voice-cancel" @onclick="CloseAsync">Cancel</button>

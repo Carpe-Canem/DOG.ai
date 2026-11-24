@@ -392,7 +392,7 @@ public static class ImagesPanels
     public static readonly IReadOnlyList<(string Id, string Title)> Tabs = [(Address, "Make"), (KeptAddress, "Kept pictures")];
 
     /// <summary>The short note in the side panel of the Kept pictures tab (in place of the controls).</summary>
-    public const string KeptAbout = "Kept inside DOG.ai and locked with the rest. Only Save as a file takes one out.";
+    public const string KeptAbout = "Kept inside DOG.ai and locked with the rest. Only **Save as a file** takes one out.";
 
     /// <summary>
     /// The line under the boxes while the file of a LoRA in use is not found (Draw waits): the engine would refuse the
@@ -412,7 +412,7 @@ public static class ImagesPanels
     /// </summary>
     public static string KeptCount(int total, int shown, bool filtered)
     {
-        if (total <= 0) return filtered ? "No kept picture matches." : "No kept pictures yet. Pictures you keep on the Make tab show here.";
+        if (total <= 0) return filtered ? "No kept picture matches." : "No kept pictures yet. Pictures you keep on the **Make** tab show here.";
         var count = total.ToString("N0", CultureInfo.InvariantCulture);
         var head = filtered ? $"{count} found" : total == 1 ? "1 kept picture" : $"{count} kept pictures";
         return shown < total ? $"{head} · showing {shown.ToString("N0", CultureInfo.InvariantCulture)}" : head;
@@ -490,10 +490,10 @@ public static class ImagesPanels
     public const string LorasMore = "A LoRA in use is drawn with at the strength beside it. Its trigger words are never added by themselves: press one to put it into the prompt, and again to take it out.";
 
     /// <summary>Behind the ⓘ of the Size group.</summary>
-    public const string SizeMore = "Small is about 0.6 million pixels and faster; Normal is SDXL’s own size, about 1024 × 1024 in all. To make a picture you like larger, use Upscale under it.";
+    public const string SizeMore = "**Small** is about 0.6 million pixels and faster; **Normal** is SDXL’s own size, about 1024 × 1024 in all. To make a picture you like larger, use **Upscale** under it.";
 
     /// <summary>Behind the ⓘ of the Hires fix group.</summary>
-    public const string HiresMore = "Strength is how much the second pass may change. Lanczos keeps faces and hair as drawn; Latent redraws more.";
+    public const string HiresMore = "**Strength** is how much the second pass may change. **Lanczos** keeps faces and hair as drawn; **Latent** redraws more.";
 
     /// <summary>"Small · 640 × 960", or the pixels alone for a size typed by hand.</summary>
     public static string SizeSummary(int width, int height) =>

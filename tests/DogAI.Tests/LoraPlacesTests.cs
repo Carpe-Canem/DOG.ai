@@ -147,7 +147,7 @@ public sealed class LoraPlacesTests
         // A LoRA's own name, wherever the Models tab names one.
         Assert.Contains("styles.Select(Catalog.NameOf)", tab);
         Assert.Contains("Catalog.NameOf(l.RelativePath)", tab);
-        Assert.Contains("_styleLoras.Select(l => Catalog.NameOf(l.Path))", Read("Components", "Images", "PictureMaker.razor"));
+        Assert.Contains("_styleLoras.Select(l => ScreenNames.Value(Catalog.NameOf(l.Path)))", Read("Components", "Images", "PictureMaker.razor"));
         // Another LoRA taken, or the one chosen taken away: the strength typed for the last one goes with it.
         Assert.Contains("Set(Value with { Lora = e.Path, LoraStrength = null })", looks);
         Assert.Contains("Set(Value with { Lora = null, LoraStrength = null })", looks);

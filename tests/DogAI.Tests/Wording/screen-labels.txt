@@ -1,0 +1,508 @@
+# The labels on DOG.ai's screens, read from a guide walk of the made-up folder by tools/screen-labels.ps1 (M32 step 2).
+# ScreenNamesTests: a name set apart in wording must be one of these, a literal label in a .razor file, a Settings or
+# Models name, or listed in ScreenNamesTests.Unwalked. Made again with the script; never edited by hand.
++
+ASSISTANTS
+About
+About Mara
+About clips
+About this install
+Adam (American English, male)
+Add
+Add a character…
+Add a folder…
+Add a greeting
+Add a group greeting
+Add an entry
+Add files…
+Add picture
+Add the full tag list…
+Add to queue
+Advanced
+Adventure rules
+Alex (Brazilian Portuguese, male)
+Alex (Spanish, male)
+Alice (British English, female)
+Align Your Steps
+All
+Alloy (American English, female)
+Alpha (Hindi, female)
+Alpha (Japanese, female)
+Also find earlier passages that matter to what happens next
+Also find older messages that matter to the newest one
+Always included
+Animate…
+Anyone
+Aoede (American English, female)
+Appearance
+Arabic
+Ask anything
+Assistant
+Assistants and prompts
+Author's note
+Back to chats
+Back up now…
+Backup
+Backup and restore
+Balanced
+Balanced (the default)
+Basics
+Bella (American English, female)
+Beta (Hindi, female)
+Better
+Biscuit
+Biscuit and Mara
+Biscuit's lore
+Branch map
+Browse Hugging Face
+By name
+CHARACTERS
+CHAT ENGINE
+CHAT ENGINE UPDATES
+CHATS
+CHECKPOINTS
+COLLECTIONS
+Cancel
+Carrying
+Cast
+Cast One per line, the main character (you) first.
+Change
+Characters
+Chat models
+Chats and stories
+Check my tags
+Checkpoint
+Checkpoints
+Chinese
+Choose a file…
+Clip skip
+Close
+Coastal walk this weekend
+Coder
+Color spoken lines and actions
+Connection
+Context size
+Continue the clip
+Copy passage
+Create character
+Create story
+Creative
+Creator
+Creator's notesNever sent to the model.
+Crop
+DDIM
+DETAIL
+DOCUMENT SEARCH
+DRY
+Daniel (British English, male)
+Dark
+David Desktop (English (United States), male)
+Default models
+Default voice
+Delete
+Delete chat
+Delete collection
+Delete story
+Delete the video model…
+Delete…
+Description
+Description One line for the list.
+Description Optional; the character sees it.
+DescriptionThe most important part.
+Detect it each time
+Discrete
+Do it
+Document search
+Document search model
+Documents
+Dora (Brazilian Portuguese, female)
+Dora (Spanish, female)
+Download
+Downloads
+Draft
+Draft from the description
+Draft from the portrait
+Draft the card
+Draft the story bible
+Draw
+Draw a test picture
+Draw it larger, then refine it
+Dutch
+EPUB
+EXTRA TAGS
+Echo (American English, male)
+Edit
+Edit Biscuit
+Edit styles…
+Editor
+Emma (British English, female)
+Engine default
+Engines
+English
+Enlarge by
+Enlarge only
+Enlarge with
+Entries can bring in other entries
+Eric (American English, male)
+Euler
+Euler a
+Every checkpoint
+Every shape
+Everyone in turn
+Example dialogueStart each one with <START>.
+Explicit
+Exponential
+Extra instructions
+Extra tags
+FILES
+Fable (British English, male)
+Facts
+Faster
+Fenrir (American English, male)
+Ferry times to the island
+Final instructionAdded after everything else.
+Fine
+First message
+Folder
+Folders
+Forget summary
+French
+From a picture
+From the first frame
+From words
+GENERAL
+GROUP CHATS
+General
+Generate picture
+Genre
+George (British English, male)
+German
+Get models
+Get models › Video
+Go online
+Go online to browse
+Gongitsune (Japanese, female)
+Graphics memory
+Guidance
+Harbour seeded loaf
+Heart (American English, female)
+Height
+Heun
+Hindi
+Hires fix
+How fit is judged
+How it was drawn
+How it works
+IMAGE MODELS FOLDER
+INSTALLED MODELS
+Image models folder
+Images
+Import
+Import lore…
+Instructions
+Instructions Sent ahead of every chat it starts.
+Interactive adventure
+Isabella (British English, female)
+Italian
+Japanese
+Jessica (American English, female)
+Jump to… Ctrl+K
+Karras
+Keep
+Kept picture
+Kept pictures
+Kept video
+Kept videos
+Keywords Separated by commas.
+Kitchen
+Kore (American English, female)
+Korean
+Kumo (Japanese, male)
+LCM
+LISTENING
+LORAS
+Lanczos
+Largest first
+Latent
+Lewis (British English, male)
+Liam (American English, male)
+Light
+Light or dark
+Lily (British English, female)
+Listen
+LoRAs
+Load
+Location
+Lock DOG.ai with a password…
+Look
+Look again
+Looks and voice
+M
+MODELS
+Main instructionLeave empty to use DOG.ai's default.
+Make
+Make a copy
+Make a voice…
+Make clips faster
+Make larger
+Make one like this
+Manage collections
+Mara
+Markdown
+Match Windows
+Match capitals exactly
+Measure again
+Members
+Memory
+Messages
+Messages searched
+Michael (American English, male)
+Min-P
+Model
+Model Optional; you are asked before a model is swapped.
+Models
+Models › Get models › Voice
+Models › On this PC › Chat models
+Models › On this PC › Chat models › Default models
+Models › On this PC › Pictures
+Models › On this PC › Voice
+Most tokens for lore
+Mute
+Name
+Name For you; not sent to the model.
+Natural
+Needs a second keyword
+Negative
+New
+New assistant
+New character
+New chat
+New collection
+New folder…
+New group
+New group chat
+New idea
+New prompt
+New seed
+New story
+Newest file first
+Next passage goes in
+Nezumi (Japanese, female)
+Nicola (Italian, male)
+Nicole (American English, female)
+No default
+No limit
+Noisy room: only clear, loud speech
+None
+Normal
+Notes
+Nova (American English, female)
+Off
+Omega (Hindi, male)
+On
+On this PC
+On this PC › Chat models › Default models
+On this PC › Pictures
+On this PC › Video
+On this PC › Voice
+Onyx (American English, male)
+Open
+Open folder
+Order
+Outline
+PICTURE ENGINE
+PROMPTS
+Personality
+Personality and scenario
+Pick automatically
+Pick one automatically
+Picture for this passage
+Pictures
+Pictures per Draw
+Pin to top
+Point of view
+Polish
+Portuguese
+Precise
+Premise Who, what they want, what stands in the way.
+Priority
+Privacy
+Prompt
+Psi (Hindi, male)
+Puck (American English, male)
+Quality
+Quality to start at
+Questionable
+Quick
+Quiet room: pick up soft voices
+RECOMMENDED DOWNLOAD
+RECOMMENDED DOWNLOADS
+Reading
+Recommended
+Redraw
+Redraw it at
+Redraw larger
+Reference documents
+Remove
+Repetition penalty
+Restore from a backup…
+Review code
+River (American English, female)
+Roll dice
+Russian
+S
+SETTINGS
+SGM uniform
+STORIES
+STORY
+STYLE
+Saltmere visitor notes
+Sam
+Sampler
+Sampling
+Santa (American English, male)
+Santa (Brazilian Portuguese, male)
+Santa (Spanish, male)
+Sara (Italian, female)
+Sarah (American English, female)
+Save
+Save a copy
+Save as JSON
+Save as a file…
+Save as card
+Save as markdown
+Save lore
+Save these as… The same name replaces.
+Saved prompts
+ScenarioWhere and when the chat takes place.
+Scene and instructions
+Scheduler
+Seagulls
+Search
+Seed
+Send
+Sensitive
+Sentence
+Settings
+Settings › Voice
+Shape
+Show in folder
+Simple
+Siwis (French, female)
+Size
+Sky (American English, female)
+Small
+Spanish
+Square
+Standard
+Start a story
+Start from a picture…
+Start pictures at
+Start the group chat
+State
+Stats
+Steps
+Story
+Story bible
+Strength
+Style
+Style for new chats
+Style guide Rules for the prose.
+Styles
+Summarize text
+Swedish
+TCD
+TRY A SEARCH
+Tags
+Tall
+Tebukuro (Japanese, female)
+Temperature
+Tense
+Test picture
+Test pictureA check that drawing works, with a fixed subject
+Text
+Text A blank is [[name]], or [[name|a default]].
+The Crumb & Collar
+The Island Ferry
+The Lighthouse Cat
+The checkpoint’s own
+Thinking
+Thinking in General
+Thinking in character and group chats
+Thinking in stories
+This chat
+This story
+Times
+Title
+Tone
+Top-K
+Top-P
+Translate
+Try again
+Try listening
+Turkish
+Turn into a story
+Turn order
+Tutor
+Ukrainian
+Uncensored versions
+Unload everything
+Upscale
+Upscale…
+Use for new chats
+Use the picture shown
+Use this picture
+Use this style
+VAE
+VOICE ENGINE
+VOICES
+Version
+Video
+Voice
+Web page
+What it's for
+What the clip should show
+Where is this harbour?
+Whichever model is loaded
+Who answers when you write?
+Who is in the group?
+Wide
+Width
+Wild
+Windows
+Windows default
+World The setting, and the facts and rules that matter.
+World and style
+Write a prompt from it…
+Write it
+Write it for me
+Write it for me…
+Write mine
+Write next
+Written story
+XTC chance
+XTC threshold
+Xiaobei (Mandarin Chinese, female)
+Xiaoni (Mandarin Chinese, female)
+Xiaoxiao (Mandarin Chinese, female)
+Xiaoyi (Mandarin Chinese, female)
+You are
+You choose
+You choose. You pick who speaks, under the message box.
+Your hardware
+Your personas
+Your voices
+Yunjian (Mandarin Chinese, male)
+Yunxi (Mandarin Chinese, male)
+Yunxia (Mandarin Chinese, male)
+Yunyang (Mandarin Chinese, male)
+Zira Desktop (English (United States), female)
+after the description
+before the description
+iPNDM
+with the newest message
+‹
+›
+↑
+↓
+✕

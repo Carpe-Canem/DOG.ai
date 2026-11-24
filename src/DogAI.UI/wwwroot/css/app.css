@@ -64,6 +64,9 @@ html, body { margin: 0; height: 100%; background: #16181c; }
   --card-bg: color-mix(in srgb, var(--surface2) 50%, var(--surface)); --card-line: var(--line); --card-radius: min(var(--r), 12px);
   --stripe: var(--accent); --pill-bg: var(--bg);
   --focus-ring: 2px solid var(--accent); --focus-offset: 2px; --motion: 150ms;
+  /* A control's name inside help, a warning, a note or an error (M32 step 2, the style sheet's rule 8): its look is
+     these two tokens and nothing else. */
+  --name-weight: 600; --name-colour: inherit;
 }
 
 /* ───────── 2. Shared components ───────── */
@@ -604,6 +607,9 @@ button.cite:hover { border-color: var(--accent); }
 .hint-tail > .info-btn { margin-left: 1px; }
 .hint-tail > .info-text { white-space: normal; }
 .warn { color: var(--warn); }
+/* A name set apart (Marked, UiName: M32 step 2). In a warning or an error it keeps the line's own colour. */
+.ui-name { font-weight: var(--name-weight); color: var(--name-colour); }
+.warn .ui-name, .bad-text .ui-name, .notice.bad .ui-name, [role=alert] .ui-name { color: inherit; }
 .warn > .icon { display: inline-block; vertical-align: -2px; margin-right: 5px; flex: none; }
 span.warn > .icon { margin-right: 4px; }
 .page-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }

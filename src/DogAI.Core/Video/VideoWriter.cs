@@ -253,7 +253,7 @@ public static class VideoWriting
     public const string SayFirst = "Say in a few words what the clip should show first.";
 
     /// <summary>Why the first frame cannot be used: none is held.</summary>
-    public const string NoFrame = "No first frame yet: press Start from a picture…, or Animate… on a picture.";
+    public const string NoFrame = "No first frame yet: press **Start from a picture…**, or **Animate…** on a picture.";
 
     /// <summary>Said while a clip is being made (the chat model is set aside for it).</summary>
     public const string WhileMaking = "A clip is being made: the chat model is set aside until it is done.";
@@ -263,13 +263,13 @@ public static class VideoWriting
 
     /// <summary>Behind the ⓘ of <see cref="About"/> (M28 step 4); the page adds the place of the General default.</summary>
     public const string AboutMore =
-        "It uses the chat model in memory, else the default for General. Nothing is sent anywhere, and nothing is kept unless you keep the clip.";
+        "It uses the chat model in memory, else the default for **General**. Nothing is sent anywhere, and nothing is kept unless you keep the clip.";
 
     /// <summary>The line in frame mode.</summary>
     public const string FrameAbout = "The chat model looks at the first frame at 1,024 pixels and says what could move.";
 
     /// <summary>The note on the Make tab after Use this sentence.</summary>
-    public const string Used = "The sentence is in the box: change it there if you like, then press Draw.";
+    public const string Used = "The sentence is in the box: change it there if you like, then press **Draw**.";
 
     /// <summary>The status line while the model works.</summary>
     public static string Working(bool loaded, bool fromFrame) => (loaded, fromFrame) switch

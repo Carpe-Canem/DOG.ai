@@ -33,10 +33,10 @@
                 }
                 else
                 {
-                    <Hint Class="writer-picture-none" id="video-writer-frame-none">@VideoWriting.NoFrame</Hint>
+                    <Hint Class="writer-picture-none" id="video-writer-frame-none"><Marked Text="@(VideoWriting.NoFrame)" /></Hint>
                 }
             </div>
-            <Hint id="video-writer-frame-about">@VideoWriting.FrameAbout</Hint>
+            <Hint id="video-writer-frame-about"><Marked Text="@(VideoWriting.FrameAbout)" /></Hint>
             @if (Session.Frame is not null && CannotSee() is { } blind)
             {
                 <div class="notice" id="video-writer-sees"><span>@blind.Text <a class="link-text" href="@blind.Address">@blind.PlaceName</a>.</span></div>
@@ -50,7 +50,7 @@
         </label>
         <Hint id="video-writer-about" About="the helper">
             <ChildContent>@VideoWriting.About</ChildContent>
-            <More>@VideoWriting.AboutMore (<a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName</a>)</More>
+            <More><Marked Text="@VideoWriting.AboutMore" /> (<a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName</a>)</More>
         </Hint>
         <div class="row writer-row">
             @if (Working)
@@ -60,13 +60,13 @@
             else
             {
                 <button class="btn primary" id="video-writer-write" disabled="@(WriteBlocked is not null)"
-                        title="@(WriteBlocked ?? (Session.HelperFromFrame ? "The model looks at the first frame" : "Ctrl+Enter"))" @onclick="WriteAsync">@(Session.HelperDraft is null ? "Write it" : "Write it again")</button>
+                        title="@(WriteBlocked is not null ? ScreenNames.Plain(WriteBlocked) : (Session.HelperFromFrame ? "The model looks at the first frame" : "Ctrl+Enter"))" @onclick="WriteAsync">@(Session.HelperDraft is null ? "Write it" : "Write it again")</button>
             }
             <span class="small" id="video-writer-status" role="status">@(Blocked ?? _status)</span>
         </div>
         @if (_error is { } error)
         {
-            <div class="notice bad" id="video-writer-error"><span>@error</span></div>
+            <div class="notice bad" id="video-writer-error"><span><Marked Text="@(error)" /></span></div>
         }
         @if (Session.HelperDraft is { } draft)
         {

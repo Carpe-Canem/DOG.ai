@@ -1,3 +1,4 @@
+using DogAI.Core.Text;
 using System.Text;
 using DogAI.Core.Images;
 using DogAI.Core.Models;
@@ -480,7 +481,7 @@ public class VideoMoreMemoryTests
         var source = File.ReadAllText(Path.Combine(TestPaths.Repo, "src", "DogAI.Core", "Images", "CardCoordinator.cs"));
         Assert.Contains("var asked = IsVideoCrowded || !VideoMemory.PreviewsFit(request) ? request with { Preview = false } : request;", source);
         // The page already said so: at Better nothing shows until the clip is done.
-        Assert.Contains("At Better nothing of it shows until it is done", VideoPanels.WhileMaking(VideoDecoder.Own));
+        Assert.Contains("At Better nothing of it shows until it is done", ScreenNames.Plain(VideoPanels.WhileMaking(VideoDecoder.Own)));
 
         // What the engine is sent for a Better clip differs from M20's in that one field and nothing else (the
         // owner's yes, 2026-11-19; the frames of a clip made each way were compared: the same). A Quick clip's body

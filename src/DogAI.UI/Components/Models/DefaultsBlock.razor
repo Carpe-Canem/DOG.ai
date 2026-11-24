@@ -75,7 +75,7 @@
     <Hint>With no default, a mode loads nothing until you pick a model there.</Hint>
     @if (GeneralBlind is not null)
     {
-        <Warn id="default-general-sees">@PictureInput.GeneralCannotSee(GeneralBlind.Name)</Warn>
+        <Warn id="default-general-sees"><Marked Text="@(PictureInput.GeneralCannotSee(GeneralBlind.Name))" /></Warn>
     }
 </Fold>
 

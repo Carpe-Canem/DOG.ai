@@ -46,7 +46,7 @@
     <AsideRegion Place="images" Hideable="false" Title="Images">
         <section class="panel images-about" id="images-kept-about">
             <GroupHead Title="Kept pictures" IconName="info" />
-            <Hint>@ImagesPanels.KeptAbout</Hint>
+            <Hint><Marked Text="@(ImagesPanels.KeptAbout)" /></Hint>
         </section>
     </AsideRegion>
 }
@@ -56,7 +56,7 @@ else if (!_ready)
 }
 else if (Missing() is { } missing)
 {
-    <div class="notice" id="images-missing"><span>@missing</span>
+    <div class="notice" id="images-missing"><span><Marked Text="@missing" /></span>
         <a class="btn" href="@(_engine is null ? ModelsPlaces.Address(ModelsPlaces.Engines) : ModelsPlaces.Address(ModelsPlaces.GetPictures))">Open Models</a></div>
 }
 else
@@ -122,11 +122,11 @@ else
         }
         @if (_error is { } error)
         {
-            <div class="notice bad" id="images-error"><span>@error</span></div>
+            <div class="notice bad" id="images-error"><span><Marked Text="@(error)" /></span></div>
         }
         @if (_note is { } note && !Session.IsDrawing)
         {
-            <p class="small images-note" id="images-note" role="status">@note</p>
+            <p class="small images-note" id="images-note" role="status"><Marked Text="@(note)" /></p>
         }
     </div>
 }
@@ -150,20 +150,20 @@ else
                 <button class="btn" id="images-write" title="The chat model turns a sentence into a prompt you can change" @onclick="() => _writerOpen = true">Write it for me…</button>
                 <button class="btn" id="images-check" disabled="@(CheckBlocked is not null)" title="@(CheckBlocked ?? "Look up every tag in the tag list; nothing changes unless you accept it")"
                         @onclick="() => _tagsOpen = true">Check my tags</button>
-                <span class="small images-status" id="images-status" role="status">@StatusText</span>
+                <span class="small images-status" id="images-status" role="status"><Marked Text="@(StatusText)" /></span>
                 @if (Session.IsDrawing)
                 {
                     <button class="btn" id="images-cancel" @onclick="Session.Cancel">Cancel</button>
                 }
                 else
                 {
-                    <button class="btn primary" id="images-draw" disabled="@(Problems.Count > 0)" title="@(Problems.Count > 0 ? string.Join(" ", Problems) : "Draw what is typed")"
+                    <button class="btn primary" id="images-draw" disabled="@(Problems.Count > 0)" title="@(Problems.Count > 0 ? ScreenNames.Plain(string.Join(" ", Problems)) : "Draw what is typed")"
                             @onclick="DrawAsync">@(_controls.Count > 1 ? $"Draw {_controls.Count}" : "Draw")</button>
                 }
             </div>
             @if (!Session.IsDrawing && FieldProblems.Count > 0)
             {
-                <p class="small bad-text" id="images-problems" role="alert">@string.Join(" ", FieldProblems)</p>
+                <p class="small bad-text" id="images-problems" role="alert"><Marked Text="@string.Join(" ", FieldProblems)" /></p>
             }
         </div>
     </SectionContent>
@@ -278,7 +278,7 @@ else
                                     }
                                     @if (hidden > 0)
                                     {
-                                        <Hint Inline Class="images-chips-hidden">@LoraChips.HiddenNote(hidden)</Hint>
+                                        <Hint Inline Class="images-chips-hidden"><Marked Text="@(LoraChips.HiddenNote(hidden))" /></Hint>
                                     }
                                 </div>
                             }
@@ -290,7 +290,7 @@ else
             {
                 <LoraFinderBox Id="images-finder" Loras="@_loraFiles" InUse="@LoraPaths(controls)" Family="@card.Family" OnPick="e => UseLoraAsync(e)" />
             }
-            <Hint id="images-loras-about" About="LoRAs" Tip="@ImagesPanels.LorasMore">@ImagesPanels.LorasAbout</Hint>
+            <Hint id="images-loras-about" About="LoRAs" Tip="@ImagesPanels.LorasMore"><Marked Text="@(ImagesPanels.LorasAbout)" /></Hint>
         </Fold>
 
         <Fold Id="@ImagesPanels.Size" IconName="size" ChangedFrom="@(ChangedMark.Size(controls, card, Catalog.Preferences.Size) ? ChangedMark.SizeDefault(card, Catalog.Preferences.Size) : null)" Title="@ImagesPanels.Title(ImagesPanels.Size)" Summary="@ImagesPanels.SizeSummary(controls.Width, controls.Height)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Size)" Level="4" Class="panel images-fold">
@@ -357,7 +357,7 @@ else
             <SeedRow Id="images-seed" Original="@SeedOriginal" Value="@_seed" ValueChanged="SeedChangedAsync" />
             @if (SeedLine(controls) is not null)
             {
-                <Hint>@SeedLine(controls)</Hint>
+                <Hint><Marked Text="@(SeedLine(controls))" /></Hint>
             }
         </Fold>
 
@@ -399,7 +399,7 @@ else
                     <option value="@count" selected="@(count == controls.Count)">@count</option>
                 }
             </select>
-            <Hint>Cancel keeps the pictures already drawn.</Hint>
+            <Hint><UiName>Cancel</UiName> keeps the pictures already drawn.</Hint>
         </Fold>
     </AsideRegion>
 }
@@ -499,9 +499,9 @@ else
     }
 
     private string? Missing() =>
-        _engine is null ? "The picture engine is not installed. Install it in " + ModelsPlaces.EnginesName + "."
-        : _root is null ? "No models folder is set. Choose one in Models."
-        : _checkpoint is null || _card is null ? "There is no checkpoint to draw with. Download one in " + ModelsPlaces.GetPicturesName + ", or put a .safetensors checkpoint in the checkpoints folder (" + ModelsPlaces.PicturesName + " opens it)."
+        _engine is null ? "The picture engine is not installed. Install it in " + ScreenNames.Name(ModelsPlaces.EnginesName) + "."
+        : _root is null ? "No models folder is set. Choose one in **Models**."
+        : _checkpoint is null || _card is null ? "There is no checkpoint to draw with. Download one in " + ScreenNames.Name(ModelsPlaces.GetPicturesName) + ", or put a .safetensors checkpoint in the checkpoints folder (" + ScreenNames.Name(ModelsPlaces.PicturesName) + " opens it)."
         : null;
 
     private void Refresh() => _ = InvokeAsync(StateHasChanged);
@@ -673,7 +673,7 @@ else
     {
         Session.Type(put.Replace ? put.Text : SavedPicturePrompts.AddTo(Session.Prompt, put.Text), Session.Negative);
         _writerOpen = false;
-        _note = "The prompt box holds the written prompt now. Change what you like, then Draw.";
+        _note = "The prompt box holds the written prompt now. Change what you like, then **Draw**.";
     }
 
     /// <summary>
@@ -682,7 +682,7 @@ else
     /// </summary>
     private async Task<string?> WriteFromKeptAsync(Picture picture)
     {
-        if (Missing() is { } missing) return "Write it for me is on the Make tab, which cannot be used now. " + missing;
+        if (Missing() is { } missing) return "**Write it for me** is on the **Make** tab, which cannot be used now. " + missing;
         if (picture.Image is not { } image) return "That picture is not there any more.";
         byte[]? bytes;
         try
@@ -722,9 +722,9 @@ else
     /// picture" went, New seed says it); with a seed set, what it does.
     /// </summary>
     private string? SeedLine(ImagesControls controls) =>
-        controls.Seed is not null ? (controls.Count > 1 ? "One Draw counts up from this seed." : "The same settings give the same picture.")
+        controls.Seed is not null ? (controls.Count > 1 ? "One **Draw** counts up from this seed." : "The same settings give the same picture.")
         : SeedOriginal < 0 ? null
-        : $"Keep takes {SeedOriginal.ToString(CultureInfo.InvariantCulture)}, the seed of the picture {(Offered is not null ? "put back" : "shown")}.";
+        : $"**Keep** takes {SeedOriginal.ToString(CultureInfo.InvariantCulture)}, the seed of the picture {(Offered is not null ? "put back" : "shown")}.";
 
     private async Task SeedChangedAsync(SeedChoice choice)
     {
@@ -834,7 +834,7 @@ else
 
     /// <summary>Why nothing can be upscaled now, or null: no picture engine, or a Draw going on (an Upscale is one too).</summary>
     private string? UpscaleBlocked =>
-        _engine is null ? "The picture engine is not installed. Install it in " + ModelsPlaces.EnginesName + "."
+        _engine is null ? "The picture engine is not installed. Install it in " + ScreenNames.Name(ModelsPlaces.EnginesName) + "."
         : Session.IsDrawing && !Session.IsUpscaling ? "A Draw is going on in Make. Wait for it, or cancel it there."
         : null;
 
@@ -856,7 +856,7 @@ else
     {
         _upscale = null;
         _error = null;
-        _note = PictureUpscale.Done(made) + " It is a new try in the strip, beside the one it came from; Keep keeps it." + Afterwards();
+        _note = PictureUpscale.Done(made) + " It is a new try in the strip, beside the one it came from; **Keep** keeps it." + Afterwards();
     }
 
     /// <summary>
@@ -889,7 +889,7 @@ else
             _error = problem;
             return;
         }
-        _note = $"The boxes and the side panel now hold the settings of try {shown.Number}, with a new seed: Draw gives another picture like it. Press Keep under Seed for the same picture (seed {shown.Request.Seed.ToString(CultureInfo.InvariantCulture)}).";
+        _note = $"The boxes and the side panel now hold the settings of try {shown.Number}, with a new seed: **Draw** gives another picture like it. Press **Keep** under **Seed** for the same picture (seed {shown.Request.Seed.ToString(CultureInfo.InvariantCulture)}).";
     }
 
     /// <summary>
@@ -902,7 +902,7 @@ else
         if (_engine is null || _root is null) return Missing();
         if (await PutBackAsync(picture) is { } problem) return problem;
         _error = null;
-        _note = $"The boxes and the side panel now hold the kept picture’s settings, with a new seed: Draw gives another picture like it. Press Keep under Seed for the same picture (seed {picture.Seed.ToString(CultureInfo.InvariantCulture)}).";
+        _note = $"The boxes and the side panel now hold the kept picture’s settings, with a new seed: **Draw** gives another picture like it. Press **Keep** under **Seed** for the same picture (seed {picture.Seed.ToString(CultureInfo.InvariantCulture)}).";
         Nav.NavigateTo(ImagesPanels.Address);
         return null;
     }

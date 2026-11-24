@@ -14,7 +14,7 @@
         else
         {
             <Hint id="tagcheck-about" About="what is looked up and what is left alone">
-                <ChildContent>Nothing changes unless you press Change or Take it out.</ChildContent>
+                <ChildContent>Nothing changes unless you press <UiName>Change</UiName> or <UiName>Take it out</UiName>.</ChildContent>
                 <More>Each piece of the two boxes is looked up in DOG.ai’s tag list (@_tags.Count.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) tags@(ExtraTagList.IsOn ? ", the full list included" : "")).
                     Quality and rating words, this checkpoint’s own quality words and negative prompt, the ticked LoRAs’ trigger words, and what is not a plain tag (&lt;…&gt;, BREAK, brackets inside brackets) are left alone. Brackets and weights around a tag stay as you typed them.</More>
             </Hint>
@@ -72,7 +72,7 @@
             }
             @if (_note is { } note)
             {
-                <p class="small" id="tagcheck-note" role="status">@note</p>
+                <p class="small" id="tagcheck-note" role="status"><Marked Text="@(note)" /></p>
             }
             <div class="row"><button class="btn" id="tagcheck-done" @onclick="OnClose">Done</button></div>
         }

@@ -1,3 +1,4 @@
+using DogAI.Core.Text;
 using DogAI.Core.Chat;
 using DogAI.Core.Images;
 using DogAI.Core.Search;
@@ -82,14 +83,14 @@ public class VideoKeptTests
     public void Putting_a_better_clip_back_on_a_card_that_cannot_make_better_says_it_will_be_quick()
     {
         var (like, _) = VideoLike.Of(Kept(VideoQuality.Better, PictureShape.Wide));
-        var offered = VideoPanels.PutBack(like!, betterOffered: true);
+        var offered = ScreenNames.Plain(VideoPanels.PutBack(like!, betterOffered: true));
         Assert.Contains("with a new seed: Draw makes another clip like it.", offered);
         Assert.Contains("Press Keep under Seed for the same clip (seed 4321).", offered);
-        var said = VideoPanels.PutBack(like!, betterOffered: false);
+        var said = ScreenNames.Plain(VideoPanels.PutBack(like!, betterOffered: false));
         Assert.Contains("which this card cannot make, so Draw makes a clip like it at Quick", said);
         Assert.Contains("Press Keep under Seed for its own seed (4321).", said);
         Assert.DoesNotContain("same clip", said);
-        Assert.Contains("first frame", VideoPanels.PutBack(VideoLike.Of(Kept(VideoQuality.Quick, PictureShape.Tall, FrameFor(PictureShape.Tall, true))).Like!, true));
+        Assert.Contains("first frame", ScreenNames.Plain(VideoPanels.PutBack(VideoLike.Of(Kept(VideoQuality.Quick, PictureShape.Tall, FrameFor(PictureShape.Tall, true))).Like!, true)));
     }
 
     // ── Animate… ──
@@ -138,7 +139,7 @@ public class VideoKeptTests
         session.Hold(frame);
         Assert.True(session.FrameShown);
         Assert.Null(session.Shown);
-        Assert.Equal("The clip will start from a story picture. Say below what moves, then press Draw.", VideoPanels.Arrived(frame!));
+        Assert.Equal("The clip will start from a story picture. Say below what moves, then press Draw.", ScreenNames.Plain(VideoPanels.Arrived(frame!)));
 
         session.Hold(null);
         Assert.False(session.FrameShown);
@@ -223,10 +224,10 @@ public class VideoKeptTests
     [Fact]
     public void The_kept_words_count_and_describe_a_clip()
     {
-        Assert.Equal("No kept videos yet. Clips you keep on the Make tab show here.", VideoPanels.KeptCount(0, 0));
-        Assert.Equal("1 kept video", VideoPanels.KeptCount(1, 1));
-        Assert.Equal("30 kept videos · showing 24", VideoPanels.KeptCount(30, 24));
-        Assert.Equal("1,200 kept videos", VideoPanels.KeptCount(1200, 1200));
+        Assert.Equal("No kept videos yet. Clips you keep on the Make tab show here.", ScreenNames.Plain(VideoPanels.KeptCount(0, 0)));
+        Assert.Equal("1 kept video", ScreenNames.Plain(VideoPanels.KeptCount(1, 1)));
+        Assert.Equal("30 kept videos · showing 24", ScreenNames.Plain(VideoPanels.KeptCount(30, 24)));
+        Assert.Equal("1,200 kept videos", ScreenNames.Plain(VideoPanels.KeptCount(1200, 1200)));
 
         var clip = Kept(VideoQuality.Quick, PictureShape.Wide, FrameFor(PictureShape.Wide, false));
         var meta = VideoPanels.KeptMeta(clip, new DateTime(2026, 11, 17, 14, 3, 0));

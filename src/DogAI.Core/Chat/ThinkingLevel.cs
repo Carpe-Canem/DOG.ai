@@ -154,9 +154,9 @@ public sealed record ThinkingCut(ThinkingCutKind Kind, int Tokens, int? Budget)
     public string Text => Kind switch
     {
         ThinkingCutKind.Budget => $"The thinking was cut at its limit of {Budget:N0} tokens.",
-        ThinkingCutKind.AnswerNow => $"The thinking was ended with Answer now after {Tokens:N0} tokens.",
+        ThinkingCutKind.AnswerNow => $"The thinking was ended with **Answer now** after {Tokens:N0} tokens.",
         _ when Budget is { } b && Tokens > b => $"The chat engine did not keep to the thinking limit of {b:N0} tokens (it thought for {Tokens:N0}).",
-        _ => "The chat engine could not end the thinking when Answer now was pressed.",
+        _ => "The chat engine could not end the thinking when **Answer now** was pressed.",
     };
 
     /// <summary>

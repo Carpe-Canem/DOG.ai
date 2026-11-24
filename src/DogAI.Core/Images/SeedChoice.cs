@@ -26,7 +26,7 @@ public sealed record SeedChoice(SeedMode Mode, long Number = -1, string? Problem
     public static readonly SeedChoice New = new(SeedMode.New);
 
     public static string ProblemText { get; } =
-        $"A seed is a whole number from 0 to {Highest.ToString("N0", CultureInfo.InvariantCulture)}. Clear the box or press New seed for a random one.";
+        $"A seed is a whole number from 0 to {Highest.ToString("N0", CultureInfo.InvariantCulture)}. Clear the box or press **New seed** for a random one.";
 
     /// <summary>
     /// What the owner typed. Spaces and commas are allowed (a copied "1,234"); a decimal point is not. An empty box is a new seed; the picture's own

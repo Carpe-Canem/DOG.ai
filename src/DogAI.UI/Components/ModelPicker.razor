@@ -22,7 +22,7 @@
         }
         else if (Engine.State == EngineState.Failed)
         {
-            <div class="notice bad"><span>@Engine.Error</span></div>
+            <div class="notice bad"><span><Marked Text="@(Engine.Error)" /></span></div>
         }
         else if (Engine.State == EngineState.Ready)
         {
@@ -41,12 +41,12 @@
 
         @if (_defaultRefused is not null && Engine.State == EngineState.Idle)
         {
-            <div class="notice bad"><span>@_defaultRefused</span></div>
+            <div class="notice bad"><span><Marked Text="@(_defaultRefused)" /></span></div>
         }
 
         @if (_refused is not null)
         {
-            <div class="notice bad"><span>@_refused</span></div>
+            <div class="notice bad"><span><Marked Text="@(_refused)" /></span></div>
         }
 
         @if (_engineMissing)

@@ -20,7 +20,7 @@
             <p class="small" id="upscale-meta">@PictureUpscale.ResultMeta(made)@(_after is null ? "" : "." + _after)</p>
             @if (_error is { } keepError)
             {
-                <div class="notice bad" id="upscale-error"><span>@keepError</span></div>
+                <div class="notice bad" id="upscale-error"><span><Marked Text="@(keepError)" /></span></div>
             }
             <div class="row upscale-row">
                 <button class="btn primary" id="upscale-keep" disabled="@_keeping" title="Keep it inside DOG.ai as a new picture; the original stays" @onclick="KeepAsync">Keep it</button>
@@ -86,7 +86,7 @@
             }
             else if (_ready)
             {
-                <Hint id="upscale-none">@PictureUpscale.NoUpscaler</Hint>
+                <Hint id="upscale-none"><Marked Text="@(PictureUpscale.NoUpscaler)" /></Hint>
                 <div class="row upscale-row">
                     <button class="btn" id="upscale-folder" disabled="@(Root is null)" @onclick="OpenFolder">Open the upscalers folder</button>
                     <button class="btn" id="upscale-look" @onclick="LookAsync">Look again</button>
@@ -100,11 +100,11 @@
 
             @if (Why is { Length: > 0 } why && !Working)
             {
-                <p class="small bad-text" id="upscale-why" role="alert">@why</p>
+                <p class="small bad-text" id="upscale-why" role="alert"><Marked Text="@(why)" /></p>
             }
             @if (_error is { } error)
             {
-                <div class="notice bad" id="upscale-error"><span>@error</span></div>
+                <div class="notice bad" id="upscale-error"><span><Marked Text="@(error)" /></span></div>
             }
             <div class="row upscale-row">
                 @if (Working)
@@ -115,7 +115,7 @@
                 {
                     <button class="btn primary" id="upscale-go" disabled="@(!_ready || Why is not null)" @onclick="GoAsync">Upscale</button>
                 }
-                <span class="small" id="upscale-status" role="status">@StatusText</span>
+                <span class="small" id="upscale-status" role="status"><Marked Text="@(StatusText)" /></span>
             </div>
         }
     </div>

@@ -23,7 +23,7 @@
     }
     @if (Search.Error is { } error)
     {
-        <div class="notice bad"><span>@error</span></div>
+        <div class="notice bad"><span><Marked Text="@(error)" /></span></div>
     }
     @if (Library.Progress is { } p)
     {

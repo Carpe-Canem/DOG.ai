@@ -70,7 +70,7 @@ else if (_path.Count == 0 && !Streaming)
         }
         @if (_notice is not null)
         {
-            <div class="notice bad"><span>@_notice</span><button class="btn" @onclick="() => _notice = null">Dismiss</button></div>
+            <div class="notice bad"><span><Marked Text="@(_notice)" /></span><button class="btn" @onclick="() => _notice = null">Dismiss</button></div>
         }
     </div>
 }

@@ -5,7 +5,7 @@
 @inject IDesktopShell Desktop
 
 <SidePanel Place="@Place" Panel="@ChatPanels.Documents" Title="@(Kind == "general" ? "Documents" : "Reference documents")" Summary="@Summary" Class="docs-panel">
-    <Hint Tip="@(Kind == "general" ? "PDF, Word, text and code files." : null)" About="documents">@Explain</Hint>
+    <Hint Tip="@(Kind == "general" ? "PDF, Word, text and code files." : null)" About="documents"><Marked Text="@(Explain)" /></Hint>
     @if (_files.Count > 0)
     {
         <ul class="doc-list">
@@ -45,7 +45,7 @@
     }
     else if (HasDocuments && Library.Problem is { } trouble)
     {
-        <div class="notice bad"><span>@trouble</span></div>
+        <div class="notice bad"><span><Marked Text="@(trouble)" /></span></div>
     }
 </SidePanel>
 

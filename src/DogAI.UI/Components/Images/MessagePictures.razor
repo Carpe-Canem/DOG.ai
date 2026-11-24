@@ -10,7 +10,7 @@
         <img class="picture-large" id="picture-large" src="@large" alt="@($"Picture of this {What}")" />
         @if (_problem is not null)
         {
-            <div class="notice bad"><span>@_problem</span></div>
+            <div class="notice bad"><span><Marked Text="@(_problem)" /></span></div>
         }
         <div class="row">
             <button class="btn primary" id="picture-redraw" disabled="@Chat.IsBusy" title="Opens the picture maker with this picture: try again, change it and draw it again, or plan a new one"

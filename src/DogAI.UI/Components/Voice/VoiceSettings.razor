@@ -22,15 +22,15 @@
                        @onchange="e => SaveAsync(s with { VoiceSpeed = Parse(e.Value, 1) })" aria-label="Speaking speed" />
                 @if (_supertonic)
                 {
-                    <Hint id="voice-speed-supertonic" Tip="@SupertonicVoices.SpeedMore">@SupertonicVoices.SpeedNote</Hint>
+                    <Hint id="voice-speed-supertonic" Tip="@SupertonicVoices.SpeedMore"><Marked Text="@(SupertonicVoices.SpeedNote)" /></Hint>
                 }
                 @if (_onCard)
                 {
-                    <Hint id="voice-speed-card">@CardVoices.SpeedNote</Hint>
+                    <Hint id="voice-speed-card"><Marked Text="@(CardVoices.SpeedNote)" /></Hint>
                 }
                 @if (_cloned)
                 {
-                    <Hint id="voice-speed-cloned">@CardVoices.ClonedSpeedNote</Hint>
+                    <Hint id="voice-speed-cloned"><Marked Text="@(CardVoices.ClonedSpeedNote)" /></Hint>
                 }
             </label>
         </div>

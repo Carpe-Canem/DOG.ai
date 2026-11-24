@@ -32,7 +32,7 @@
         @if (_restored)
         {
             <div class="notice" id="unsaved-note">
-                <span>Your unsaved changes are back. They are kept only while DOG.ai is open; Save to keep them.</span>
+                <span>Your unsaved changes are back. They are kept only while DOG.ai is open; <UiName>Save</UiName> to keep them.</span>
                 <button class="btn" id="unsaved-discard" @onclick="DiscardAsync">Discard them</button>
             </div>
         }
@@ -180,7 +180,7 @@
         <div class="editor-foot save-bar">
             @if (_error is not null)
             {
-                <div class="notice bad" id="editor-error"><span>@_error</span></div>
+                <div class="notice bad" id="editor-error"><span><Marked Text="@(_error)" /></span></div>
             }
             <div class="row">
                 <button class="btn primary" id="editor-save" disabled="@_saving" @onclick="SaveAsync">@(CharacterId is null ? "Create character" : "Save")</button>
@@ -524,7 +524,7 @@
     {
         <label class="field-block">
             <span class="field-label">@label @if (help.Length > 0 || more is not null)
-                {<Hint Inline Tip="@more" About="@label">@help</Hint>}</span>
+                {<Hint Inline Tip="@more" About="@label"><Marked Text="@(help)" /></Hint>}</span>
             <textarea class="field" rows="@rows" value="@get()" @onchange="e => { set(e.Value?.ToString() ?? string.Empty); if (measure) Measure(); }"></textarea>
         </label>
     };

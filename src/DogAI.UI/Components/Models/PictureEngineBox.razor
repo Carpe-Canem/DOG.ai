@@ -31,7 +31,7 @@
     </div>
     @if (!Gate.IsOnline)
     {
-        <p class="note">@(_exe is null ? "Go online at the top of this page to install it." : "Go online at the top of this page to check for a newer version.")</p>
+        <p class="note"><Marked Text="@(_exe is null ? "**Go online** at the top of this page to install it." : "**Go online** at the top of this page to check for a newer version.")" /></p>
     }
     else if (!_checked)
     {
@@ -67,7 +67,7 @@
         }
         else if (_note is not null)
         {
-            <div class="notice"><span>@_note</span></div>
+            <div class="notice"><span><Marked Text="@(_note)" /></span></div>
         }
         <div class="row"><button class="btn" disabled="@(_busy || _installing)" @onclick="CheckAsync">@(_busy ? "Checking…" : "Check again")</button></div>
     }
