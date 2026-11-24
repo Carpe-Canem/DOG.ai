@@ -62,7 +62,10 @@ public class VideoQueueScreenTests
         foreach (var act in new[] { "up", "down", "remove" }) Assert.Contains($"data-act=\"{act}\"", panel);
         // Losing clips is a warning: visible, never behind an ⓘ.
         Assert.Matches("<Warn id=\"video-queue-strip\">@QueueWords.StripOnly</Warn>", panel);
-        Assert.Contains("<Warn id=\"video-queue-lock\">@QueueWords.LockNote @QueueWords.LockEndNote</Warn>", panel);
+        Assert.Contains("<Warn id=\"video-queue-lock\">@QueueWords.LockNote</Warn>", panel);
+        // The owner's own words (M31 decision 1); the sentence on the lock counting again at the end is gone.
+        Assert.Equal("While the queue is running, DOG.ai will not lock itself. If manually locked, the queue is lost (kept clips are safe).", QueueWords.LockNote);
+        Assert.DoesNotContain("LockEndNote", panel);
         Assert.Contains("@if (AppLock.CanLock)", panel);
         Assert.Contains("<Warn Class=\"video-queue-why\">", panel);
     }
@@ -94,7 +97,6 @@ public class VideoQueueScreenTests
     {
         Assert.Contains(VideoSession.Max.ToString(), QueueWords.StripOnly);
         Assert.Contains("let go unkept", QueueWords.StripOnly);
-        Assert.Contains("locks at once", QueueWords.LockEndNote);
         Assert.Contains("Draw pressed while the queue waits pauses it", QueueWords.RunMore);
         Assert.Contains("Finished clips count", QueueWords.NoRoom(0, finished: true));
         Assert.Equal("Every clip is made from seed 42.", QueueWords.SameSeedLine(42));
@@ -146,7 +148,7 @@ public class VideoQueueScreenTests
     {
         string[] words =
         [
-            QueueWords.StripOnly, QueueWords.LockNote, QueueWords.LockEndNote, QueueWords.NewSeedLine, QueueWords.SameSeedLine(null),
+            QueueWords.StripOnly, QueueWords.LockNote,QueueWords.NewSeedLine, QueueWords.SameSeedLine(null),
             QueueWords.RunLine, QueueWords.RunMore, QueueWords.LastClip, QueueWords.Between(true), QueueWords.Between(false),
             QueueWords.Ended(1, 1, 1), QueueWords.Paused(1, 2), QueueWords.NoRoom(0, true), QueueWords.SameSeedOnce,
             Ui("Components", "Video", "VideoQueuePanel.razor"),

@@ -6,7 +6,21 @@ namespace DogAI.Core.Images;
 /// <param name="PictureBytes">What the picture engine holds (0 when it is not running or cannot be measured).</param>
 /// <param name="ChatBytes">What the chat model holds (0 when none is loaded or it cannot be measured).</param>
 /// <param name="FreeRamBytes">The PC's own free memory (RAM), or null when it was not measured. Only a video made by a plan asks for it.</param>
-public sealed record CardMemory(long TotalBytes, long FreeBytes, long PictureBytes = 0, long ChatBytes = 0, long? FreeRamBytes = null);
+/// <param name="VoiceBytes">What the voice servers on the card hold (Chatterbox and the cloned voices; 0 when none runs). M31.</param>
+/// <param name="VoiceRamBytes">The system memory the voice servers hold (their working sets): it comes back when they stop. M31.</param>
+public sealed record CardMemory(long TotalBytes, long FreeBytes, long PictureBytes = 0, long ChatBytes = 0, long? FreeRamBytes = null,
+    long VoiceBytes = 0, long VoiceRamBytes = 0)
+{
+    /// <summary>
+    /// What will be free on the card, and the PC's free memory, once DOG.ai's own models have left the card for a clip,
+    /// as far as can be told before Draw: the chat model is set aside, the picture model let go and the voice servers
+    /// step off (M31 step 3: they were not counted before). A chat model set aside gives back about as much RAM as it
+    /// held on the card; a voice server gives back its working set. The card coordinator measures for real after it
+    /// cleared the card.
+    /// </summary>
+    public (long Card, long? Ram) AfterClearing() =>
+        (FreeBytes + ChatBytes + PictureBytes + VoiceBytes, FreeRamBytes is { } ram ? ram + ChatBytes + VoiceRamBytes : null);
+}
 
 /// <summary>Measures the graphics card. Null when it cannot be measured (no NVIDIA card or driver tool).</summary>
 public interface ICardMeter

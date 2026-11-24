@@ -478,6 +478,39 @@ public sealed class CardVoiceTests : IDisposable
         Assert.Equal([VoiceKind.Chatterbox, VoiceKind.Cloned], servers.All.Select(s => s.Voice.Kind));
     }
 
+    /// <summary>
+    /// M31 step 3: before Draw, the Video page counts what the voice servers hold as coming back (they step off for a
+    /// clip), as it counts the chat and picture models: on the card, and their working sets in RAM.
+    /// </summary>
+    [Fact]
+    public void The_video_page_counts_the_voice_servers_as_memory_that_comes_back()
+    {
+        const long Gb = 1L << 30;
+        // 13 GB free with Chatterbox (2.5) and a cloned voice (4.6) on the card, a chat model (9) and a picture model (7).
+        var reading = new CardMemory(24 * Gb, 13 * Gb, PictureBytes: 7 * Gb, ChatBytes: 9 * Gb, FreeRamBytes: 10 * Gb,
+            VoiceBytes: 7 * Gb, VoiceRamBytes: 3 * Gb);
+        Assert.Equal((13 * Gb + 9 * Gb + 7 * Gb + 7 * Gb, 10 * Gb + 9 * Gb + 3 * Gb), reading.AfterClearing());
+        // As before M31 when no voice server runs, and no RAM figure when RAM was not measured.
+        Assert.Equal((20 * Gb, (long?)(12 * Gb)), new CardMemory(24 * Gb, 11 * Gb, 0, 9 * Gb, 3 * Gb).AfterClearing());
+        Assert.Equal((15 * Gb, (long?)null), new CardMemory(24 * Gb, 13 * Gb, VoiceBytes: 2 * Gb, VoiceRamBytes: 2 * Gb).AfterClearing());
+
+        // What it changes: a Quick clip that would read the model from the disk with 13 GB free reads it from the card
+        // once Chatterbox's 2.5 GB is counted as coming back.
+        var quick = DogAI.Core.Video.VideoRequest.For("A fox.", DogAI.Core.Video.VideoQuality.Quick, PictureShape.Wide, -1, null);
+        var held = new CardMemory(24 * Gb, 12 * Gb, FreeRamBytes: 9 * Gb, VoiceBytes: 5 * Gb / 2, VoiceRamBytes: 2 * Gb);
+        Assert.Equal(DogAI.Core.Video.VideoModelPlace.Disk, DogAI.Core.Video.VideoMemory.Place(held.FreeBytes, held.FreeRamBytes, quick));
+        var (card, ram) = held.AfterClearing();
+        Assert.NotEqual(DogAI.Core.Video.VideoModelPlace.Disk, DogAI.Core.Video.VideoMemory.Place(card, ram, quick));
+
+        // The page reads it from the record, the meter is given the voice servers, and the page reads again when one starts or stops.
+        var page = File.ReadAllText(Path.Combine(Src(), "DogAI.UI", "Pages", "VideoMake.razor"));
+        Assert.Contains("private (long Card, long? Ram)? AfterClearing => _reading?.AfterClearing();", page);
+        Assert.Contains("Voices.Changed += OnVoicesChanged;", page);
+        Assert.Contains("Voices.Changed -= OnVoicesChanged;", page);
+        var app = File.ReadAllText(Path.Combine(Src(), "DogAI.App", "App.xaml.cs"));
+        Assert.Contains("() => sp.GetRequiredService<DogAI.Engine.Voice.SpeechServers>().All.Select(s => s.ProcessId)", app);
+    }
+
     [Fact]
     public void One_engine_installs_at_a_time()
     {

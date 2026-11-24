@@ -566,7 +566,9 @@ public class VideoMoreMemoryTests
         // A card with too little free for the clip is the card's refusal to make, not a line about RAM.
         Assert.Contains("if (!VideoMemory.RoomFor(room.Card, request)) return null;", page);
         // Never read beside a clip (it would be the clip's own memory), and not on every engine event.
-        Assert.Contains("if (Session.IsMaking || Queue.IsRunning || Interlocked.Exchange(ref _readingCard, 1) == 1) return;", page);
+        Assert.Contains("if (Session.IsMaking || Queue.IsRunning) return;", page);
+        // A reading asked for while one runs is not lost: that one reads once more (M31: a voice server's start and its end come close together).
+        Assert.Contains("while (Interlocked.Exchange(ref _readAgain, 0) == 1 && !Session.IsMaking && !Queue.IsRunning);", page);
         Assert.Contains("Engine.Changed += OnChatModelChanged;", page);
         Assert.Contains("Engine.Changed -= OnChatModelChanged;", page);
     }

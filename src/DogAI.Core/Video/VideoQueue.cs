@@ -488,13 +488,9 @@ public static class QueueWords
 
     public static string NotKept(string why) => "Made, but it could not be kept: " + why;
 
-    /// <summary>Said beside Start queue while the data lock is on (the owner's decision 3).</summary>
+    /// <summary>Said beside Start queue while the data lock is on (M29's decision 3; the owner's own words, M31 decision 1).</summary>
     public const string LockNote =
-        "While the queue runs, DOG.ai does not lock itself when nobody uses the PC. Lock now and Ctrl+L still lock at once, and the queue is lost (kept clips are safe).";
-
-    /// <summary>Said with <see cref="LockNote"/>: what happens when an unattended queue ends (learned in step 1).</summary>
-    public const string LockEndNote =
-        "When the queue ends, the lock counts again from then: on a PC nobody has used meanwhile, it locks at once and clips not kept are lost.";
+        "While the queue is running, DOG.ai will not lock itself. If manually locked, the queue is lost (kept clips are safe).";
 
     /// <summary>Beside "Keep every finished clip" while it is off (a warning: clips are lost).</summary>
     public static string StripOnly =>

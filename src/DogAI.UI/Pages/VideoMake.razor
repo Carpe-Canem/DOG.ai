@@ -20,6 +20,7 @@
 @inject DocumentLibrary Library
 @inject Dictation Dict
 @inject VideoQueue Queue
+@inject DogAI.Engine.Voice.SpeechServers Voices
 
 @* The Video section (M20 step 4), modelled on the Images section's Make tab: the clip fills the page with the strip of
    tries beside it, the sentence and the first frame sit where the chat box is, and the three controls are folds in the
@@ -339,7 +340,7 @@ else
     /// <summary>
     /// The card and the PC's memory as last measured (M24): the card's size says which qualities are offered, and what
     /// is free says whether the next clip starts warm and whether the model will have to be read from the disk. Read
-    /// when the page opens, when the chat model comes or goes, after every clip, and every twenty seconds while the
+    /// when the page opens, when the chat model comes or goes, when a voice server starts or stops (M31), after every clip, and every twenty seconds while the
     /// Make tab waits; never while a clip is made.
     /// </summary>
     private CardMemory? _reading;
@@ -358,15 +359,31 @@ else
         ReadCardSoon();
     }
 
+    /// <summary>A voice server started or stopped (M31): what is free changed, and what comes back for a clip.</summary>
+    private void OnVoicesChanged() => ReadCardSoon();
+
+    /// <summary>Set when a reading was asked for while one ran: that one reads once more when it ends.</summary>
+    private int _readAgain;
+
     private void ReadCardSoon()
     {
         // Never beside a clip: the reading would be of the clip's own memory.
-        if (Session.IsMaking || Queue.IsRunning || Interlocked.Exchange(ref _readingCard, 1) == 1) return;
+        if (Session.IsMaking || Queue.IsRunning) return;
+        if (Interlocked.Exchange(ref _readingCard, 1) == 1)
+        {
+            Interlocked.Exchange(ref _readAgain, 1);
+            return;
+        }
         _ = Task.Run(async () =>
         {
             try
             {
-                if (await Meter.ReadAsync() is { } read) _reading = read;
+                do
+                {
+                    Interlocked.Exchange(ref _readAgain, 0);
+                    if (await Meter.ReadAsync() is { } read) _reading = read;
+                }
+                while (Interlocked.Exchange(ref _readAgain, 0) == 1 && !Session.IsMaking && !Queue.IsRunning);
                 Refresh();
             }
             catch (Exception)
@@ -380,14 +397,8 @@ else
         });
     }
 
-    /// <summary>
-    /// What will be free on the card once DOG.ai's own models have left it for the clip, and the PC's free memory
-    /// then, as far as can be told before Draw (a chat model set aside gives back about as much RAM as it held on the
-    /// card). The card coordinator measures for real after it cleared the card.
-    /// </summary>
-    private (long Card, long? Ram)? AfterClearing => _reading is { } r
-        ? (r.FreeBytes + r.ChatBytes + r.PictureBytes, r.FreeRamBytes is { } ram ? ram + r.ChatBytes : null)
-        : null;
+    /// <summary>What will be free once DOG.ai's own models (the voice servers too, M31) have left the card for the clip: <see cref="CardMemory.AfterClearing"/>.</summary>
+    private (long Card, long? Ram)? AfterClearing => _reading?.AfterClearing();
 
     /// <summary>True when the clip will be made, with the model read from the disk: the estimate is then longer. (A clip that will be refused is not.)</summary>
     private bool FromDiskBeforeDraw(VideoRequest request) =>
@@ -493,6 +504,7 @@ else
         // Better is not offered on a card too small for it; measured in the background (it can take seconds).
         _chatWasIn = Engine.IsLoaded;
         Engine.Changed += OnChatModelChanged;
+        Voices.Changed += OnVoicesChanged;
         ReadCardSoon();
     }
 
@@ -1270,6 +1282,7 @@ else
         Downloads.Completed -= OnDownloaded;
         _ticker?.Dispose();
         Engine.Changed -= OnChatModelChanged;
+        Voices.Changed -= OnVoicesChanged;
         // A clip belongs to the page that started it: leaving stops it (as a Draw in Images).
         Session.Cancel();
         if (_video is not null) _ = ReleaseAsync(_video, _player);

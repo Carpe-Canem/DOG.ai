@@ -286,7 +286,10 @@ public partial class App : Application
         services.AddSingleton<DogAI.Engine.Images.ExtraTags>();
         // Everything that draws gets the coordinator, which shares the graphics card with the chat model; only the
         // engine's own screens (install, update) know the server itself.
-        services.AddSingleton<DogAI.Core.Images.ICardMeter, DogAI.Engine.Images.CardMeter>();
+        // It also measures the voice servers (M31), which are built with this meter: they are asked for at each reading.
+        services.AddSingleton<DogAI.Core.Images.ICardMeter>(sp => new DogAI.Engine.Images.CardMeter(sp.GetRequiredService<HardwareProbe>(),
+            sp.GetRequiredService<EngineManager>(), sp.GetRequiredService<DogAI.Engine.Images.ImageServer>(),
+            () => sp.GetRequiredService<DogAI.Engine.Voice.SpeechServers>().All.Select(s => s.ProcessId)));
         // Its guests are the other things that can sit in graphics memory: they make way when the card needs the
         // room, and "Unload everything" lets them go.
         services.AddSingleton(sp => new DogAI.Core.Images.CardCoordinator(sp.GetRequiredService<DogAI.Engine.Images.ImageServer>(),

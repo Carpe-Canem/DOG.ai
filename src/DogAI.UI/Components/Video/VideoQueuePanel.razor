@@ -107,7 +107,7 @@
         }
         @if (AppLock.CanLock)
         {
-            <Warn id="video-queue-lock">@QueueWords.LockNote @QueueWords.LockEndNote</Warn>
+            <Warn id="video-queue-lock">@QueueWords.LockNote</Warn>
         }
         @if ((_problem ?? Note) is { } said)
         {
