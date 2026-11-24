@@ -805,9 +805,6 @@ public static class VideoPanels
     public const string FasterMore =
         "The same clip to the eye, fine lines a little softer. A clip made with it records it, and Make one like this puts Faster back on.";
 
-    /// <summary>Behind the ⓘ of the empty Make tab (M28 step 4: the empty screen is one line).</summary>
-    public const string EmptyMore = "Five seconds, no sound. Add a picture to start from, if you like. Clips stay in memory until you keep one.";
-
     /// <summary>The About clips group's line, and the rest behind its ⓘ.</summary>
     public const string AboutClips = "Five seconds at 24 frames a second, without sound.";
 

@@ -73,7 +73,7 @@
     {
         <div class="notice @(_bad ? "bad" : "ok")"><span>@_message</span></div>
     }
-    <Warn Class="note">It needs an NVIDIA graphics card and a driver for CUDA 13.5.</Warn>
+    <Warn Class="note">Requires an NVIDIA graphics card and a driver for CUDA 13.5.</Warn>
     <Hint Class="note" About="how the voice engine is installed" Tip="@($"A newer llama.cpp than the chat engine’s, which can speak: build {VoiceEngine.Tag}, the one DOG.ai was tried with. Its two files (the CUDA 13.5 build and NVIDIA’s runtime for it) must match the checksums DOG.ai holds, or nothing is downloaded. A newer DOG.ai brings a newer build. The chat engine is not changed.")">Speaks voices on the graphics card (Chatterbox and cloned voices). It goes into @Paths.VoiceEngineDirectory.</Hint>
 </section>
 

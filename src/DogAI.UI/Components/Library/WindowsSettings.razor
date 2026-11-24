@@ -18,7 +18,7 @@
                 <input type="checkbox" checked="@s.DictateAnywhere" @onchange="e => SaveAsync(s with { DictateAnywhere = e.Value is true })" />
                 <span>Talk into any program: hold <b>Ctrl+Alt+Space</b>, speak, let go</span>
             </label>
-            <Hint Tip="@($"What you said is typed where your cursor is, in whatever program has focus. It needs a speech model ({ModelsPlaces.GetVoiceName}).")" About="talking into any program">It watches only for this key combination; no keys are kept or sent anywhere.</Hint>
+            <Hint Tip="@($"What you said is typed where your cursor is, in whatever program has focus. Requires a speech model ({ModelsPlaces.GetVoiceName}).")" About="talking into any program">It watches only for this key combination; no keys are kept or sent anywhere.</Hint>
         </div>
         @if (_problem is not null)
         {

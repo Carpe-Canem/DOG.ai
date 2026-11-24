@@ -78,8 +78,10 @@ else
                 {
                     <div class="images-empty" id="images-empty">
                         <Icon Name="images" Size="40" />
-                        <p>@(Session.IsDrawing ? "Drawing…" : "Type a prompt below and press Draw.")@if (!Session.IsDrawing)
-                            {<span class="hint-tail"> <InfoButton About="drawing">@ImagesPanels.EmptyMore</InfoButton></span>}</p>
+                        @if (Session.IsDrawing)
+                        {
+                            <p>Drawing…</p>
+                        }
                     </div>
                 }
             </div>
@@ -530,7 +532,7 @@ else
                     : Engine.State == EngineState.Loading ? "Waiting for the chat model to finish loading…" : null;
                 return Session.IsUpscaling ? ImagesPanels.Upscaling(stage) : ImagesPanels.Doing(Session.Drawing, Session.Of, stage);
             }
-            return _note is null ? "Sent exactly as typed." : null;
+            return null;
         }
     }
 

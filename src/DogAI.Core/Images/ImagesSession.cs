@@ -489,9 +489,6 @@ public static class ImagesPanels
     /// <summary>The rest of the LoRAs' line, behind its ⓘ (M28 step 4).</summary>
     public const string LorasMore = "A LoRA in use is drawn with at the strength beside it. Its trigger words are never added by themselves: press one to put it into the prompt, and again to take it out.";
 
-    /// <summary>Behind the ⓘ of the empty Make tab (M28 step 4: the empty screen is one line).</summary>
-    public const string EmptyMore = "It is sent exactly as typed. Every setting is in the side panel. Pictures stay in memory until you keep one.";
-
     /// <summary>Behind the ⓘ of the Size group.</summary>
     public const string SizeMore = "Small is about 0.6 million pixels and faster; Normal is SDXL’s own size, about 1024 × 1024 in all. To make a picture you like larger, use Upscale under it.";
 

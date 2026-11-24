@@ -160,7 +160,7 @@ public class HelpLinesTests
             Assert.Matches($"<Warn[^>]*id=\"{id}\"", video);
         Assert.Contains("<Warn id=\"kept-clip-remove-note\"", Ui("Components/Video/KeptVideos.razor"));
         Assert.Contains("<Warn id=\"default-general-sees\"", Ui("Components/Models/DefaultsBlock.razor"));
-        Assert.Contains("It needs an NVIDIA graphics card.", Ui("Components/Models/PictureEngineBox.razor"));
+        Assert.Contains("Requires an NVIDIA graphics card.", Ui("Components/Models/PictureEngineBox.razor"));
     }
 
     [Fact]

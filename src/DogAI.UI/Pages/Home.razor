@@ -41,7 +41,7 @@
     {
         EngineState.Loading => $"Loading {Engine.ModelName}…",
         EngineState.Ready or EngineState.Resting => $"{Engine.ModelName} is ready.",
-        _ => "No model is loaded yet. A mode loads its default model when you open it; get models in Models.",
+        _ => "No model is loaded yet.",
     };
 
     private void OnEngineChanged() => InvokeAsync(StateHasChanged);
