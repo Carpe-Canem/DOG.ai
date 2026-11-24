@@ -85,7 +85,7 @@ Never "It needs …" or "… needs X, which …" (the owner's rule, 2026-11-24).
 ### 8. Names exactly as the screen shows them, set apart
 
 A button, tab, option, setting or place named inside a help line, warning, note or error is written exactly as its
-label reads, and set apart (step 2 decides the look: bold by default). A place inside the Models section or Settings is
+label reads, and set apart: bold in the accent color (the owner's pick in M32 step 2), in a warning or an error bold in the line's own color. A place inside the Models section or Settings is
 written as a path with ›, as the app's links already do ("**Models › Get models › Voice**").
 
 | Before | After |

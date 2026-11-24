@@ -65,8 +65,8 @@ html, body { margin: 0; height: 100%; background: #16181c; }
   --stripe: var(--accent); --pill-bg: var(--bg);
   --focus-ring: 2px solid var(--accent); --focus-offset: 2px; --motion: 150ms;
   /* A control's name inside help, a warning, a note or an error (M32 step 2, the style sheet's rule 8): its look is
-     these two tokens and nothing else. */
-  --name-weight: 600; --name-colour: inherit;
+     these two tokens and nothing else. Bold in the accent color: the owner's pick, 2026-11-24. */
+  --name-weight: 600; --name-colour: var(--accent);
 }
 
 /* ───────── 2. Shared components ───────── */
