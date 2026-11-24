@@ -502,6 +502,20 @@ public sealed class CardVoiceTests : IDisposable
         var (card, ram) = held.AfterClearing();
         Assert.NotEqual(DogAI.Core.Video.VideoModelPlace.Disk, DogAI.Core.Video.VideoMemory.Place(card, ram, quick));
 
+        // The app check's own numbers (M31 step 3, both voice servers loaded: 4.63 + 2.28 GB on the card, 3.81 + 2.12 GB of RAM).
+        // A: 9.4 GiB of the card and 5.7 of RAM free: uncounted, the RAM refusal; counted, room for the model on the card.
+        var a = new CardMemory(24 * Gb, 94 * Gb / 10, FreeRamBytes: 57 * Gb / 10, VoiceBytes: 691 * Gb / 100, VoiceRamBytes: 593 * Gb / 100);
+        Assert.True(DogAI.Core.Video.VideoMemory.RamShortFor(a.FreeBytes, a.FreeRamBytes, quick));
+        var (aCard, aRam) = a.AfterClearing();
+        Assert.False(DogAI.Core.Video.VideoMemory.RamShortFor(aCard, aRam, quick));
+        // B: 6.05 GiB of the card and 5.2 of RAM free: uncounted, too little card for any line before Draw (the
+        // coordinator would have refused at Draw); counted, the RAM refusal shows before Draw, with the voices' RAM in it.
+        var b = new CardMemory(24 * Gb, 605 * Gb / 100, FreeRamBytes: 52 * Gb / 10, VoiceBytes: 691 * Gb / 100, VoiceRamBytes: 593 * Gb / 100);
+        Assert.False(DogAI.Core.Video.VideoMemory.RoomFor(b.FreeBytes, quick));
+        var (bCard, bRam) = b.AfterClearing();
+        Assert.True(DogAI.Core.Video.VideoMemory.RoomFor(bCard, quick));
+        Assert.True(DogAI.Core.Video.VideoMemory.RamShortFor(bCard, bRam, quick));
+
         // The page reads it from the record, the meter is given the voice servers, and the page reads again when one starts or stops.
         var page = File.ReadAllText(Path.Combine(Src(), "DogAI.UI", "Pages", "VideoMake.razor"));
         Assert.Contains("private (long Card, long? Ram)? AfterClearing => _reading?.AfterClearing();", page);
