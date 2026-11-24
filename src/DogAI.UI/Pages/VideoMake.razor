@@ -224,7 +224,7 @@ else
                         <input type="number" class="field" id="video-queue-times" min="1" max="@VideoQueue.MaxTimes" value="@(Queue.Seeds == QueueSeeds.Same ? 1 : _addTimes)"
                                @key="@($"add-{_addTimes}-{_addBump}")" disabled="@(Queue.Seeds == QueueSeeds.Same)" @onchange="SetAddTimes" />
                     </label>
-                    <button class="btn" id="video-queue-add" disabled="@(AddWhy is not null)" title="@(AddWhy ?? "Put this sentence, first frame and settings in the queue")"
+                    <button class="btn" id="video-queue-add" disabled="@(AddWhy is not null)" title="@(AddWhy is not null ? ScreenNames.Plain(AddWhy) : "Put this sentence, first frame and settings in the queue")"
                             @onclick="AddToQueue">Add to queue</button>
                 </span>
                 @if (Session.IsMaking)

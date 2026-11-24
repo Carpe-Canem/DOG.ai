@@ -62,7 +62,7 @@
                     <div class="li-text">
                         <div class="model-name">@Path.GetFileName(other.RelativePath)</div>
                         <div class="model-meta">@(other.Folder.Length == 0 ? "video" : other.Folder) · @Sizes.Gb(other.Size)</div>
-                        <div class="small model-fact">@other.Verdict.Note</div>
+                        <div class="small model-fact"><Marked Text="@other.Verdict.Note" /></div>
                     </div>
                     <div class="actions">
                         <button class="btn danger" data-act="delete" disabled="@(DeleteBlocked is not null || _busy)" @onclick="() => _confirm = new Doomed(other.FullPath, Path.GetFileName(other.RelativePath), other.Size)">Delete</button>

@@ -567,7 +567,7 @@ public static class QueueWords
 
     /// <summary>Said when Add to queue took what the page shows.</summary>
     public static string Added(QueueEntry entry) =>
-        "Added to the queue" + (entry.Times > 1 ? $", {Clips(entry.Times)}" : "") + ": " + Short(entry.Sentence, 60);
+        "Added to the queue" + (entry.Times > 1 ? $", {Clips(entry.Times)}" : "") + ": " + DogAI.Core.Text.ScreenNames.Value(Short(entry.Sentence, 60));
 
     /// <summary>While the queue's last clip is being made.</summary>
     public const string LastClip = "This is the queue's last clip.";

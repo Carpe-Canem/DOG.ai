@@ -135,7 +135,8 @@ public class HelpLinesTests
     [Theory]
     [MemberData(nameof(CoreLines))]
     public void A_help_line_kept_in_core_is_one_short_line(string name, string line) =>
-        Assert.True(line.Length <= MaxLine + 15, $"{name} is {line.Length} characters: {line}");
+        // Counted as shown: a name's marks (M32 step 2) are not characters on screen.
+        Assert.True(ScreenNames.Plain(line).Length <= MaxLine + 15, $"{name} is {ScreenNames.Plain(line).Length} characters: {line}");
 
     [Fact]
     public void A_warning_cannot_be_put_behind_the_info_button()
