@@ -162,7 +162,7 @@ Target is .NET 9 because VS 2022 cannot target .NET 10 (the app itself is `net9.
 - **What carries no marks:** the lock screen and its errors (`LockWindow`, `LockFile`, `DatabaseLock`, `DatabaseBackup`, `PrivacyLock`: WPF and the log), `MessageBox` titles and texts, JS errors. A key is not a name: Settings › Windows writes `<kbd>Ctrl+Alt+Space</kbd>`. `PortableMove`'s and `FinishRestore`'s results go to the log only (not reworded).
 - **Labels built in code** that a line names go into `ScreenNamesTests.Unwalked` (**Resume**, step 4).
 - **`HelpLinesTests` limits:** a Hint written in place 90 characters (Backup's line was cut to fit), a help line kept in Core 105 (`ChatPictures.MakerIntro`).
-- **Looking:** `looks4.ps1 -Area step4 -Width 1400|700` (chats, editors, Documents, every Settings category but Voice, 27 screens a look); `lockscreens.ps1` (the lock screen per look, then a wrong password, then the right one with the "Encrypting…" line).
+- **Looking:** `looks4.ps1 -Area step4 -Width 1400|700` (chats, editors, Documents, every Settings category but Voice, 25 screens a look); `lockscreens.ps1` (the lock screen per look, then a wrong password); `flows.ps1` (the unsaved notes on new items, Privacy's turn-on flow up to the key check, a folder turned on through the lock screen, the locked Privacy page and Turn the lock off). An "Encrypting…" line on an almost empty database is gone before a shot: seed a larger database to catch it.
 
 ## Help lines: Hint and Warn (M28 steps 4 and 5)
 

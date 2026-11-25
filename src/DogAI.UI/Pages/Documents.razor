@@ -72,7 +72,7 @@ else
                     <div class="model doc-row">
                         <div class="li-text">
                             <div class="model-name">@d.FileName</div>
-                            <div class="model-meta @(d.Status == DocumentStatus.Failed ? "bad-text" : "")">@DocumentText.Status(d, Library.Progress)@(d.Status == DocumentStatus.Ready ? "" : " · " + DocumentText.Details(d))</div>
+                            <div class="model-meta @(d.Status == DocumentStatus.Failed ? "bad-text" : "")"><Marked Text="@(DocumentText.Status(d, Library.Progress) + (d.Status == DocumentStatus.Ready ? "" : " · " + DocumentText.Details(d)))" /></div>
                             <div class="model-meta path">Added @Format.When(d.AddedAt)@(d.SourcePath is { } p ? " from " + p : "")</div>
                         </div>
                         <div class="actions">

@@ -1,7 +1,7 @@
 @inject IBackupService Backup
 @inject IDesktopShell Desktop
 
-<Hint Tip="Chats, stories, characters and their pictures, documents, voices, styles, assistants, prompts and settings. Models are downloaded again in Models. A restore keeps what DOG.ai holds now in a safety copy first." About="what a backup holds">One file with everything you made, except models, engines and your Hugging Face token.</Hint>
+<Hint Tip="Chats, stories, characters and their pictures, documents, voices, styles, assistants, prompts and settings. Models are downloaded again in **Models**. A restore keeps what DOG.ai holds now in a safety copy first." About="what a backup holds">One file with everything you made, except models, engines and your Hugging Face token.</Hint>
 
 <div class="row">
     <button class="btn" disabled="@_busy" @onclick="BackUpAsync">@(_busy ? "Working…" : "Back up now…")</button>

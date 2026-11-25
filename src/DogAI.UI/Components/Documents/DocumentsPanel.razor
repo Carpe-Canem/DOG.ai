@@ -15,7 +15,7 @@
                 <li>
                     <span class="li-text">
                         <span class="doc-name" title="@f.FileName">@f.FileName</span>
-                        <span class="li-sub @(f.Status == DocumentStatus.Failed ? "bad-text" : "")">@DocumentText.Status(f, Library.Progress)</span>
+                        <span class="li-sub @(f.Status == DocumentStatus.Failed ? "bad-text" : "")"><Marked Text="@(DocumentText.Status(f, Library.Progress))" /></span>
                     </span>
                     <button class="icon-btn" title="Remove from this chat" aria-label="Remove @f.FileName" @onclick="() => RemoveAsync(f)">×</button>
                 </li>
