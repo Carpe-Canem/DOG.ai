@@ -12,7 +12,7 @@ public static class DocumentText
         DocumentStatus.Ready => Details(doc),
         DocumentStatus.Indexing when progress is { } p && p.DocumentId == doc.Id => $"Indexing {p.Done} of {p.Total} passages",
         DocumentStatus.Indexing => "Indexing…",
-        DocumentStatus.Failed => doc.Error ?? "It could not be indexed.",
+        DocumentStatus.Failed => doc.Error ?? "This file couldn’t be indexed.",
         _ => "Waiting to be indexed",
     };
 

@@ -41,7 +41,7 @@
 
     @if (HasDocuments && _model is null)
     {
-        <div class="notice"><span>Documents cannot be searched until there is a document search model. <a class="link-text" href="models">Get one in Models</a> (Recommended → Document search).</span></div>
+        <div class="notice"><span>Documents can’t be searched until there’s a document search model. Get one in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Recommended)">@ModelsPlaces.RecommendedName</a>, under <UiName>Document search</UiName>.</span></div>
     }
     else if (HasDocuments && Library.Problem is { } trouble)
     {

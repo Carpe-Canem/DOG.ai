@@ -92,7 +92,7 @@ public sealed class DocumentTests : IDisposable
     {
         var binary = TextExtractor.Read;
         var e = Assert.Throws<DocumentReadException>(() => binary("photo.jpg", [0xFF, 0xD8, 0x00, 0x10, 0x4A]));
-        Assert.Contains("does not look like a text file", e.Message);
+        Assert.Contains("doesn’t look like a text file", e.Message);
         Assert.Contains(".docx", Assert.Throws<DocumentReadException>(() => binary("old.doc", [1, 2, 3])).Message);
         Assert.Contains("no text", Assert.Throws<DocumentReadException>(() => binary("empty.txt", "  \n "u8.ToArray())).Message);
     }
@@ -121,7 +121,7 @@ public sealed class DocumentTests : IDisposable
     {
         var xml = "<?xml version=\"1.0\"?><!DOCTYPE x [<!ENTITY a \"aaaa\">]><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:t>&a;</w:t></w:r></w:p></w:body></w:document>";
         var e = Assert.Throws<DocumentReadException>(() => TextExtractor.Read("evil.docx", Zip(xml)));
-        Assert.Contains("could not be read", e.Message);
+        Assert.Contains("couldn’t be read", e.Message);
     }
 
     [Fact]

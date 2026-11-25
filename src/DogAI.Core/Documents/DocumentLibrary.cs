@@ -50,8 +50,8 @@ public sealed class DocumentLibrary(ICollectionStore store, IEmbedder embedder)
     public async Task<SourceDocument?> AddFileAsync(long collectionId, string path, CancellationToken ct = default)
     {
         var info = new FileInfo(path);
-        if (!info.Exists) throw new DocumentReadException("The file is not there any more.");
-        if (info.Length > TextExtractor.MaxFileBytes) throw new DocumentReadException("It is larger than 200 MB, which is more than DOG.ai reads.");
+        if (!info.Exists) throw new DocumentReadException("The file isn’t there anymore.");
+        if (info.Length > TextExtractor.MaxFileBytes) throw new DocumentReadException("This file is larger than 200 MB, the most DOG.ai reads.");
         byte[] bytes;
         try
         {
@@ -59,7 +59,7 @@ public sealed class DocumentLibrary(ICollectionStore store, IEmbedder embedder)
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            throw new DocumentReadException("The file could not be opened: " + e.Message);
+            throw new DocumentReadException("The file couldn’t be opened: " + e.Message);
         }
         return await AddAsync(collectionId, info.Name, bytes, path, ct);
     }
@@ -167,7 +167,7 @@ public sealed class DocumentLibrary(ICollectionStore store, IEmbedder embedder)
                 var waiting = await store.NeedingIndexAsync(model);
                 if (waiting.Count > 0 && model is null)
                 {
-                    Problem = "There is no document search model yet, so documents cannot be searched. Get one in " + DogAI.Core.Text.ScreenNames.Name(DogAI.Core.Models.ModelsPlaces.RecommendedName) + ", under **Document search**.";
+                    Problem = "There’s no document search model yet, so documents can’t be searched. Get one in " + DogAI.Core.Text.ScreenNames.Name(DogAI.Core.Models.ModelsPlaces.RecommendedName) + ", under **Document search**.";
                 }
                 else
                 {
@@ -224,7 +224,7 @@ public sealed class DocumentLibrary(ICollectionStore store, IEmbedder embedder)
         }
         catch (Exception e)
         {
-            await store.SetStatusAsync(documentId, DocumentStatus.Failed, "It could not be indexed: " + e.Message, null);
+            await store.SetStatusAsync(documentId, DocumentStatus.Failed, "This file couldn’t be indexed: " + e.Message, null);
             return true;
         }
     }

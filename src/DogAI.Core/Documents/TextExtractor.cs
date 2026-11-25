@@ -54,7 +54,7 @@ public static class TextExtractor
 
     public static ExtractedText Read(string fileName, byte[] bytes)
     {
-        if (bytes.LongLength > MaxFileBytes) throw new DocumentReadException("It is larger than 200 MB, which is more than DOG.ai reads.");
+        if (bytes.LongLength > MaxFileBytes) throw new DocumentReadException("This file is larger than 200 MB, the most DOG.ai reads.");
         var extension = Path.GetExtension(fileName);
         ExtractedText result;
         if (extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase) || StartsWith(bytes, "%PDF-"u8))
@@ -62,15 +62,15 @@ public static class TextExtractor
         else if (extension.Equals(".docx", StringComparison.OrdinalIgnoreCase))
             result = ReadDocx(bytes);
         else if (extension.Equals(".doc", StringComparison.OrdinalIgnoreCase))
-            throw new DocumentReadException("Old Word files (.doc) cannot be read. Save it as .docx or PDF in Word and add that instead.");
+            throw new DocumentReadException("DOG.ai can’t read old Word files (.doc). Save this one as .docx or PDF in Word, and add that instead.");
         else
             result = ReadText(bytes, MarkdownExtensions.Contains(extension) ? "markdown" : CodeExtensions.Contains(extension) ? "code" : "text");
 
-        if (result.Text.Length > MaxChars) throw new DocumentReadException("It has more than 20 million characters of text, which is more than DOG.ai reads.");
+        if (result.Text.Length > MaxChars) throw new DocumentReadException("This file has more than 20 million characters of text, the most DOG.ai reads.");
         if (result.Text.Trim().Length == 0)
             throw new DocumentReadException(result.Kind == "pdf"
-                ? "This PDF has no text in it. It is probably scanned pages (pictures of text), which DOG.ai cannot read."
-                : "There is no text in it.");
+                ? "This PDF has no text in it. It’s probably scanned pages (pictures of text), which DOG.ai can’t read."
+                : "This file has no text in it.");
         return result;
     }
 
@@ -97,11 +97,11 @@ public static class TextExtractor
         }
         catch (PdfDocumentEncryptedException)
         {
-            throw new DocumentReadException("This PDF is protected with a password, so it cannot be read.");
+            throw new DocumentReadException("This PDF is protected with a password, so it can’t be read.");
         }
         catch (Exception e) when (e is not DocumentReadException)
         {
-            throw new DocumentReadException("This PDF could not be read. It may be damaged. (" + e.Message + ")");
+            throw new DocumentReadException("This PDF couldn’t be read. It may be damaged. (" + e.Message + ")");
         }
     }
 
@@ -110,7 +110,7 @@ public static class TextExtractor
         try
         {
             using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
-            var entry = zip.GetEntry("word/document.xml") ?? throw new DocumentReadException("This is not a Word document (it has no document part).");
+            var entry = zip.GetEntry("word/document.xml") ?? throw new DocumentReadException("This isn’t a Word document (it has no document part).");
             if (entry.Length > MaxUnzippedXml) throw new DocumentReadException("This Word document is too large to read.");
             using var stream = entry.Open();
             using var reader = XmlReader.Create(stream, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
@@ -123,11 +123,11 @@ public static class TextExtractor
         }
         catch (InvalidDataException)
         {
-            throw new DocumentReadException("This Word document could not be opened. It may be damaged, or protected with a password.");
+            throw new DocumentReadException("This Word document couldn’t be opened. It may be damaged, or protected with a password.");
         }
         catch (XmlException e)
         {
-            throw new DocumentReadException("This Word document could not be read (" + e.Message + ").");
+            throw new DocumentReadException("This Word document couldn’t be read (" + e.Message + ").");
         }
     }
 
@@ -188,7 +188,7 @@ public static class TextExtractor
         var probe = bytes.AsSpan(0, Math.Min(bytes.Length, 8192));
         var utf16 = StartsWith(bytes, [0xFF, 0xFE]) || StartsWith(bytes, [0xFE, 0xFF]);
         if (!utf16 && probe.IndexOf((byte)0) >= 0)
-            throw new DocumentReadException("It does not look like a text file, and DOG.ai reads only PDF, Word (.docx), and text or code files.");
+            throw new DocumentReadException("This doesn’t look like a text file. DOG.ai reads PDF, Word (.docx), and text or code files.");
         string text;
         using (var reader = new StreamReader(new MemoryStream(bytes), new UTF8Encoding(false, false), detectEncodingFromByteOrderMarks: true))
             text = reader.ReadToEnd();

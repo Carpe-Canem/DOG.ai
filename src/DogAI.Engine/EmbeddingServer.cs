@@ -206,7 +206,7 @@ public sealed class EmbeddingServer : IEmbedder, ICardGuest, IDisposable
     private async Task<LlamaApi> EnsureStartedAsync(CancellationToken ct)
     {
         var path = await ModelPathAsync(ct).ConfigureAwait(false)
-                   ?? throw new EmbedderUnavailableException("There’s no document search model yet. Get one in " + ScreenNames.Name(DogAI.Core.Models.ModelsPlaces.RecommendedName) + ", under Document search.");
+                   ?? throw new EmbedderUnavailableException("There’s no document search model yet. Get one in " + ScreenNames.Name(DogAI.Core.Models.ModelsPlaces.RecommendedName) + ", under **Document search**.");
         // Not while the model is leaving the card for a video: a request that slipped in here would keep the program
         // answering, and the video waiting. It queues behind the leaving instead and then starts on the processor.
         if (_api is { } ready && _process is { HasExited: false } && _runningPath == path && InPlace && Volatile.Read(ref _leaving) == 0) return ready;

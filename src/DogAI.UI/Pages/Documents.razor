@@ -50,7 +50,7 @@ else
             </label>
             <label class="field-block">
                 <span class="field-label">Notes</span>
-                <textarea class="field" rows="2" aria-label="Notes about this collection" placeholder="Optional. What is in it, for you."
+                <textarea class="field" rows="2" aria-label="Notes about this collection" placeholder="Optional. A note for you on what’s in it."
                           value="@collection.Description" @onchange="DescribeAsync"></textarea>
             </label>
         </section>
@@ -63,7 +63,7 @@ else
             }
             @if (_documents.Count == 0)
             {
-                <Hint Class="note" Tip="Their text is copied into DOG.ai, so the files can be moved or deleted afterwards." About="adding files">No files yet: PDF, Word (.docx), markdown, text and code files can be added.</Hint>
+                <Hint Class="note" Tip="Their text is copied into DOG.ai, so the files can be moved or deleted afterwards." About="adding files">No files yet. You can add PDF, Word (.docx), markdown, text and code files.</Hint>
             }
             <div class="models">
                 @foreach (var doc in _documents)
@@ -119,7 +119,7 @@ else
             @if (_confirmDelete)
             {
                 <div class="notice bad">
-                    <span>Delete <b>@collection.Name</b> and its @Plural(_documents.Count, "file")? Chats that search it stop doing so. The original files on your PC are not touched.</span>
+                    <span>Delete <b>@collection.Name</b> and its @Plural(_documents.Count, "file")? Chats that search it stop doing so. The original files on your PC aren’t touched.</span>
                     <span class="row"><button class="btn danger" @onclick="DeleteAsync">Delete</button><button class="btn" @onclick="() => _confirmDelete = false">Keep</button></span>
                 </div>
             }
@@ -139,8 +139,8 @@ else
 <AsideRegion Place="documents" Hideable="false" Title="Documents">
     <SearchModelPanel />
     <Fold Id="documents-how" IconName="info" Title="How it works" Summary="Everything stays on this PC" OpenByDefault="false" Level="4" Class="panel side-panel">
-        <p class="small how-text">Each file is cut into passages of a few hundred words. The document search model turns every passage into numbers that capture its meaning, once.</p>
-        <p class="small how-text">When you send a message, the passages closest to it in meaning, or sharing its rare words, are sent to the model with your message. General chats cite them as [1], [2]; press a number to see the passage in its file.</p>
+        <p class="small how-text">DOG.ai cuts each file into passages of a few hundred words. The document search model turns each passage, once, into numbers that capture its meaning.</p>
+        <p class="small how-text">When you send a message, the passages closest to it in meaning, or sharing its rare words, are sent to the model with your message. General chats cite them as [1], [2]. Press a number to see the passage in its file.</p>
         <p class="small how-text">Everything stays on this PC.</p>
     </Fold>
 </AsideRegion>
@@ -273,7 +273,7 @@ else
         {
             if (await Library.ModelIdAsync() is null)
             {
-                _searchProblem = "There is no document search model yet. Get one in " + ScreenNames.Name(ModelsPlaces.RecommendedName) + ", under **Document search**.";
+                _searchProblem = "There’s no document search model yet. Get one in " + ScreenNames.Name(ModelsPlaces.RecommendedName) + ", under **Document search**.";
                 _results = null;
                 return;
             }

@@ -179,12 +179,12 @@ public class HelpLinesTests
         Assert.Contains("<Warn>No model files in", Ui("Components/ModelPicker.razor"));
         Assert.Contains("<Warn Inline>That file isn’t on this PC anymore.</Warn>", Ui("Components/Library/AssistantPanel.razor"));
         Assert.Contains("<Warn Inline>The original file has moved or been deleted", Ui("Components/Documents/PassageViewer.razor"));
-        Assert.Contains("<Warn>None yet: documents are searched only once there is one.</Warn>", Ui("Components/Documents/SearchModelPanel.razor"));
+        Assert.Contains("<Warn>None yet. Documents can’t be searched until there is one.</Warn>", Ui("Components/Documents/SearchModelPanel.razor"));
         Assert.Contains("<Warn Inline>No model yet, so the microphone can’t be used.", Ui("Components/Voice/VoiceSettings.razor"));
         Assert.Contains("<Warn Inline>Load a model first", Ui("Pages/CharacterEditor.razor"));
         Assert.Contains("<Warn Inline>Load a model first", Ui("Pages/StoryEditor.razor"));
         // A chat whose documents cannot be searched says so in its panel, open or closed.
-        Assert.Contains("Documents cannot be searched until there is a document search model.", Ui("Components/Documents/DocumentsPanel.razor"));
+        Assert.Contains("Documents can’t be searched until there’s a document search model.", Ui("Components/Documents/DocumentsPanel.razor"));
     }
 
     [Fact]
