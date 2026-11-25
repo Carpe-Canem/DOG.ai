@@ -64,7 +64,7 @@
                 <label class="field-block">
                     <span class="field-label">Let the model draft it <Hint Inline Tip="@(Cast.Count > 0 ? $"The story is built around {CastNames}, so this can stay empty." : null)" About="drafting">A sentence or two. The loaded model fills in the bible@(_s.Kind == StoryKind.Authored ? " and an outline" : "").</Hint></span>
                     <textarea class="field" rows="2" @bind="_idea" @bind:event="oninput" disabled="@(_draftCts is not null)"
-                              placeholder="For example: a lighthouse keeper's daughter finds a door under the lamp room that wasn’t there yesterday"></textarea>
+                              placeholder="For example: a lighthouse keeper’s daughter finds a door under the lamp room that wasn’t there yesterday"></textarea>
                 </label>
                 <div class="row">
                     @if (_draftCts is not null)
@@ -164,7 +164,7 @@
                 }
                 @if (Cast.Count > 1)
                 {
-                    <Hint Tip="This keeps room for the story. A single card is sent whole." About="the cut">Each card's description is cut to about @(StoryPrompt.CastCardLength / 6) words.</Hint>
+                    <Hint Tip="This keeps room for the story. A single card is sent whole." About="the cut">Each card’s description is cut to about @(StoryPrompt.CastCardLength / 6) words.</Hint>
                 }
                 @if (GreetingCard is { } greeter)
                 {
