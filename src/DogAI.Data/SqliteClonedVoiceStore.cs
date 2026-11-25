@@ -54,7 +54,7 @@ public sealed class SqliteClonedVoiceStore(IDbContextFactory<DogDbContext> facto
         await using (var db = await factory.CreateDbContextAsync(ct))
         {
             var changed = await db.ClonedVoices.Where(v => v.Id == id).ExecuteUpdateAsync(set => set.SetProperty(v => v.Name, clean), ct);
-            if (changed == 0) throw new InvalidOperationException("That voice is not in DOG.ai any more.");
+            if (changed == 0) throw new InvalidOperationException("That voice isn’t in DOG.ai anymore.");
         }
         // SQLite writes the whole row again, the clip with it: the old name leaves the files as a delete's would.
         tidy?.Deleted();

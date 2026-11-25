@@ -269,8 +269,8 @@ public sealed partial class ChatService(IChatStore store, IChatEngine engine, Pr
     private List<byte[]> CheckPictures(Conversation conversation, IReadOnlyList<byte[]>? pictures, int already)
     {
         if (pictures is not { Count: > 0 }) return [];
-        if (attached is null) throw new InvalidOperationException("Pictures cannot be kept here.");
-        if (conversation.Mode == Story.Mode) throw new InvalidOperationException("Stories do not take pictures.");
+        if (attached is null) throw new InvalidOperationException("Pictures can’t be kept here.");
+        if (conversation.Mode == Story.Mode) throw new InvalidOperationException("Stories don’t take pictures.");
         if (already + pictures.Count > AttachedPictures.MaxPerMessage)
             throw new InvalidOperationException($"A message takes at most {AttachedPictures.MaxPerMessage} pictures.");
         var jpegs = pictures.Select(AttachedPictures.Plain).ToList();
@@ -314,7 +314,7 @@ public sealed partial class ChatService(IChatStore store, IChatEngine engine, Pr
     public async Task<Conversation> StartGroupChatAsync(IReadOnlyList<long> characterIds, long? personaId = null,
         TurnOrder turnOrder = TurnOrder.Natural, CancellationToken ct = default)
     {
-        if (characters is null) throw new InvalidOperationException("Characters are not available.");
+        if (characters is null) throw new InvalidOperationException("Characters aren’t available.");
         var cast = new List<Character>();
         foreach (var id in characterIds.Distinct())
             if (await characters.GetAsync(id, ct) is { } c) cast.Add(c);
@@ -429,7 +429,7 @@ public sealed partial class ChatService(IChatStore store, IChatEngine engine, Pr
     /// </summary>
     public async Task<Conversation> StartCharacterChatAsync(long characterId, long? personaId = null, CancellationToken ct = default)
     {
-        if (characters is null) throw new InvalidOperationException("Characters are not available.");
+        if (characters is null) throw new InvalidOperationException("Characters aren’t available.");
         var character = await characters.GetAsync(characterId, ct) ?? throw new InvalidOperationException("That character no longer exists.");
         var persona = await characters.PersonaForAsync(personaId, ct);
         var conversation = await store.CreateAsync(new Conversation

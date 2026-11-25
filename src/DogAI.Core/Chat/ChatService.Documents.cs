@@ -70,7 +70,7 @@ public sealed partial class ChatService
         }
         catch (Core.Documents.EmbedderUnavailableException e)
         {
-            sources.Note = "Documents were not searched: " + e.Message;
+            sources.Note = "Documents weren’t searched: " + e.Message;
             return instruction;
         }
         if (found.Count == 0) return instruction;

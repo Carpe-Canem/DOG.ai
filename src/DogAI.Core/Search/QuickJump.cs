@@ -123,7 +123,7 @@ public static class QuickJump
             });
             if (place.Id != ModelsPlaces.Pictures) continue;
             screens.Add(new JumpTarget(JumpKind.Screen, ModelsPlaces.LorasName, "LoRAs on this PC", ModelsPlaces.Address(place.Id, ModelsPlaces.Loras)) { Words = "lora style character trigger" });
-            screens.Add(new JumpTarget(JumpKind.Screen, ModelsPlaces.TagsName, "The tag list picture prompts are checked against", ModelsPlaces.Address(place.Id, ModelsPlaces.Tags)) { Words = "tag list danbooru e621 full" });
+            screens.Add(new JumpTarget(JumpKind.Screen, ModelsPlaces.TagsName, "The tag list DOG.ai checks picture prompts against", ModelsPlaces.Address(place.Id, ModelsPlaces.Tags)) { Words = "tag list danbooru e621 full" });
         }
         screens.Add(new JumpTarget(JumpKind.Screen, "Downloads", "Models", $"models/{ModelsPlaces.OldDownloads}") { Words = "downloading progress paused failed" });
         screens.Add(new JumpTarget(JumpKind.Screen, "Settings", "The category shown last", "settings") { Main = true, Words = "options preferences" });

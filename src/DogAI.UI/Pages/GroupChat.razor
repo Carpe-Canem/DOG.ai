@@ -50,7 +50,7 @@ else if (ChatId is null)
 {
     <div class="editor">
         <h3>Who is in the group?</h3>
-        <Hint Tip="That order is used when everyone answers in turn; you can change it later." About="the order">Tick two or more; they speak in the order you tick them.</Hint>
+        <Hint Tip="When everyone answers in turn, they answer in that order. You can change it later." About="the order">Tick two or more. They speak in the order you tick them.</Hint>
         @if (_all.Count == 0)
         {
             <Hint>No characters yet: <a class="link-text" href="characters">import or make some</a>.</Hint>
@@ -143,7 +143,7 @@ else
                         <a class="li-title" href="characters/@character.Id" title="@($"About {character.Name}")">@character.Name</a>
                         @if (member.Muted)
                         {
-                            <span class="li-sub">Muted: speaks only when picked</span>
+                            <span class="li-sub">Muted, speaks only when picked</span>
                         }
                         else if (_conversation.TurnOrder == TurnOrder.InTurn)
                         {
@@ -154,7 +154,7 @@ else
                         <button class="icon-btn" disabled="@(index == 0)" aria-label="@($"Move {character.Name} up")" title="Move up" @onclick="() => MoveAsync(index, -1)">↑</button>
                         <button class="icon-btn" disabled="@(index == _members.Count - 1)" aria-label="@($"Move {character.Name} down")" title="Move down" @onclick="() => MoveAsync(index, 1)">↓</button>
                         <button class="icon-btn" aria-pressed="@(member.Muted ? "true" : "false")" aria-label="@(member.Muted ? $"Unmute {character.Name}" : $"Mute {character.Name}")"
-                                title="@(member.Muted ? "Unmute: answer on their own again" : "Mute: speak only when picked")" @onclick="() => ToggleMuteAsync(index)">@(member.Muted ? "Unmute" : "Mute")</button>
+                                title="@(member.Muted ? "Let them answer on their own again" : "Let them speak only when picked")" @onclick="() => ToggleMuteAsync(index)">@(member.Muted ? "Unmute" : "Mute")</button>
                         <button class="icon-btn" disabled="@(_members.Count <= 1)" aria-label="@($"Remove {character.Name} from the group")" title="Remove from the group" @onclick="() => RemoveAsync(index)">✕</button>
                     </span>
                 </div>
@@ -208,7 +208,7 @@ else
 
     private static readonly Dictionary<TurnOrder, (string Short, string Long)> OrderNames = new()
     {
-        [TurnOrder.Natural] = ("Natural", "Whoever your message names answers; else whoever has been quiet longest."),
+        [TurnOrder.Natural] = ("Natural", "Whoever your message names answers. Otherwise, whoever has been quiet longest."),
         [TurnOrder.InTurn] = ("Everyone in turn", "Every member not muted answers once, in list order."),
         [TurnOrder.Manual] = ("You choose", "You pick who speaks, under the message box."),
     };

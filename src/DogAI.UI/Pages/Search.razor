@@ -23,7 +23,7 @@
 
     @if (_query.Trim().Length == 0)
     {
-        <Hint Tip="Every word must appear; the last one can be unfinished. Matches in a chat's name come first." About="searching">Finds words in every chat, character chat and story.</Hint>
+        <Hint Tip="Every word must appear, and the last one can be unfinished. Matches in a chat’s name come first." About="searching">Finds words in every chat, character chat and story.</Hint>
         <p class="small" id="search-jump-note">Looking for something by its name? <button type="button" class="btn" id="search-jump" @onclick="Jump.Ask">Jump to… <kbd>Ctrl</kbd>+<kbd>K</kbd></button></p>
     }
     else if (_failed is not null)
@@ -103,7 +103,7 @@
         }
         catch (Exception e) when (e is System.Data.Common.DbException or InvalidOperationException)
         {
-            if (version == _version) _failed = "The search did not work: " + e.Message;
+            if (version == _version) _failed = "The search didn’t work: " + e.Message;
         }
         finally
         {

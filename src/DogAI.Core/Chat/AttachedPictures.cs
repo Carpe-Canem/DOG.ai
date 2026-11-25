@@ -89,7 +89,7 @@ public static class AttachedPictures
     /// </summary>
     public static string? Problem(byte[]? jpeg)
     {
-        if (jpeg is null || JpegInfo.Read(jpeg) is not { } info) return "The picture is not a JPEG image.";
+        if (jpeg is null || JpegInfo.Read(jpeg) is not { } info) return "The picture isn’t a JPEG image.";
         if (jpeg.Length > MaxBytes) return "The picture is too large.";
         if (info.Width > MaxSide || info.Height > MaxSide) return $"A picture is at most {MaxSide:N0} pixels on its longest side.";
         // Where a camera writes the place and the date, and where a program could have written anything.

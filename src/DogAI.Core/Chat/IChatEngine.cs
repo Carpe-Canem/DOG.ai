@@ -90,5 +90,5 @@ public interface IChatEngine
     /// <paramref name="prompt"/>. An engine that takes no pictures this way refuses.
     /// </summary>
     IAsyncEnumerable<ChatDelta> StreamCompletionAsync(string prompt, IReadOnlyList<PromptPicture> pictures, SamplerPreset sampler, CancellationToken ct = default) =>
-        pictures.Count == 0 ? StreamCompletionAsync(prompt, sampler, ct) : throw new NotSupportedException("This model engine cannot carry on a reply that has pictures before it.");
+        pictures.Count == 0 ? StreamCompletionAsync(prompt, sampler, ct) : throw new NotSupportedException("This model engine can’t carry on a reply that has pictures before it.");
 }

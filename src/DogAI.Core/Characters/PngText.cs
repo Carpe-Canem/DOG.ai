@@ -47,7 +47,7 @@ public static class PngText
     /// </summary>
     public static byte[] WithText(byte[] png, IReadOnlyDictionary<string, string> entries)
     {
-        if (!IsPng(png)) throw new InvalidDataException("That picture is not a PNG file.");
+        if (!IsPng(png)) throw new InvalidDataException("That picture isn’t a PNG file.");
         using var output = new MemoryStream(png.Length + entries.Sum(e => e.Value.Length + 64));
         output.Write(Signature);
         var wroteText = false;
@@ -92,7 +92,7 @@ public static class PngText
     /// <summary>Each chunk's type and where its data sits. Stops quietly at the first damaged chunk.</summary>
     private static IEnumerable<(string Type, int Start, int Length)> Chunks(byte[] png)
     {
-        if (!IsPng(png)) throw new InvalidDataException("That file is not a PNG picture.");
+        if (!IsPng(png)) throw new InvalidDataException("That file isn’t a PNG picture.");
         var pos = 8;
         while (pos + 12 <= png.Length)
         {

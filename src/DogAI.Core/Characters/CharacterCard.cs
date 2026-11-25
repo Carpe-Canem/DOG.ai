@@ -36,7 +36,7 @@ public static class CharacterCard
             }
             catch (InvalidDataException)
             {
-                throw new CardFormatException("That picture could not be read.");
+                throw new CardFormatException("That picture couldn’t be read.");
             }
             var payload = text.GetValueOrDefault("ccv3") ?? text.GetValueOrDefault("chara")
                 ?? throw new CardFormatException("That picture has no character card inside it.");
@@ -64,11 +64,11 @@ public static class CharacterCard
         JsonObject root;
         try
         {
-            root = JsonNode.Parse(json) as JsonObject ?? throw new CardFormatException("That file is not a character card.");
+            root = JsonNode.Parse(json) as JsonObject ?? throw new CardFormatException("That file isn’t a character card.");
         }
         catch (JsonException)
         {
-            throw new CardFormatException("That file is not a character card (it is not valid JSON).");
+            throw new CardFormatException("That file isn’t a character card (it isn’t valid JSON).");
         }
 
         // V2 and V3 put the fields under "data"; V1 cards have them at the top.

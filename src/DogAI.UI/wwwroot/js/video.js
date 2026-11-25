@@ -61,7 +61,7 @@ export async function still(bytes, width, height) {
   try {
     await new Promise((resolve, reject) => {
       v.onloadeddata = resolve;
-      v.onerror = () => reject(new Error('The video could not be read.'));
+      v.onerror = () => reject(new Error('The video couldn’t be read.'));
       v.src = url;
     });
     if (v.currentTime !== 0) {
@@ -74,7 +74,7 @@ export async function still(bytes, width, height) {
     g.imageSmoothingQuality = 'high';
     g.drawImage(v, 0, 0, width, height);
     const blob = await new Promise((resolve, reject) =>
-      canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The still could not be made.'))), 'image/webp', 0.82));
+      canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The still couldn’t be made.'))), 'image/webp', 0.82));
     return new Uint8Array(await blob.arrayBuffer());
   } finally {
     v.removeAttribute('src');
@@ -95,7 +95,7 @@ export async function lastFrame(bytes, width, height, quality, lastTime) {
   try {
     await new Promise((resolve, reject) => {
       v.onloadeddata = resolve;
-      v.onerror = () => reject(new Error('The video could not be read.'));
+      v.onerror = () => reject(new Error('The video couldn’t be read.'));
       v.src = url;
     });
     const end = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : lastTime;
@@ -103,7 +103,7 @@ export async function lastFrame(bytes, width, height, quality, lastTime) {
     if (Number.isFinite(end) && Math.abs(v.currentTime - end) > 1e-6) {
       await new Promise((resolve, reject) => {
         v.onseeked = resolve;
-        v.onerror = () => reject(new Error('The video could not be read.'));
+        v.onerror = () => reject(new Error('The video couldn’t be read.'));
         v.currentTime = end;
       });
     }
@@ -114,7 +114,7 @@ export async function lastFrame(bytes, width, height, quality, lastTime) {
     g.imageSmoothingQuality = 'high';
     g.drawImage(v, 0, 0, width, height);
     const blob = await new Promise((resolve, reject) =>
-      canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The last frame could not be made.'))), 'image/jpeg', quality / 100));
+      canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The last frame couldn’t be made.'))), 'image/jpeg', quality / 100));
     return new Uint8Array(await blob.arrayBuffer());
   } finally {
     v.removeAttribute('src');

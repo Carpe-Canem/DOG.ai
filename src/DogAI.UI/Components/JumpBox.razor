@@ -165,7 +165,7 @@
         catch (Exception e) when (e is System.Data.Common.DbException or InvalidOperationException)
         {
             // Screens and settings are still listed; the owner's own things could not be read.
-            _failed = "Your chats could not be read: " + e.Message;
+            _failed = "Your chats couldn’t be read: " + e.Message;
         }
         StateHasChanged();
     }
@@ -215,7 +215,7 @@
         }
         catch (Exception e) when (e is System.Data.Common.DbException or InvalidOperationException)
         {
-            if (version == _version) _failed = "Messages could not be searched: " + e.Message;
+            if (version == _version) _failed = "Messages couldn’t be searched: " + e.Message;
         }
         finally
         {

@@ -11,7 +11,7 @@ async function convert(src, type, quality) {
     canvas.height = img.naturalHeight;
     canvas.getContext('2d').drawImage(img, 0, 0);
     const blob = await new Promise((resolve, reject) =>
-        canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The picture could not be converted.'))), type, quality));
+        canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The picture couldn’t be converted.'))), type, quality));
     return new Uint8Array(await blob.arrayBuffer());
 }
 
@@ -36,6 +36,6 @@ export async function toPreview(src, width, height) {
     g.imageSmoothingQuality = 'high';
     g.drawImage(img, 0, 0, width, height);
     const blob = await new Promise((resolve, reject) =>
-        canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The preview could not be made.'))), 'image/webp', 0.82));
+        canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The preview couldn’t be made.'))), 'image/webp', 0.82));
     return new Uint8Array(await blob.arrayBuffer());
 }

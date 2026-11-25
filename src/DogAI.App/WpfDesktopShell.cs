@@ -147,7 +147,7 @@ public sealed class WpfDesktopShell(ISettingsStore settings, DogAI.Core.Privacy.
         {
             if (noteFirst)
                 MessageBox.Show(Application.Current.MainWindow!,
-                    "The file you save next is not locked: anyone who can open it can read it. Your data inside DOG.ai stays locked. " +
+                    "The file you save next isn’t locked, so anyone who can open it can read it. Your data in DOG.ai stays locked. " +
                     "(This note is shown once.)",
                     "Exported files are plain files", MessageBoxButton.OK, MessageBoxImage.Information);
             var dialog = new SaveFileDialog { Title = "Save", Filter = filter, FileName = SafeFileName(suggestedName), OverwritePrompt = true };
@@ -183,7 +183,7 @@ public sealed class WpfDesktopShell(ISettingsStore settings, DogAI.Core.Privacy.
         }
         catch (Exception e) when (e is NotSupportedException or FileFormatException or ArgumentException or IOException)
         {
-            throw new InvalidOperationException("That picture could not be read.");
+            throw new InvalidOperationException("That picture couldn’t be read.");
         }
     }
 

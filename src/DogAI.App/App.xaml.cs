@@ -175,7 +175,7 @@ public partial class App : Application
         catch (Exception ex)
         {
             Log.Fatal(ex, "Startup failed");
-            MessageBox.Show(ex.Message, "DOG.ai could not start", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(ex.Message, "DOG.ai couldn’t start", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
     }
@@ -199,7 +199,7 @@ public partial class App : Application
         catch (DogAI.Core.Privacy.LockFileException ex)
         {
             Log.Fatal("The data lock cannot be read: {Problem}", ex.Message);
-            MessageBox.Show(ex.Message, "DOG.ai cannot open your data", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(ex.Message, "DOG.ai can’t open your data", MessageBoxButton.OK, MessageBoxImage.Error);
             return null;
         }
         if (state == DataLockState.Off || file is null) return DatabaseKey.None;

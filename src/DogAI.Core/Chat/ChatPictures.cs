@@ -32,7 +32,7 @@ public static class ChatPictures
     /// <summary>The picture maker's first line for a reply or a passage; the Looks sentence only where someone has a card.</summary>
     public static string MakerIntro(string what, bool withCards) =>
         $"The chat model picks one moment of this {what} (at most {Illustrations.MaxPeople} people) to draw." +
-        (withCards ? " Looks are kept as written." : "");
+        (withCards ? " Looks go in as written." : "");
 
     /// <summary>
     /// Who may be in a picture of this chat: the characters in the order given (one for a character chat, the members
@@ -130,7 +130,7 @@ public static class ChatPictures
     public static Task<PictureScene> PlanAsync(PictureWriter writer, IReadOnlyList<IllustrationPerson> people, Conversation? conversation,
         IReadOnlyList<ChatMessage> path, ChatMessage reply, Func<ChatMessage, string> nameOf, PromptStyle style, PictureRating rating, CancellationToken ct = default)
     {
-        if (reply.Content.Trim().Length == 0) throw new InvalidOperationException("There is nothing to illustrate yet.");
+        if (reply.Content.Trim().Length == 0) throw new InvalidOperationException("There’s nothing to illustrate yet.");
         return writer.SceneAsync(Passage(reply, nameOf), Illustrations.CastFor(people), style, MaxPeople,
             Context(people, conversation, path, reply, nameOf), rating, ct);
     }

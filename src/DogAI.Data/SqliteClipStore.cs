@@ -106,7 +106,7 @@ public sealed class SqliteClipStore(IDbContextFactory<DogDbContext> factory, Dat
         var size = await db.Clips.AsNoTracking().Where(c => c.Id == id).Select(c => new { c.Width, c.Height, Had = c.Still != null }).FirstOrDefaultAsync(ct);
         if (size is null) return false;
         if (DogAI.Core.Images.PicturePreview.Problem(still, size.Width, size.Height) is not null)
-            throw new InvalidOperationException("The still is not a small WebP of the video’s first frame.");
+            throw new InvalidOperationException("The still isn’t a small WebP of the video’s first frame.");
         var changed = await db.Clips.Where(c => c.Id == id).ExecuteUpdateAsync(set => set.SetProperty(c => c.Still, still), ct);
         // A still that was replaced is removed data like any other: the log file beside the database is emptied soon.
         if (changed > 0 && size.Had) tidy?.Deleted();

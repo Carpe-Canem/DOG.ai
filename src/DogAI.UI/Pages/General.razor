@@ -60,7 +60,7 @@
                     <div class="folder-menu">
                         @if (_confirmFolderDelete)
                         {
-                            <p class="list-note">Delete "@folder.Name"? @(filed == 0 ? "It is empty." : "Its chats are kept and move to the main list.")</p>
+                            <p class="list-note">Delete "@folder.Name"? @(filed == 0 ? "This folder is empty." : "Its chats are kept and move to the main list.")</p>
                             <div class="row">
                                 <button class="btn danger" @onclick="() => DeleteFolderAsync(folder)">Delete folder</button>
                                 <button class="btn" @onclick="CloseFolderMenu">Keep</button>
@@ -85,7 +85,7 @@
                     }
                     @if (filed == 0)
                     {
-                        <p class="list-note">Empty: file chats here from a chat's side panel.</p>
+                        <p class="list-note">This folder is empty. File chats here from a chat’s side panel.</p>
                     }
                     else if (group.Chats.Count == 0)
                     {

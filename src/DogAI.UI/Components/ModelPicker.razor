@@ -53,11 +53,11 @@
         {
             @if (Paths.IsPortable)
             {
-                <div class="notice bad"><span>The model engine (llama-server) is not in DOG.ai's folder yet. Get it in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Engines)" @onclick="() => _open = false">@ModelsPlaces.EnginesName</a>, then try again.</span></div>
+                <div class="notice bad"><span>The model engine (llama-server) isn’t in DOG.ai’s folder yet. Get it in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Engines)" @onclick="() => _open = false">@ModelsPlaces.EnginesName</a>, then try again.</span></div>
             }
             else
             {
-                <div class="notice bad"><span>The model engine (llama-server) was not found on this PC. Install it with <code>winget install llama.cpp</code>, then try again.</span></div>
+                <div class="notice bad"><span>The model engine (llama-server) wasn’t found on this PC. Install it with <code>winget install llama.cpp</code>, then try again.</span></div>
             }
         }
 
@@ -153,7 +153,7 @@
         }
         catch (ModelRefusedException e)
         {
-            _defaultRefused = $"Your default model for {ModeName} was not loaded. {e.Message}";
+            _defaultRefused = $"Your default model for {ModeName} wasn’t loaded. {e.Message}";
         }
     }
 

@@ -136,7 +136,7 @@ public sealed class Lorebook
         }
         catch (JsonException)
         {
-            throw new CardFormatException("That file is not lore (it is not valid JSON).");
+            throw new CardFormatException("That file isn’t lore (it isn’t valid JSON).");
         }
 
         if (root["data"] is JsonObject { } data && data["character_book"] is JsonObject embedded) return Parse(embedded.ToJsonString());

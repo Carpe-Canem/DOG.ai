@@ -7,7 +7,7 @@
     <label class="check"><input type="checkbox" checked="@Conversation.MemoryEnabled" @onchange="SetMemoryAsync" /> @Label</label>
     @if (Conversation.MemoryEnabled)
     {
-        <label class="check" title="Uses the document search model. Messages left out of the prompt that match the newest one are sent along with it.">
+        <label class="check" title="Older messages that no longer fit but match your newest one are sent with it. This uses the document search model.">
             <input type="checkbox" checked="@Conversation.RecallEnabled" @onchange="SetRecallAsync" /> @RecallLabel
         </label>
     }
@@ -42,11 +42,11 @@
         {
             if (!Conversation.MemoryEnabled) return null;
             if (Conversation.Summary.Length == 0)
-                return "No summary yet: one is written when older messages stop fitting.";
+                return "No summary yet. DOG.ai writes one when older messages stop fitting.";
             var at = Conversation.SummaryThroughId is { } id ? Path.ToList().FindIndex(m => m.Id == id) : -1;
             return at < 0
-                ? "Written for another version of this chat, so not used here."
-                : $"Covers the first {at + 1} message{(at == 0 ? "" : "s")}, sent in their place. You can correct it.";
+                ? "This summary was written for another version of this chat, so it isn’t used here."
+                : $"This summary covers the first {at + 1} message{(at == 0 ? "" : "s")} and is sent in their place. You can correct it.";
         }
     }
 

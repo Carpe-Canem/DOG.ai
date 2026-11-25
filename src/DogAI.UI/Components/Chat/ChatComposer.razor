@@ -51,7 +51,7 @@
             <button class="btn icon @(Dict.IsOn && !Dict.HandsFree ? "on" : "")" id="composer-mic" aria-pressed="@Aria(Dict.IsOn && !Dict.HandsFree)" @onclick="ToggleMicAsync"
                     title="@(Dict.IsOn && !Dict.HandsFree ? "Done talking: write it down" : "Talk instead of typing (or hold Ctrl+Space)")"><Icon Name="mic" Size="18" /></button>
             <button class="btn icon @(Dict.HandsFree ? "on" : "")" id="composer-handsfree" aria-pressed="@Aria(Dict.HandsFree)" @onclick="ToggleHandsFreeAsync"
-                    title="Hands-free: talk, pause, and it is sent. Click again to stop."><Icon Name="handsfree" Size="18" /></button>
+                    title="Hands-free: talk, then pause, and your message is sent. Click again to stop."><Icon Name="handsfree" Size="18" /></button>
         }
         @if (Reader.IsSpeaking)
         {
@@ -60,7 +60,7 @@
         else
         {
             <button class="btn icon @(Voice.AutoRead ? "on" : "")" id="composer-autoread" aria-pressed="@Aria(Voice.AutoRead)" @onclick="() => Voice.SetAutoReadAsync(!Voice.AutoRead)"
-                    title="@(Voice.AutoRead ? "Replies are read aloud as they are written. Click to stop that." : "Read replies aloud as they are written")"><Icon Name="speaker" Size="18" /></button>
+                    title="@(Voice.AutoRead ? "Replies are read aloud as they’re written. Click to stop." : "Read replies aloud as they’re written")"><Icon Name="speaker" Size="18" /></button>
         }
     </span>
     @if (Chat.IsBusy)
@@ -441,12 +441,12 @@
             if (Dict.State == DictationState.Writing) return ("Writing down what you said…", false);
             if (Dict.HandsFree)
             {
-                if (Chat.IsBusy || Reader.IsSpeaking) return ("Hands-free: waiting until the reply is finished.", false);
+                if (Chat.IsBusy || Reader.IsSpeaking) return ("Hands-free: waiting for the reply to finish.", false);
                 return Dict.State == DictationState.Hearing
                     ? ("Hands-free: hearing you…", false)
-                    : ("Hands-free: listening. Talk, then pause, and it is sent.", false);
+                    : ("Hands-free: listening. Talk, then pause, and your message is sent.", false);
             }
-            if (Dict.IsOn) return ("Listening… press the microphone again (or let go of Ctrl+Space) when you are done.", false);
+            if (Dict.IsOn) return ("Listening… Press the microphone again (or let go of Ctrl+Space) when you’re done.", false);
             if (Reader.Problem is { } r) return ("Couldn’t read aloud: " + r, true);
             // A voice on the graphics card could not be there and another reads in its place (M30 step 3): not a problem.
             if (Reader.IsSpeaking && Reader.Notice is { } n) return (n, false);

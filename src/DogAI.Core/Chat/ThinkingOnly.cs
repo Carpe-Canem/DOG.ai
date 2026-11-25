@@ -25,12 +25,12 @@ public sealed record ThinkingOnlyNote(ThinkingOnlyReason Reason, int? Tokens, in
     /// <summary>The first sentence of the note, in plain words.</summary>
     public string Text => Reason switch
     {
-        ThinkingOnlyReason.Stopped => "Stopped while the model was still thinking, so there is no answer.",
+        ThinkingOnlyReason.Stopped => "Stopped while the model was still thinking, so there’s no answer.",
         ThinkingOnlyReason.OutOfRoom =>
-            $"No answer: the model's thinking ({Tokens:N0} tokens) filled all the room it had ({ContextLength:N0} tokens, the context size), so it could not write one.",
-        ThinkingOnlyReason.Cut => "No answer: the model wrote nothing after its thinking was cut short.",
-        ThinkingOnlyReason.Ended => $"No answer: the model thought for {Tokens:N0} tokens and then stopped without writing one.",
-        _ => $"No answer: the model thought for {Tokens:N0} tokens and wrote nothing after it. Usually the thinking filled all the room it had.",
+            $"No answer. The model’s thinking ({Tokens:N0} tokens) filled all the room it had ({ContextLength:N0} tokens, the context size), so it couldn’t write one.",
+        ThinkingOnlyReason.Cut => "No answer. The model wrote nothing after its thinking was cut short.",
+        ThinkingOnlyReason.Ended => $"No answer. The model thought for {Tokens:N0} tokens, then stopped without writing one.",
+        _ => $"No answer. The model thought for {Tokens:N0} tokens and wrote nothing after it. Usually that means the thinking filled all the room it had.",
     };
 
     /// <summary>Whether a larger context size could help (not when the model simply stopped, or was stopped).</summary>

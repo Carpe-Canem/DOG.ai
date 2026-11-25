@@ -382,7 +382,7 @@ else
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            _notice = "Could not save the card: " + e.Message;
+            _notice = "The card couldn’t be saved: " + e.Message;
         }
     }
 

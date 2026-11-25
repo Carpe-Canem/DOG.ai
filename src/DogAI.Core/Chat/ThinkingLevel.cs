@@ -73,10 +73,10 @@ public static class ThinkingLevels
     public static string Blurb(ThinkingLevel level) => level switch
     {
         ThinkingLevel.Off => "Models that think answer at once.",
-        ThinkingLevel.Short => "Plans briefly, then answers: a few seconds more.",
-        ThinkingLevel.Normal => "Room to plan; the answer starts later.",
-        ThinkingLevel.Long => "May plan at length; the answer can take most of a minute.",
-        _ => "Plans as long as it likes: slower, and a long think can leave no room to answer.",
+        ThinkingLevel.Short => "Plans briefly, then answers. It takes a few seconds more.",
+        ThinkingLevel.Normal => "Room to plan, so the answer starts later.",
+        ThinkingLevel.Long => "May plan at length, so the answer can take most of a minute.",
+        _ => "Plans as long as it likes. It’s slower, and a long think can leave no room to answer.",
     };
 
     /// <summary>A saved value that is one of the levels; anything else (a number from a damaged or newer file) is none.</summary>
@@ -155,8 +155,8 @@ public sealed record ThinkingCut(ThinkingCutKind Kind, int Tokens, int? Budget)
     {
         ThinkingCutKind.Budget => $"The thinking was cut at its limit of {Budget:N0} tokens.",
         ThinkingCutKind.AnswerNow => $"The thinking was ended with **Answer now** after {Tokens:N0} tokens.",
-        _ when Budget is { } b && Tokens > b => $"The chat engine did not keep to the thinking limit of {b:N0} tokens (it thought for {Tokens:N0}).",
-        _ => "The chat engine could not end the thinking when **Answer now** was pressed.",
+        _ when Budget is { } b && Tokens > b => $"The chat engine didn’t keep to the thinking limit of {b:N0} tokens (it thought for {Tokens:N0}).",
+        _ => "The chat engine couldn’t end the thinking when **Answer now** was pressed.",
     };
 
     /// <summary>

@@ -79,7 +79,7 @@
         <div class="editor-fields">
             <label>Name<input class="field" @bind="_form.Name" placeholder="What characters call you" /></label>
             <label class="field-block">
-                <span class="field-label">Description <Hint Inline Tip="Who you are: looks, role, anything the character should know." About="the description">Optional; the character sees it.</Hint></span>
+                <span class="field-label">Description <Hint Inline Tip="Who you are: looks, role, anything the character should know." About="the description">Optional. The character sees it.</Hint></span>
                 <textarea class="field" rows="6" @bind="_form.Description"></textarea>
             </label>
             <label class="check"><input type="checkbox" @bind="_form.IsDefault" /> Use for new chats</label>
@@ -305,7 +305,7 @@
         }
         catch (InvalidOperationException e)
         {
-            pictureError = "Saved, but the picture could not be kept for Edit and redraw: " + e.Message;
+            pictureError = "Saved, but the picture couldn’t be kept for **Edit and redraw**: " + e.Message;
         }
         if (wasNew) Held.Forget(KeyOf(0));
         Held.Forget(KeyOf(saved.Id));

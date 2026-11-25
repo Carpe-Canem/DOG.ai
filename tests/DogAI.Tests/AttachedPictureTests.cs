@@ -167,8 +167,8 @@ public sealed class AttachedPictureTests : IDisposable
             Assert.Equal("The picture carries extra information besides the picture.", AttachedPictures.Problem(AttachedPictures.Plain(file)));
         }
 
-        Assert.Equal("The picture is not a JPEG image.", AttachedPictures.Problem(null));
-        Assert.Equal("The picture is not a JPEG image.", AttachedPictures.Problem(KeptPictureTests.Webp(64, 64)));
+        Assert.Equal("The picture isn’t a JPEG image.", AttachedPictures.Problem(null));
+        Assert.Equal("The picture isn’t a JPEG image.", AttachedPictures.Problem(KeptPictureTests.Webp(64, 64)));
         Assert.Equal("A picture is at most 1,024 pixels on its longest side.", AttachedPictures.Problem(TestJpegs.Make(1025, 600)));
         Assert.Equal("A picture is at most 1,024 pixels on its longest side.", AttachedPictures.Problem(TestJpegs.Make(600, 1536)));
         Assert.Null(AttachedPictures.Problem(TestJpegs.Make(1024, 1024)));

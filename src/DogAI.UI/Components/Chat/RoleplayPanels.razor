@@ -20,11 +20,11 @@
 </SidePanel>
 <StylePanel Place="@Place" Value="@Conversation.PresetId" ValueChanged="SetPresetAsync" />
 <SidePanel Place="@Place" Panel="@ChatPanels.Instructions" Title="@(Group ? "Scene and instructions" : "Extra instructions")" Summary="@ChatPanels.TextSummary(Conversation.SystemPrompt)">
-    <textarea class="field" rows="5" aria-label="Extra instructions" placeholder="@(Group ? "Optional. Where the group is and what is going on, or anything else every member should know. For this chat only." : "Optional. Added to the character's card for this chat only.")"
+    <textarea class="field" rows="5" aria-label="Extra instructions" placeholder="@(Group ? "Optional. Where the group is, what’s going on, or anything else every member should know. For this chat only." : "Optional. DOG.ai adds this to the character’s card, for this chat only.")"
               value="@Conversation.SystemPrompt" @onchange="SetInstructionsAsync"></textarea>
 </SidePanel>
 <SidePanel Place="@Place" Panel="@ChatPanels.AuthorsNote" Title="Author's note" Summary="@ChatPanels.TextSummary(Conversation.AuthorsNote)">
-    <textarea class="field" rows="3" aria-label="Author's note" placeholder="Optional. A short reminder kept near the end of the chat, such as the mood or the weather. Sent with every reply."
+    <textarea class="field" rows="3" aria-label="Author's note" placeholder="Optional. A short reminder, such as the mood or the weather. DOG.ai puts it near the end of the chat with every reply."
               value="@Conversation.AuthorsNote" @onchange="SetAuthorsNoteAsync"></textarea>
     <label class="small inline-select">
         Placed

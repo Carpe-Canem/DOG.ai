@@ -33,7 +33,7 @@ public sealed partial class ChatService
     /// </param>
     public async Task<Conversation> StartStoryAsync(string title, Story story, string? opening = null, CancellationToken ct = default)
     {
-        if (stories is null) throw new InvalidOperationException("Stories are not available.");
+        if (stories is null) throw new InvalidOperationException("Stories aren’t available.");
         var conversation = await store.CreateAsync(new Conversation
         {
             Mode = Story.Mode,
@@ -232,7 +232,7 @@ public sealed partial class ChatService
         EnsureCanStart();
         var story = await RequireStoryAsync(conversationId, ct);
         var passage = await FindAsync(conversationId, passageId, ChatRole.Assistant, ct);
-        if (start < 0 || length <= 0 || start + length > passage.Content.Length) throw new InvalidOperationException("That selection is no longer in the passage.");
+        if (start < 0 || length <= 0 || start + length > passage.Content.Length) throw new InvalidOperationException("That selection isn’t in the passage anymore.");
 
         var selected = passage.Content.Substring(start, length);
         var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -273,7 +273,7 @@ public sealed partial class ChatService
     public async Task ApplyRevisionAsync(long conversationId, long passageId, int start, int length, string replacement, CancellationToken ct = default)
     {
         var passage = await FindAsync(conversationId, passageId, ChatRole.Assistant, ct);
-        if (start < 0 || length <= 0 || start + length > passage.Content.Length) throw new InvalidOperationException("That selection is no longer in the passage.");
+        if (start < 0 || length <= 0 || start + length > passage.Content.Length) throw new InvalidOperationException("That selection isn’t in the passage anymore.");
         passage.Content = passage.Content[..start] + replacement.Trim() + passage.Content[(start + length)..];
         await store.UpdateMessageAsync(passage, ct);
         Changed?.Invoke();

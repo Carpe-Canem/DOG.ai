@@ -149,7 +149,7 @@ public sealed partial class ChatServiceTests
 
         var story = await _store.CreateAsync(new Conversation { Mode = Story.Mode });
         var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => _chat.SendAsync(story.Id, "Look", [Small]));
-        Assert.Equal("Stories do not take pictures.", refused.Message);
+        Assert.Equal("Stories don’t take pictures.", refused.Message);
 
         // The browser's colour profile is taken out; what is kept is the plain picture.
         await _chat.SendAsync(id, "", [TestJpegs.Make(256, 160, seed: 2, extra: TestJpegs.Profile())]);

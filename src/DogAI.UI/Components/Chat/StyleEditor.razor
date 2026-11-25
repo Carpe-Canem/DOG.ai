@@ -29,7 +29,7 @@
                 <label class="wide-field">Name<input class="field" @bind="_form.Name" disabled="@ReadOnly" /></label>
                 <label class="wide-field">What it's for<input class="field" @bind="_form.Description" disabled="@ReadOnly" /></label>
                 @Number("Temperature", "0.7 is typical.", "How adventurous word choice is. Lower is steadier, higher is more varied.", () => _form.Temperature, v => _form.Temperature = v, 0.05)
-                @Number("Min-P", "0.05 to start; 0 is off.", "Leaves out words far less likely than the best one.", () => _form.MinP, v => _form.MinP = v, 0.01)
+                @Number("Min-P", "Try 0.05 to start. 0 turns it off.", "Leaves out words far less likely than the best one.", () => _form.MinP, v => _form.MinP = v, 0.01)
                 @Number("Top-P", "1 is off.", "An older limit on word choice.", () => _form.TopP, v => _form.TopP = v, 0.01)
                 @Number("Top-K", "0 is off.", "Only the K likeliest words are considered.", () => _form.TopK, v => _form.TopK = (int)v, 1)
                 @Number("Repetition penalty", "1 is off.", "Above 1 discourages repeating single words.", () => _form.RepeatPenalty, v => _form.RepeatPenalty = v, 0.01)
@@ -71,7 +71,7 @@
             </div>
             @if (_saved)
             {
-                <p class="small" role="status">Saved. Chats use it from their next reply.</p>
+                <p class="small" role="status">Saved. Chats use this style from their next reply.</p>
             }
         </div>
     </div>
