@@ -57,7 +57,7 @@ public static class VideoLibrary
         }
         var unusual = file.Length != d.Bytes;
         return new VideoFileFound(d.Role, path, VideoFileStatus.Ready, file.Length,
-            unusual ? verdict.Note + " Not the size of the recommended file: it may work; DOG.ai has not tried it." : verdict.Note, unusual);
+            unusual ? verdict.Note + " This file isn’t the size of the recommended one. It may work, but DOG.ai hasn’t tried it." : verdict.Note, unusual);
     }
 
     private static string Article(VideoFileVerdict v) => v.Kind switch
@@ -141,7 +141,7 @@ public static class VideoLibrary
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // In use by another program: try again on the next look.
-            return new VideoFileVerdict(VideoFileKind.Unknown, "DOG.ai could not open this file: " + e.Message);
+            return new VideoFileVerdict(VideoFileKind.Unknown, "DOG.ai couldn’t open this file: " + e.Message);
         }
         Known[file.FullName] = (file.Length, file.LastWriteTimeUtc, verdict);
         return verdict;
@@ -170,7 +170,7 @@ public static class VideoLibrary
             }
             Known.TryRemove(path, out _);
         }
-        return problems.Count == 0 ? null : "Could not delete " + string.Join("; ", problems);
+        return problems.Count == 0 ? null : "Couldn’t delete " + string.Join("; ", problems);
     }
 
     /// <summary>Deletes one other file in the video folder; refuses anything outside it. Returns why it failed, or null.</summary>
@@ -178,7 +178,7 @@ public static class VideoLibrary
     {
         var folder = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var path = Path.GetFullPath(fullPath);
-        if (!path.StartsWith(folder, StringComparison.OrdinalIgnoreCase)) return "That file is not in the video models folder.";
+        if (!path.StartsWith(folder, StringComparison.OrdinalIgnoreCase)) return "That file isn’t in the video models folder.";
         try
         {
             if (File.Exists(path)) File.Delete(path);
@@ -187,7 +187,7 @@ public static class VideoLibrary
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return $"Could not delete {Path.GetFileName(path)}: {e.Message}";
+            return $"Couldn’t delete {Path.GetFileName(path)}: {e.Message}";
         }
     }
 }

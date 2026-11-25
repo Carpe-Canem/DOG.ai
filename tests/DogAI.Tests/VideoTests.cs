@@ -246,7 +246,7 @@ public class WebmInfoTests
         Assert.Equal("The video is 640 × 960, not the 960 × 640 asked for.", VideoClips.Problem(TestWebm.Make(640, 960), request));
         // 120 frames asked for gave 117 in the trial.
         Assert.Equal("The video has 117 frames, not the 121 asked for.", VideoClips.Problem(TestWebm.Make(960, 640, 117), request));
-        Assert.Equal("The video is not a plain WebM file: it carries tags", VideoClips.Problem(TestWebm.Make(inSegment: TestWebm.TagsWith("a fox")), request));
+        Assert.Equal("The video isn’t a plain WebM file: it carries tags", VideoClips.Problem(TestWebm.Make(inSegment: TestWebm.TagsWith("a fox")), request));
         Assert.Equal("The video is empty.", VideoClips.Problem([], request));
         Assert.Equal("The video is empty.", VideoClips.Problem(null));
         // Without a size, only the structure is asked about.
@@ -344,7 +344,7 @@ public class VideoRequestTests
         Assert.Null(VideoStartFrame.Problem(KeptPictureTests.Webp(1536, 1536), 768, 768));
 
         // Another shape is refused: the engine would cut the middle out (a tall portrait in a wide clip lost its head).
-        const string Shape = "The first frame is not the shape of the video. Cut it to the video’s shape first.";
+        const string Shape = "The first frame isn’t the shape of the video. Cut it to the video’s shape first.";
         Assert.Equal(Shape, VideoStartFrame.Problem(KeptPictureTests.Webp(640, 960), 960, 640));
         Assert.Equal(Shape, VideoStartFrame.Problem(KeptPictureTests.Webp(768, 768), 960, 640));
         Assert.Equal(Shape, VideoStartFrame.Problem(TestJpegs.Make(1024, 576), 960, 640));
@@ -917,7 +917,7 @@ public class VideoServerTests : IDisposable
         // What an engine started without --disable-image-metadata sends: the prompt inside the file.
         var tagged = new FakeVideoSd { Result = asked => TestWebm.Make(832, 480, 33, inSegment: TestWebm.TagsWith((string)asked["prompt"]!)) };
         var e = await Assert.ThrowsAsync<VideoEngineException>(() => server.MakeWithAsync(VideoApiTests.Api(tagged), request, null, default));
-        Assert.Equal("The video engine made a file DOG.ai does not show or keep. The video is not a plain WebM file: it carries tags", e.Message);
+        Assert.Equal("The video engine made a file DOG.ai doesn’t show or keep. The video isn’t a plain WebM file: it carries tags", e.Message);
         Assert.DoesNotContain("zqxfoxword", e.Message);
 
         var rounded = new FakeVideoSd { Result = _ => TestWebm.Make(832, 512, 33) };
@@ -926,7 +926,7 @@ public class VideoServerTests : IDisposable
 
         var other = new FakeVideoSd { Result = _ => KeptPictureTests.Webp(832, 480) };
         e = await Assert.ThrowsAsync<VideoEngineException>(() => server.MakeWithAsync(VideoApiTests.Api(other), request, null, default));
-        Assert.Contains("not a plain WebM file", e.Message);
+        Assert.Contains("isn’t a plain WebM file", e.Message);
     }
 
     [Fact]
@@ -941,19 +941,19 @@ public class VideoServerTests : IDisposable
         var e = await Assert.ThrowsAsync<VideoEngineException>(() => server.MakeAsync(_model, request with { Frames = 120 }));
         Assert.Contains("multiple of four", e.Message);
         e = await Assert.ThrowsAsync<VideoEngineException>(() => server.MakeAsync(_model, request with { StartFrame = KeptPictureTests.Webp(640, 960) }));
-        Assert.Contains("not the shape of the video", e.Message);
+        Assert.Contains("isn’t the shape of the video", e.Message);
 
         // Older formats can carry program code and are never opened.
         var ckpt = Path.Combine(_root, "wan.ckpt");
         File.WriteAllText(ckpt, "x");
         e = await Assert.ThrowsAsync<VideoEngineException>(() => server.MakeAsync(_model with { DiffusionPath = ckpt }, request));
-        Assert.Equal("The video model must be a .safetensors or .gguf file. Other formats can carry program code, so DOG.ai does not open them.", e.Message);
+        Assert.Equal("The video model must be a .safetensors or .gguf file. Other formats can carry program code, so DOG.ai doesn’t open them.", e.Message);
         e = await Assert.ThrowsAsync<VideoEngineException>(() => server.MakeAsync(_model with { VaePath = Path.ChangeExtension(_model.VaePath, ".pt") }, request));
         Assert.Contains("decoder must be a .safetensors or .gguf file", e.Message);
 
         var gone = _model with { FastDecoderPath = Path.Combine(_root, "vae", "missing.safetensors") };
         e = await Assert.ThrowsAsync<VideoEngineException>(() => server.MakeAsync(gone, request));
-        Assert.Equal("The fast decoder file was not found: " + gone.FastDecoderPath, e.Message);
+        Assert.Equal("The fast decoder file wasn’t found: " + gone.FastDecoderPath, e.Message);
 
         Assert.Equal(0, changes);
         Assert.False(server.IsRunning);
@@ -1301,7 +1301,7 @@ public class VideoCardTests : IDisposable
         Assert.Contains("--disable-image-metadata", planned);
 
         Assert.Equal("Drawing, step 3 of 20", VideoPanels.Doing(new VideoProgress(VideoStages.Drawing, 3, 20), crowded: false));
-        Assert.Equal("Drawing, step 3 of 20. Part of the graphics card is in use, so nothing of the clip shows until it is done, and it may take longer than was said.", VideoPanels.Doing(new VideoProgress(VideoStages.Drawing, 3, 20), crowded: true));
+        Assert.Equal("Drawing, step 3 of 20. Part of the graphics card is in use, so nothing of the clip shows until it’s done, and it may take longer than DOG.ai said.", VideoPanels.Doing(new VideoProgress(VideoStages.Drawing, 3, 20), crowded: true));
         Assert.Contains("every few steps", VideoPanels.WhileMaking(VideoDecoder.Fast));
         Assert.DoesNotContain("every few steps", VideoPanels.WhileMaking(VideoDecoder.Fast, crowded: true));
     }
@@ -1457,9 +1457,9 @@ public class VideoCardTests : IDisposable
         e = await Assert.ThrowsAsync<VideoEngineException>(() => rig.Engine.MakeAsync(_model, Quick with { Prompt = " " }));
         Assert.Contains("Say in a sentence", e.Message);
         e = await Assert.ThrowsAsync<VideoEngineException>(() => rig.Engine.MakeAsync(_model, Quick with { StartFrame = KeptPictureTests.Webp(640, 960) }));
-        Assert.Contains("not the shape of the video", e.Message);
+        Assert.Contains("isn’t the shape of the video", e.Message);
         e = await Assert.ThrowsAsync<VideoEngineException>(() => rig.Engine.MakeAsync(_model with { TextEncoderPath = Path.Combine(_root, "gone.gguf") }, Quick));
-        Assert.StartsWith("The text encoder file was not found", e.Message);
+        Assert.StartsWith("The text encoder file wasn’t found", e.Message);
         e = await Assert.ThrowsAsync<VideoEngineException>(() => rig.Engine.MakeAsync(_model with { DiffusionPath = Path.Combine(_root, "wan.ckpt") }, Quick));
         Assert.Contains("must be a .safetensors or .gguf file", e.Message);
 
@@ -1494,7 +1494,7 @@ public class VideoCardTests : IDisposable
         await rig.Coordinator.DrawAsync(Picture);
         Assert.True(await rig.Chat.AskAsync());
 
-        rig.Video.FailWith = "The video engine stopped while making the video. Try again; it will be started again.";
+        rig.Video.FailWith = "The video engine stopped while making the video. Try again, and DOG.ai will start it again.";
         var e = await Assert.ThrowsAsync<VideoEngineException>(() => rig.Engine.MakeAsync(_model, Quick));
         Assert.Equal(rig.Video.FailWith, e.Message);
         Assert.False(rig.Coordinator.IsBusy);

@@ -188,7 +188,7 @@ public sealed class VideoModelsTests : IDisposable
         Assert.Empty(look.ToDownload);
         // These are a few bytes, not the recommended files: usable, with a note.
         Assert.All(look.Files, f => Assert.True(f.Unusual));
-        Assert.All(look.Files, f => Assert.Contains("has not tried it", f.Note));
+        Assert.All(look.Files, f => Assert.Contains("hasn’t tried it", f.Note));
     }
 
     [Fact]
@@ -440,8 +440,8 @@ public sealed class VideoModelsTests : IDisposable
         Assert.Contains("24.0 GB", VideoDownloads.FitText(24_564 * MiB));
         Assert.Contains("15.0 GB", VideoDownloads.FitText(24_564 * MiB));
         Assert.Contains("16.0 GB", VideoDownloads.FitText(24_564 * MiB));
-        Assert.StartsWith("Fits this PC for Quick clips", VideoDownloads.FitText(12_282 * MiB));
-        Assert.Contains("not been tried", VideoDownloads.FitText(12_282 * MiB));
+        Assert.StartsWith("Fits this PC for Quick clips", DogAI.Core.Text.ScreenNames.Plain(VideoDownloads.FitText(12_282 * MiB)));
+        Assert.Contains("hasn’t been tried", VideoDownloads.FitText(12_282 * MiB));
         Assert.Contains("8 GB or more", VideoDownloads.FitText(6_144 * MiB));
         Assert.Contains("No graphics card", VideoDownloads.FitText(null));
     }

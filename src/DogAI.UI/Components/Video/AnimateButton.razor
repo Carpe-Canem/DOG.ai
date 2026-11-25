@@ -17,7 +17,7 @@
 @if (_available)
 {
     <button type="button" class="@Class" id="@Id" disabled="@(Blocked is not null || _working)"
-            title="@(Blocked ?? "Make a short video that starts with this picture. It opens Video; the picture stays as it is.")"
+            title="@(Blocked ?? "Make a short video that starts with this picture. This opens Video, and the picture stays as it is.")"
             @onclick="AnimateAsync">@(_working ? "Opening Video…" : "Animate…")</button>
     @if (_problem is not null)
     {
@@ -83,13 +83,13 @@
             var bytes = await Picture();
             if (bytes is null || bytes.Length == 0)
             {
-                _problem = "That picture is not there any more.";
+                _problem = "That picture isn’t there anymore.";
                 return;
             }
             var (frame, problem) = await FrameAsync(bytes);
             if (frame is null)
             {
-                _problem = "That picture cannot start a video. " + problem;
+                _problem = "That picture can’t start a video. " + problem;
                 return;
             }
             Session.Hold(frame);
@@ -109,7 +109,7 @@
         {
             _attach ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/DogAI.UI/js/attach.js");
             var size = await _attach.InvokeAsync<int[]?>("openFrameBytes", bytes, ComposerPictures.MaxFileBytes);
-            if (size is not { Length: 2 }) return (null, "It is not a picture DOG.ai can open (" + ComposerPictures.Kinds + ").");
+            if (size is not { Length: 2 }) return (null, "That isn’t a picture DOG.ai can open (" + ComposerPictures.Kinds + ").");
             var cut = VideoFrames.Cut(size[0], size[1]);
             var jpeg = await _attach.InvokeAsync<byte[]?>("cutFrame", cut.X, cut.Y, cut.Width, cut.Height, cut.OutWidth, cut.OutHeight, AttachedPictures.Quality);
             // "cut to wide" only when it lost more than a sliver: a tall picture a few pixels off Tall's shape was not cut to it.
@@ -118,7 +118,7 @@
         }
         catch (JSException)
         {
-            return (null, "It could not be read.");
+            return (null, "The picture couldn’t be read.");
         }
     }
 

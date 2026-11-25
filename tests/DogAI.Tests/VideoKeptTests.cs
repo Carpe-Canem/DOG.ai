@@ -76,7 +76,7 @@ public class VideoKeptTests
         Assert.True(clip.HasStartFrame);
         var (like, problem) = VideoLike.Of(clip);
         Assert.Null(like);
-        Assert.Equal("Its first frame could not be read.", problem);
+        Assert.Equal("This video’s first frame couldn’t be read.", problem);
     }
 
     [Fact]
@@ -84,10 +84,10 @@ public class VideoKeptTests
     {
         var (like, _) = VideoLike.Of(Kept(VideoQuality.Better, PictureShape.Wide));
         var offered = ScreenNames.Plain(VideoPanels.PutBack(like!, betterOffered: true));
-        Assert.Contains("with a new seed: Draw makes another clip like it.", offered);
+        Assert.Contains("with a new seed. Draw makes another clip like it.", offered);
         Assert.Contains("Press Keep under Seed for the same clip (seed 4321).", offered);
         var said = ScreenNames.Plain(VideoPanels.PutBack(like!, betterOffered: false));
-        Assert.Contains("which this card cannot make, so Draw makes a clip like it at Quick", said);
+        Assert.Contains("which this card can’t make, so Draw makes a clip like it at Quick", said);
         Assert.Contains("Press Keep under Seed for its own seed (4321).", said);
         Assert.DoesNotContain("same clip", said);
         Assert.Contains("first frame", ScreenNames.Plain(VideoPanels.PutBack(VideoLike.Of(Kept(VideoQuality.Quick, PictureShape.Tall, FrameFor(PictureShape.Tall, true))).Like!, true)));

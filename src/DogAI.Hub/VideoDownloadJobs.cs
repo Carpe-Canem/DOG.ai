@@ -30,10 +30,10 @@ public static class VideoDownloadJobs
             {
                 var listed = listings.TryGetValue(d.Repo, out var files) ? files.FirstOrDefault(f => f.Path.Equals(d.SourcePath, StringComparison.Ordinal)) : null;
                 if (listed is null)
-                    throw new DownloadRefusedException($"{d.FileName} is no longer on Hugging Face ({d.Repo}), so the video model cannot be downloaded.");
+                    throw new DownloadRefusedException($"{d.FileName} is no longer on Hugging Face ({d.Repo}), so the video model can’t be downloaded.");
                 if (listed.Size != d.Bytes || listed.Sha256 is null ||
                     !string.Equals(listed.Sha256.Replace("sha256:", "", StringComparison.OrdinalIgnoreCase), d.Sha256, StringComparison.OrdinalIgnoreCase))
-                    throw new DownloadRefusedException($"{d.FileName} has changed on Hugging Face since DOG.ai was made ({d.Repo}), so it is not downloaded: DOG.ai downloads only the file it was tried with.");
+                    throw new DownloadRefusedException($"{d.FileName} has changed on Hugging Face since DOG.ai was made ({d.Repo}), so it isn’t downloaded. DOG.ai downloads only the file it was tried with.");
             }
             parts.Add(new DownloadPart
             {

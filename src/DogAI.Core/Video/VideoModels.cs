@@ -96,7 +96,7 @@ public static class VideoDownloads
         VideoFileRole.Model => "Draws the clip.",
         VideoFileRole.Vae => "Turns a **Better** clip into frames, and reads a first frame.",
         VideoFileRole.TextEncoder => "Reads the sentence.",
-        _ => "Turns a **Quick** clip into frames in a second or two, and shows the clip while it is made.",
+        _ => "Turns a **Quick** clip into frames in a second or two, and shows the clip while it’s made.",
     };
 
     /// <summary>A card is taken as 16 GB when it is within this of it (<see cref="VideoMemory.CardSizeSlack"/>).</summary>
@@ -112,21 +112,21 @@ public static class VideoDownloads
 
     /// <summary>The line beside the download that says whether it fits, in words.</summary>
     public static string FitText(long? cardBytes) => cardBytes is not { } total
-        ? $"Needs an NVIDIA graphics card with {VideoMemory.SmallestCard >> 30} GB or more. No graphics card was found on this PC, so it is not offered."
+        ? $"Requires an NVIDIA graphics card with {VideoMemory.SmallestCard >> 30} GB or more. No graphics card was found on this PC, so it isn’t offered."
         : !Offered(total)
-            ? $"Needs a graphics card with {VideoMemory.SmallestCard >> 30} GB or more; this one has {Sizes.Gb(total)}."
+            ? $"Requires a graphics card with {VideoMemory.SmallestCard >> 30} GB or more. This one has {Sizes.Gb(total)}."
             : VideoMemory.IsSmallCard(total)
-                ? $"Fits this PC for Quick clips: this card has {Sizes.Gb(total)}, and a Quick clip can be made with {Sizes.Gb(VideoMemory.QuickPlannedNeed)} of it free. Better needs {Sizes.Gb(VideoMemory.LeastNeed(VideoQuality.Better))} free and is not offered here. {VideoMemory.UntriedCardNote(total)}"
+                ? $"Fits this PC for **Quick** clips. This card has {Sizes.Gb(total)}, and a **Quick** clip can be made with {Sizes.Gb(VideoMemory.QuickPlannedNeed)} of it free. **Better** needs {Sizes.Gb(VideoMemory.LeastNeed(VideoQuality.Better))} free and isn’t offered here. {VideoMemory.UntriedCardNote(total)}"
                 : VideoMemory.IsUntriedCard(total)
-                    ? $"Fits this PC: this card has {Sizes.Gb(total)}, and a clip can be made with {Sizes.Gb(VideoMemory.QuickPlannedNeed)} of it free ({Sizes.Gb(VideoMemory.LeastNeed(VideoQuality.Better))} for Better). The chat model is set aside while a clip is made. {VideoMemory.UntriedCardNote(total)}"
-                    : $"Fits this PC: a clip needs about {Sizes.Gb(NeedAt(VideoQuality.Quick))} of graphics memory ({Sizes.Gb(NeedAt(VideoQuality.Better))} for Better), and this card has {Sizes.Gb(total)}. The chat model is set aside while a clip is made.";
+                    ? $"Fits this PC. This card has {Sizes.Gb(total)}, and a clip can be made with {Sizes.Gb(VideoMemory.QuickPlannedNeed)} of it free ({Sizes.Gb(VideoMemory.LeastNeed(VideoQuality.Better))} for **Better**). DOG.ai sets the chat model aside while a clip is made. {VideoMemory.UntriedCardNote(total)}"
+                    : $"Fits this PC. A clip needs about {Sizes.Gb(NeedAt(VideoQuality.Quick))} of graphics memory ({Sizes.Gb(NeedAt(VideoQuality.Better))} for **Better**), and this card has {Sizes.Gb(total)}. DOG.ai sets the chat model aside while a clip is made.";
 
     private static long NeedAt(VideoQuality quality) => VideoMemory.Need(VideoRequest.For("-", quality, PictureShape.Wide));
 
     /// <summary>The line said where a clip would need the model and it is not all there.</summary>
     public static PlaceLine Missing(IReadOnlyCollection<VideoFileRole> missing) => new(
         missing.Count == Wan22.Count
-            ? "Making clips needs the video model (four files, " + Sizes.Gb(TotalBytes) + "). Get it in"
+            ? "Making clips requires the video model (four files, " + Sizes.Gb(TotalBytes) + "). Get it in"
             : $"The video model is missing {Join(missing.Select(r => TitleOf(r).ToLowerInvariant()))}. Get it in",
         ModelsPlaces.GetVideoName, ModelsPlaces.Address(ModelsPlaces.GetVideo));
 

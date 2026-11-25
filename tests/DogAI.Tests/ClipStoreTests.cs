@@ -255,19 +255,19 @@ public sealed class ClipStoreTests : IDisposable
             }
 
             // The video: a WebM by its structure, of the clip's own size and length, with nothing written into it.
-            Assert.Contains("The video is not a plain WebM file: it carries tags", await Refused(c => c.Video = TestWebm.Make(960, 640, 121, inSegment: TestWebm.TagsWith("a fox"))));
+            Assert.Contains("The video isn’t a plain WebM file: it carries tags", await Refused(c => c.Video = TestWebm.Make(960, 640, 121, inSegment: TestWebm.TagsWith("a fox"))));
             Assert.Contains("it carries an attached file", await Refused(c => c.Video = TestWebm.Make(960, 640, 121, inSegment: TestWebm.El(TestWebm.Attachments))));
-            Assert.Contains("not a plain WebM file", await Refused(c => c.Video = KeptPictureTests.Webp(960, 640)));
+            Assert.Contains("isn’t a plain WebM file", await Refused(c => c.Video = KeptPictureTests.Webp(960, 640)));
             Assert.Contains("The video is empty.", await Refused(c => c.Video = null));
             Assert.Contains("640 × 960, not the 960 × 640", await Refused(c => c.Video = TestWebm.Make(640, 960)));
             Assert.Contains("117 frames, not the 121", await Refused(c => c.Video = TestWebm.Make(960, 640, 117)));
             // The still: a small WebP of the clip's shape and nothing else.
-            const string Still = "The still is not a small WebP of the video’s first frame.";
+            const string Still = "The still isn’t a small WebP of the video’s first frame.";
             Assert.Contains(Still, await Refused(c => c.Still = KeptPictureTests.Webp(960, 640)));
             Assert.Contains(Still, await Refused(c => c.Still = KeptPictureTests.Webp(256, 384)));
             Assert.Contains(Still, await Refused(c => c.Still = TestJpegs.Make(384, 256)));
             // The first frame: as it was checked for the request.
-            Assert.Contains("not the shape of the video", await Refused(c => c.StartFrame = KeptPictureTests.Webp(640, 960)));
+            Assert.Contains("isn’t the shape of the video", await Refused(c => c.StartFrame = KeptPictureTests.Webp(640, 960)));
             Assert.Contains("extra information besides the picture", await Refused(c => c.StartFrame = TestJpegs.Make(960, 640, extra: TestJpegs.Exif())));
             // File names: a path inside the file's own folder, never a full path, and only the two formats.
             Assert.Contains("named by its path inside its own folder", await Refused(c => c.Model = @"D:\DOG.ai\Models\video\diffusion_models\wan.safetensors"));
@@ -275,8 +275,8 @@ public sealed class ClipStoreTests : IDisposable
             Assert.Contains("named by its path inside its own folder", await Refused(c => c.FastDecoder = ""));
             Assert.Contains(".safetensors or .gguf", await Refused(c => c.Vae = "wan.ckpt"));
             // And the rest.
-            Assert.Contains("does not say what it belongs to", await Refused(c => c.OwnerKind = ""));
-            Assert.Contains("seed is not known", await Refused(c => c.Seed = -1));
+            Assert.Contains("doesn’t say what it belongs to", await Refused(c => c.OwnerKind = ""));
+            Assert.Contains("seed isn’t known", await Refused(c => c.Seed = -1));
             Assert.Contains("Say in a sentence", await Refused(c => c.Prompt = ""));
             Assert.Contains("multiple of four", await Refused(c => c.Frames = 120));
 
@@ -908,7 +908,7 @@ public sealed class ClipStoreTests : IDisposable
             Assert.Contains("A video holds between 1 and 3 clips.", await Refused(Joined(5).Also(c => c.Parts = 4)));
             Assert.Contains("A video holds between 1 and 3 clips.", await Refused(Sample(5).Also(c => c.Parts = 0)));
             // A joined video whose cue list was changed is not one DOG.ai wrote.
-            Assert.Contains("not written as DOG.ai writes one", await Refused(Joined(5).Also(c => c.Video![^1]++)));
+            Assert.Contains("isn’t written as DOG.ai writes one", await Refused(Joined(5).Also(c => c.Video![^1]++)));
             Assert.Equal(3, (await Store(s).PageAsync(ClipOwners.Video, 0)).Total);
         });
     }

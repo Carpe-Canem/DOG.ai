@@ -168,7 +168,7 @@ public class WebmPartsTests
     }
 }
 
-/// <summary>M22 step 1: two clips in one file, by structure. Every made-up file has a mark at the start of every frame.</summary>
+/// <summary>M22 step 1: two clips, by structure. Every made-up file has a mark at the start of every frame.</summary>
 public class WebmJoinTests
 {
     private const uint Padding = 0xEC, Info = 0x1549A966, Tracks = 0x1654AE6B, Cluster = 0x1F43B675, Cues = 0x1C53BB6B;
@@ -330,34 +330,34 @@ public class WebmJoinTests
         Assert.Equal("One of the two videos is empty.", JoinedFiles.Refused(a, []));
 
         // Anything the reader refuses, in the reader's words, and which of the two it is.
-        Assert.Equal("The first video is not a plain WebM file: it carries tags.", JoinedFiles.Refused(TestWebm.Make(inSegment: TestWebm.TagsWith("a red fox")), b));
-        Assert.Equal("The second video is not a plain WebM file: it does not start as a WebM.", JoinedFiles.Refused(a, TestJpegs.Make(960, 640)));
-        Assert.Equal("The second video is not a plain WebM file: it carries a title.", JoinedFiles.Refused(a, TestWebm.Make(inInfo: TestWebm.Text(0x7BA9, "a red fox"))));
-        Assert.Equal("The first video is not a plain WebM file: it has more than one track.",
+        Assert.Equal("The first video isn’t a plain WebM file: it carries tags.", JoinedFiles.Refused(TestWebm.Make(inSegment: TestWebm.TagsWith("a red fox")), b));
+        Assert.Equal("The second video isn’t a plain WebM file: it does not start as a WebM.", JoinedFiles.Refused(a, TestJpegs.Make(960, 640)));
+        Assert.Equal("The second video isn’t a plain WebM file: it carries a title.", JoinedFiles.Refused(a, TestWebm.Make(inInfo: TestWebm.Text(0x7BA9, "a red fox"))));
+        Assert.Equal("The first video isn’t a plain WebM file: it has more than one track.",
             JoinedFiles.Refused(TestWebm.Make(moreTracks: TestWebm.El(TestWebm.TrackEntry, TestWebm.Num(0xD7, 2), TestWebm.Num(0x83, 2), TestWebm.Text(0x86, "A_OPUS"))), b));
-        Assert.Equal("The second video is not a plain WebM file: it has no segment.", JoinedFiles.Refused(a, b[..^3]));
+        Assert.Equal("The second video isn’t a plain WebM file: it has no segment.", JoinedFiles.Refused(a, b[..^3]));
 
         // Another size, another time unit, another track number.
-        Assert.Equal("The two videos are not the same size (960 × 640 and 640 × 960).", JoinedFiles.Refused(a, TestWebm.Engine("B", 640, 960, 9)));
-        Assert.Equal("The two videos are not the same size (960 × 640 and 1216 × 832).", JoinedFiles.Refused(a, TestWebm.Engine("B", 1216, 832, 9)));
-        Assert.Equal("The two videos do not count time in the same unit.", JoinedFiles.Refused(TestWebm.Make(frames: 5), TestWebm.Make(frames: 5, scale: 1000)));
-        Assert.Equal("The two videos do not number their track the same.", JoinedFiles.Refused(TestWebm.Make(frames: 5), TestWebm.Make(frames: 5, track: 2, blockTrack: 2)));
+        Assert.Equal("The two videos aren’t the same size (960 × 640 and 640 × 960).", JoinedFiles.Refused(a, TestWebm.Engine("B", 640, 960, 9)));
+        Assert.Equal("The two videos aren’t the same size (960 × 640 and 1216 × 832).", JoinedFiles.Refused(a, TestWebm.Engine("B", 1216, 832, 9)));
+        Assert.Equal("The two videos don’t count time in the same unit.", JoinedFiles.Refused(TestWebm.Make(frames: 5), TestWebm.Make(frames: 5, scale: 1000)));
+        Assert.Equal("The two videos don’t number their track the same.", JoinedFiles.Refused(TestWebm.Make(frames: 5), TestWebm.Make(frames: 5, track: 2, blockTrack: 2)));
 
         // Nothing to add: the second's only frame is the one left out.
         Assert.Equal("The second video has no frame after its first.", JoinedFiles.Refused(a, TestWebm.Make(frames: 1)));
 
         // A clip, but not written as the video engine writes one: each way, and which of the two.
-        Assert.Equal("The first video cannot be joined: its frames are not written one to a cluster.", JoinedFiles.Refused(TestWebm.Make(frames: 5, open: true), b));
-        Assert.Equal("The second video cannot be joined: its frames are not written one to a cluster.", JoinedFiles.Refused(a, TestWebm.Make(frames: 5, open: true)));
-        Assert.Equal("The second video cannot be joined: not every frame of it stands by itself.", JoinedFiles.Refused(a, TestWebm.Make(frames: 5, blockFlags: 0x00)));
-        Assert.Equal("The first video cannot be joined: it carries checksums.", JoinedFiles.Refused(TestWebm.Make(frames: 5, inInfo: TestWebm.El(0xBF, new byte[4])), b));
-        Assert.Equal("The first video cannot be joined: it does not say how long it is.", JoinedFiles.Refused(TestWebm.Make(frames: 5, length: 0), b));
-        Assert.Equal("The second video cannot be joined: it does not say how long it is.", JoinedFiles.Refused(a, TestWebm.Make(frames: 5, length: 0)));
-        Assert.Equal("The first video cannot be joined: its parts are not in the order the video engine writes them.",
+        Assert.Equal("The first video can’t be joined: its frames are not written one to a cluster.", JoinedFiles.Refused(TestWebm.Make(frames: 5, open: true), b));
+        Assert.Equal("The second video can’t be joined: its frames are not written one to a cluster.", JoinedFiles.Refused(a, TestWebm.Make(frames: 5, open: true)));
+        Assert.Equal("The second video can’t be joined: not every frame of it stands by itself.", JoinedFiles.Refused(a, TestWebm.Make(frames: 5, blockFlags: 0x00)));
+        Assert.Equal("The first video can’t be joined: it carries checksums.", JoinedFiles.Refused(TestWebm.Make(frames: 5, inInfo: TestWebm.El(0xBF, new byte[4])), b));
+        Assert.Equal("The first video can’t be joined: it does not say how long it is.", JoinedFiles.Refused(TestWebm.Make(frames: 5, length: 0), b));
+        Assert.Equal("The second video can’t be joined: it does not say how long it is.", JoinedFiles.Refused(a, TestWebm.Make(frames: 5, length: 0)));
+        Assert.Equal("The first video can’t be joined: its parts are not in the order the video engine writes them.",
             JoinedFiles.Refused(TestWebm.Make(frames: 5, inSegment: TestWebm.El(0xEC, new byte[3])), b));
-        Assert.Equal("The second video cannot be joined: its frames’ times do not rise.", JoinedFiles.Refused(a, Retimed(b, 2, 41)));
+        Assert.Equal("The second video can’t be joined: its frames’ times do not rise.", JoinedFiles.Refused(a, Retimed(b, 2, 41)));
         // The second begins later than the first ends: its frames cannot be put behind the first's.
-        Assert.Equal("The second video’s times cannot follow the first’s.", JoinedFiles.Refused(TestWebm.Engine("A", frames: 2), Retimed(Retimed(b, 1, 70), 0, 60)));
+        Assert.Equal("The second video’s times can’t follow the first’s.", JoinedFiles.Refused(TestWebm.Engine("A", frames: 2), Retimed(Retimed(b, 1, 70), 0, 60)));
 
         // Two that together are over the most a clip may be.
         var large = TestWebm.Engine("L", frames: 5, filler: VideoClips.MaxBytes / 10 + 1000);
@@ -402,7 +402,7 @@ public class WebmJoinTests
         Assert.Equal("it has no segment", WebmJoin.Problem(joined[..^2], a, b));
 
         // The check a kept joined clip gets has no parts to compare with; it still knows a file with a wrong index.
-        Assert.Equal("The joined video is not written as DOG.ai writes one: its cue list does not point at its frames.",
+        Assert.Equal("The joined video isn’t written as DOG.ai writes one: its cue list does not point at its frames.",
             VideoClips.Problem(With(f => f[^1]++), 960, 640, 9, parts: 2));
     }
 
@@ -470,9 +470,9 @@ public class JoinedClipCheckTests
         Assert.Equal("A video holds between 1 and 3 clips.", VideoClips.Problem(joined, 960, 640, 121, parts: 4));
         Assert.Equal("A video holds between 1 and 3 clips.", VideoClips.Problem(joined, 960, 640, 121, parts: 0));
         // A file of the right number of frames that is not written as a joined one is (frames that do not say their size).
-        Assert.Equal("The joined video is not written as DOG.ai writes one: its frames are not written one to a cluster.",
+        Assert.Equal("The joined video isn’t written as DOG.ai writes one: its frames are not written one to a cluster.",
             VideoClips.Problem(TestWebm.Make(frames: 241, filler: 20, open: true), 960, 640, 121, parts: 2));
-        Assert.Equal("The joined video is not written as DOG.ai writes one: its index does not point at its parts.",
+        Assert.Equal("The joined video isn’t written as DOG.ai writes one: its index does not point at its parts.",
             VideoClips.Problem(TestWebm.Make(frames: 241, filler: 20), 960, 640, 121, parts: 2));
     }
 
@@ -520,7 +520,7 @@ public class JoinedClipCheckTests
         Assert.DoesNotContain("from a picture", meta);
         clip.Parts = 3;
         Assert.Contains(" · 15 s · 3 clips joined · ", VideoPanels.KeptMeta(clip, DateTime.Now));
-        Assert.Equal("This video is 3 clips joined. The sentence, the seed and the first frame shown are its last clip’s; the earlier clips’ are not kept.",
+        Assert.Equal("This video is 3 clips joined. The sentence, seed and first frame shown are its last clip’s. The earlier clips’ aren’t kept.",
             VideoPanels.JoinedAbout(3));
     }
 
@@ -546,7 +546,7 @@ public class JoinedClipCheckTests
         Assert.Equal((false, null), (like.Frame.Continues, like.Frame.Ended));
 
         Assert.Equal("The kept video is 2 clips joined, and only its last clip can be made again. That clip’s sentence, first frame, quality and shape " +
-            "are back, with Faster and a new seed: Draw makes a last five seconds like it, not the whole video. Press Keep under Seed for its own seed (4321).",
+            "are back, with Faster and a new seed. Draw makes a last five seconds like it, not the whole video. Press Keep under Seed for its own seed (4321).",
             ScreenNames.Plain(VideoPanels.PutBack(like, betterOffered: true)));
         // At Better on a card that cannot make Better.
         var better = VideoRequest.For("The waves roll.", VideoQuality.Better, PictureShape.Wide, 9, TestJpegs.Make(1216, 832));
@@ -555,11 +555,11 @@ public class JoinedClipCheckTests
         Assert.Empty(large.Problems());
         var said = ScreenNames.Plain(VideoPanels.PutBack(VideoLike.Of(large).Like!, betterOffered: false));
         Assert.StartsWith("The kept video is 3 clips joined, and only its last clip can be made again.", said);
-        Assert.Contains("it was made at Better, which this card cannot make, so Draw makes a last five seconds like it at Quick, not the whole video.", said);
+        Assert.Contains("It was made at Better, which this card can’t make, so Draw makes a last five seconds like it at Quick, not the whole video.", said);
         // A single clip's note.
         var single = Clip.Of(ClipOwners.Video, 0, VideoFiles.Wan22, Request(5), new VideoResult(TestWebm.Make(), 960, 640, 121, 24, 5));
         Assert.Equal(1, VideoLike.Of(single).Like!.Parts);
-        Assert.Equal("The kept video’s sentence, quality and shape are back, with a new seed: Draw makes another clip like it. Press Keep under Seed for the same clip (seed 5).",
+        Assert.Equal("The kept video’s sentence, quality and shape are back, with a new seed. Draw makes another clip like it. Press Keep under Seed for the same clip (seed 5).",
             ScreenNames.Plain(VideoPanels.PutBack(VideoLike.Of(single).Like!, betterOffered: true)));
     }
 
@@ -587,7 +587,7 @@ public class JoinedClipCheckTests
         clip.Parts = 3;
         var full = VideoContinue.Of(clip, last).Next!;
         Assert.Equal(3, full.Parts);
-        Assert.EndsWith(" It holds 3 clips, which is the most one video holds: the next clip will stay a clip of its own.", VideoPanels.Continued(full, betterOffered: true));
+        Assert.EndsWith(" It holds 3 clips, the most one video holds. The next clip will stay a clip of its own.", VideoPanels.Continued(full, betterOffered: true));
         // A clip that is not kept yet has no id to be found by.
         clip.Id = 0;
         Assert.Null(VideoContinue.Of(clip, last).Next!.Frame.Ended);
@@ -736,8 +736,8 @@ public class VideoSessionJoinTests : IDisposable
         Assert.Null(joined.Continues);
         Assert.Equal(VideoPanels.JoinNothing, _session.JoinProblem(joined));
         Assert.Equal("Try 3 · 960 × 640 · 10 s · 2 clips joined · Quick · seed 2", VideoPanels.Meta(joined));
-        Assert.Equal("Joined with the clip before: 2 clips joined in one file, 10 s, as a new clip beside them. " +
-            "At each join the picture softens in one step and jumps a little; the clips’ own frames are kept as they are.", VideoPanels.JoinedNote(joined));
+        Assert.Equal("DOG.ai joined it with the clip before into one file: 2 clips joined, 10 s, as a new clip beside them. " +
+            "At each join the picture softens in one step and jumps a little. The clips’ own frames stay as they are.", VideoPanels.JoinedNote(joined));
 
         // As kept: the last part's request, two parts, a video the store takes.
         var row = joined.ToKeep();
@@ -799,7 +799,7 @@ public class VideoSessionJoinTests : IDisposable
 
         // A clip of three parts can still be continued; joining that one is refused in words, and nothing changes.
         var full = VideoContinue.Of(abc, TestJpegs.Make(960, 640, seed: 4)).Next!;
-        Assert.Contains("which is the most one video holds", VideoPanels.Continued(full, betterOffered: true));
+        Assert.Contains("the most one video holds", VideoPanels.Continued(full, betterOffered: true));
         var d = await FromHeld(full, 4);
         var before = _session.Tries;
         const string Four = "A video holds at most 3 clips (15 seconds), and these together would be 4. The clip can still be kept and continued by itself.";
@@ -856,8 +856,8 @@ public class VideoSessionJoinTests : IDisposable
         var making = Task.Run(() => _session.MakeAsync(_engine, _model, request, VideoEstimate.For(request)));
         await _engine.Held.Task.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.True(_session.IsMaking);
-        Assert.Equal("A clip is being made. Join when it is done.", _session.JoinProblem(b));
-        Assert.Equal("A clip is being made. Join when it is done.", Refused(() => _session.Join(b)));
+        Assert.Equal("A clip is being made. Join when it’s done.", _session.JoinProblem(b));
+        Assert.Equal("A clip is being made. Join when it’s done.", Refused(() => _session.Join(b)));
         _engine.Hold.SetResult();
         _engine.Hold = null;
         await making;
@@ -867,7 +867,7 @@ public class VideoSessionJoinTests : IDisposable
         Assert.Equal(4, _session.Tries.Count);
         await Make(10);
         Assert.DoesNotContain(_session.Tries, t => t.Number == a.Number);
-        const string Gone = "The clip before is not held any more (only the last 4 clips are), so there is nothing to join this one with.";
+        const string Gone = "The clip before isn’t in the strip anymore (it keeps only the last 4 clips), so there’s nothing to join this one with.";
         Assert.Equal(Gone, _session.JoinProblem(b));
         Assert.Equal(Gone, Refused(() => _session.Join(b)));
         // Nothing was added by any refusal.

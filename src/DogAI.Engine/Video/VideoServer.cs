@@ -2,6 +2,7 @@ using System.Diagnostics;
 using DogAI.Core;
 using DogAI.Core.Images;
 using DogAI.Core.Models;
+using DogAI.Core.Text;
 using DogAI.Core.Video;
 using DogAI.Engine.Images;
 
@@ -152,7 +153,7 @@ public sealed class VideoServer : IVideoEngine, IDisposable
             catch (HttpRequestException)
             {
                 // The program died (or was stopped) mid-clip. Its output is not quoted: it could follow a sentence.
-                throw new VideoEngineException("The video engine stopped while making the video. Try again; it will be started again.");
+                throw new VideoEngineException("The video engine stopped while making the video. Try again, and DOG.ai will start it again.");
             }
         }
         finally
@@ -183,7 +184,7 @@ public sealed class VideoServer : IVideoEngine, IDisposable
         var made = await api.MakeVideoAsync(request, seed, progress, ct).ConfigureAwait(false);
         // One with tags in it (an engine started without its metadata switch) or of another size is never shown or kept.
         if (VideoClips.Problem(made.File, request) is { } problem)
-            throw new VideoEngineException("The video engine made a file DOG.ai does not show or keep. " + problem);
+            throw new VideoEngineException("The video engine made a file DOG.ai doesn’t show or keep. " + problem);
         var info = WebmInfo.Read(made.File)!.Value;
         return new VideoResult(made.File, info.Width, info.Height, info.Frames, request.Fps, seed);
     }
@@ -253,7 +254,7 @@ public sealed class VideoServer : IVideoEngine, IDisposable
         catch (Exception e) when (e is not OperationCanceledException)
         {
             StopProcess();
-            Error = "The video engine could not start: " + e.Message;
+            Error = "The video engine couldn’t start: " + e.Message;
             throw new VideoEngineException(Error);
         }
     }
@@ -311,7 +312,7 @@ public sealed class VideoServer : IVideoEngine, IDisposable
             code = 0;
         }
         if (EngineFailure.StartProblem(code) is { } why)
-            return $"The video engine could not start: {why} It is the picture engine’s program: install that again in {ModelsPlaces.EnginesName}.";
+            return $"The video engine couldn’t start: {why} It’s the picture engine’s program, so install that again in {ScreenNames.Name(ModelsPlaces.EnginesName)}.";
         string[] lines;
         lock (_recentOutput) lines = _recentOutput.ToArray();
         return EngineFailure.Explain("The video engine stopped while starting.", lines);

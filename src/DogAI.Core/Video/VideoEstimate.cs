@@ -332,14 +332,14 @@ public static class VideoMemory
     /// </summary>
     public static string UntriedCardNote(long? cardTotal) =>
         UntriedIntro + (HasOnCardRoom(cardTotal)
-            ? "a Quick clip then took about 2 minutes and a Better one about 7½. " +
-              $"With less than {Sizes.Gb(OwnOnCardFree)} of the card free, Better keeps the video model in the PC’s own memory and needs about {OwnInRamRam >> 30} GB of that (RAM) free. " +
-              "Nothing of the clip shows until it is done."
-            : "a Quick clip then took about 2½ minutes. Most of the video model is kept in the PC’s own memory meanwhile, " +
-              $"which takes about {PlannedRamNeed >> 30} GB of free memory (RAM), and nothing of the clip shows until it is done.");
+            ? "a **Quick** clip took about 2 minutes and a **Better** one about 7½. " +
+              $"With less than {Sizes.Gb(OwnOnCardFree)} of the card free, **Better** keeps the video model in the PC’s own memory (RAM) and needs about {OwnInRamRam >> 30} GB of it free. " +
+              "Nothing of the clip shows until it’s done."
+            : "a **Quick** clip took about 2½ minutes. Most of the video model stays in the PC’s own memory (RAM) meanwhile " +
+              $"and needs about {PlannedRamNeed >> 30} GB of it free. Nothing of the clip shows until it’s done.");
 
     private const string UntriedIntro =
-        "DOG.ai has not been tried on a graphics card of this size. It was measured on a 24 GB card with another program holding the rest: ";
+        "DOG.ai hasn’t been tried on a graphics card of this size. On a 24 GB card with another program holding the rest, ";
 
     /// <summary>
     /// The free RAM with which a clip made with the model in RAM (<see cref="VideoModelPlace.Ram"/>) runs at its
@@ -392,11 +392,11 @@ public static class VideoMemory
     /// <param name="alwaysPlanned">The card is one that always gets a plan; else something holds part of a larger card.</param>
     public static string TooLittleRam(VideoRequest request, long cardFreeBytes, long freeRamBytes, bool alwaysPlanned) =>
         request.Decoder == VideoDecoder.Own
-            ? $"With {Sizes.Gb(cardFreeBytes)} of graphics memory free a Better clip keeps the video model in the PC’s own memory while it is made. " +
-              $"That takes about {Sizes.Gb(OwnInRamRam)} of free memory (RAM), and only {Sizes.Gb(freeRamBytes)} is free. " +
-              $"With {Sizes.Gb(OwnOnCardFree)} of graphics memory free it needs none of that. Quick works as things are."
+            ? $"With {Sizes.Gb(cardFreeBytes)} of graphics memory free, a **Better** clip keeps the video model in the PC’s own memory (RAM) while it’s made. " +
+              $"That takes about {Sizes.Gb(OwnInRamRam)} of RAM free, and only {Sizes.Gb(freeRamBytes)} is free. " +
+              $"With {Sizes.Gb(OwnOnCardFree)} of graphics memory free, it needs none of that. **Quick** works as things are."
             : (alwaysPlanned ? "On a graphics card of this size" : "With this much of the graphics card in use") +
-              $" the video model is kept in the PC’s own memory while a clip is made. That takes about {Sizes.Gb(PlannedRamNeed)} of free memory (RAM), and only {Sizes.Gb(freeRamBytes)} is free. Close other programs, then try again.";
+              $", the video model stays in the PC’s own memory (RAM) while a clip is made. That takes about {Sizes.Gb(PlannedRamNeed)} of RAM free, and only {Sizes.Gb(freeRamBytes)} is free. Close other programs, then try again.";
 
     /// <summary>
     /// What the video program itself holds of the PC's memory while a clip is made, by where the model is (its
@@ -585,8 +585,8 @@ public static class VideoMemory
     /// before Draw, and while it is made.
     /// </summary>
     public static string FromDiskNote(long freeRamBytes) =>
-        $"Only {Sizes.Gb(freeRamBytes)} of the PC’s memory (RAM) is free, too little to hold the video model, so it is read from the disk while the clip is made: " +
-        $"the clip takes up to twice as long. With about {Sizes.Gb(PlannedRamNeed)} free it is as fast as usual: closing other programs helps.";
+        $"This clip will take up to twice as long. Only {Sizes.Gb(freeRamBytes)} of the PC’s memory (RAM) is free, too little to hold the video model, " +
+        $"so DOG.ai reads it from the disk while the clip is made. With about {Sizes.Gb(PlannedRamNeed)} free, it’s as fast as usual. Closing other programs helps.";
 
     /// <summary>Why a card of this size cannot make clips at this quality, in words, or null when it can.</summary>
     public static string? CannotMake(long? cardTotal, VideoQuality quality)
@@ -679,14 +679,14 @@ public static class VideoClips
         // A single clip is read exactly as before M22; only a joined one needs its parts' places.
         WebmParts? file = null;
         if ((parts == 1 ? WebmInfo.Read(webm, out var why) : (file = WebmInfo.Parts(webm, out why))?.Info) is not { } info)
-            return "The video is not a plain WebM file: " + why;
+            return "The video isn’t a plain WebM file: " + why;
         if (width > 0 && height > 0 && (info.Width != width || info.Height != height))
             return $"The video is {info.Width} × {info.Height}, not the {width} × {height} asked for.";
         if (file is null)
             return frames > 0 && info.Frames != frames ? $"The video has {info.Frames} frames, not the {frames} asked for." : null;
         if (frames > 0 && info.Frames != FramesOf(frames, parts))
             return $"The video has {info.Frames} frames, not the {FramesOf(frames, parts)} that {parts} joined clips of {frames} frames have.";
-        return (WebmJoin.ShapeProblem(file) ?? file.IndexProblem()) is { } wrong ? "The joined video is not written as DOG.ai writes one: " + wrong + "." : null;
+        return (WebmJoin.ShapeProblem(file) ?? file.IndexProblem()) is { } wrong ? "The joined video isn’t written as DOG.ai writes one: " + wrong + "." : null;
     }
 
     /// <summary>The most clips one file holds (the owner's decision, 2026-11-18): a clip and two continuations, 15 seconds.</summary>

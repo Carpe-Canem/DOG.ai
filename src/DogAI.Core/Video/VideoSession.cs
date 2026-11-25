@@ -76,9 +76,9 @@ public sealed record VideoFrame(byte[] Bytes, int Width, int Height, PictureShap
     /// </summary>
     public static (VideoFrame? Frame, string? Problem) Of(byte[]? bytes, string from, bool continues = false, VideoBefore? ended = null)
     {
-        if (bytes is null || bytes.Length == 0) return (null, "It is not a picture DOG.ai can open (" + ComposerPictures.Kinds + ").");
+        if (bytes is null || bytes.Length == 0) return (null, "That isn’t a picture DOG.ai can open (" + ComposerPictures.Kinds + ").");
         var plain = JpegInfo.Read(bytes) is not null ? AttachedPictures.Plain(bytes) : bytes;
-        if (VideoStartFrame.SizeOf(plain) is not { } size) return (null, "It is not a picture DOG.ai can open (" + ComposerPictures.Kinds + ").");
+        if (VideoStartFrame.SizeOf(plain) is not { } size) return (null, "That isn’t a picture DOG.ai can open (" + ComposerPictures.Kinds + ").");
         var shape = VideoFrames.Nearest(size.Width, size.Height);
         foreach (var quality in Enum.GetValues<VideoQuality>())
         {
@@ -628,7 +628,7 @@ public static class VideoPanels
     public static readonly IReadOnlyList<(string Id, string Title)> Tabs = [(Address, "Make"), (KeptAddress, "Kept videos")];
 
     /// <summary>The short note in the side panel of the Kept videos tab (in place of the controls).</summary>
-    public const string KeptAbout = "Kept inside DOG.ai and locked with the rest. Only **Save as a file** takes one out.";
+    public const string KeptAbout = "Kept videos stay in DOG.ai, locked with the rest of your data. Only **Save as a file** takes one out.";
 
     // Where a first frame came from, as the Make tab says it ("From a kept picture · Wide · 1216 × 832").
     public const string FromFile = "a file", FromTry = "a picture in Images", FromKeptPicture = "a kept picture",
@@ -652,7 +652,7 @@ public static class VideoPanels
     /// (a head went on turning until it hung).
     /// </summary>
     public const string Continuation =
-        "Each continued clip is a little softer than the one before and drifts further from the first picture: after two it shows. " +
+        "Each continued clip is a little softer than the one before and drifts further from the first picture. After two, it shows. " +
         "Change the sentence, or the clip repeats the same motion.";
 
     /// <summary>The line under the first frame held: what a continuation costs, else that a clip follows its first frame loosely.</summary>
@@ -702,11 +702,11 @@ public static class VideoPanels
         var keep = like.Seed >= 0 ? $" Press **Keep** under **Seed** for its own seed ({like.Seed.ToString(CultureInfo.InvariantCulture)})." : "";
         // A joined clip keeps only its last part's request (the owner's decision, 2026-11-18): that is what comes back.
         if (like.Parts > 1)
-            return $"The kept video is {ClipsJoined(like.Parts)}, and only its last clip can be made again. That clip’s {what} are back{faster}: " +
-                (quick ? "it was made at **Better**, which this card cannot make, so **Draw** makes a last five seconds like it at **Quick**, not the whole video."
+            return $"The kept video is {ClipsJoined(like.Parts)}, and only its last clip can be made again. That clip’s {what} are back{faster}. " +
+                (quick ? "It was made at **Better**, which this card can’t make, so **Draw** makes a last five seconds like it at **Quick**, not the whole video."
                     : "**Draw** makes a last five seconds like it, not the whole video.") + keep;
-        return $"The kept video’s {what} are back{faster}: " +
-            (quick ? "it was made at **Better**, which this card cannot make, so **Draw** makes a clip like it at **Quick**." : "**Draw** makes another clip like it.") +
+        return $"The kept video’s {what} are back{faster}. " +
+            (quick ? "It was made at **Better**, which this card can’t make, so **Draw** makes a clip like it at **Quick**." : "**Draw** makes another clip like it.") +
             (quick || like.Seed < 0 ? keep : $" Press **Keep** under **Seed** for the same clip (seed {like.Seed.ToString(CultureInfo.InvariantCulture)}).");
     }
 
@@ -733,11 +733,11 @@ public static class VideoPanels
 
     /// <summary>The title of Make one like this in a kept clip's large view.</summary>
     public static string LikeTitle(int parts) => parts > 1
-        ? $"This video is {ClipsJoined(parts)}: its last clip’s sentence, first frame, quality, shape and Faster go to the Make tab with a new seed, and Draw makes a last five seconds like it (Keep under Seed takes its own)"
-        : "Its sentence, first frame, quality, shape and Faster go to the Make tab with a new seed: Draw makes another clip like it (Keep under Seed takes its own)";
+        ? $"This video is {ClipsJoined(parts)}. Its last clip’s sentence, first frame, quality, shape and Faster go to the Make tab with a new seed, and Draw makes a last five seconds like it (Keep under Seed takes its own)"
+        : "The sentence, first frame, quality, shape and Faster go to the Make tab with a new seed. Draw makes another clip like it (Keep under Seed takes its own)";
 
     /// <summary>The title of the Join button when it can be pressed.</summary>
-    public const string JoinTitle = "Put this clip and the clip before into one video, as a new clip beside them; the two stay as they are";
+    public const string JoinTitle = "Put this clip and the clip before into one video, as a new clip beside them. The two stay as they are.";
 
     /// <summary>The button on a clip that continues another.</summary>
     public const string JoinName = "Join with the clip before";
@@ -747,27 +747,27 @@ public static class VideoPanels
     /// first frame after a given frame moves about twice as much as the others). Nothing smooths it: that would take
     /// an encoder, and the frames are the clips' own.
     /// </summary>
-    public const string JoinLine = "At each join the picture softens in one step and jumps a little; the clips’ own frames are kept as they are.";
+    public const string JoinLine = "At each join the picture softens in one step and jumps a little. The clips’ own frames stay as they are.";
 
     /// <summary>The note on the Make tab after a join.</summary>
     public static string JoinedNote(VideoTry joined) =>
-        $"Joined with the clip before: {ClipsJoined(joined.Parts)} in one file, {Length(joined.Seconds)}, as a new clip beside them. {JoinLine}";
+        $"DOG.ai joined it with the clip before into one file: {ClipsJoined(joined.Parts)}, {Length(joined.Seconds)}, as a new clip beside them. {JoinLine}";
 
     /// <summary>In a joined kept clip's large view: what the row's sentence and first frame are.</summary>
     public static string JoinedAbout(int parts) =>
-        $"This video is {ClipsJoined(parts)}. The sentence, the seed and the first frame shown are its last clip’s; the earlier clips’ are not kept.";
+        $"This video is {ClipsJoined(parts)}. The sentence, seed and first frame shown are its last clip’s. The earlier clips’ aren’t kept.";
 
-    public const string JoinNothing = "This clip does not continue another, so there is nothing to join it with.";
+    public const string JoinNothing = "This clip doesn’t continue another, so there’s nothing to join it with.";
 
-    public const string JoinWhileMaking = "A clip is being made. Join when it is done.";
+    public const string JoinWhileMaking = "A clip is being made. Join when it’s done.";
 
     /// <summary>The clip before was a try and the strip let it go (it holds <see cref="VideoSession.Max"/>).</summary>
     public static readonly string JoinBeforeGone =
-        $"The clip before is not held any more (only the last {VideoSession.Max} clips are), so there is nothing to join this one with.";
+        $"The clip before isn’t in the strip anymore (it keeps only the last {VideoSession.Max} clips), so there’s nothing to join this one with.";
 
-    public const string JoinKeptGone = "The kept video this clip continues has been removed, so there is nothing to join it with.";
+    public const string JoinKeptGone = "The kept video this clip continues has been removed, so there’s nothing to join it with.";
 
-    public const string JoinOtherLength = "The clip before is not the same length as this one, so the two cannot be joined.";
+    public const string JoinOtherLength = "The clip before isn’t the same length as this one, so the two can’t be joined.";
 
     public static string JoinOtherSize(int beforeWidth, int beforeHeight, int width, int height) =>
         $"The clip before is {beforeWidth} × {beforeHeight} and this one {width} × {height}. Only clips of the same size can be joined.";
@@ -778,7 +778,7 @@ public static class VideoPanels
 
     /// <summary>Added to the note after Continue the clip on a video that is full: the next clip cannot be joined to it.</summary>
     public static readonly string ContinuedFull =
-        $" It holds {VideoClips.MaxParts} clips, which is the most one video holds: the next clip will stay a clip of its own.";
+        $" It holds {VideoClips.MaxParts} clips, the most one video holds. The next clip will stay a clip of its own.";
 
     /// <summary>The choice's name, as a clip's facts say it ("… · Quick · Faster · seed 123 · …").</summary>
     public const string FasterName = "Faster";
@@ -799,7 +799,7 @@ public static class VideoPanels
     /// The line under the Faster tick. The M21 trial: a whole Quick clip 32 to 39% faster, a Better one 23 to 26%
     /// (decoding cannot be made faster); side by side the same clip, the finest hair lines a little softer at Quick.
     /// </summary>
-    public const string FasterAbout = "About a third faster at **Quick** and a quarter at **Better**; a little softer.";
+    public const string FasterAbout = "About a third faster at **Quick** and a quarter at **Better**, and a little softer.";
 
     /// <summary>Behind the ⓘ of <see cref="FasterAbout"/> (M28 step 4).</summary>
     public const string FasterMore =
@@ -809,7 +809,7 @@ public static class VideoPanels
     public const string AboutClips = "Five seconds at 24 frames a second, without sound.";
 
     public const string AboutClipsMore =
-        "The chat model is set aside while a clip is made and comes back with your next message. Clips stay in memory until you keep one; kept clips are inside DOG.ai, locked with the rest when the lock is on.";
+        "DOG.ai sets the chat model aside while a clip is made, and it comes back with your next message. Clips aren’t saved until you keep one. Kept clips stay in DOG.ai, locked with the rest of your data when the lock is on.";
 
     /// <summary>Behind the ⓘ of the Shape group.</summary>
     public const string ShapeMore = "DOG.ai’s own picture sizes, so a picture drawn in **Images** can start a clip without being cut.";
@@ -820,7 +820,7 @@ public static class VideoPanels
     /// </summary>
     public static string Continued(VideoContinue next, bool betterOffered) =>
         Arrived(next.Frame) + (next.Controls.Quality == VideoQuality.Better && !betterOffered
-            ? " It was made at **Better**, which this card cannot make, so the next clip is made at **Quick**."
+            ? " It was made at **Better**, which this card can’t make, so the next clip is made at **Quick**."
             : "") + (next.Parts >= VideoClips.MaxParts ? ContinuedFull : "");
 
     public static bool OpensByDefault(string id) => Folds.FirstOrDefault(f => f.Id == id) is { Id: not null } f ? f.Open : true;
@@ -910,9 +910,9 @@ public static class VideoPanels
     }
 
     /// <summary>Added while a clip is made with the model read from the disk (<see cref="VideoModelPlace.Disk"/>).</summary>
-    public const string FromDisk = "The PC has too little memory (RAM) free for the video model, so it is read from the disk: this takes up to twice as long.";
+    public const string FromDisk = "This takes up to twice as long. The PC has too little memory (RAM) free for the video model, so DOG.ai reads it from the disk.";
 
-    public const string Crowded = "Part of the graphics card is in use, so nothing of the clip shows until it is done, and it may take longer than was said.";
+    public const string Crowded = "Part of the graphics card is in use, so nothing of the clip shows until it’s done, and it may take longer than DOG.ai said.";
 
     /// <summary>The same line on a card under 24 GB, where it is the card's size and not another program.</summary>
     public const string SmallCard = "On a graphics card of this size nothing of the clip shows until it is done.";
@@ -923,9 +923,9 @@ public static class VideoPanels
     /// M20 step 4 ("preview decode failed"), so nothing is promised there.
     /// </summary>
     public static string WhileMaking(VideoDecoder decoder, bool crowded = false) =>
-        crowded ? "Nothing of it shows until it is done; the bar below says how far it is."
+        crowded ? "Nothing of it shows until it’s done. The bar below says how far it is."
         : decoder == VideoDecoder.Fast ? "Its frames show here every few steps while it is drawn."
-        : "At **Better** nothing of it shows until it is done; the bar below says how far it is.";
+        : "At **Better** nothing of it shows until it’s done. The bar below says how far it is.";
 
     /// <summary>The note after a clip: how long it took against what was said before.</summary>
     public static string Done(VideoTry t) =>
@@ -962,9 +962,9 @@ public sealed record VideoLike(string Sentence, VideoControls Controls, VideoFra
         VideoFrame? frame = null;
         if (clip.HasStartFrame)
         {
-            if (clip.StartFrame is not { } bytes) return (null, "Its first frame could not be read.");
+            if (clip.StartFrame is not { } bytes) return (null, "This video’s first frame couldn’t be read.");
             var (held, problem) = VideoFrame.Of(bytes, VideoPanels.FromKeptVideo);
-            if (held is null) return (null, "Its first frame cannot start a clip: " + problem);
+            if (held is null) return (null, "This video’s first frame can’t start a clip: " + problem);
             frame = held;
             shape = held.Shape;
         }
@@ -1003,9 +1003,9 @@ public sealed record VideoContinue(string Sentence, VideoControls Controls, Vide
     /// <param name="parts">How many clips that video holds.</param>
     public static (VideoContinue? Next, string? Problem) Of(VideoRequest made, byte[]? lastFrame, string from, VideoBefore? ended = null, int parts = 1)
     {
-        if (lastFrame is null || lastFrame.Length == 0) return (null, "The clip’s last frame could not be read.");
+        if (lastFrame is null || lastFrame.Length == 0) return (null, "The clip’s last frame couldn’t be read.");
         var (frame, problem) = VideoFrame.Of(lastFrame, from, continues: true, ended);
-        if (frame is null) return (null, "The clip’s last frame cannot start a clip: " + problem);
+        if (frame is null) return (null, "The clip’s last frame can’t start a clip: " + problem);
         if (frame.Width != made.Width || frame.Height != made.Height)
             return (null, $"The last frame read is {frame.Width} × {frame.Height}, not the clip’s {made.Width} × {made.Height}.");
         var quality = made.Level?.Quality ?? (made.Decoder == VideoDecoder.Own ? VideoQuality.Better : VideoQuality.Quick);

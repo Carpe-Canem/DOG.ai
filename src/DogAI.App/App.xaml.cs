@@ -143,7 +143,7 @@ public partial class App : Application
             var lastVideoError = (string?)null;
             video.Changed += () =>
             {
-                if (video.Error is { } error && error != lastVideoError) log.LogWarning("Video engine problem: {Error}", error);
+                if (video.Error is { } error && error != lastVideoError) log.LogWarning("Video engine problem: {Error}", DogAI.Core.Text.ScreenNames.Plain(error));
                 lastVideoError = video.Error;
             };
             // Made now, not when the first picture is asked for: it is what makes chat model loads wait for a picture.

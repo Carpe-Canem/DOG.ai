@@ -461,9 +461,9 @@ public class VideoMoreMemoryTests
         // Quick on the same card and PC is made, on the card.
         Assert.False(VideoMemory.RamShortFor(Free(15), Gb, Clip()));
 
-        Assert.Equal("With 15.0 GB of graphics memory free a Better clip keeps the video model in the PC’s own memory while it is made. " +
-            "That takes about 27.0 GB of free memory (RAM), and only 20.6 GB is free. With 15.5 GB of graphics memory free it needs none of that. Quick works as things are.",
-            VideoMemory.TooLittleRam(better, Free(15), Free(20.6), alwaysPlanned: true));
+        Assert.Equal("With 15.0 GB of graphics memory free, a Better clip keeps the video model in the PC’s own memory (RAM) while it’s made. " +
+            "That takes about 27.0 GB of RAM free, and only 20.6 GB is free. With 15.5 GB of graphics memory free, it needs none of that. Quick works as things are.",
+            ScreenNames.Plain(VideoMemory.TooLittleRam(better, Free(15), Free(20.6), alwaysPlanned: true)));
     }
 
     [Fact]
@@ -481,7 +481,7 @@ public class VideoMoreMemoryTests
         var source = File.ReadAllText(Path.Combine(TestPaths.Repo, "src", "DogAI.Core", "Images", "CardCoordinator.cs"));
         Assert.Contains("var asked = IsVideoCrowded || !VideoMemory.PreviewsFit(request) ? request with { Preview = false } : request;", source);
         // The page already said so: at Better nothing shows until the clip is done.
-        Assert.Contains("At Better nothing of it shows until it is done", ScreenNames.Plain(VideoPanels.WhileMaking(VideoDecoder.Own)));
+        Assert.Contains("At Better nothing of it shows until it’s done", ScreenNames.Plain(VideoPanels.WhileMaking(VideoDecoder.Own)));
 
         // What the engine is sent for a Better clip differs from M20's in that one field and nothing else (the
         // owner's yes, 2026-11-19; the frames of a clip made each way were compared: the same). A Quick clip's body

@@ -99,7 +99,7 @@ else
                 }
                 else if (shown is null && Session.Frame is not null)
                 {
-                    <img id="video-frame-large" src="@Session.Frame.Src" alt="The first frame: the clip begins with this picture" />
+                    <img id="video-frame-large" src="@Session.Frame.Src" alt="The first frame, the picture the clip begins with" />
                 }
                 else if (shown is null)
                 {
@@ -164,7 +164,7 @@ else
                     <button class="btn" id="video-join" disabled="@(joinWhy is not null || _joining)" title="@(joinWhy ?? VideoPanels.JoinTitle)"
                             @onclick="() => JoinAsync(shown)">@VideoPanels.JoinName</button>
                 }
-                <button class="btn" id="video-use-seed" title="Make the next clip from this clip’s seed: with the same sentence and settings, the same clip"
+                <button class="btn" id="video-use-seed" title="Make the next clip from this clip’s seed. With the same sentence and settings, it’s the same clip."
                         @onclick="() => UseSeedAsync(shown)">Use this seed</button>
                 <button class="btn" id="video-save" title="@(shown.Joined ? "Save this joined video as one WebM file" : "Save this clip as a WebM file")" @onclick="() => SaveFileAsync(shown)">Save as a file…</button>
             </div>
@@ -204,7 +204,7 @@ else
                     }
                     else
                     {
-                        <button type="button" class="btn" id="video-frame-add" disabled="@(Busy || _picking)" title="@($"Open a picture file ({ComposerPictures.Kinds}); the clip begins with it")"
+                        <button type="button" class="btn" id="video-frame-add" disabled="@(Busy || _picking)" title="@($"Open a picture file ({ComposerPictures.Kinds}) for the clip to begin with")"
                                 @onclick="ChooseFrameAsync">Start from a picture…</button>
                     }
                     <input type="file" class="video-file" accept="@ComposerPictures.Accept" hidden @ref="_file" />
@@ -807,7 +807,7 @@ else
             if (size is null) return;
             if (size.Length < 2)
             {
-                _error = $"That file is not a picture DOG.ai can open ({ComposerPictures.Kinds}).";
+                _error = $"That file isn’t a picture DOG.ai can open ({ComposerPictures.Kinds}).";
                 return;
             }
             var cut = VideoFrames.Cut(size[0], size[1]);
@@ -815,16 +815,16 @@ else
             var (frame, problem) = VideoFrame.Of(jpeg, "a file");
             if (frame is null)
             {
-                _error = "That picture cannot start a clip. " + problem;
+                _error = "That picture can’t start a clip. " + problem;
                 return;
             }
             Session.Hold(frame);
             if (cut.Width != size[0] || cut.Height != size[1])
-                _note = $"The picture was cut to {cut.Shape.ToString().ToLowerInvariant()} from its middle, so the clip has its shape.";
+                _note = $"DOG.ai cut the picture to {cut.Shape.ToString().ToLowerInvariant()} from its middle, so the clip has its shape.";
         }
         catch (JSException)
         {
-            _error = "That picture could not be read.";
+            _error = "That picture couldn’t be read.";
         }
         finally
         {
@@ -886,8 +886,8 @@ else
 
     private string Afterwards(bool chatWasIn) =>
         (chatWasIn && (Coordinator.LastDecision?.Choice == CardChoice.SetChatAside || Engine.State == EngineState.Resting)
-            ? " The chat model was set aside to make room; it loads again with your next message." : "") +
-        (Session.Dropped ? $" Only the last {VideoSession.Max} clips are held; the oldest was let go." : "");
+            ? " DOG.ai set the chat model aside to make room. It loads again with your next message." : "") +
+        (Session.Dropped ? $" The strip keeps only the last {VideoSession.Max} clips, so the oldest one is gone." : "");
 
     /// <summary>The still for the strip and for Keep: the clip's first frame, made in the page, checked here. None when it cannot be made.</summary>
     private async Task<VideoTry> StillAsync(VideoTry made)
@@ -934,11 +934,11 @@ else
             var made = await StillAsync(shown);
             var row = await Clips.AddAsync(made.ToKeep());
             Session.Kept(made, row.Id);
-            _note = "Kept inside DOG.ai." + (made.Still is null ? " (No still was made for it; it is kept all the same.)" : "");
+            _note = "Saved to **Kept videos**." + (made.Still is null ? " DOG.ai couldn’t make a still for it, but the clip is kept." : "");
         }
         catch (InvalidOperationException e)
         {
-            _error = "The clip could not be kept: " + e.Message;
+            _error = "The clip couldn’t be kept: " + e.Message;
         }
         finally
         {
@@ -956,7 +956,7 @@ else
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            _error = "The file could not be saved: " + e.Message;
+            _error = "The file couldn’t be saved: " + e.Message;
         }
     }
 
@@ -1033,7 +1033,7 @@ else
             }
             var joined = await Task.Run(() => Session.Join(shown, kept));
             kept = null;
-            _note = VideoPanels.JoinedNote(joined) + (Session.Dropped ? $" Only the last {VideoSession.Max} clips are held; the oldest was let go." : "");
+            _note = VideoPanels.JoinedNote(joined) + (Session.Dropped ? $" The strip keeps only the last {VideoSession.Max} clips, so the oldest one is gone." : "");
             await StillAsync(joined);
         }
         catch (InvalidOperationException e)
@@ -1042,7 +1042,7 @@ else
         }
         catch (IOException e)
         {
-            _error = "The kept video could not be read: " + e.Message;
+            _error = "The kept video couldn’t be read: " + e.Message;
         }
         finally
         {
@@ -1058,7 +1058,7 @@ else
     private string? LikeBlocked =>
         Session.IsMaking ? "A clip is being made in **Make**. Wait for it, or cancel it there."
         : Queue.IsRunning ? QueueWords.WhileRunning
-        : _ready && !CanMake ? "Clips cannot be made on this PC now: the **Make** tab says what is missing."
+        : _ready && !CanMake ? "Clips can’t be made on this PC now. The **Make** tab says what’s missing."
         : null;
 
     /// <summary>
@@ -1150,7 +1150,7 @@ else
     {
         if (LikeBlocked is { } blocked) return blocked;
         var clip = kept.Video is null ? await Clips.GetAsync(kept.Id) ?? kept : kept;
-        if (clip.Video is not { } webm) return "That video is not there any more.";
+        if (clip.Video is not { } webm) return "That video isn’t there anymore.";
         // All of its frames: a joined clip holds two or three clips' worth.
         var jpeg = await LastFrameAsync(webm, clip.Width, clip.Height, clip.TotalFrames, clip.Fps);
         var (next, problem) = VideoContinue.Of(clip, jpeg);

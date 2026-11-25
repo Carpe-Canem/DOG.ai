@@ -151,7 +151,7 @@
                 jpeg = await JpegOfAsync(frame);
                 if (jpeg is null || AttachedPictures.Problem(jpeg) is not null)
                 {
-                    _error = "The first frame cannot be shown to the model. " + (jpeg is null ? "It could not be read." : AttachedPictures.Problem(jpeg));
+                    _error = "The first frame can’t be shown to the model. " + (jpeg is null ? "It couldn’t be read." : AttachedPictures.Problem(jpeg));
                     _status = null;
                     return;
                 }

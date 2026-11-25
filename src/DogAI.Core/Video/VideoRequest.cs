@@ -50,8 +50,8 @@ public sealed record VideoModel(string DiffusionPath, string VaePath, string Tex
         foreach (var (path, name) in Files)
         {
             if (!IsOpenable(path))
-                return $"The {name} must be a .safetensors or .gguf file. Other formats can carry program code, so DOG.ai does not open them.";
-            if (!File.Exists(path)) return $"The {name} file was not found: {path}";
+                return $"The {name} must be a .safetensors or .gguf file. Other formats can carry program code, so DOG.ai doesn’t open them.";
+            if (!File.Exists(path)) return $"The {name} file wasn’t found: {path}";
         }
         return null;
     }
@@ -253,7 +253,7 @@ public static class VideoStartFrame
             return "The first frame must be a picture DOG.ai drew or one the page made from a file.";
         }
         if (Math.Min(w, h) < MinSide || Math.Max(w, h) > MaxSide) return $"The first frame must be between {MinSide} and {MaxSide} pixels a side.";
-        if (!SameShape(w, h, width, height)) return "The first frame is not the shape of the video. Cut it to the video’s shape first.";
+        if (!SameShape(w, h, width, height)) return "The first frame isn’t the shape of the video. Cut it to the video’s shape first.";
         return null;
     }
 }

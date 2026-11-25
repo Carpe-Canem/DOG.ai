@@ -65,7 +65,7 @@ public sealed partial class VideoWriter(IChatEngine engine)
             var line = ComposerPictures.CannotSee(loaded: true);
             throw new InvalidOperationException($"{line.Text} {line.PlaceName}.");
         }
-        if (AttachedPictures.Problem(jpeg) is { } problem) throw new InvalidOperationException("The picture cannot be shown to the model. " + problem);
+        if (AttachedPictures.Problem(jpeg) is { } problem) throw new InvalidOperationException("The picture can’t be shown to the model. " + problem);
         var (width, height) = AttachedPictures.SizeOf(jpeg);
         words = Cut(words, MaxWordsLength);
         var user = words.Length > 0
@@ -163,8 +163,8 @@ public sealed partial class VideoWriter(IChatEngine engine)
         var sentence = Clean(o["sentence"]);
         sentence = Label().Replace(sentence, "").Trim();
         if (sentence.Length >= 2 && sentence[0] is '"' or '“' && sentence[^1] is '"' or '”') sentence = sentence[1..^1].Trim();
-        if (sentence.Length == 0) throw new InvalidOperationException("The model did not write a sentence. Try again, or try another model.");
-        if (!MostlyLatin(sentence)) throw new InvalidOperationException("The model did not write in English. Try again, or try another model.");
+        if (sentence.Length == 0) throw new InvalidOperationException("The model didn’t write a sentence. Try again, or try another model.");
+        if (!MostlyLatin(sentence)) throw new InvalidOperationException("The model didn’t write in English. Try again, or try another model.");
         sentence = CameraFrom().Replace(sentence, "$1$2");
 
         // The sentence says what is seen, then what moves, then the camera: too many sentences or too long, and the
@@ -205,7 +205,7 @@ public sealed partial class VideoWriter(IChatEngine engine)
 
     private static JsonObject Object(string answer)
     {
-        const string refusal = "The model did not write a sentence. Try again, or try another model.";
+        const string refusal = "The model didn’t write a sentence. Try again, or try another model.";
         var start = answer.IndexOf('{');
         var end = answer.LastIndexOf('}');
         if (start < 0 || end <= start) throw new InvalidOperationException(refusal);
@@ -253,30 +253,30 @@ public static class VideoWriting
     public const string SayFirst = "Say in a few words what the clip should show first.";
 
     /// <summary>Why the first frame cannot be used: none is held.</summary>
-    public const string NoFrame = "No first frame yet: press **Start from a picture…**, or **Animate…** on a picture.";
+    public const string NoFrame = "There’s no first frame yet. Press **Start from a picture…**, or **Animate…** on a picture.";
 
     /// <summary>Said while a clip is being made (the chat model is set aside for it).</summary>
-    public const string WhileMaking = "A clip is being made: the chat model is set aside until it is done.";
+    public const string WhileMaking = "A clip is being made, and the chat model is set aside until it’s done.";
 
     /// <summary>The line under the two ways to start.</summary>
     public const string About = "One to three sentences: what is seen, what moves and how the camera moves.";
 
     /// <summary>Behind the ⓘ of <see cref="About"/> (M28 step 4); the page adds the place of the General default.</summary>
     public const string AboutMore =
-        "It uses the chat model in memory, else the default for **General**. Nothing is sent anywhere, and nothing is kept unless you keep the clip.";
+        "DOG.ai uses the chat model that’s loaded, or else the default for **General**. Nothing is sent anywhere, and nothing is kept unless you keep the clip.";
 
     /// <summary>The line in frame mode.</summary>
     public const string FrameAbout = "The chat model looks at the first frame at 1,024 pixels and says what could move.";
 
     /// <summary>The note on the Make tab after Use this sentence.</summary>
-    public const string Used = "The sentence is in the box: change it there if you like, then press **Draw**.";
+    public const string Used = "The sentence is in the box. Change it there if you like, then press **Draw**.";
 
     /// <summary>The status line while the model works.</summary>
     public static string Working(bool loaded, bool fromFrame) => (loaded, fromFrame) switch
     {
         (true, false) => "The chat model is writing the sentence…",
         (true, true) => "The chat model is looking at the first frame…",
-        (false, false) => "The chat model was set aside. It is loading again, then writes the sentence…",
-        (false, true) => "The chat model was set aside. It is loading again, then looks at the first frame…",
+        (false, false) => "The chat model was set aside. It’s loading again, then it writes the sentence…",
+        (false, true) => "The chat model was set aside. It’s loading again, then it looks at the first frame…",
     };
 }

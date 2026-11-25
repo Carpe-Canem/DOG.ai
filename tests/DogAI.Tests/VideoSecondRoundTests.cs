@@ -332,16 +332,16 @@ public class VideoSecondRoundTests
         var made = VideoRequest.For("A wolf turns his head.", VideoQuality.Quick, PictureShape.Wide, 5);
         var shown = new VideoTry(1, made, new VideoResult(TestWebm.Make(960, 640), 960, 640, 121, 24, 5), TimeSpan.FromSeconds(100), 100);
 
-        Assert.Equal("The clip’s last frame could not be read.", VideoContinue.Of(shown, null).Problem);
-        Assert.Equal("The clip’s last frame could not be read.", VideoContinue.Of(shown, []).Problem);
+        Assert.Equal("The clip’s last frame couldn’t be read.", VideoContinue.Of(shown, null).Problem);
+        Assert.Equal("The clip’s last frame couldn’t be read.", VideoContinue.Of(shown, []).Problem);
         // The page draws the frame at the clip's own size: any other size is not that clip's frame.
         Assert.Equal("The last frame read is 1216 × 832, not the clip’s 960 × 640.", VideoContinue.Of(shown, TestJpegs.Make(1216, 832)).Problem);
         Assert.Equal("The last frame read is 640 × 960, not the clip’s 960 × 640.", VideoContinue.Of(shown, TestJpegs.Make(640, 960)).Problem);
         // Checked as every first frame is: a picture of the two kinds with nothing in it but the picture.
-        Assert.StartsWith("The clip’s last frame cannot start a clip: It is not a picture DOG.ai can open", VideoContinue.Of(shown, [0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10, 0, 0]).Problem);
-        Assert.Equal("The clip’s last frame cannot start a clip: The first frame carries extra information besides the picture.",
+        Assert.StartsWith("The clip’s last frame can’t start a clip: That isn’t a picture DOG.ai can open", VideoContinue.Of(shown, [0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10, 0, 0]).Problem);
+        Assert.Equal("The clip’s last frame can’t start a clip: The first frame carries extra information besides the picture.",
             VideoContinue.Of(shown, TestJpegs.Make(960, 640, extra: TestJpegs.Exif())).Problem);
-        Assert.StartsWith("The clip’s last frame cannot start a clip:", VideoContinue.Of(shown, TestWebm.Make(960, 640, 5)).Problem);
+        Assert.StartsWith("The clip’s last frame can’t start a clip:", VideoContinue.Of(shown, TestWebm.Make(960, 640, 5)).Problem);
         // The colour profile the browser's encoder adds is taken out, as for a chat picture; the frame is then held plain.
         var withProfile = TestJpegs.Make(960, 640, extra: TestJpegs.Profile());
         var (next, problem) = VideoContinue.Of(shown, withProfile);
@@ -365,7 +365,7 @@ public class VideoSecondRoundTests
             ScreenNames.Plain(VideoPanels.Arrived(VideoContinue.Of(shown.ToKeep(), TestJpegs.Make(960, 640)).Next!.Frame)));
         // One line: softer, drifts, after two it shows, change the sentence.
         Assert.Equal(
-            "Each continued clip is a little softer than the one before and drifts further from the first picture: after two it shows. " +
+            "Each continued clip is a little softer than the one before and drifts further from the first picture. After two, it shows. " +
             "Change the sentence, or the clip repeats the same motion.", VideoPanels.Continuation);
         Assert.Equal(VideoPanels.Continuation, VideoPanels.AboutFrame(frame));
 
@@ -413,9 +413,9 @@ public class VideoSecondRoundTests
     {
         var fast = VideoLike.Of(Kept(VideoRequest.For("A wolf.", VideoQuality.Better, PictureShape.Wide, 5, faster: true))).Like!;
         Assert.True(fast.Controls.Faster);
-        Assert.Equal("The kept video’s sentence, quality and shape are back, with Faster and a new seed: Draw makes another clip like it. Press Keep under Seed for the same clip (seed 4321).",
+        Assert.Equal("The kept video’s sentence, quality and shape are back, with Faster and a new seed. Draw makes another clip like it. Press Keep under Seed for the same clip (seed 4321).",
             ScreenNames.Plain(VideoPanels.PutBack(fast, betterOffered: true)));
-        Assert.Contains("are back, with Faster and a new seed: it was made at Better, which this card cannot make, so Draw makes a clip like it at Quick", ScreenNames.Plain(VideoPanels.PutBack(fast, betterOffered: false)));
+        Assert.Contains("are back, with Faster and a new seed. It was made at Better, which this card can’t make, so Draw makes a clip like it at Quick", ScreenNames.Plain(VideoPanels.PutBack(fast, betterOffered: false)));
         var plain = VideoLike.Of(Kept(VideoRequest.For("A wolf.", VideoQuality.Quick, PictureShape.Wide, 5))).Like!;
         Assert.DoesNotContain("Faster", ScreenNames.Plain(VideoPanels.PutBack(plain, true)));
     }

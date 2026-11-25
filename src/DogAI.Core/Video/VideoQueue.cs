@@ -471,22 +471,22 @@ public static class QueueWords
 
     /// <param name="finished">Some of the queue's clips are finished: they still count until Clear queue or Remove takes them out.</param>
     public static string NoRoom(int room, bool finished = false) => (room <= 0
-        ? $"The queue is full: it holds at most {VideoQueue.MaxClips} clips."
-        : $"The queue holds at most {VideoQueue.MaxClips} clips; there is room for {room} more.")
+        ? $"The queue is full. It holds at most {VideoQueue.MaxClips} clips."
+        : $"The queue holds at most {VideoQueue.MaxClips} clips. There’s room for {room} more.")
         + (finished ? " Finished clips count until you clear the queue or remove their entries." : "");
 
     public const string SameSeedOnce =
-        "With the same seed for every clip each entry is made once: the same sentence, frame and seed make the same clip.";
+        "With the same seed for every clip, each entry is made once, because the same sentence, frame and seed make the same clip.";
 
     public const string WhileRunning = "The queue is running. **Cancel the clip** or let it stop first.";
 
     public const string NothingLeft = "Nothing in the queue is left to make.";
 
-    public const string WhileDrawing = "A clip is being made. Start the queue when it is done.";
+    public const string WhileDrawing = "A clip is being made. Start the queue when it’s done.";
 
     public const string PausedForDraw = "The queue paused because a clip was being made. Start it again when that clip is done.";
 
-    public static string NotKept(string why) => "Made, but it could not be kept: " + why;
+    public static string NotKept(string why) => "The clip was made but couldn’t be kept: " + why;
 
     /// <summary>Said beside Start queue while the data lock is on (M29's decision 3; the owner's own words, M31 decision 1).</summary>
     public const string LockNote =
@@ -494,12 +494,12 @@ public static class QueueWords
 
     /// <summary>Beside "Keep every finished clip" while it is off (a warning: clips are lost).</summary>
     public static string StripOnly =>
-        $"With this off, only the last {VideoSession.Max.ToString(CultureInfo.InvariantCulture)} clips stay in the strip; older ones are let go unkept.";
+        $"With this off, only the last {VideoSession.Max.ToString(CultureInfo.InvariantCulture)} clips stay in the strip. Older ones go without being kept.";
 
     /// <summary>The line under the seed choice with the same seed for every clip.</summary>
     public static string SameSeedLine(long? seed) => seed is { } s
         ? $"Every clip is made from seed {s.ToString(CultureInfo.InvariantCulture)}."
-        : "One seed is chosen when the queue starts. Set one under **Seed** to use yours.";
+        : "DOG.ai picks one seed when the queue starts. Set one under **Seed** to use yours.";
 
     public const string NewSeedLine = "Each clip gets a seed of its own, so each clip of an entry is another clip.";
 
@@ -579,7 +579,7 @@ public static class QueueWords
     public const string RunLine = "**Draw** is off while the queue runs.";
 
     public const string RunMore =
-        "**Cancel the clip** pauses the queue, and so does leaving the **Video** page; **Start queue** then goes on with that clip. **Stop after this clip** lets it finish first. A Draw pressed while the queue waits pauses it until that clip is done. A clip that is refused or fails is marked, and the queue goes on.";
+        "**Cancel the clip** pauses the queue, and so does leaving the **Video** page. **Start queue** then goes on with that clip. **Stop after this clip** lets it finish first. Pressing **Draw** while the queue waits pauses it until that clip is done. A clip that’s refused or fails is marked, and the queue goes on.";
 
     private static string Clips(int n) => $"{n.ToString(CultureInfo.InvariantCulture)} {(n == 1 ? "clip" : "clips")}";
 }

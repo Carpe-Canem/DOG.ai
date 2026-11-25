@@ -338,7 +338,7 @@ public class VideoMakeTests : IDisposable
         // Nothing, not a picture, another shape, too small.
         Assert.Contains(ComposerPictures.Kinds, VideoFrame.Of(null, "a file").Problem);
         Assert.Contains(ComposerPictures.Kinds, VideoFrame.Of("not a picture"u8.ToArray(), "a file").Problem);
-        Assert.Contains("not the shape of the video", VideoFrame.Of(TestJpegs.Make(1000, 600), "a file").Problem);
+        Assert.Contains("isn’t the shape of the video", VideoFrame.Of(TestJpegs.Make(1000, 600), "a file").Problem);
         Assert.Contains("between 64 and 4096", VideoFrame.Of(TestJpegs.Make(48, 32), "a file").Problem);
     }
 

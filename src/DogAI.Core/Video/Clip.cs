@@ -163,14 +163,14 @@ public sealed class Clip
     {
         var problems = new List<string>();
         if (string.IsNullOrWhiteSpace(OwnerKind) || OwnerKind.Length > ClipOwners.MaxKindLength)
-            problems.Add("The video does not say what it belongs to.");
+            problems.Add("The video doesn’t say what it belongs to.");
         if (VideoClips.Problem(Video, Width, Height, Frames, Parts) is { } video) problems.Add(video);
         // The same rules as a kept picture's preview: a small WebP of the clip's shape with nothing in it but the picture.
         if (Still is not null && PicturePreview.Problem(Still, Width, Height) is not null)
-            problems.Add("The still is not a small WebP of the video’s first frame.");
+            problems.Add("The still isn’t a small WebP of the video’s first frame.");
         // A full path would tie the clip to one PC and one folder, and would say where the owner keeps things.
         problems.AddRange(Files.Problems());
-        if (Seed < 0) problems.Add("The video’s seed is not known.");
+        if (Seed < 0) problems.Add("The video’s seed isn’t known.");
         // The first frame is checked with the request it is part of.
         problems.AddRange(ToRequest().Problems());
         return problems;

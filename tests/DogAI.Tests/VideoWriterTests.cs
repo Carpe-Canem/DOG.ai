@@ -94,7 +94,7 @@ public sealed class VideoWriterTests
         {
             var engine = new Writer(Good);
             var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => new VideoWriter(engine).FromFrameAsync(bad, "x"));
-            Assert.StartsWith("The picture cannot be shown to the model.", refused.Message);
+            Assert.StartsWith("The picture can’t be shown to the model.", refused.Message);
             Assert.Null(engine.LastPrompt);
         }
     }

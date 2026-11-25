@@ -35,37 +35,37 @@ public static class WebmJoin
         }
         if (WebmInfo.Parts(first, out var why) is not { } a)
         {
-            problem = "The first video is not a plain WebM file: " + why + ".";
+            problem = "The first video isn’t a plain WebM file: " + why + ".";
             return null;
         }
         if (WebmInfo.Parts(second, out why) is not { } b)
         {
-            problem = "The second video is not a plain WebM file: " + why + ".";
+            problem = "The second video isn’t a plain WebM file: " + why + ".";
             return null;
         }
         if (ShapeProblem(a) is { } shapeA)
         {
-            problem = "The first video cannot be joined: " + shapeA + ".";
+            problem = "The first video can’t be joined: " + shapeA + ".";
             return null;
         }
         if (ShapeProblem(b) is { } shapeB)
         {
-            problem = "The second video cannot be joined: " + shapeB + ".";
+            problem = "The second video can’t be joined: " + shapeB + ".";
             return null;
         }
         if (a.Info.Width != b.Info.Width || a.Info.Height != b.Info.Height)
         {
-            problem = $"The two videos are not the same size ({a.Info.Width} × {a.Info.Height} and {b.Info.Width} × {b.Info.Height}).";
+            problem = $"The two videos aren’t the same size ({a.Info.Width} × {a.Info.Height} and {b.Info.Width} × {b.Info.Height}).";
             return null;
         }
         if (a.TimeUnit != b.TimeUnit)
         {
-            problem = "The two videos do not count time in the same unit.";
+            problem = "The two videos don’t count time in the same unit.";
             return null;
         }
         if (a.TrackNumber != b.TrackNumber)
         {
-            problem = "The two videos do not number their track the same.";
+            problem = "The two videos don’t number their track the same.";
             return null;
         }
         if (b.Frames.Count < 2)
@@ -77,14 +77,14 @@ public static class WebmJoin
         var raise = a.Frames[^1].Time - b.Frames[0].Time;
         if (raise < 0 || (long)a.Bytes + b.Bytes > VideoClips.MaxBytes)
         {
-            problem = raise < 0 ? "The second video’s times cannot follow the first’s." : "The joined video would be too large a file.";
+            problem = raise < 0 ? "The second video’s times can’t follow the first’s." : "The joined video would be too large a file.";
             return null;
         }
 
         var joined = Write(first, a, second, b, raise);
         if (joined is null)
         {
-            problem = "The joined video’s index could not be written.";
+            problem = "The joined video’s index couldn’t be written.";
             return null;
         }
         if (joined.Length > VideoClips.MaxBytes)
@@ -95,7 +95,7 @@ public static class WebmJoin
         // Read back and compared, frame for frame, before anybody gets it.
         if (Problem(joined, first, second) is { } wrong)
         {
-            problem = "The joined video did not come out right (" + wrong + "), so it was not made.";
+            problem = "The joined video didn’t come out right (" + wrong + "), so it wasn’t made.";
             return null;
         }
         problem = null;

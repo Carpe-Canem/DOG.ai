@@ -92,7 +92,7 @@
             @if (_frameSrc is { } frame)
             {
                 <div class="kept-clip-frame-row"><span class="field-label">@VideoPanels.KeptFrameLabel(viewed.Parts)</span>
-                    <img class="kept-clip-frame" id="kept-clip-frame" src="@frame" alt="@(viewed.Joined ? "The picture its last clip started from: the end of the clip before" : "The picture the video started from")" /></div>
+                    <img class="kept-clip-frame" id="kept-clip-frame" src="@frame" alt="@(viewed.Joined ? "The picture its last clip started from, the end of the clip before" : "The picture the video started from")" /></div>
             }
         </div>
         @if (_viewError is { } viewError)
@@ -112,7 +112,7 @@
             }
             else
             {
-                <button class="btn" id="kept-clip-remove" disabled="@_busy" title="Remove it from DOG.ai; it cannot be brought back" @onclick="() => _confirmRemove = true">Remove</button>
+                <button class="btn" id="kept-clip-remove" disabled="@_busy" title="Remove it from DOG.ai. This can’t be undone." @onclick="() => _confirmRemove = true">Remove</button>
             }
             <span class="kept-step">
                 <button class="btn" id="kept-clip-prev" disabled="@(Neighbour(viewed.Id, -1) is null || _busy)" title="The newer video" aria-label="The newer video" @onclick="() => StepAsync(viewed.Id, -1)">‹</button>
@@ -204,7 +204,7 @@
         }
         catch (Exception e) when (e is InvalidOperationException or IOException)
         {
-            if (mine == _version) _error = "The kept videos could not be read: " + e.Message;
+            if (mine == _version) _error = "The kept videos couldn’t be read: " + e.Message;
             _loaded = true;
         }
         finally
@@ -267,7 +267,7 @@
             {
                 _viewing = null;
                 _frameSrc = null;
-                _error = "That video is not there any more.";
+                _error = "That video isn’t there anymore.";
                 Forget(id);
                 return;
             }
@@ -405,7 +405,7 @@
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            _viewError = "The file could not be saved: " + e.Message;
+            _viewError = "The file couldn’t be saved: " + e.Message;
         }
         finally
         {
@@ -428,7 +428,7 @@
         }
         catch (Exception e) when (e is InvalidOperationException or IOException)
         {
-            _viewError = "The video could not be removed: " + e.Message;
+            _viewError = "The video couldn’t be removed: " + e.Message;
         }
         finally
         {
