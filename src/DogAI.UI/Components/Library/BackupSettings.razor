@@ -1,7 +1,7 @@
 @inject IBackupService Backup
 @inject IDesktopShell Desktop
 
-<Hint Tip="Chats, stories, characters and their pictures, documents, voices, styles, assistants, prompts and settings. Models are downloaded again in Models. A restore keeps what DOG.ai holds now in a safety copy first." About="what a backup holds">One file with everything you made: <b>not</b> models, voice models, the engine or your Hugging Face token.</Hint>
+<Hint Tip="Chats, stories, characters and their pictures, documents, voices, styles, assistants, prompts and settings. Models are downloaded again in Models. A restore keeps what DOG.ai holds now in a safety copy first." About="what a backup holds">One file with everything you made, except models, engines and your Hugging Face token.</Hint>
 
 <div class="row">
     <button class="btn" disabled="@_busy" @onclick="BackUpAsync">@(_busy ? "Working…" : "Back up now…")</button>
@@ -47,7 +47,7 @@
             {
                 <text>A restore is waiting for the next start.</text>
             }
-            DOG.ai has to restart to finish. What is in DOG.ai now is kept in a safety copy and is not lost.
+            DOG.ai has to restart to finish. What’s in DOG.ai now goes into a safety copy, so nothing is lost.
         </span>
         <span class="row">
             <button class="btn primary" @onclick="Desktop.Restart">Restart and restore</button>
@@ -109,7 +109,7 @@ else if (Backup.SafetyCopy is { } safety)
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Data.Common.DbException)
         {
             _problem = true;
-            _message = "The backup could not be saved: " + e.Message;
+            _message = "The backup couldn’t be saved: " + e.Message;
         }
         finally
         {
@@ -141,7 +141,7 @@ else if (Backup.SafetyCopy is { } safety)
             _lockedPath = path;
             _backupPassword = "";
             _problem = e.Wrong;
-            _message = e.Wrong ? "That password (or recovery key) does not open this backup." : null;
+            _message = e.Wrong ? "That password (or recovery key) doesn’t open this backup." : null;
         }
         catch (BackupException e)
         {
@@ -151,7 +151,7 @@ else if (Backup.SafetyCopy is { } safety)
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             _problem = true;
-            _message = "That file could not be read: " + e.Message;
+            _message = "That file couldn’t be read: " + e.Message;
         }
         finally
         {

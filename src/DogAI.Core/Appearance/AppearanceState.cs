@@ -14,9 +14,9 @@ public static class Skins
 
     public static IReadOnlyList<SkinInfo> All { get; } =
     [
-        new(Workbench, "Workbench", "Icon rail and dense panes with one amber accent. Built for getting things done."),
-        new(Fireside, "Fireside", "Top tabs, warm paper tones and a serif reading column. Calm and bookish."),
-        new(Playhouse, "Playhouse", "A home screen, a color for each mode and big rounded cards. The most playful."),
+        new(Workbench, "Workbench", "Icon rail and dense panes with one amber accent, built for getting things done."),
+        new(Fireside, "Fireside", "Top tabs, warm paper tones and a serif reading column, calm and bookish."),
+        new(Playhouse, "Playhouse", "A home screen, a color for each mode and big rounded cards. The most playful look."),
     ];
 
     public static string Normalize(string? id) => All.Any(s => s.Id == id) ? id! : Default;

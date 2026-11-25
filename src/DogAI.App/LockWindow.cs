@@ -197,7 +197,7 @@ public sealed class LockWindow : Window
                 "Your data is locked as soon as you enter the password you just chose. Encrypting it can take up to a minute.",
                 "Lock my data"),
             DataLockState.TurningOff => ("Enter your password to turn the lock off",
-                "Your data is then stored as plain files again, readable by anyone with access to this PC.",
+                "Your data will then be stored as plain files again, so anyone with access to this PC can read it.",
                 "Turn the lock off"),
             _ => ("DOG.ai is locked", "Enter your password to open your chats, characters, stories and documents.", "Unlock"),
         };
@@ -340,7 +340,7 @@ public sealed class LockWindow : Window
         {
             _password.Clear();
             SetBusy(false);
-            if (_unlocker.WaitLeft == TimeSpan.Zero) Say("That is not the password.");
+            if (_unlocker.WaitLeft == TimeSpan.Zero) Say("That isn’t the password.");
             _password.Focus();
             return;
         }
@@ -390,7 +390,7 @@ public sealed class LockWindow : Window
         if (key is null)
         {
             SetBusy(false);
-            Say("Windows Hello did not open the lock. Enter your password instead.");
+            Say("Windows Hello didn’t open the lock. Enter your password instead.");
             _password.Focus();
             return;
         }
@@ -422,7 +422,7 @@ public sealed class LockWindow : Window
         if (key is null)
         {
             SetBusy(false);
-            if (_unlocker.WaitLeft == TimeSpan.Zero) Say("That is not the recovery key for this data.");
+            if (_unlocker.WaitLeft == TimeSpan.Zero) Say("That isn’t the recovery key for this data.");
             return;
         }
         Log.Information("The data lock's password was replaced using the recovery key.");
@@ -435,8 +435,8 @@ public sealed class LockWindow : Window
         SetBusy(true);
         Say(_state switch
         {
-            DataLockState.TurningOn => "Encrypting your data. This can take up to a minute; please leave DOG.ai open.",
-            DataLockState.TurningOff => "Decrypting your data. This can take up to a minute; please leave DOG.ai open.",
+            DataLockState.TurningOn => "Encrypting your data. This can take up to a minute. Keep DOG.ai open until it’s done.",
+            DataLockState.TurningOff => "Decrypting your data. This can take up to a minute. Keep DOG.ai open until it’s done.",
             _ => "Opening…",
         }, problem: false);
         try
@@ -459,7 +459,7 @@ public sealed class LockWindow : Window
     private void CancelTurningOn()
     {
         var answer = MessageBox.Show(this,
-            "Your data has not been encrypted yet, so nothing is lost. The password you chose is forgotten and DOG.ai opens as before. You can turn the lock on again in Settings › Privacy.",
+            "Your data hasn’t been encrypted yet, so nothing is lost. The password you chose is forgotten and DOG.ai opens as before. You can turn the lock on again in Settings › Privacy.",
             "Don't lock my data after all?", MessageBoxButton.OKCancel, MessageBoxImage.Question);
         if (answer != MessageBoxResult.OK) return;
         if (!DataLock.CancelTurningOn(_paths)) return;

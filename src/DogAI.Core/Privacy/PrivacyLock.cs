@@ -28,7 +28,7 @@ public static class LockPassword
     {
         if (string.IsNullOrEmpty(password)) return "Choose a password.";
         if (password.Trim().Length < MinLength) return $"Use at least {MinLength} characters. A longer password is much harder to guess.";
-        if (password != repeat) return "The two passwords are not the same.";
+        if (password != repeat) return "The two passwords aren’t the same.";
         return null;
     }
 }
@@ -216,7 +216,7 @@ public sealed class PrivacyLock(AppPaths paths, DatabaseKey key, IHelloSigner? h
     private (LockFile File, byte[] Key) Open()
     {
         var file = Read() ?? throw new InvalidOperationException("The lock is off.");
-        if (key.Bytes is not { } k || !file.Wraps(k)) throw new InvalidOperationException("This change needs DOG.ai to have been unlocked.");
+        if (key.Bytes is not { } k || !file.Wraps(k)) throw new InvalidOperationException("This change requires DOG.ai to be unlocked first.");
         return (file, k);
     }
 }

@@ -7,7 +7,7 @@
     <div class="voice-settings">
         <label class="check" id="set-tray">
             <input type="checkbox" checked="@s.TrayIcon" @onchange="e => SaveAsync(s with { TrayIcon = e.Value is true, CloseToTray = e.Value is true && s.CloseToTray })" />
-            <span>Show DOG.ai in the notification area <Hint Inline>Near the clock: click to open DOG.ai, right-click for Quit.</Hint></span>
+            <span>Show DOG.ai in the notification area <Hint Inline>The icon sits near the clock. Click it to open DOG.ai, or right-click it for Quit.</Hint></span>
         </label>
         <label class="check" id="set-close-to-tray">
             <input type="checkbox" checked="@s.CloseToTray" disabled="@(!s.TrayIcon)" @onchange="e => SaveAsync(s with { CloseToTray = e.Value is true })" />
@@ -18,7 +18,7 @@
                 <input type="checkbox" checked="@s.DictateAnywhere" @onchange="e => SaveAsync(s with { DictateAnywhere = e.Value is true })" />
                 <span>Talk into any program: hold <b>Ctrl+Alt+Space</b>, speak, let go</span>
             </label>
-            <Hint Tip="@($"What you said is typed where your cursor is, in whatever program has focus. Requires a speech model ({ModelsPlaces.GetVoiceName}).")" About="talking into any program">It watches only for this key combination; no keys are kept or sent anywhere.</Hint>
+            <Hint Tip="@($"What you said is typed where your cursor is, in whatever program has focus. Requires a speech model ({ModelsPlaces.GetVoiceName}).")" About="talking into any program">DOG.ai watches only for <kbd>Ctrl+Alt+Space</kbd> and never keeps or sends your keys.</Hint>
         </div>
         @if (_problem is not null)
         {

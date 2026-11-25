@@ -40,7 +40,7 @@
                 <option value="@z" selected="@(z == P.Size)">@PictureLevels.Title(z) (@SizeText(z))</option>
             }
         </select>
-        <span class="small" id="pictures-size-blurb">@PictureLevels.Blurb(P.Size)<span class="hint-tail"> <InfoButton About="the size pictures start at"><UiName>Small</UiName> is 640 × 960 tall, 960 × 640 wide and 768 × 768 square; <UiName>Normal</UiName> is 832 × 1216, 1216 × 832 and 1024 × 1024. <UiName>Make larger</UiName> redraws a picture from its seed with more detail, so its layout stays. With <UiName>Normal</UiName> chosen, a picture starts <UiName>Small</UiName> when only <UiName>Small</UiName> fits beside the chat model, so the chat model stays loaded; the picture says so. The <UiName>Images</UiName> section remembers its own size once you pick one there.</InfoButton></span></span>
+        <span class="small" id="pictures-size-blurb">@PictureLevels.Blurb(P.Size)<span class="hint-tail"> <InfoButton About="the size pictures start at"><UiName>Small</UiName> is 640 × 960 tall, 960 × 640 wide and 768 × 768 square. <UiName>Normal</UiName> is 832 × 1216, 1216 × 832 and 1024 × 1024. <UiName>Make larger</UiName> redraws a picture from its seed with more detail, so its layout stays. With <UiName>Normal</UiName> chosen, a picture starts <UiName>Small</UiName> when only <UiName>Small</UiName> fits beside the chat model, so the chat model stays loaded, and the picture says so. The <UiName>Images</UiName> section remembers its own size once you pick one there.</InfoButton></span></span>
     </label>
     <div class="field-block wide-field">
         <span class="field-label" id="rating-label">Rating pictures aim for @if (ChangedMark.Picture(P, p => p.Rating)) { <ChangedDot Default="@PictureRatings.Title(PicturePreferences.Default.Rating)" /> }</span>
@@ -48,12 +48,12 @@
             @foreach (var r in Enum.GetValues<PictureRating>())
             {
                 var rating = r;
-                <label class="@(rating == P.Rating ? "active" : "")" title="@(rating >= PictureRating.Questionable && !Extra.IsOn ? TagsNote : null)">
+                <label class="@(rating == P.Rating ? "active" : "")" title="@(rating >= PictureRating.Questionable && !Extra.IsOn ? ScreenNames.Plain(TagsNote) : null)">
                     <input type="radio" name="picture-rating" value="@rating" checked="@(rating == P.Rating)" @onchange="() => SaveAsync(P with { Rating = rating })" />@PictureRatings.Title(rating)
                 </label>
             }
         </div>
-        <span class="small" id="rating-blurb">@PictureRatings.Blurb(P.Rating) Checkpoints do not always obey.<span class="hint-tail"> <InfoButton About="the rating">The rating’s words go into the prompt and the words of the ratings above it into the negative prompt; the chat model is told the rating when it plans a picture. The words per rating are on each checkpoint’s card in @ModelsPlaces.PicturesName.</InfoButton></span></span>
+        <span class="small" id="rating-blurb">@PictureRatings.Blurb(P.Rating) Checkpoints don’t always obey.<span class="hint-tail"> <InfoButton About="the rating">DOG.ai puts the rating’s words into the prompt, and the words of the ratings above it into the negative prompt. The chat model is told the rating when it plans a picture. Each checkpoint’s card in <UiName>@ModelsPlaces.PicturesName</UiName> holds the words per rating.</InfoButton></span></span>
         @if (!Extra.IsOn)
         {
             <span class="small" id="rating-tags-note"><Marked Text="@(TagsNote)" /></span>
@@ -79,7 +79,7 @@
     }
 
     /// <summary>Said beside the two highest ratings while the full tag list is not added.</summary>
-    private const string TagsNote = "The two highest ratings: DOG.ai’s own tag list leaves some tags out, so some of the planner’s tags for these levels are dropped. The full list can be added in " + ModelsPlaces.TagsName + ".";
+    private static readonly string TagsNote = "At the two highest ratings, some of the tags DOG.ai plans are dropped, because its own tag list leaves them out. You can add the full list in " + ScreenNames.Name(ModelsPlaces.TagsName) + ".";
 
     protected override async Task OnInitializedAsync()
     {

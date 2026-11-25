@@ -131,6 +131,7 @@ public class ScreenNamesTests
     {
         ["Stop after this clip"] = "Video, the queue panel while a queue runs (VideoQueuePanel, the label is built in code)",
         ["Retry"] = "Models, the downloads tray on a failed download (DownloadsList, the label is built in code)",
+        ["Resume"] = "Models, the downloads tray on a paused download (DownloadsList, the label is built in code)",
     };
 
     public static HashSet<string> Labels()

@@ -77,7 +77,7 @@ public static class DatabaseBackup
             try { lockFile = LockFile.Read(paths.LockFile); }
             catch (LockFileException e) { throw new BackupException(e.Message); }
             if (lockFile is null || !lockFile.Wraps(key))
-                throw new BackupException("The lock file that goes with your data is missing, so a backup could not be opened later. No backup was made.");
+                throw new BackupException("The lock file that goes with your data is missing, so a backup couldn’t be opened later. No backup was made.");
         }
 
         var work = Path.Combine(Path.GetTempPath(), "dogai-backup-" + Guid.NewGuid().ToString("N"));
@@ -167,23 +167,23 @@ public static class DatabaseBackup
                 // Only the files a backup holds, at the top level. Anything else (or a path that climbs out) is not one of ours.
                 foreach (var e in zip.Entries)
                     if (e.FullName != ManifestEntry && e.FullName != DatabaseEntry && e.FullName != LockEntry)
-                        throw new BackupException("This file is not a DOG.ai backup (it holds files a backup never has).");
+                        throw new BackupException("This file isn’t a DOG.ai backup (it holds files a backup never has).");
                 var manifestEntry = zip.GetEntry(ManifestEntry);
                 var databaseEntry = zip.GetEntry(DatabaseEntry);
-                if (manifestEntry is null || databaseEntry is null) throw new BackupException("This file is not a DOG.ai backup (a part is missing).");
-                if (manifestEntry.Length > 64 * 1024) throw new BackupException("This file is not a DOG.ai backup.");
+                if (manifestEntry is null || databaseEntry is null) throw new BackupException("This file isn’t a DOG.ai backup (a part is missing).");
+                if (manifestEntry.Length > 64 * 1024) throw new BackupException("This file isn’t a DOG.ai backup.");
 
                 await using (var stream = manifestEntry.Open())
                     manifest = await JsonSerializer.DeserializeAsync<BackupManifest>(stream, cancellationToken: ct)
-                        ?? throw new BackupException("This file is not a DOG.ai backup.");
-                if (manifest.App != AppName) throw new BackupException("This file is not a DOG.ai backup.");
+                        ?? throw new BackupException("This file isn’t a DOG.ai backup.");
+                if (manifest.App != AppName) throw new BackupException("This file isn’t a DOG.ai backup.");
                 if (manifest.Format > FormatVersion) throw new BackupException("This backup was made by a newer DOG.ai. Update DOG.ai, then restore it.");
 
                 var lockEntry = zip.GetEntry(LockEntry);
                 if (manifest.Locked && lockEntry is null) throw new BackupException("This backup is locked, but the lock file that opens it is missing from it.");
                 if (lockEntry is not null)
                 {
-                    if (lockEntry.Length > 64 * 1024) throw new BackupException("This file is not a DOG.ai backup.");
+                    if (lockEntry.Length > 64 * 1024) throw new BackupException("This file isn’t a DOG.ai backup.");
                     try
                     {
                         using var reader = new StreamReader(lockEntry.Open());
@@ -191,26 +191,26 @@ public static class DatabaseBackup
                     }
                     catch (LockFileException)
                     {
-                        throw new BackupException("The lock file inside this backup is damaged, so the backup cannot be opened.");
+                        throw new BackupException("The lock file inside this backup is damaged, so the backup can’t be opened.");
                     }
                     if (string.IsNullOrEmpty(backupPassword))
                         throw new BackupLockedException("This backup is locked. Enter the password it was made with, or its recovery key.", wrong: false);
                     backupKey = backupLock.OpenWithPassword(backupPassword) ?? backupLock.OpenWithRecoveryKey(backupPassword);
                     if (backupKey is null)
-                        throw new BackupLockedException("That is not the password or the recovery key this backup was made with.", wrong: true);
+                        throw new BackupLockedException("That isn’t the password or the recovery key this backup was made with.", wrong: true);
                 }
 
                 databaseEntry.ExtractToFile(extracted, overwrite: true);
             }
             catch (Exception e) when (e is InvalidDataException or JsonException)
             {
-                throw new BackupException("This file is not a DOG.ai backup (it could not be read as one).");
+                throw new BackupException("This file isn’t a DOG.ai backup (it couldn’t be read as one).");
             }
 
             // What the file is must agree with what the backup says it is.
             var kind = DatabaseLock.KindOf(extracted);
             if (backupKey is null ? kind == DatabaseFileKind.Encrypted : kind != DatabaseFileKind.Encrypted)
-                throw new BackupException("The database inside this backup could not be read.");
+                throw new BackupException("The database inside this backup couldn’t be read.");
             await CheckDatabaseAsync(extracted, backupKey, ct);
 
             if (backupKey is not null)
@@ -239,7 +239,7 @@ public static class DatabaseBackup
                     }
                     catch (DataLockException e)
                     {
-                        throw new BackupException("The backup could not be encrypted for this DOG.ai: " + e.Message);
+                        throw new BackupException("The backup couldn’t be encrypted for this DOG.ai: " + e.Message);
                     }
                     DatabaseLock.DeleteWithSidecars(extracted);
                     File.Move(converted, extracted);
@@ -271,7 +271,7 @@ public static class DatabaseBackup
             await db.OpenAsync(ct);
             if (await Scalar<string>(db, "PRAGMA integrity_check", ct) != "ok") throw new BackupException("The database inside this backup is damaged.");
             if (await Scalar<long?>(db, "SELECT COUNT(*) FROM sqlite_master WHERE name IN ('__EFMigrationsHistory', 'Conversations', 'Settings')", ct) != 3)
-                throw new BackupException("This file is not a DOG.ai backup (its database is not DOG.ai's).");
+                throw new BackupException("This file isn’t a DOG.ai backup (its database isn’t DOG.ai’s).");
 
             var known = KnownMigrations();
             await using var command = db.CreateCommand();
@@ -283,7 +283,7 @@ public static class DatabaseBackup
         }
         catch (SqliteException)
         {
-            throw new BackupException("The database inside this backup could not be read.");
+            throw new BackupException("The database inside this backup couldn’t be read.");
         }
     }
 
@@ -371,7 +371,7 @@ public static class DatabaseBackup
         if (oldEncrypted || newEncrypted)
         {
             // Finished after the unlock, when the key is known.
-            File.WriteAllText(Path.Combine(safety, FinishMarker), "This restore is finished the next time DOG.ai is unlocked.");
+            File.WriteAllText(Path.Combine(safety, FinishMarker), "DOG.ai finishes the restore the next time you unlock it.");
         }
         else
         {

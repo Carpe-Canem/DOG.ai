@@ -118,7 +118,7 @@ public static class DatabaseLock
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             DeleteWithSidecars(temp);
-            throw new DataLockException("The database is in use by another program, so it could not be replaced. Nothing was changed.", e);
+            throw new DataLockException("The database is in use by another program, so it couldn’t be replaced. Nothing was changed.", e);
         }
         try
         {
@@ -129,7 +129,7 @@ public static class DatabaseLock
         {
             if (!File.Exists(file)) File.Move(Old(file), file);
             DeleteWithSidecars(temp);
-            throw new DataLockException("The new database could not be put in place. Nothing was changed.", e);
+            throw new DataLockException("The new database couldn’t be put in place. Nothing was changed.", e);
         }
         DeleteWithSidecars(Old(file));
     }
@@ -159,7 +159,7 @@ public static class DatabaseLock
 
             var kind = KindOf(target);
             if (kind != (targetKey is null ? DatabaseFileKind.Plain : DatabaseFileKind.Encrypted))
-                throw new DataLockException(targetKey is null ? "The copy did not come out as a plain database." : "The copy did not come out encrypted.");
+                throw new DataLockException(targetKey is null ? "The copy didn’t come out as a plain database." : "The copy didn’t come out encrypted.");
             Compare(source, sourceKey, target, targetKey);
 
             // A copy made this way starts in SQLite's older journal mode; put it back the way DOG.ai runs.
@@ -169,7 +169,7 @@ public static class DatabaseLock
         {
             SqliteConnection.ClearAllPools();
             DeleteWithSidecars(target);
-            throw new DataLockException("The database could not be copied (" + e.Message + "). Nothing was changed.", e);
+            throw new DataLockException("The database couldn’t be copied (" + e.Message + "). Nothing was changed.", e);
         }
         catch (DataLockException)
         {
@@ -234,7 +234,7 @@ public static class DatabaseLock
         before.Open();
         after.Open();
 
-        if (Scalar(after, "PRAGMA integrity_check") as string != "ok") throw new DataLockException("The copy of the database did not pass its check. Nothing was changed.");
+        if (Scalar(after, "PRAGMA integrity_check") as string != "ok") throw new DataLockException("The copy of the database didn’t pass its check. Nothing was changed.");
         if (!Schema(before).SequenceEqual(Schema(after))) throw new DataLockException("The copy of the database is missing a table, index or trigger. Nothing was changed.");
         var was = RowCounts(before);
         var now = RowCounts(after);
@@ -322,7 +322,7 @@ public static class DataLock
         {
             if (kind == DatabaseFileKind.Encrypted)
                 throw new LockFileException("Your DOG.ai data is locked, but its lock file (lock.json) is missing from the data folder. " +
-                    "Put the file back from a copy of the folder, or restore a backup. Without it the data cannot be opened.");
+                    "Put the file back from a copy of the folder, or restore a backup. Without it, the data can’t be opened.");
             return DataLockState.Off;
         }
         if (file.Pending == LockPending.TurnOff)
@@ -343,7 +343,7 @@ public static class DataLock
     /// </summary>
     public static byte[]? Settle(AppPaths paths, LockFile file, byte[] key)
     {
-        if (!file.Wraps(key)) throw new ArgumentException("That is not this lock's database key.", nameof(key));
+        if (!file.Wraps(key)) throw new ArgumentException("That isn’t this lock’s database key.", nameof(key));
         var database = paths.DatabaseFile;
         switch (Look(paths, out _))
         {
@@ -358,7 +358,7 @@ public static class DataLock
                 return null;
             default:
                 if (!DatabaseLock.Opens(database, key))
-                    throw new DataLockException("The lock file in the data folder does not belong to this database, so the database cannot be opened with it. " +
+                    throw new DataLockException("The lock file in the data folder doesn’t belong to this database, so the database can’t be opened with it. " +
                         "Put back the lock.json that goes with it, or restore a backup.");
                 return key;
         }

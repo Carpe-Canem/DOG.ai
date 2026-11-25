@@ -411,7 +411,7 @@ public sealed class DatabaseFeatureTests : IDisposable
             z.CreateEntry(DatabaseBackup.DatabaseEntry).Open().Dispose();
         }
         var error = await Assert.ThrowsAsync<BackupException>(() => DatabaseBackup.StageAsync(_paths, sneaky));
-        Assert.Contains("not a DOG.ai backup", error.Message);
+        Assert.Contains("isn’t a DOG.ai backup", error.Message);
 
         var wrongApp = Path.Combine(_root, "wrong.zip");
         using (var z = ZipFile.Open(wrongApp, ZipArchiveMode.Create))

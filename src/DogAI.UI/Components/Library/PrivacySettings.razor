@@ -12,14 +12,14 @@
     @switch (_status)
     {
         case LockStatus.Off:
-            <Hint Tip="Nobody can read it without the password: chats, characters, stories, documents and settings, not on this PC, not from a copy of the data folder, not from a backup. Models are not encrypted; they are public downloads." About="the lock">With a password, everything DOG.ai keeps is stored encrypted.</Hint>
+            <Hint Tip="Without the password, nobody can read your chats, characters, stories, documents or settings, on this PC, from a copy of the data folder or from a backup. Models aren’t encrypted, because they’re public downloads." About="the lock">With a password, DOG.ai encrypts everything it keeps.</Hint>
             <Warn><Marked Text="@(LostSentence)" /></Warn>
             <div class="row"><button class="btn primary" @onclick="StartTurnOn">Lock DOG.ai with a password…</button></div>
             break;
 
         case LockStatus.TurningOn:
             <div class="notice" role="status">
-                <span>A password has been chosen. DOG.ai restarts and asks for it; your data is encrypted as soon as you enter it.</span>
+                <span>You’ve chosen a password. DOG.ai restarts and asks for it, then encrypts your data as soon as you enter it.</span>
                 <span class="row">
                     <button class="btn primary" @onclick="Desktop.Restart">Restart now</button>
                     <button class="btn" @onclick="CancelTurnOn">Don't lock after all</button>
@@ -38,7 +38,7 @@
             break;
 
         default:
-            <Hint>Your data is locked: DOG.ai asks for the password at every start and after every lock.</Hint>
+            <Hint>Your data is locked. DOG.ai asks for the password at every start and after every lock.</Hint>
             <Warn><Marked Text="@(LostSentence)" /></Warn>
             <div class="row">
                 <button class="btn primary" @onclick="AppLock.LockNow">Lock now</button>
@@ -52,13 +52,13 @@
                         <option value="@minutes" selected="@(minutes == _idleMinutes)">@(minutes == 0 ? "Never" : minutes == 60 ? "1 hour" : $"{minutes} minutes")</option>
                     }
                 </select>
-                <Hint Inline Tip="While a reply is being written or read aloud, or a model is downloading, it waits up to the same time again. A download cut by the lock is paused and carries on with Resume in Models. Locking unloads the model; it loads again after you unlock." About="the idle lock">Counted from the last key press or mouse move anywhere on the PC.</Hint>
+                <Hint Inline Tip="While a reply is written or read aloud, or a model downloads, the lock waits up to the same time again. A download cut off by the lock is paused, and **Resume** in **Models** carries it on. Locking unloads the model, and it loads again after you unlock." About="the idle lock">Counted from the last key press or mouse move anywhere on the PC.</Hint>
             </label>
             @if (_helloAvailable)
             {
                 <label class="check">
                     <input type="checkbox" checked="@_helloOn" disabled="@_busy" @onchange="SetHelloAsync" />
-                    <span>Unlock with Windows Hello on this PC <Hint Inline Tip="Only on this PC; the password and recovery key keep working." About="Windows Hello">Your face, fingerprint or Windows PIN instead of the password.</Hint></span>
+                    <span>Unlock with Windows Hello on this PC <Hint Inline Tip="Only on this PC. The password and recovery key keep working." About="Windows Hello">Your face, fingerprint or Windows PIN instead of the password.</Hint></span>
                 </label>
             }
             <div class="row">
@@ -83,15 +83,15 @@
                 case Step.Password:
                     @if (_flow == Flow.TurnOn)
                     {
-                        <p>Choose a password. You will type it every time DOG.ai starts (or use Windows Hello, once it is set up).</p>
+                        <p>Choose a password. You’ll type it every time DOG.ai starts (or use Windows Hello, once it’s set up).</p>
                         <Warn><Marked Text="@(LostSentence)" /></Warn>
                     }
                     @if (_flow is Flow.ChangePassword or Flow.NewRecoveryKey or Flow.TurnOff)
                     {
                         @if (_flow == Flow.TurnOff)
                         {
-                            <Warn>Your data will be stored as plain files again, readable by anyone with access to this PC or a copy of the folder.</Warn>
-                            <p>DOG.ai restarts and decrypts it once you enter your password; this can take up to a minute.</p>
+                            <Warn>Your data will be stored as plain files again, so anyone with access to this PC or a copy of the folder can read it.</Warn>
+                            <p>DOG.ai restarts and decrypts it once you enter your password. This can take up to a minute.</p>
                         }
                         @if (_flow == Flow.NewRecoveryKey)
                         {
@@ -122,12 +122,12 @@
                     break;
 
                 case Step.ShowKey:
-                    <p>This is your <b>recovery key</b>. If you forget your password, it is the only way back in. Write it down or print it, and keep it somewhere safe, away from this PC.</p>
+                    <p>This is your <b>recovery key</b>. If you forget your password, it’s the only way back in. Write it down or print it, and keep it somewhere safe, away from this PC.</p>
                     <div class="recovery-key print-this" aria-label="Recovery key">
                         <span class="print-only">DOG.ai recovery key, @DateTime.Now.ToString("d MMM yyyy"). Keep it somewhere safe, away from the PC.</span>
                         @RecoveryKey.Format(_recovery!)
                     </div>
-                    <Warn>@LostSentence DOG.ai does not keep a readable copy of this key and cannot show it again.</Warn>
+                    <Warn>@LostSentence DOG.ai doesn’t keep a readable copy of this key and can’t show it again.</Warn>
                     <label class="check">
                         <input type="checkbox" name="wrote-it-down" @bind="_wroteDown" />
                         <span>I have written down or printed my recovery key</span>
@@ -155,7 +155,7 @@
                     </div>
                     @if (_flow == Flow.TurnOn)
                     {
-                        <Hint>Next, DOG.ai restarts and asks for your new password; encrypting can take a minute.</Hint>
+                        <Hint>Next, DOG.ai restarts and asks for your new password. Encrypting can take a minute.</Hint>
                     }
                     <div class="row">
                         <button class="btn primary" disabled="@_busy" @onclick="FinishAsync">@(_busy ? "Working…" : _flow == Flow.TurnOn ? "Lock my data and restart" : "Use the new recovery key")</button>
@@ -278,16 +278,16 @@
                     _step = Step.ShowKey;
                     break;
                 case Flow.ChangePassword:
-                    if (!await Lock.ChangePasswordAsync(_current, _password)) { _problem = "That is not your current password."; return; }
+                    if (!await Lock.ChangePasswordAsync(_current, _password)) { _problem = "That isn’t your current password."; return; }
                     Done("Your password was changed. The recovery key and Windows Hello keep working.");
                     break;
                 case Flow.NewRecoveryKey:
-                    if (await Lock.NewRecoveryKeyAsync(_current) is not { } key) { _problem = "That is not your current password."; return; }
+                    if (await Lock.NewRecoveryKeyAsync(_current) is not { } key) { _problem = "That isn’t your current password."; return; }
                     _recovery = key;
                     _step = Step.ShowKey;
                     break;
                 case Flow.TurnOff:
-                    if (!await Lock.TurnOffAsync(_current)) { _problem = "That is not your password."; return; }
+                    if (!await Lock.TurnOffAsync(_current)) { _problem = "That isn’t your password."; return; }
                     _busy = false;
                     CloseFlow();
                     Refresh();
@@ -297,7 +297,7 @@
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or LockFileException)
         {
-            _problem = "The lock file could not be saved: " + e.Message;
+            _problem = "The lock file couldn’t be saved: " + e.Message;
         }
         finally
         {
@@ -315,7 +315,7 @@
         }
         catch (Exception e) when (e is JSException or JSDisconnectedException or OperationCanceledException)
         {
-            _problem = "Printing could not be started. Write the key down instead.";
+            _problem = "Printing couldn’t be started. Write the key down instead.";
         }
     }
 
@@ -338,7 +338,7 @@
         if (_recovery is null || _check is null) return;
         if (!_check.Matches(_recovery, _groupA, _groupB))
         {
-            _problem = "Those groups do not match the recovery key. Check what you wrote down, or show the key again.";
+            _problem = "Those groups don’t match the recovery key. Check what you wrote down, or show the key again.";
             return;
         }
         _problem = null;
@@ -363,7 +363,7 @@
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or LockFileException or InvalidOperationException)
         {
-            _problem = "The lock file could not be saved: " + e.Message;
+            _problem = "The lock file couldn’t be saved: " + e.Message;
         }
         finally
         {
@@ -383,7 +383,7 @@
     {
         Lock.CancelTurningOn();
         Refresh();
-        _note = "The lock was not turned on. Nothing changed.";
+        _note = "The lock wasn’t turned on. Nothing changed.";
         _noteBad = false;
     }
 
@@ -412,7 +412,7 @@
             if (e.Value is true)
             {
                 if (await Lock.TurnOnHelloAsync()) { _note = "Windows Hello unlocks DOG.ai on this PC from now on."; _noteBad = false; }
-                else { _note = "Windows Hello was not turned on (it was canceled, or Windows refused)."; _noteBad = true; }
+                else { _note = "Windows Hello wasn’t turned on (it was canceled, or Windows refused)."; _noteBad = true; }
             }
             else if (Lock.TurnOffHello())
             {

@@ -148,7 +148,7 @@ public sealed class LockFile
     public void UseRecoveryKey(byte[] databaseKey, string recovery)
     {
         RequireKey(databaseKey);
-        var read = RecoveryKey.Read(recovery) ?? throw new ArgumentException("That is not a recovery key.", nameof(recovery));
+        var read = RecoveryKey.Read(recovery) ?? throw new ArgumentException("That isn’t a recovery key.", nameof(recovery));
         _doc.Recovery = Wrap(databaseKey, Encoding.UTF8.GetBytes(read), _doc.Recovery!.Rounds, RecoveryPurpose);
     }
 
@@ -290,7 +290,7 @@ public sealed class LockFile
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            throw new LockFileException("The lock file (lock.json) could not be read: " + e.Message);
+            throw new LockFileException("The lock file (lock.json) couldn’t be read: " + e.Message);
         }
         return Parse(json);
     }
@@ -316,7 +316,7 @@ public sealed class LockFile
     /// <summary>The same password typed on another keyboard can arrive as different characters that look the same; this makes them one.</summary>
     private static byte[] PasswordSecret(string password)
     {
-        if (string.IsNullOrEmpty(password)) throw new ArgumentException("A password is needed.", nameof(password));
+        if (string.IsNullOrEmpty(password)) throw new ArgumentException("Enter a password.", nameof(password));
         return Encoding.UTF8.GetBytes(password.Normalize(NormalizationForm.FormC));
     }
 
@@ -368,6 +368,6 @@ public sealed class LockFile
 
     private void RequireKey(byte[] databaseKey)
     {
-        if (!Wraps(databaseKey)) throw new ArgumentException("That is not this lock's database key.", nameof(databaseKey));
+        if (!Wraps(databaseKey)) throw new ArgumentException("That isn’t this lock’s database key.", nameof(databaseKey));
     }
 }

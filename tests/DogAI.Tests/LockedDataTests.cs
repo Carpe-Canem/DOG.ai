@@ -426,7 +426,7 @@ public sealed class LockedDataTests : IDisposable
         other.File.Write(paths.LockFile);
         Assert.Equal(DataLockState.Locked, DataLock.Look(paths, out var file));
         var error = Assert.Throws<DataLockException>(() => DataLock.Settle(paths, file!, other.DatabaseKey));
-        Assert.Contains("does not belong", error.Message);
+        Assert.Contains("doesn’t belong", error.Message);
 
         File.Delete(paths.LockFile);
         var missing = Assert.Throws<LockFileException>(() => DataLock.Look(paths, out _));
