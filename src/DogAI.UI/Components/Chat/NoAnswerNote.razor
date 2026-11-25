@@ -10,11 +10,11 @@
         <p>@note.Text</p>
         @if (note.Reason == ThinkingOnlyReason.Stopped)
         {
-            <Hint>Press @Again to write it again.</Hint>
+            <Hint>Press <UiName>@Again</UiName> to write it again.</Hint>
         }
         else if (note.Reason == ThinkingOnlyReason.Cut)
         {
-            <Hint>Press @Again to try again.</Hint>
+            <Hint>Press <UiName>@Again</UiName> to try again.</Hint>
         }
         else if (Allowed && note.MoreRoomHelps)
         {
@@ -30,7 +30,7 @@
         }
         else
         {
-            <Hint>Press @Again to try again.</Hint>
+            <Hint>Press <UiName>@Again</UiName> to try again.</Hint>
         }
     </div>
 }
