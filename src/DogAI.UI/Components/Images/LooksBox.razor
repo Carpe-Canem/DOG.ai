@@ -52,7 +52,7 @@
     </div>
     @if (Portrait is not null && _draftCts is null && CannotSee() is { } blind)
     {
-        <div class="notice" id="looks-sees"><span>@blind.Text <a class="link-text" href="@blind.Address">@blind.PlaceName</a>.</span></div>
+        <div class="notice" id="looks-sees"><span><Marked Text="@blind.Text" /> <a class="link-text" href="@blind.Address">@blind.PlaceName</a>.</span></div>
     }
     @if (_note is not null)
     {
@@ -230,7 +230,7 @@
                 if (!Engine.SeesPictures)
                 {
                     var blind = PortraitLooks.CannotSee(null);
-                    _error = blind.Text + " " + blind.PlaceName + ".";
+                    _error = blind.Text + " " + ScreenNames.Name(blind.PlaceName) + ".";
                     return;
                 }
                 _working = PortraitLooks.Looking(Engine.IsLoaded, Coordinator.SetAsideForVideo);

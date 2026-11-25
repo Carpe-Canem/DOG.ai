@@ -375,7 +375,7 @@ public static class LoraFinder
     public const string Placeholder = "Find a LoRA…";
 
     /// <summary>What the find box is for, for a screen reader and as its tooltip.</summary>
-    public const string About = "Find a LoRA by its name, its group or its trigger words. Enter takes the first one found; Escape empties the box.";
+    public const string About = "Find a LoRA by its name, its group or its trigger words. Enter takes the first one found. Escape empties the box.";
 
     /// <summary>
     /// The line under the find box while something is typed: "3 of 86 · Enter takes the first", "None of 86 has a word

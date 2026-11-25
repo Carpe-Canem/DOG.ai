@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using DogAI.Core.Characters;
+using DogAI.Core.Text;
 
 namespace DogAI.Core.Images;
 
@@ -77,8 +78,8 @@ public sealed record Looks(string Tags = "", string? Lora = null, double? LoraSt
 
     /// <summary>What the owner is told when <see cref="CheckImported"/> took something out. Says how many, never which.</summary>
     public static string ImportNote(int leftOut) =>
-        $"{leftOut} of this card’s Looks {(leftOut == 1 ? "tag was" : "tags were")} left out, because DOG.ai leaves {(leftOut == 1 ? "it" : "them")} out of its own tag list. " +
-        "Cards keep such tags once the full tag list is added in " + DogAI.Core.Models.ModelsPlaces.TagsName + ".";
+        $"DOG.ai left out {leftOut} {(leftOut == 1 ? "tag" : "tags")} of this card’s Looks, because its own tag list leaves {(leftOut == 1 ? "it" : "them")} out. " +
+        "To keep such tags, add the full tag list in " + ScreenNames.Name(DogAI.Core.Models.ModelsPlaces.TagsName) + ".";
 
     // ---- Characters: inside the card ----
 

@@ -13,7 +13,7 @@
             <div class="notice bad"><span><Marked Text="@(_problem)" /></span></div>
         }
         <div class="row">
-            <button class="btn primary" id="picture-redraw" disabled="@Chat.IsBusy" title="Opens the picture maker with this picture: try again, change it and draw it again, or plan a new one"
+            <button class="btn primary" id="picture-redraw" disabled="@Chat.IsBusy" title="Open the picture maker with this picture, to try again, change it, or plan a new one"
                     @onclick="() => RedrawFromView(viewed)">Redraw</button>
             <AnimateButton Id="picture-animate" Picture="() => ImageOf(viewed)" From="@(What == "passage" ? VideoPanels.FromStory : VideoPanels.FromChat)"
                            Blocked="@(Chat.IsBusy ? "Wait for the reply to finish." : null)" />

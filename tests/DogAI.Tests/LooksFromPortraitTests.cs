@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using DogAI.Core.Chat;
 using DogAI.Core.Images;
 using DogAI.Core.Models;
+using DogAI.Core.Text;
 
 namespace DogAI.Tests;
 
@@ -90,7 +91,7 @@ public sealed class LooksFromPortraitTests
     {
         var blind = new Looker("{}") { SeesPictures = false };
         var e = await Assert.ThrowsAsync<InvalidOperationException>(() => new PictureWriter(blind).DraftLooksFromPictureAsync(Picture(), "Mira", PromptStyle.Tags, Tags));
-        Assert.Contains("cannot see pictures", e.Message);
+        Assert.Contains("can’t see pictures", e.Message);
         Assert.Contains(ModelsPlaces.LibraryName, e.Message);
         Assert.Equal(0, blind.Asked);
 
@@ -102,7 +103,7 @@ public sealed class LooksFromPortraitTests
         {
             var engine = new Looker("{}");
             var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => new PictureWriter(engine).DraftLooksFromPictureAsync(bad, "Mira", PromptStyle.Tags, Tags));
-            Assert.StartsWith("The picture cannot be shown to the model.", refused.Message);
+            Assert.StartsWith("The picture can’t be shown to the model.", refused.Message);
             Assert.Equal(0, engine.Asked);
         }
     }
@@ -151,7 +152,7 @@ public sealed class LooksFromPortraitTests
     {
         Assert.Equal(ComposerPictures.CannotSee(loaded: true), PortraitLooks.CannotSee(null));
         var line = PortraitLooks.CannotSee("Writer 9B");
-        Assert.Contains("default model for Characters (Writer 9B)", line.Text);
+        Assert.Contains("default model for Characters (Writer 9B)", ScreenNames.Plain(line.Text));
         Assert.Equal(ModelsPlaces.Address(ModelsPlaces.Library), line.Address);
         Assert.Contains("set aside", PortraitLooks.Looking(inMemory: false));
     }

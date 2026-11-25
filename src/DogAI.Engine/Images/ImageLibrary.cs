@@ -94,7 +94,7 @@ public static class ImageLibrary
     /// </summary>
     public static string? UpscalerFolderProblem(string? folder)
     {
-        if (folder is null || !Directory.Exists(folder)) return "There is no upscalers folder yet.";
+        if (folder is null || !Directory.Exists(folder)) return "There’s no upscalers folder yet.";
         try
         {
             var refused = Directory.EnumerateFiles(folder)
@@ -104,11 +104,11 @@ public static class ImageLibrary
                 .ToList();
             return refused.Count == 0 ? null
                 : $"Move {refused[0]}{(refused.Count > 1 ? $" and {refused.Count - 1} more like it" : "")} out of the upscalers folder first. " +
-                  "The picture engine opens every file at the top of that folder, and DOG.ai does not let it open the old .pth-style formats: they can carry program code.";
+                  "The picture engine opens every file at the top of that folder, and DOG.ai doesn’t let it open old .pth-style files, because they can carry program code.";
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return "The upscalers folder could not be read: " + e.Message;
+            return "The upscalers folder couldn’t be read: " + e.Message;
         }
     }
 
@@ -132,7 +132,7 @@ public static class ImageLibrary
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // In use by another program, for example a browser still saving it: try again on the next look.
-            return new ImageFileVerdict(ImageFileKind.Unusable, "DOG.ai could not open this file: " + e.Message);
+            return new ImageFileVerdict(ImageFileKind.Unusable, "DOG.ai couldn’t open this file: " + e.Message);
         }
         Known[file.FullName] = (file.Length, file.LastWriteTimeUtc, verdict);
         return verdict;

@@ -369,8 +369,8 @@ public static class LoraChips
 
     /// <summary>The line under a LoRA's chips when some words from its file are not shown. Says how many, never which.</summary>
     public static string HiddenNote(int hidden) => hidden == 1
-        ? "One word from the file is not shown."
-        : $"{hidden.ToString(CultureInfo.InvariantCulture)} words from the file are not shown.";
+        ? "One word from the file isn’t shown."
+        : $"{hidden.ToString(CultureInfo.InvariantCulture)} words from the file aren’t shown.";
 }
 
 /// <summary>What "Write it for me…" wrote: the prompt for the owner to put in the box and change, and what the tag check did to it.</summary>
@@ -418,13 +418,13 @@ public static class FromPicture
     public static string Try(int number) => "Try " + number.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>The one line under the choice of picture (M28 step 4: the rest is <see cref="AboutMore"/>, behind its ⓘ).</summary>
-    public const string About = "The model only looks at it: nothing is drawn from it, and it is kept nowhere.";
+    public const string About = "The model only looks at the picture. DOG.ai draws nothing from it and saves it nowhere.";
 
     /// <summary>Behind the ⓘ of <see cref="About"/>.</summary>
     public const string AboutMore =
-        "The chat model looks at the picture at 1,024 pixels and writes a prompt for a picture like it. The picture stays in memory until DOG.ai closes.";
+        "The chat model looks at the picture at 1,024 pixels and writes a prompt for a picture like it. The picture stays here until DOG.ai closes, and isn’t saved.";
 
-    public const string NotAPicture = "That file could not be used: only " + ComposerPictures.Kinds + " pictures can be.";
+    public const string NotAPicture = "That file couldn’t be used. Only " + ComposerPictures.Kinds + " pictures can be.";
 
     /// <summary>Why Write cannot be pressed in picture mode with no picture chosen.</summary>
     public const string Choose = "Choose a picture first.";
@@ -435,7 +435,7 @@ public static class FromPicture
     /// </summary>
     public static PlaceLine CannotSee(string? defaultName) => defaultName is null
         ? ComposerPictures.CannotSee(loaded: true)
-        : new($"The default model for General ({defaultName}) cannot see pictures, and it is the one used when none is loaded. Models that can are marked “{Projectors.Label}” in",
+        : new($"The default model for **General** ({defaultName}) can’t see pictures, and DOG.ai uses it when no model is loaded. Models that can are marked “{Projectors.Label}” in",
             ModelsPlaces.LibraryName, ModelsPlaces.Address(ModelsPlaces.Library));
 
 }
@@ -463,19 +463,19 @@ public static class PortraitLooks
     /// </summary>
     public static PlaceLine CannotSee(string? defaultName) => defaultName is null
         ? ComposerPictures.CannotSee(loaded: true)
-        : new($"The default model for Characters ({defaultName}) cannot see pictures, and it is the one used when none is loaded. Models that can are marked “{Projectors.Label}” in",
+        : new($"The default model for **Characters** ({defaultName}) can’t see pictures, and DOG.ai uses it when no model is loaded. Models that can are marked “{Projectors.Label}” in",
             ModelsPlaces.LibraryName, ModelsPlaces.Address(ModelsPlaces.Library));
 
     /// <summary>What the box says while the model looks (a model set aside for pictures or a video comes back first).</summary>
     public static string Looking(bool inMemory, bool forVideo = false) => inMemory
         ? "Looking at the picture…"
-        : SetAsideWords.Away(forVideo) + " It is loading again, then looks at the picture…";
+        : SetAsideWords.Away(forVideo) + " It’s loading again, then it looks at the picture…";
 
     /// <summary>Said when the page could not turn the editor's picture into the JPEG the model is given.</summary>
     public static string Unreadable(bool persona) => persona
-        ? "The picture could not be read. Change it beside your name, then try again."
-        : "The picture could not be read. Change it in **Basics**, then try again.";
+        ? "The picture couldn’t be read. Change it beside your name, then try again."
+        : "The picture couldn’t be read. Change it in **Basics**, then try again.";
 
     /// <summary>The note after a draft from the portrait (the tag notes follow it).</summary>
-    public const string Drafted = "Drafted from the picture: lasting features only. Change what you like; it is saved with the rest.";
+    public const string Drafted = "DOG.ai drafted these from the picture, lasting features only. Change what you like. They’re saved with the rest.";
 }

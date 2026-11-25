@@ -281,7 +281,7 @@ public sealed class ImagesSession
     {
         var redraw = way == UpscaleWay.Redraw ? PictureUpscale.Redraw(source.Request, scale) : null;
         if (redraw?.Problems() is { Count: > 0 } problems) throw new InvalidOperationException(string.Join(" ", problems));
-        if (redraw is { Seed: < 0 }) throw new InvalidOperationException("The picture's seed is not known, so it cannot be drawn again.");
+        if (redraw is { Seed: < 0 }) throw new InvalidOperationException("The picture’s seed isn’t known, so it can’t be drawn again.");
         if (redraw is null && !ImageEnlarge.IsUpscalerName(upscaler)) throw new InvalidOperationException("Choose an upscaler file.");
         var cts = Take(ct);
         var run = ++_run;
@@ -392,15 +392,15 @@ public static class ImagesPanels
     public static readonly IReadOnlyList<(string Id, string Title)> Tabs = [(Address, "Make"), (KeptAddress, "Kept pictures")];
 
     /// <summary>The short note in the side panel of the Kept pictures tab (in place of the controls).</summary>
-    public const string KeptAbout = "Kept inside DOG.ai and locked with the rest. Only **Save as a file** takes one out.";
+    public const string KeptAbout = "Kept pictures stay in DOG.ai, locked with the rest of your data. Only **Save as a file** takes one out.";
 
     /// <summary>
     /// The line under the boxes while the file of a LoRA in use is not found (Draw waits): the engine would refuse the
     /// whole picture for it.
     /// </summary>
     public static string LorasGone(IReadOnlyList<string> names) => names.Count == 1
-        ? $"The LoRA \"{names[0]}\" is in use but was not found in the LoRA folder. Stop using it to draw."
-        : $"{names.Count} LoRAs in use were not found in the LoRA folder ({string.Join(", ", names)}). Stop using them to draw.";
+        ? $"The LoRA \"{names[0]}\" is in use but wasn’t found in the LoRA folder. Stop using it to draw."
+        : $"{names.Count} LoRAs in use weren’t found in the LoRA folder ({string.Join(", ", names)}). Stop using them to draw.";
 
     /// <summary>How a checkpoint is named in the filter and the facts: its file name without the folder or ".safetensors".</summary>
     public static string CheckpointName(string? path) =>
@@ -487,13 +487,13 @@ public static class ImagesPanels
     public const string LorasAbout = "Click trigger words to add to prompt.";
 
     /// <summary>The rest of the LoRAs' line, behind its ⓘ (M28 step 4).</summary>
-    public const string LorasMore = "A LoRA in use is drawn with at the strength beside it. Its trigger words are never added by themselves: press one to put it into the prompt, and again to take it out.";
+    public const string LorasMore = "DOG.ai draws with each LoRA in use at the strength beside it. It never adds trigger words by itself. Press a trigger word to put it into the prompt, and press it again to take it out.";
 
     /// <summary>Behind the ⓘ of the Size group.</summary>
-    public const string SizeMore = "**Small** is about 0.6 million pixels and faster; **Normal** is SDXL’s own size, about 1024 × 1024 in all. To make a picture you like larger, use **Upscale** under it.";
+    public const string SizeMore = "**Small** is about 0.6 million pixels and faster. **Normal** is SDXL’s own size, about 1024 × 1024 in all. To make a picture you like larger, use **Upscale** under it.";
 
     /// <summary>Behind the ⓘ of the Hires fix group.</summary>
-    public const string HiresMore = "**Strength** is how much the second pass may change. **Lanczos** keeps faces and hair as drawn; **Latent** redraws more.";
+    public const string HiresMore = "**Strength** is how much the second pass may change. **Lanczos** keeps faces and hair as drawn. **Latent** redraws more.";
 
     /// <summary>"Small · 640 × 960", or the pixels alone for a size typed by hand.</summary>
     public static string SizeSummary(int width, int height) =>

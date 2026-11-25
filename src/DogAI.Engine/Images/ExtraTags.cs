@@ -71,7 +71,7 @@ public sealed class ExtraTags
             }
             catch (Exception e) when (e is TagFileException or IOException or UnauthorizedAccessException)
             {
-                Set(null, $"The tag file in the image models folder could not be used. {Message(e)} Remove it and add it again.");
+                Set(null, $"The tag file in the image models folder couldn’t be used. {Message(e)} Remove it and add it again.");
             }
         }
         finally
@@ -116,7 +116,7 @@ public sealed class ExtraTags
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                throw new TagFileException("The file could not be read: " + e.Message);
+                throw new TagFileException("The file couldn’t be read: " + e.Message);
             }
             Root = imageRoot;
             Set(rows, null);
@@ -165,5 +165,5 @@ public sealed class ExtraTags
         Changed?.Invoke();
     }
 
-    private static string Message(Exception e) => e is TagFileException ? e.Message : "It could not be read: " + e.Message;
+    private static string Message(Exception e) => e is TagFileException ? e.Message : "The file couldn’t be read: " + e.Message;
 }

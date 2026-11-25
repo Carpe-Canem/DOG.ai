@@ -51,7 +51,7 @@ public interface IImageEngine
     /// </summary>
     /// <exception cref="ImageEngineException">No checkpoint is chosen, the upscaler cannot be used, or the engine refused.</exception>
     Task<ImageEnlarged> EnlargeAsync(ImageEnlarge request, IProgress<ImageProgress>? progress = null, CancellationToken ct = default) =>
-        throw new ImageEngineException("This picture engine cannot enlarge pictures.");
+        throw new ImageEngineException("This picture engine can’t enlarge pictures.");
 }
 
 /// <summary>A picture engine problem, said in plain words.</summary>

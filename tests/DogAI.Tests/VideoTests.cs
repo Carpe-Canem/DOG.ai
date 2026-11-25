@@ -721,11 +721,11 @@ public class VideoApiTests
     {
         var request = new VideoRequest("a fox");
         var e = await Assert.ThrowsAsync<VideoEngineException>(() => Api(new FakeVideoSd { FailWith = "out of memory" }).MakeVideoAsync(request, 1, null, default));
-        Assert.Equal("The video could not be made. The engine said: out of memory", e.Message);
+        Assert.Equal("The video couldn’t be made. The engine said: out of memory", e.Message);
 
         var server = new FakeVideoSd { Refuse = (HttpStatusCode.BadRequest, """{"error":{"code":"invalid_argument","message":"video_frames must be positive"}}""") };
         e = await Assert.ThrowsAsync<VideoEngineException>(() => Api(server).MakeVideoAsync(request, 1, null, default));
-        Assert.Equal("The video engine refused the request (HTTP 400): video_frames must be positive", e.Message);
+        Assert.Equal("The video engine refused (HTTP 400): video_frames must be positive", e.Message);
 
         server.Refuse = (HttpStatusCode.ServiceUnavailable, """{"code":"model_busy","error":"busy"}""");
         e = await Assert.ThrowsAsync<VideoEngineException>(() => Api(server).MakeVideoAsync(request, 1, null, default));

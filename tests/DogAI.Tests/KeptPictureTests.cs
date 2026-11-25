@@ -329,9 +329,9 @@ public sealed class KeptPictureTests : IDisposable
                 Assert.Contains(expected, error.Message);
             }
 
-            await Refused(p => p.Image = [0x89, (byte)'P', (byte)'N', (byte)'G', .. new byte[100]], "not a WebP");
-            await Refused(p => p.Image = null, "not a WebP");
-            await Refused(p => p.ImageWidth = 1024, "size does not match");
+            await Refused(p => p.Image = [0x89, (byte)'P', (byte)'N', (byte)'G', .. new byte[100]], "isn’t a WebP");
+            await Refused(p => p.Image = null, "isn’t a WebP");
+            await Refused(p => p.ImageWidth = 1024, "size doesn’t match");
             await Refused(p => p.Checkpoint = @"D:\DOG.ai\Models\image\checkpoints\nova.safetensors", "checkpoints folder");
             await Refused(p => p.Checkpoint = @"..\..\secret.safetensors", "checkpoints folder");
             await Refused(p => p.Checkpoint = "", "checkpoints folder");

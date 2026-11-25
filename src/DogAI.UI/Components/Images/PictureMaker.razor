@@ -36,7 +36,7 @@
             <label class="inline-field maker-checkpoint">
                 Checkpoint
                 <select class="field" id="maker-checkpoint" @onchange="ChooseCheckpoint" disabled="@(Busy || _review is not null)"
-                        title="The checkpoint the next Draw or New idea draws with, until DOG.ai closes or is locked. Tries already made keep their own.">
+                        title="The next Draw or New idea uses this checkpoint until DOG.ai closes or is locked. Tries already made keep their own.">
                     @foreach (var c in _checkpoints)
                     {
                         <option value="@c.RelativePath" selected="@(c.RelativePath == _checkpoint!.RelativePath)">@c.Name</option>
@@ -81,17 +81,17 @@
             else
             {
                 <button class="btn @(_tries.All.Count == 0 ? "primary" : "")" id="maker-draw" disabled="@(Chat.IsBusy || _review is not null)"
-                        title="The chat model plans a picture from what is written about them, then it is drawn" @onclick="PlanAsync">
+                        title="The chat model plans a picture from what’s written about them, then DOG.ai draws it" @onclick="PlanAsync">
                     @(_tries.All.Count == 0 ? "Draw" : "New idea")
                 </button>
                 @if (Selected is { } like)
                 {
-                    <button class="btn" id="maker-again" disabled="@(_review is not null || !Installed(like))" title="The same prompt with a new seed: another take on it, side by side"
+                    <button class="btn" id="maker-again" disabled="@(_review is not null || !Installed(like))" title="Draw the same prompt with a new seed, for another take side by side"
                             @onclick="() => TryAgainAsync(like)">Try again</button>
                     @if (PictureLevels.CanMakeLarger(like.Quality))
                     {
                         <button class="btn" id="maker-larger" disabled="@(_review is not null || !Installed(like))"
-                                title="The same picture redrawn larger from its seed: the layout stays, the detail grows. Small things can change."
+                                title="Draw the same picture larger from its seed. The layout stays and the detail grows. Small things can change."
                                 @onclick="() => MakeLargerAsync(like)">Make larger</button>
                     }
                 }
@@ -117,7 +117,7 @@
                 <p><b>The picture:</b> <span id="maker-moment">@review.Moment</span></p>
                 <div class="two maker-place" id="maker-place-row">
                     <label class="field-block">
-                        <span class="field-label">Place <Hint Inline>The place, then indoors or outdoors, then what is seen.</Hint></span>
+                        <span class="field-label">Place <Hint Inline>Write the place, then indoors or outdoors, then what’s seen.</Hint></span>
                         <input class="field" id="maker-place" @bind="_reviewPlace" @bind:after="PlaceChangedAsync" placeholder="forest, outdoors, campfire" />
                     </label>
                     <label class="field-block">
@@ -164,7 +164,7 @@
             @if (_editing && !Busy)
             {
                 <div class="maker-edit" id="maker-edit-box">
-                    <Hint About="edit and redraw" Tip="With the seed kept, a different quality alone keeps the picture and draws it faster or finer; a different shape or prompt changes more. A new seed gives another take on it. The picture you started from stays as it is until you use another one.">Drawn as a new try. <UiName>Keep</UiName> under <UiName>Seed</UiName> keeps the picture close.</Hint>
+                    <Hint About="edit and redraw" Tip="With the seed kept, changing only the quality keeps the picture and draws it faster or finer. Changing the shape or the prompt changes more. A new seed gives another take on it. The picture you started from stays as it is until you use another one.">DOG.ai draws it as a new try. <UiName>Keep</UiName> under <UiName>Seed</UiName> keeps the picture close.</Hint>
                     <label class="field-block">
                         <span class="field-label">Prompt</span>
                         <textarea class="field" id="maker-edit-prompt" rows="4" @bind="_editPrompt"></textarea>
@@ -231,7 +231,7 @@
                 <button class="btn primary" id="maker-use" disabled="@(Busy || _using)" @onclick="() => UseAsync(shown)">Use this picture</button>
                 @if (!_editing)
                 {
-                    <button class="btn" id="maker-edit" disabled="@(Busy || !Installed(shown))" title="@(Installed(shown) ? "" : "Its checkpoint is not in the image models folder any more")"
+                    <button class="btn" id="maker-edit" disabled="@(Busy || !Installed(shown))" title="@(Installed(shown) ? "" : "This try’s checkpoint isn’t in the image models folder anymore")"
                             @onclick="() => StartEdit(shown)">Edit and redraw</button>
                 }
             </div>
@@ -245,7 +245,7 @@
         {
             @Strip()
         }
-        <Hint About="tries" Tip="SDXL can get details wrong: hands, who holds what, one person’s features on another.">Tries stay in memory until you use one.</Hint>
+        <Hint About="tries" Tip="SDXL can get details wrong: hands, who holds what, one person’s features on another.">Only the try you use is kept.</Hint>
     }
 </Modal>
 
@@ -326,7 +326,7 @@
         // A chat model that is loading (often the page's own default) holds the graphics card; loading the picture model waits
         // for it and reports no progress of its own, so say what is happening.
         : _drawing && _status == Starting && Engine.State == EngineState.Loading
-            ? "Waiting for the chat model to finish loading; then the picture makes room on the graphics card if it needs to…"
+            ? "Waiting for the chat model to finish loading. Then the picture makes room on the graphics card if it needs to…"
             : _status;
 
     private const string Starting = "Starting…";
@@ -395,7 +395,7 @@
                    (_styleLoras.Count > 0 ? " · style LoRAs: " + string.Join(", ", _styleLoras.Select(l => ScreenNames.Value(Catalog.NameOf(l.Path)))) : "");
         if (_checkpoint is { } c && MakerCheckpoint.DiffersFromSettings(c.RelativePath, CheckpointPaths(), Catalog)
             && Catalog.ChosenAmong(CheckpointPaths()) is { } settings)
-            line += $" · Picked here until DOG.ai closes or is locked; **Settings › Pictures** keeps {ScreenNames.Value(Path.GetFileNameWithoutExtension(settings))}.";
+            line += $" · Picked here until DOG.ai closes or is locked. **Settings › Pictures** keeps {ScreenNames.Value(Path.GetFileNameWithoutExtension(settings))}.";
         return line;
     }
 
@@ -407,9 +407,9 @@
     private bool Installed(PictureTry t) => CardOf(t.Checkpoint) is not null && _engine is not null;
 
     private string? Missing() =>
-        _engine is null ? "The picture engine is not installed. Install it in " + ScreenNames.Name(ModelsPlaces.EnginesName) + "."
+        _engine is null ? "The picture engine isn’t installed. Install it in " + ScreenNames.Name(ModelsPlaces.EnginesName) + "."
         : _root is null ? "No models folder is set. Choose one in **Models**."
-        : _checkpoint is null || _settings is null ? "There is no checkpoint to draw with. Download one in " + ScreenNames.Name(ModelsPlaces.GetPicturesName) + ", or put a .safetensors checkpoint in the checkpoints folder (" + ScreenNames.Name(ModelsPlaces.PicturesName) + " opens it)."
+        : _checkpoint is null || _settings is null ? "There’s no checkpoint to draw with. Download one in " + ScreenNames.Name(ModelsPlaces.GetPicturesName) + ", or put a .safetensors checkpoint in the checkpoints folder (" + ScreenNames.Name(ModelsPlaces.PicturesName) + " opens it)."
         : null;
 
     private void Refresh() => _ = InvokeAsync(StateHasChanged);
@@ -542,7 +542,7 @@
         var handEdited = (_reviewPrompt ?? "").Trim() != review.Base.Prompt;
         if (handEdited)
         {
-            _placeNote = "You changed the prompt by hand, so the place was not put into it. Change the place in the prompt, or put the prompt back.";
+            _placeNote = "You changed the prompt by hand, so DOG.ai didn’t put the place into it. Change the place in the prompt, or put the prompt back.";
             return Task.CompletedTask;
         }
         var again = PicturePrompt.Assemble(review.Scene, review.Order with { TypedPlace = typed });
@@ -659,8 +659,8 @@
             _selected = made;
             _status = $"Drawn in {clock.Elapsed.TotalSeconds:0.0} seconds." +
                       (_sizeNote is { } sized ? " " + sized : "") +
-                      (Coordinator.LastDecision?.Choice == CardChoice.SetChatAside ? " The chat model was set aside to make room; it loads again with your next message." : "") +
-                      (_tries.Dropped ? $" Only the last {PictureTries.Max} tries are kept; the oldest was let go." : "");
+                      (Coordinator.LastDecision?.Choice == CardChoice.SetChatAside ? " DOG.ai set the chat model aside to make room. It loads again with your next message." : "") +
+                      (_tries.Dropped ? $" Only the last {PictureTries.Max} tries stay, so the oldest one is gone." : "");
         }
         catch (OperationCanceledException)
         {
@@ -722,7 +722,7 @@
         }
         catch (Exception e) when (e is JSException or InvalidOperationException)
         {
-            _error = (Png ? "The picture could not be prepared: " : "The picture could not be kept: ") + e.Message;
+            _error = (Png ? "The picture couldn’t be prepared: " : "The picture couldn’t be kept: ") + e.Message;
         }
         finally
         {

@@ -1,3 +1,5 @@
+using DogAI.Core.Text;
+
 namespace DogAI.Core.Chat;
 
 public readonly record struct BudgetItem(ChatRole Role, int Tokens);
@@ -25,7 +27,7 @@ public static class ContextBudgeter
     /// </summary>
     public static string TooLong(int promptTokens, int contextLength) =>
         $"What was sent needs {promptTokens:N0} tokens, and the model was loaded with room for {contextLength:N0}. " +
-        $"Send less at once (fewer pictures, or a shorter message), or choose a larger context size in {Models.ModelsPlaces.LibraryName}.";
+        $"Send less at once (fewer pictures, or a shorter message), or choose a larger context size in {ScreenNames.Name(Models.ModelsPlaces.LibraryName)}.";
 
     /// <summary>Room kept free for the reply: a quarter of the window, at most 2048 tokens.</summary>
     public static int ReplyReserve(int contextLength) => Math.Min(2048, Math.Max(0, contextLength) / 4);

@@ -140,8 +140,8 @@ public sealed class ImagesHelpersTests
             new string('a', 61) + ", glowy style, MyChar_v2", owners: false, tags);
         Assert.Equal(["mychar_v2", "glowy style"], fromFile);
         Assert.Equal(5, hidden);
-        Assert.Equal("5 words from the file are not shown.", LoraChips.HiddenNote(hidden));
-        Assert.Equal("One word from the file is not shown.", LoraChips.HiddenNote(1));
+        Assert.Equal("5 words from the file aren’t shown.", LoraChips.HiddenNote(hidden));
+        Assert.Equal("One word from the file isn’t shown.", LoraChips.HiddenNote(1));
 
         var (own, none) = LoraChips.For("hidden thing, my/word", owners: true, tags);
         Assert.Equal(["hidden thing", "my/word"], own);

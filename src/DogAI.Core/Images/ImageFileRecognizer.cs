@@ -18,7 +18,7 @@ public sealed record SafetensorsHeader(IReadOnlyDictionary<string, long[]> Tenso
         Span<byte> size = stackalloc byte[8];
         stream.ReadExactly(size);
         var length = BitConverter.ToInt64(size);
-        if (length is <= 1 or > MaxHeaderBytes) throw new InvalidDataException("This is not a safetensors file.");
+        if (length is <= 1 or > MaxHeaderBytes) throw new InvalidDataException("This isn’t a safetensors file.");
         var json = new byte[length];
         stream.ReadExactly(json);
         return Parse(json);
@@ -28,10 +28,10 @@ public sealed record SafetensorsHeader(IReadOnlyDictionary<string, long[]> Tenso
     {
         JsonDocument doc;
         try { doc = JsonDocument.Parse(json.ToArray(), new JsonDocumentOptions { MaxDepth = 16 }); }
-        catch (JsonException) { throw new InvalidDataException("This is not a safetensors file."); }
+        catch (JsonException) { throw new InvalidDataException("This isn’t a safetensors file."); }
         using (doc)
         {
-            if (doc.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException("This is not a safetensors file.");
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException("This isn’t a safetensors file.");
             var tensors = new Dictionary<string, long[]>(StringComparer.Ordinal);
             var metadata = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var entry in doc.RootElement.EnumerateObject())
@@ -98,7 +98,7 @@ public static class ImageFileRecognizer
     public static readonly IReadOnlySet<string> RefusedExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".ckpt", ".pt", ".pth", ".bin" };
 
     public const string RefusedNote =
-        "Old .ckpt-style file: refused, because this format can carry program code that runs when it is opened. Look for a .safetensors version of it.";
+        "DOG.ai doesn’t open old .ckpt-style files, because they can carry program code that runs when the file is opened. Look for a .safetensors version of this one.";
 
     /// <summary>True for files the image models folder lists at all: .safetensors, and the refused old formats (shown as refused).</summary>
     public static bool IsModelFile(string fileName)
@@ -129,7 +129,7 @@ public static class ImageFileRecognizer
             }
             if (keys.Any(k => k.StartsWith("cond_stage_model.", StringComparison.Ordinal)))
                 return Unusable("A Stable Diffusion 1.5 or 2 checkpoint. DOG.ai draws with SDXL checkpoints only.");
-            return Unusable("A checkpoint of a kind DOG.ai does not know. It draws with SDXL checkpoints only.");
+            return Unusable("DOG.ai doesn’t know this kind of checkpoint. It draws with SDXL checkpoints only.");
         }
 
         if (keys.Any(IsLoraKey))
@@ -173,8 +173,8 @@ public static class ImageFileRecognizer
 
         if (keys.Any(k => k.StartsWith("double_blocks.", StringComparison.Ordinal))) return Unusable("A Flux model. DOG.ai draws with SDXL checkpoints only for now.");
         if (keys.Any(k => k.StartsWith("down_blocks.", StringComparison.Ordinal) || k.StartsWith("text_model.", StringComparison.Ordinal)))
-            return Unusable("One part of a model in the diffusers layout. DOG.ai needs single-file SDXL checkpoints.");
-        return Unusable("DOG.ai cannot tell what this file is.");
+            return Unusable("This is one part of a model in the diffusers layout. DOG.ai requires single-file SDXL checkpoints.");
+        return Unusable("DOG.ai can’t tell what this file is.");
     }
 
     private static ImageFileVerdict Unusable(string note) => new(ImageFileKind.Unusable, note);

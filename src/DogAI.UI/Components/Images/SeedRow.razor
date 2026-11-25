@@ -10,9 +10,9 @@
                @oninput="TypedAsync" />
         <div class="seg" role="group" aria-labelledby="@($"{Id}-label")">
             <button type="button" id="@($"{Id}-keep")" class="@(Value.Mode == SeedMode.Keep ? "active" : "")" aria-pressed="@Pressed(SeedMode.Keep)"
-                    disabled="@(Original < 0)" title="This picture’s own seed: with nothing else changed, the same picture" @onclick="KeepAsync">Keep</button>
+                    disabled="@(Original < 0)" title="This picture’s own seed. With nothing else changed, it draws the same picture." @onclick="KeepAsync">Keep</button>
             <button type="button" id="@($"{Id}-new")" class="@(Value.Mode == SeedMode.New ? "active" : "")" aria-pressed="@Pressed(SeedMode.New)"
-                    title="A seed picked when it is drawn: another take on the same prompt" @onclick="NewAsync">New seed</button>
+                    title="DOG.ai picks a new seed at each Draw, for another take on the same prompt" @onclick="NewAsync">New seed</button>
         </div>
     </div>
     @if (Value.Problem is { } problem)

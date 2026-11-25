@@ -201,13 +201,13 @@ public static class CardGuestWords
     public const string SearchOnProcessor = "On the processor while a video is made";
 
     /// <summary>The same once the video is done: it moves by itself, at its next use.</summary>
-    public const string SearchStillOnProcessor = "On the processor until it is next used";
+    public const string SearchStillOnProcessor = "On the processor until it’s next used";
 
     /// <summary>The line under that state.</summary>
-    public const string SearchAbout = "A video is being made and has the whole graphics card, so documents are indexed and searched on the processor meanwhile. That is slower: about 8 passages a second in place of 100. The model moves back to the graphics card by itself the first time it is used after the video.";
+    public const string SearchAbout = "While a video is being made, it has the whole graphics card, so the search model indexes and searches documents on the processor. That’s slower, about 8 passages a second instead of 100. The search model moves back to the graphics card the first time it’s used after the video.";
 
     /// <summary>Added to the chat box's dictation line, and said on the Video page while something is dictated.</summary>
-    public const string SpeechOnProcessor = "A video is being made, so what you say is written down on the processor meanwhile: that takes about as long as you spoke.";
+    public const string SpeechOnProcessor = "While a video is being made, DOG.ai writes down what you say on the processor. That takes about as long as you spoke.";
 
     /// <summary>On the Video page while a clip is made and documents are indexed meanwhile.</summary>
     public const string IndexingMeanwhile = "Documents are being indexed on the processor while the clip is made, which is slower. Indexing goes back to the graphics card by itself when the clip is done.";

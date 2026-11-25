@@ -80,7 +80,7 @@ public sealed class VideoWriterTests
     {
         var blind = new Writer(Good) { SeesPictures = false };
         var e = await Assert.ThrowsAsync<InvalidOperationException>(() => new VideoWriter(blind).FromFrameAsync(Frame(), null));
-        Assert.Contains("cannot see pictures", e.Message);
+        Assert.Contains("can’t see pictures", e.Message);
         Assert.Contains(ModelsPlaces.LibraryName, e.Message);
         Assert.Null(blind.LastPrompt);
 

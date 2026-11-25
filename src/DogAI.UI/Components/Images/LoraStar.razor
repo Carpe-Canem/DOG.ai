@@ -4,7 +4,7 @@
 @inject ImageModelCatalog Catalog
 
 <button type="button" class="icon-btn lora-star @(Starred ? "on" : "")" data-star="@Path" aria-pressed="@(Starred ? "true" : "false")"
-        aria-label="@($"Favorite: {Name}")" title="@(Starred ? "A favorite: listed first. Press to take the star off." : "Make it a favorite: favorites are listed first")"
+        aria-label="@($"Favorite: {Name}")" title="@(Starred ? "This LoRA is a favorite and is listed first. Press to take the star off." : "Make it a favorite. Favorites are listed first.")"
         @onclick="ToggleAsync"><Icon Name="star" Size="15" /></button>
 
 @code {

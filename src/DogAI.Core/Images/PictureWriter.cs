@@ -101,7 +101,7 @@ public sealed partial class PictureWriter(IChatEngine engine)
         SceneContext? context = null, PictureRating rating = PictureRating.General, CancellationToken ct = default)
     {
         passage = Cut(passage, MaxPassageLength);
-        if (passage.Length == 0) throw new InvalidOperationException("There is nothing to illustrate yet.");
+        if (passage.Length == 0) throw new InvalidOperationException("There’s nothing to illustrate yet.");
         maxPeople = Math.Clamp(maxPeople, 1, PictureScene.MaxPeople);
         var names = cast.Select(c => c.Name.Trim()).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         var user = new StringBuilder(SceneBlocks(context ?? new SceneContext()));
@@ -130,7 +130,7 @@ public sealed partial class PictureWriter(IChatEngine engine)
     public async Task<LooksDraft> DraftLooksAsync(string name, string about, PromptStyle style, TagList? tags = null, CancellationToken ct = default)
     {
         about = Cut(about, MaxAboutLength);
-        if (about.Length == 0) throw new InvalidOperationException("Write a description first: the looks are drafted from it.");
+        if (about.Length == 0) throw new InvalidOperationException("Write a description first. DOG.ai drafts the looks from it.");
         var answer = await AskAsync(LooksInstruction(style), $"Character: {name.Trim()}\n\n{about}", LooksSchema(style), 0.4, ct).ConfigureAwait(false);
         return Looked(answer, style, tags);
     }
@@ -152,7 +152,7 @@ public sealed partial class PictureWriter(IChatEngine engine)
             var line = ComposerPictures.CannotSee(loaded: true);
             throw new InvalidOperationException($"{line.Text} {line.PlaceName}.");
         }
-        if (AttachedPictures.Problem(jpeg) is { } problem) throw new InvalidOperationException("The picture cannot be shown to the model. " + problem);
+        if (AttachedPictures.Problem(jpeg) is { } problem) throw new InvalidOperationException("The picture can’t be shown to the model. " + problem);
         var (width, height) = AttachedPictures.SizeOf(jpeg);
         name = name.Trim();
         var user = name.Length > 0 ? $"Character: {name}\n\nDescribe how {name} looks in this picture." : "Describe how the person in this picture looks.";
@@ -169,19 +169,19 @@ public sealed partial class PictureWriter(IChatEngine engine)
     /// </summary>
     private static LooksDraft Looked(string answer, PromptStyle style, TagList? tags)
     {
-        var o = Object(answer, "The model did not describe any looks. Try again, or try another model.");
+        var o = Object(answer, "The model didn’t describe any looks. Try again, or try another model.");
         var list = tags ?? TagList.Current;
         if (style == PromptStyle.Sentences)
         {
             var phrase = o["looks"] is JsonValue v && v.TryGetValue<string>(out var s) ? s.Trim().TrimEnd('.') : "";
-            if (phrase.Length == 0) throw new InvalidOperationException("The model did not describe any looks. Try again.");
+            if (phrase.Length == 0) throw new InvalidOperationException("The model didn’t describe any looks. Try again.");
             return new LooksDraft(new Looks(phrase).Clean().Tags, TagNotes.None);
         }
 
         var written = Strings(o["looks"]);
         // What the person is comes from "kind" and is written by code, so a count tag among the looks is not wanted twice.
         var (kept, notes) = list.Check(written.Where(w => !PicturePrompt.IsCountTag(w)), 14);
-        if (kept.Count == 0) throw new InvalidOperationException("The model did not describe any looks. Try again.");
+        if (kept.Count == 0) throw new InvalidOperationException("The model didn’t describe any looks. Try again.");
         var kind = o["kind"] is JsonValue k && k.TryGetValue<string>(out var kindText) && PictureScene.Kinds.Contains(kindText.ToLowerInvariant())
             ? kindText.ToLowerInvariant()
             : "other";
@@ -233,7 +233,7 @@ public sealed partial class PictureWriter(IChatEngine engine)
             var line = ComposerPictures.CannotSee(loaded: true);
             throw new InvalidOperationException($"{line.Text} {line.PlaceName}.");
         }
-        if (AttachedPictures.Problem(jpeg) is { } problem) throw new InvalidOperationException("The picture cannot be shown to the model. " + problem);
+        if (AttachedPictures.Problem(jpeg) is { } problem) throw new InvalidOperationException("The picture can’t be shown to the model. " + problem);
         var (width, height) = AttachedPictures.SizeOf(jpeg);
         var answer = await AskAsync(PictureInstruction(style, rating), "Write the prompt for this picture.", PromptSchema(style), 0.6, ct,
             [new PromptPicture(0, jpeg, width, height)]).ConfigureAwait(false);
@@ -243,14 +243,14 @@ public sealed partial class PictureWriter(IChatEngine engine)
     /// <summary>The helper's answer, read and checked (both ways of starting it fill the same form).</summary>
     private static PromptDraft Draft(string answer, PromptStyle style, TagList? tags)
     {
-        var o = Object(answer, "The model did not write a prompt. Try again, or try another model.");
+        var o = Object(answer, "The model didn’t write a prompt. Try again, or try another model.");
         var moment = o["moment"] is JsonValue m && m.TryGetValue<string>(out var said) ? said.Trim() : "";
         if (moment.Length > 400) moment = moment[..400];
         if (style == PromptStyle.Sentences)
         {
             var text = o["prompt"] is JsonValue p && p.TryGetValue<string>(out var s) ? string.Join(' ', s.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Trim() : "";
             if (text.Length > MaxPromptLength) text = text[..MaxPromptLength].TrimEnd();
-            if (text.Length == 0) throw new InvalidOperationException("The model did not write a prompt. Try again, or describe it differently.");
+            if (text.Length == 0) throw new InvalidOperationException("The model didn’t write a prompt. Try again, or describe it differently.");
             return new PromptDraft(moment, text, TagNotes.None);
         }
 

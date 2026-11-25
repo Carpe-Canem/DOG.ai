@@ -51,8 +51,8 @@ public sealed class SavedPicturePrompts(IDocumentStore? documents = null)
     {
         if (string.IsNullOrWhiteSpace(name)) return "Give the saved prompt a name.";
         if (name.Trim().Length > MaxNameLength) return $"A name can be at most {MaxNameLength} characters.";
-        if (string.IsNullOrWhiteSpace(prompt) && string.IsNullOrWhiteSpace(negative)) return "There is nothing to save: both boxes are empty.";
-        if ((prompt?.Length ?? 0) > MaxTextLength || (negative?.Length ?? 0) > MaxTextLength) return "That is too long to save.";
+        if (string.IsNullOrWhiteSpace(prompt) && string.IsNullOrWhiteSpace(negative)) return "There’s nothing to save. Both boxes are empty.";
+        if ((prompt?.Length ?? 0) > MaxTextLength || (negative?.Length ?? 0) > MaxTextLength) return "That’s too long to save.";
         return null;
     }
 

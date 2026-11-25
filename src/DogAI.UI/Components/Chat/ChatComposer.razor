@@ -84,7 +84,7 @@
 {
     <div class="ctx picture-line @(pictureLine.Problem ? "bad-text" : "")" id="composer-pictures-note" role="status">
         <span>
-            @pictureLine.Text
+            <Marked Text="@pictureLine.Text" />
             @if (pictureLine.Place is { } place)
             {
                 @(" ")<a href="@place.Address">@place.PlaceName</a>@(".")
@@ -119,7 +119,7 @@
     </div>
     @if (ComposerPictures.RoomLine(usage.Room, usage.Total, usage.Pending) is { } roomLine)
     {
-        <p class="ctx room-line @(usage.Room == PictureRoom.TooLarge ? "bad-text" : "")" id="composer-room" role="status">@roomLine</p>
+        <p class="ctx room-line @(usage.Room == PictureRoom.TooLarge ? "bad-text" : "")" id="composer-room" role="status"><Marked Text="@roomLine" /></p>
     }
 }
 

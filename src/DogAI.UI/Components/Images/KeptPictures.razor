@@ -114,10 +114,10 @@
                     @onclick="() => LikeAsync(viewed)">Make one like this</button>
             <button class="btn" id="kept-write" disabled="@_busy" title="The chat model looks at this picture and writes a prompt for one like it (Write it for me on the Make tab)"
                     @onclick="() => WriteAsync(viewed)">Write a prompt from it…</button>
-            <button class="btn" id="kept-upscale" disabled="@(UpscaleBlocked is not null || _busy)" title="@(UpscaleBlocked is not null ? ScreenNames.Plain(UpscaleBlocked) : "Make a larger picture from this one; it is kept as a new picture beside this one")"
+            <button class="btn" id="kept-upscale" disabled="@(UpscaleBlocked is not null || _busy)" title="@(UpscaleBlocked is not null ? ScreenNames.Plain(UpscaleBlocked) : "Make a larger picture from this one, as a new picture beside it")"
                     @onclick="() => UpscaleAsync(viewed)">Upscale…</button>
             <AnimateButton Id="kept-animate" Picture="() => Task.FromResult(viewed.Image)" From="@VideoPanels.FromKeptPicture"
-                           Blocked="@(Drawing is not null ? "A Draw is going on in Make. Wait for it, or cancel it there: leaving Images stops it." : _busy ? "Wait a moment." : null)" />
+                           Blocked="@(Drawing is not null ? "A Draw is going on in Make. Wait for it, or cancel it there. Leaving Images stops it." : _busy ? "Wait a moment." : null)" />
             <button class="btn" id="kept-save" disabled="@_busy" title="Save this picture as a WebP file" @onclick="() => SaveAsync(viewed)">Save as a file…</button>
             @if (_confirmRemove)
             {
@@ -126,7 +126,7 @@
             }
             else
             {
-                <button class="btn" id="kept-remove" disabled="@_busy" title="Remove it from DOG.ai; it cannot be brought back" @onclick="() => _confirmRemove = true">Remove</button>
+                <button class="btn" id="kept-remove" disabled="@_busy" title="Remove it from DOG.ai. This can’t be undone." @onclick="() => _confirmRemove = true">Remove</button>
             }
             <span class="kept-step">
                 <button class="btn" id="kept-prev" disabled="@(Neighbour(viewed.Id, -1) is null)" title="The newer picture" aria-label="The newer picture" @onclick="() => StepAsync(viewed.Id, -1)">‹</button>
@@ -242,7 +242,7 @@
         }
         catch (Exception e) when (e is InvalidOperationException or IOException)
         {
-            if (mine == _version) _error = "The kept pictures could not be read: " + e.Message;
+            if (mine == _version) _error = "The kept pictures couldn’t be read: " + e.Message;
             _loaded = true;
         }
         finally
@@ -334,7 +334,7 @@
         var picture = await Pictures.GetAsync(id);
         if (picture?.Image is not { } image)
         {
-            _error = "That picture is not there any more.";
+            _error = "That picture isn’t there anymore.";
             Forget(id);
             return;
         }
@@ -407,7 +407,7 @@
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            _viewError = "The file could not be saved: " + e.Message;
+            _viewError = "The file couldn’t be saved: " + e.Message;
         }
         finally
         {
@@ -431,7 +431,7 @@
         }
         catch (Exception e) when (e is InvalidOperationException or IOException)
         {
-            _viewError = "The picture could not be removed: " + e.Message;
+            _viewError = "The picture couldn’t be removed: " + e.Message;
         }
         finally
         {

@@ -453,7 +453,7 @@ public sealed class ImagesCoreTests : IDisposable
     {
         var prompts = new SavedPicturePrompts(new MemoryDocumentStore());
         Assert.Equal("Give the saved prompt a name.", (await Assert.ThrowsAsync<InvalidOperationException>(() => prompts.SaveAsAsync(" ", "a", ""))).Message);
-        Assert.Contains("both boxes are empty", (await Assert.ThrowsAsync<InvalidOperationException>(() => prompts.SaveAsAsync("x", " ", "\n"))).Message);
+        Assert.Contains("Both boxes are empty", (await Assert.ThrowsAsync<InvalidOperationException>(() => prompts.SaveAsAsync("x", " ", "\n"))).Message);
         Assert.Contains("at most 80", (await Assert.ThrowsAsync<InvalidOperationException>(() => prompts.SaveAsAsync(new string('n', 81), "a", ""))).Message);
         Assert.Contains("too long", (await Assert.ThrowsAsync<InvalidOperationException>(() => prompts.SaveAsAsync("x", new string('a', 20_001), ""))).Message);
         Assert.Empty(prompts.All);
@@ -678,12 +678,12 @@ public sealed class ImagesCoreTests : IDisposable
 
         Assert.Null(PicturePreview.Problem(KeptPictureTests.Webp(263, 384, 500), 832, 1216));
         Assert.Null(PicturePreview.Problem(KeptPictureTests.Webp(262, 384, 500), 832, 1216));
-        Assert.Contains("not a WebP", PicturePreview.Problem(Encoding.ASCII.GetBytes("\u0089PNG and then some more bytes to be long enough"), 832, 1216));
-        Assert.Contains("not a WebP", PicturePreview.Problem(null, 832, 1216));
+        Assert.Contains("isn’t a WebP", PicturePreview.Problem(Encoding.ASCII.GetBytes("\u0089PNG and then some more bytes to be long enough"), 832, 1216));
+        Assert.Contains("isn’t a WebP", PicturePreview.Problem(null, 832, 1216));
         Assert.Contains("at most 512", PicturePreview.Problem(KeptPictureTests.Webp(832, 1216, 500), 832, 1216));
         Assert.Contains("too large", PicturePreview.Problem(KeptPictureTests.Webp(263, 384, PicturePreview.MaxBytes), 832, 1216));
-        Assert.Contains("not the shape", PicturePreview.Problem(KeptPictureTests.Webp(384, 263, 500), 832, 1216));
-        Assert.Contains("not the shape", PicturePreview.Problem(KeptPictureTests.Webp(384, 384, 500), 832, 1216));
+        Assert.Contains("isn’t the shape", PicturePreview.Problem(KeptPictureTests.Webp(384, 263, 500), 832, 1216));
+        Assert.Contains("isn’t the shape", PicturePreview.Problem(KeptPictureTests.Webp(384, 384, 500), 832, 1216));
     }
 
     [Fact]

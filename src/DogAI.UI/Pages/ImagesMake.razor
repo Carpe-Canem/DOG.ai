@@ -116,7 +116,7 @@ else
                 <button class="btn" id="images-upscale" disabled="@Session.IsDrawing" title="Make a larger picture from this one, as a new try beside it"
                         @onclick="() => OpenUpscale(UpscaleSource.Of(shown), kept: false)">Upscale…</button>
                 <AnimateButton Id="images-animate" Picture="() => Task.FromResult<byte[]?>(shown.Image)" From="@VideoPanels.FromTry"
-                               Blocked="@(Session.IsDrawing ? "A Draw is going on. Wait for it, or cancel it: leaving Images stops it." : null)" />
+                               Blocked="@(Session.IsDrawing ? "A Draw is going on. Wait for it, or cancel it. Leaving Images stops it." : null)" />
                 <button class="btn" id="images-save" title="Save this picture as a WebP file" @onclick="() => SaveFileAsync(shown)">Save as a file…</button>
             </div>
         }
@@ -146,9 +146,9 @@ else
                           value="@Session.Negative" @oninput="e => Session.Type(Session.Prompt, Text(e))"></textarea>
             </label>
             <div class="images-send">
-                <button class="btn" id="images-saved" title="Saved prompts: put one in, or save what is typed" @onclick="() => _savedOpen = true">Saved prompts</button>
+                <button class="btn" id="images-saved" title="Put in a saved prompt, or save what’s typed" @onclick="() => _savedOpen = true">Saved prompts</button>
                 <button class="btn" id="images-write" title="The chat model turns a sentence into a prompt you can change" @onclick="() => _writerOpen = true">Write it for me…</button>
-                <button class="btn" id="images-check" disabled="@(CheckBlocked is not null)" title="@(CheckBlocked ?? "Look up every tag in the tag list; nothing changes unless you accept it")"
+                <button class="btn" id="images-check" disabled="@(CheckBlocked is not null)" title="@(CheckBlocked ?? "Look up every tag in the tag list. Nothing changes unless you accept it.")"
                         @onclick="() => _tagsOpen = true">Check my tags</button>
                 <span class="small images-status" id="images-status" role="status"><Marked Text="@(StatusText)" /></span>
                 @if (Session.IsDrawing)
@@ -183,7 +183,7 @@ else
                other picture setting). Off while drawing; choosing one never changes Settings › Pictures. *@
             <label class="field-block">
                 <span class="field-label">Checkpoint</span>
-                <select class="field" id="images-checkpoint" title="The checkpoint pictures are drawn with here"
+                <select class="field" id="images-checkpoint" title="The checkpoint DOG.ai draws with here"
                         disabled="@Session.IsDrawing" @onchange="ChooseCheckpointAsync">
                     @foreach (var c in _checkpoints)
                     {
@@ -206,7 +206,7 @@ else
                     }
                 </select>
             </label>
-            <Hint About="the settings card"><ChildContent>Changes will be saved.</ChildContent><More>The numbers start from the checkpoint’s settings card in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Pictures)">@ModelsPlaces.PicturesName</a>.</More></Hint>
+            <Hint About="the settings card"><ChildContent>DOG.ai saves your changes.</ChildContent><More>The numbers start from the checkpoint’s settings card in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Pictures)">@ModelsPlaces.PicturesName</a>.</More></Hint>
             @if (_checkpoint is not null && Memory.SamplingChanged(_checkpoint.RelativePath))
             {
                 <button class="btn" id="images-reset-sampling" title="Sampler, steps, guidance, clip skip and VAE as the settings card says" @onclick="ResetSamplingAsync">Back to the card’s numbers</button>
@@ -383,7 +383,7 @@ else
             </div>
             @if (controls.HiresOn)
             {
-                <Hint id="images-hires-size" About="the hires fix" Tip="@ImagesPanels.HiresMore">@controls.Width × @controls.Height, refined at about @Larger(controls.Width, controls.Hires.Scale) × @Larger(controls.Height, controls.Hires.Scale); about twice as long.</Hint>
+                <Hint id="images-hires-size" About="the hires fix" Tip="@ImagesPanels.HiresMore">@controls.Width × @controls.Height, refined at about @Larger(controls.Width, controls.Hires.Scale) × @Larger(controls.Height, controls.Hires.Scale). This takes about twice as long.</Hint>
             }
             else
             {
@@ -412,7 +412,7 @@ else
 @if (_writerOpen && !_kept && _card is not null)
 {
     <PromptHelperBox Style="@_card.Style" Rating="@Catalog.Preferences.Rating" Root="@_root" Prompt="@Session.Prompt" Shown="@Session.Selected"
-                     Blocked="@(Session.IsDrawing ? "Wait for the Draw to end: the chat model and the picture share the graphics card." : null)"
+                     Blocked="@(Session.IsDrawing ? "Wait for the Draw to end. The chat model and the picture share the graphics card." : null)"
                      OnPut="PutWritten" OnClose="() => _writerOpen = false" />
 }
 
@@ -499,9 +499,9 @@ else
     }
 
     private string? Missing() =>
-        _engine is null ? "The picture engine is not installed. Install it in " + ScreenNames.Name(ModelsPlaces.EnginesName) + "."
+        _engine is null ? "The picture engine isn’t installed. Install it in " + ScreenNames.Name(ModelsPlaces.EnginesName) + "."
         : _root is null ? "No models folder is set. Choose one in **Models**."
-        : _checkpoint is null || _card is null ? "There is no checkpoint to draw with. Download one in " + ScreenNames.Name(ModelsPlaces.GetPicturesName) + ", or put a .safetensors checkpoint in the checkpoints folder (" + ScreenNames.Name(ModelsPlaces.PicturesName) + " opens it)."
+        : _checkpoint is null || _card is null ? "There’s no checkpoint to draw with. Download one in " + ScreenNames.Name(ModelsPlaces.GetPicturesName) + ", or put a .safetensors checkpoint in the checkpoints folder (" + ScreenNames.Name(ModelsPlaces.PicturesName) + " opens it)."
         : null;
 
     private void Refresh() => _ = InvokeAsync(StateHasChanged);
@@ -682,8 +682,8 @@ else
     /// </summary>
     private async Task<string?> WriteFromKeptAsync(Picture picture)
     {
-        if (Missing() is { } missing) return "**Write it for me** is on the **Make** tab, which cannot be used now. " + missing;
-        if (picture.Image is not { } image) return "That picture is not there any more.";
+        if (Missing() is { } missing) return "**Write it for me** is on the **Make** tab, which can’t be used now. " + missing;
+        if (picture.Image is not { } image) return "That picture isn’t there anymore.";
         byte[]? bytes;
         try
         {
@@ -695,7 +695,7 @@ else
             bytes = null;
         }
         var (held, problem) = HelperPicture.Of(bytes, FromPicture.Kept);
-        if (held is null) return "That picture cannot be shown to the model. " + problem;
+        if (held is null) return "That picture can’t be shown to the model. " + problem;
         Session.Look(held);
         _writerOpen = true;
         Nav.NavigateTo(ImagesPanels.Address);
@@ -781,8 +781,8 @@ else
     /// </param>
     private string Afterwards(bool chatWasIn = false) =>
         (Coordinator.LastDecision?.Choice == CardChoice.SetChatAside || (chatWasIn && Engine.State == EngineState.Resting)
-            ? " The chat model was set aside to make room; it loads again with your next message." : "") +
-        (Session.Dropped ? $" Only the last {ImagesSession.Max} tries are held; the oldest were let go." : "");
+            ? " DOG.ai set the chat model aside to make room. It loads again with your next message." : "") +
+        (Session.Dropped ? $" The strip keeps only the last {ImagesSession.Max} tries, so the oldest are gone." : "");
 
     /// <summary>
     /// Keeps the picture inside DOG.ai (the Pictures table), with a small preview made here in the page from the picture
@@ -795,11 +795,11 @@ else
         try
         {
             var (_, previewNote) = await KeepRowAsync(shown);
-            _note = "Kept inside DOG.ai." + (previewNote is null ? "" : " (No small preview was made for it: " + previewNote + ")");
+            _note = "Saved to **Kept pictures**." + (previewNote is null ? "" : " DOG.ai couldn’t make a small preview for it. " + previewNote);
         }
         catch (InvalidOperationException e)
         {
-            _error = "The picture could not be kept: " + e.Message;
+            _error = "The picture couldn’t be kept: " + e.Message;
         }
         finally
         {
@@ -834,7 +834,7 @@ else
 
     /// <summary>Why nothing can be upscaled now, or null: no picture engine, or a Draw going on (an Upscale is one too).</summary>
     private string? UpscaleBlocked =>
-        _engine is null ? "The picture engine is not installed. Install it in " + ScreenNames.Name(ModelsPlaces.EnginesName) + "."
+        _engine is null ? "The picture engine isn’t installed. Install it in " + ScreenNames.Name(ModelsPlaces.EnginesName) + "."
         : Session.IsDrawing && !Session.IsUpscaling ? "A Draw is going on in Make. Wait for it, or cancel it there."
         : null;
 
@@ -856,7 +856,7 @@ else
     {
         _upscale = null;
         _error = null;
-        _note = PictureUpscale.Done(made) + " It is a new try in the strip, beside the one it came from; **Keep** keeps it." + Afterwards();
+        _note = PictureUpscale.Done(made) + " It’s a new try in the strip, beside the one it came from. Press **Keep** to keep it." + Afterwards();
     }
 
     /// <summary>
@@ -876,7 +876,7 @@ else
         }
         catch (InvalidOperationException e)
         {
-            return "The picture could not be kept: " + e.Message;
+            return "The picture couldn’t be kept: " + e.Message;
         }
     }
 
@@ -889,7 +889,7 @@ else
             _error = problem;
             return;
         }
-        _note = $"The boxes and the side panel now hold the settings of try {shown.Number}, with a new seed: **Draw** gives another picture like it. Press **Keep** under **Seed** for the same picture (seed {shown.Request.Seed.ToString(CultureInfo.InvariantCulture)}).";
+        _note = $"Try {shown.Number}’s prompt and settings are back, with a new seed. **Draw** makes a picture like it. For the same picture, press **Keep** under **Seed** first (seed {shown.Request.Seed.ToString(CultureInfo.InvariantCulture)}).";
     }
 
     /// <summary>
@@ -902,7 +902,7 @@ else
         if (_engine is null || _root is null) return Missing();
         if (await PutBackAsync(picture) is { } problem) return problem;
         _error = null;
-        _note = $"The boxes and the side panel now hold the kept picture’s settings, with a new seed: **Draw** gives another picture like it. Press **Keep** under **Seed** for the same picture (seed {picture.Seed.ToString(CultureInfo.InvariantCulture)}).";
+        _note = $"The kept picture’s prompt and settings are back, with a new seed. **Draw** makes a picture like it. For the same picture, press **Keep** under **Seed** first (seed {picture.Seed.ToString(CultureInfo.InvariantCulture)}).";
         Nav.NavigateTo(ImagesPanels.Address);
         return null;
     }
@@ -915,13 +915,13 @@ else
     private async Task<string?> PutBackAsync(Picture picture)
     {
         if (_checkpoints.FirstOrDefault(c => string.Equals(ImageModelCatalog.Normalise(c.RelativePath), ImageModelCatalog.Normalise(picture.Checkpoint), StringComparison.OrdinalIgnoreCase)) is not { } checkpoint)
-            return $"Its checkpoint ({ImagesPanels.CheckpointName(picture.Checkpoint)}) is not in the checkpoints folder any more, so its settings cannot be used.";
+            return $"This picture’s checkpoint ({ImagesPanels.CheckpointName(picture.Checkpoint)}) isn’t in the checkpoints folder anymore, so its settings can’t be used.";
         if (checkpoint.RelativePath != _checkpoint?.RelativePath || _controls is null)
         {
             await Memory.ChooseAsync(checkpoint.RelativePath);
             Use(checkpoint);
         }
-        if (_controls is null) return "There is nothing to draw with.";
+        if (_controls is null) return "There’s nothing to draw with.";
         var like = ImagesDraw.Like(picture, _controls);
         Session.Type(like.Prompt, like.NegativePrompt);
         await SetAsync(like.Controls);
@@ -940,7 +940,7 @@ else
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            _error = "The file could not be saved: " + e.Message;
+            _error = "The file couldn’t be saved: " + e.Message;
         }
     }
 

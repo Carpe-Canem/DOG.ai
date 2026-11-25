@@ -64,7 +64,7 @@ public sealed class FromPictureTests
     {
         var blind = new Looker("{}") { SeesPictures = false };
         var e = await Assert.ThrowsAsync<InvalidOperationException>(() => new PictureWriter(blind).PromptFromPictureAsync(Picture(), PromptStyle.Tags, tags: Tags));
-        Assert.Contains("cannot see pictures", e.Message);
+        Assert.Contains("can’t see pictures", e.Message);
         Assert.Contains(ModelsPlaces.LibraryName, e.Message);
         Assert.Null(blind.LastPrompt);
 
@@ -76,7 +76,7 @@ public sealed class FromPictureTests
         {
             var engine = new Looker("{}");
             var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => new PictureWriter(engine).PromptFromPictureAsync(bad, PromptStyle.Tags, tags: Tags));
-            Assert.StartsWith("The picture cannot be shown to the model.", refused.Message);
+            Assert.StartsWith("The picture can’t be shown to the model.", refused.Message);
             Assert.Null(engine.LastPrompt);
         }
     }

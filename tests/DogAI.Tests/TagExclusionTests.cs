@@ -298,8 +298,8 @@ public sealed class TagExclusionTests(ITestOutputHelper output)
         Assert.Equal(before, plain.ExtraJson);
 
         // The note says how many, never which.
-        Assert.StartsWith("1 of this card’s Looks tag was left out", Looks.ImportNote(1));
-        Assert.StartsWith("3 of this card’s Looks tags were left out", Looks.ImportNote(3));
+        Assert.StartsWith("DOG.ai left out 1 tag of this card’s Looks", Looks.ImportNote(1));
+        Assert.StartsWith("DOG.ai left out 3 tags of this card’s Looks", Looks.ImportNote(3));
         Assert.DoesNotContain("hidden", Looks.ImportNote(3));
     }
 
@@ -466,7 +466,7 @@ public sealed class ExtraTagsTests : IDisposable
         var extra = new ExtraTags();
         await extra.LoadAsync(_root);
         Assert.False(extra.IsOn);
-        Assert.Contains("could not be used", extra.Problem);
+        Assert.Contains("couldn’t be used", extra.Problem);
         Assert.Same(TagList.Bundled, TagList.Current);
 
         await extra.RemoveAsync(_root);

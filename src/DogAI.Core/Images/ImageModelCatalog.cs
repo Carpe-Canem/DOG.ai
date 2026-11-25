@@ -109,7 +109,7 @@ public sealed class ImageModelCatalog(IDocumentStore? documents = null)
     public async Task SetPreferencesAsync(PicturePreferences preferences, CancellationToken ct = default)
     {
         if (!Enum.IsDefined(preferences.Quality) || !Enum.IsDefined(preferences.Rating) || !Enum.IsDefined(preferences.Size))
-            throw new InvalidOperationException("That quality, rating or size is not one DOG.ai knows.");
+            throw new InvalidOperationException("That quality, rating or size isn’t one DOG.ai knows.");
         _doc.Preferences = preferences;
         await PersistAsync(ct);
     }
@@ -195,7 +195,7 @@ public sealed class ImageModelCatalog(IDocumentStore? documents = null)
     {
         var list = loras.Select(Normalise).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (list.FirstOrDefault(l => !ImageRequest.IsSafeRelativePath(l)) is { } bad)
-            throw new InvalidOperationException($"\"{bad}\" is not a file inside the LoRA folder.");
+            throw new InvalidOperationException($"\"{bad}\" isn’t a file inside the LoRA folder.");
         if (list.Count == 0) _doc.StyleLoras.Remove(Normalise(checkpoint));
         else _doc.StyleLoras[Normalise(checkpoint)] = list;
         await PersistAsync(ct);
@@ -267,7 +267,7 @@ public sealed class ImageModelCatalog(IDocumentStore? documents = null)
     private bool Note(string lora, Func<LoraNote, LoraNote> change)
     {
         var key = Normalise(lora);
-        if (!ImageRequest.IsSafeRelativePath(key)) throw new InvalidOperationException($"\"{lora}\" is not a file inside the LoRA folder.");
+        if (!ImageRequest.IsSafeRelativePath(key)) throw new InvalidOperationException($"\"{lora}\" isn’t a file inside the LoRA folder.");
         var before = NoteFor(key);
         var after = change(before);
         if (after == before) return false;

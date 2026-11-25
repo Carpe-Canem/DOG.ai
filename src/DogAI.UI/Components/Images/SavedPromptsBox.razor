@@ -46,7 +46,7 @@
     {
         <div class="saved-save">
             <label class="field-block">
-                <span class="field-label">Save these as… <Hint Inline>The same name replaces.</Hint></span>
+                <span class="field-label">Save these as… <Hint Inline>Saving under a name you used before replaces that prompt.</Hint></span>
                 <span class="saved-save-row">
                     <input class="field" id="saved-name" maxlength="@SavedPicturePrompts.MaxNameLength" placeholder="A name, e.g. Watercolor landscape"
                            @bind="_name" @bind:event="oninput" @onkeydown="NameKeyAsync" />
@@ -100,7 +100,7 @@
                 }
             </div>
         }
-        <Hint About="saved prompts" Tip="With none marked “Start with this”, the boxes start with the checkpoint’s own quality words and negative prompt. Saved prompts are kept inside DOG.ai, locked with the rest when the lock is on.">One marked “Start with this” fills the boxes when DOG.ai starts.</Hint>
+        <Hint About="saved prompts" Tip="With none marked “Start with this”, the boxes start with the checkpoint’s own quality words and negative prompt. Saved prompts stay in DOG.ai, locked with the rest of your data when the lock is on.">One marked “Start with this” fills the boxes when DOG.ai starts.</Hint>
     }
 </Modal>
 

@@ -104,11 +104,11 @@ public sealed record PictureScene(string Moment, IReadOnlyList<ScenePerson> Peop
     {
         var start = answer.IndexOf('{');
         var end = answer.LastIndexOf('}');
-        if (start < 0 || end <= start) throw new InvalidOperationException("The model did not describe a picture. Try again, or try another model.");
+        if (start < 0 || end <= start) throw new InvalidOperationException("The model didn’t describe a picture. Try again, or try another model.");
         JsonObject o;
         try
         {
-            o = JsonNode.Parse(answer[start..(end + 1)]) as JsonObject ?? throw new InvalidOperationException("The model did not describe a picture.");
+            o = JsonNode.Parse(answer[start..(end + 1)]) as JsonObject ?? throw new InvalidOperationException("The model didn’t describe a picture.");
         }
         catch (JsonException)
         {

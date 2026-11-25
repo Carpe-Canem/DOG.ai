@@ -118,7 +118,7 @@ public sealed record ImageRequest(
         if (string.IsNullOrWhiteSpace(Sampler)) problems.Add("No sampler is chosen.");
         foreach (var lora in Loras ?? [])
         {
-            if (!IsSafeRelativePath(lora.Path)) problems.Add($"\"{lora.Path}\" is not a file inside the LoRA folder.");
+            if (!IsSafeRelativePath(lora.Path)) problems.Add($"\"{lora.Path}\" isn’t a file inside the LoRA folder.");
             if (lora.Strength is < -5 or > 5 || double.IsNaN(lora.Strength)) problems.Add($"The strength of \"{lora.Path}\" must be between -5 and 5.");
         }
         if (Hires is { } h)
@@ -166,7 +166,7 @@ public sealed record ImageEnlarge(byte[] Image, string Upscaler, int Quality = P
     public IReadOnlyList<string> Problems()
     {
         var problems = new List<string>();
-        if (WebpInfo.Read(Image) is null) problems.Add("The picture to enlarge is not a WebP image.");
+        if (WebpInfo.Read(Image) is null) problems.Add("The picture to enlarge isn’t a WebP image.");
         if (!IsUpscalerName(Upscaler)) problems.Add("The upscaler must be a file at the top of the upscalers folder.");
         if (Quality is < 0 or > 100) problems.Add("Quality must be between 0 and 100.");
         return problems;

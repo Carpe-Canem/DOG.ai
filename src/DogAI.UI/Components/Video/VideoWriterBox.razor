@@ -39,7 +39,7 @@
             <Hint id="video-writer-frame-about"><Marked Text="@(VideoWriting.FrameAbout)" /></Hint>
             @if (Session.Frame is not null && CannotSee() is { } blind)
             {
-                <div class="notice" id="video-writer-sees"><span>@blind.Text <a class="link-text" href="@blind.Address">@blind.PlaceName</a>.</span></div>
+                <div class="notice" id="video-writer-sees"><span><Marked Text="@blind.Text" /> <a class="link-text" href="@blind.Address">@blind.PlaceName</a>.</span></div>
             }
         }
         <label class="field-block">
@@ -103,7 +103,7 @@
     private string? WriteBlocked =>
         Blocked
         ?? (Session.HelperFromFrame
-            ? Session.Frame is null ? VideoWriting.NoFrame : CannotSee() is { } blind ? blind.Text + " " + blind.PlaceName + "." : null
+            ? Session.Frame is null ? VideoWriting.NoFrame : CannotSee() is { } blind ? blind.Text + " " + ScreenNames.Name(blind.PlaceName) + "." : null
             : string.IsNullOrWhiteSpace(Session.HelperWords) ? VideoWriting.SayFirst : null);
 
     /// <summary>
@@ -184,7 +184,7 @@
             if (jpeg is not null && !Engine.SeesPictures)
             {
                 var blind = FromPicture.CannotSee(null);
-                _error = blind.Text + " " + blind.PlaceName + ".";
+                _error = blind.Text + " " + ScreenNames.Name(blind.PlaceName) + ".";
                 _status = null;
                 return;
             }

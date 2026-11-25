@@ -43,13 +43,13 @@
             </div>
             <div class="row">
                 <button type="button" class="btn" id="writer-use-shown" disabled="@(Working || _picking || Shown is null)"
-                        title="@(Shown is null ? "There is no picture on the Make tab yet" : $"Try {Shown.Number}, as it is shown on the Make tab")" @onclick="UseShownAsync">Use the picture shown</button>
+                        title="@(Shown is null ? "There’s no picture on the Make tab yet" : $"Try {Shown.Number}, as it’s shown on the Make tab")" @onclick="UseShownAsync">Use the picture shown</button>
                 <button type="button" class="btn" id="writer-use-file" disabled="@(Working || _picking)" title="Open a picture file (@ComposerPictures.Kinds)" @onclick="UseFileAsync">Choose a file…</button>
                 <input type="file" class="writer-file" accept="@ComposerPictures.Accept" hidden @ref="_file" />
             </div>
             <Hint id="writer-picture-about" About="the picture">
                 <ChildContent>@FromPicture.About</ChildContent>
-                <More>@FromPicture.AboutMore A kept picture: open it in <a class="link-text" href="@ImagesPanels.KeptAddress">Kept pictures</a> and press <UiName>Write a prompt from it</UiName>.</More>
+                <More>@FromPicture.AboutMore For a kept picture, open it in <a class="link-text" href="@ImagesPanels.KeptAddress">Kept pictures</a> and press <UiName>Write a prompt from it</UiName>.</More>
             </Hint>
             @if (_pickNote is { } pickNote)
             {
@@ -57,7 +57,7 @@
             }
             @if (CannotSee() is { } blind)
             {
-                <div class="notice" id="writer-sees"><span>@blind.Text <a class="link-text" href="@blind.Address">@blind.PlaceName</a>.</span></div>
+                <div class="notice" id="writer-sees"><span><Marked Text="@blind.Text" /> <a class="link-text" href="@blind.Address">@blind.PlaceName</a>.</span></div>
             }
         }
         else
@@ -72,7 +72,7 @@
         <Hint id="writer-about" About="what the model writes">
             <ChildContent>@(Style == PromptStyle.Tags ? "Tags, each looked up in the tag list" : "Plain words"), rated @PictureRatings.Title(Rating), with no quality words.</ChildContent>
             <More>The chat model writes @(Style == PromptStyle.Tags ? "tags for this checkpoint" : "a prompt in plain words for this checkpoint"), keeping to the rating in <UiName>Settings › Pictures</UiName>.
-                It uses the chat model in memory, else the default for <UiName>General</UiName> (<a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName</a>).</More>
+                DOG.ai uses the chat model that’s loaded, or else the default for <UiName>General</UiName> (<a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName</a>).</More>
         </Hint>
         <div class="row writer-row">
             @if (Working)
@@ -82,7 +82,7 @@
             else
             {
                 <button class="btn primary" id="writer-write" disabled="@(WriteBlocked is not null)"
-                        title="@(WriteBlocked ?? (Session.FromPicture ? "The model looks at the picture" : "Ctrl+Enter"))" @onclick="WriteAsync">@(_draft is null ? "Write it" : "Write it again")</button>
+                        title="@(WriteBlocked is not null ? ScreenNames.Plain(WriteBlocked) : (Session.FromPicture ? "The model looks at the picture" : "Ctrl+Enter"))" @onclick="WriteAsync">@(_draft is null ? "Write it" : "Write it again")</button>
             }
             <span class="small" id="writer-status" role="status">@(Blocked ?? _status)</span>
         </div>
@@ -107,7 +107,7 @@
                             @onclick="() => PutAsync(replace: false)">Add after the prompt</button>
                     <button class="btn" id="writer-replace" title="In place of what is in the prompt box" @onclick="() => PutAsync(replace: true)">Replace the prompt</button>
                 </div>
-                <Hint>The negative prompt is not touched.</Hint>
+                <Hint>The negative prompt stays as it is.</Hint>
             </div>
         }
     </div>
@@ -147,7 +147,7 @@
     private string? WriteBlocked =>
         Blocked
         ?? (Session.FromPicture
-            ? Session.Looked is null ? FromPicture.Choose : CannotSee() is { } blind ? blind.Text + " " + blind.PlaceName + "." : null
+            ? Session.Looked is null ? FromPicture.Choose : CannotSee() is { } blind ? blind.Text + " " + ScreenNames.Name(blind.PlaceName) + "." : null
             : string.IsNullOrWhiteSpace(Session.Sentence) ? "Describe the picture first." : null);
 
     /// <summary>
@@ -211,7 +211,7 @@
             if (picture is not null && !Engine.SeesPictures)
             {
                 var blind = FromPicture.CannotSee(null);
-                _error = blind.Text + " " + blind.PlaceName + ".";
+                _error = blind.Text + " " + ScreenNames.Name(blind.PlaceName) + ".";
                 _status = null;
                 return;
             }
@@ -220,8 +220,8 @@
             {
                 (true, true) => "The chat model is writing the prompt…",
                 (true, false) => "The chat model is looking at the picture…",
-                (false, true) => SetAsideWords.Away(Coordinator.SetAsideForVideo) + " It is loading again, then writes the prompt…",
-                (false, false) => SetAsideWords.Away(Coordinator.SetAsideForVideo) + " It is loading again, then looks at the picture…",
+                (false, true) => SetAsideWords.Away(Coordinator.SetAsideForVideo) + " It’s loading again, then it writes the prompt…",
+                (false, false) => SetAsideWords.Away(Coordinator.SetAsideForVideo) + " It’s loading again, then it looks at the picture…",
             };
             StateHasChanged();
             _draft = picture is null
@@ -275,7 +275,7 @@
             var (picture, problem) = HelperPicture.Of(bytes, from);
             if (picture is null)
             {
-                _pickNote = bytes is { Length: > 0 } ? "That picture cannot be shown to the model. " + problem : FromPicture.NotAPicture;
+                _pickNote = bytes is { Length: > 0 } ? "That picture can’t be shown to the model. " + problem : FromPicture.NotAPicture;
                 return;
             }
             Session.Look(picture);

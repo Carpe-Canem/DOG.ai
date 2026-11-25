@@ -163,7 +163,7 @@ public sealed class UpscaleTests : IDisposable
     [Fact]
     public void Enlarging_takes_a_webp_picture_only()
     {
-        Assert.Contains(new ImageEnlarge([1, 2, 3], "x").Problems(), p => p.Contains("not a WebP", StringComparison.Ordinal));
+        Assert.Contains(new ImageEnlarge([1, 2, 3], "x").Problems(), p => p.Contains("isn’t a WebP", StringComparison.Ordinal));
     }
 
     // ── The engine's answer ──
@@ -260,11 +260,11 @@ public sealed class UpscaleTests : IDisposable
     }
 
     [Theory]
-    [InlineData("""{"error":"no compatible image upscaler called odd"}""", "cannot use “odd” as an upscaler")]
-    [InlineData("""{"error":"no RGB ESRGAN upscaler models are available; start the server with --hires-upscalers-dir"}""", "cannot use “odd” as an upscaler")]
-    [InlineData("""{"error":"the upscaler model could not be loaded"}""", "cannot use “odd” as an upscaler")]
+    [InlineData("""{"error":"no compatible image upscaler called odd"}""", "can’t use “odd” as an upscaler")]
+    [InlineData("""{"error":"no RGB ESRGAN upscaler models are available; start the server with --hires-upscalers-dir"}""", "can’t use “odd” as an upscaler")]
+    [InlineData("""{"error":"the upscaler model could not be loaded"}""", "can’t use “odd” as an upscaler")]
     [InlineData("""{"error":"upscaled dimensions must not exceed 8192 x 8192"}""", "larger than 8192 pixels")]
-    [InlineData("""{"error":"upscale failed"}""", "refused the request (HTTP 400): upscale failed")]
+    [InlineData("""{"error":"upscale failed"}""", "refused (HTTP 400): upscale failed")]
     public async Task A_refused_enlargement_is_said_in_words(string answer, string expected)
     {
         var server = new FakeSdServer { EnlargeAnswer = (HttpStatusCode.BadRequest, answer) };
@@ -295,7 +295,7 @@ public sealed class UpscaleTests : IDisposable
     public void The_engine_is_given_the_upscalers_folder_only_while_no_file_in_it_is_a_refused_format()
     {
         var folder = Path.Combine(_root, "image", "upscalers");
-        Assert.Equal("There is no upscalers folder yet.", ImageLibrary.UpscalerFolderProblem(folder));
+        Assert.Equal("There’s no upscalers folder yet.", ImageLibrary.UpscalerFolderProblem(folder));
         Assert.NotNull(ImageLibrary.UpscalerFolderProblem(null));
 
         Directory.CreateDirectory(folder);

@@ -23,10 +23,10 @@
                 <div class="notice bad" id="upscale-error"><span><Marked Text="@(keepError)" /></span></div>
             }
             <div class="row upscale-row">
-                <button class="btn primary" id="upscale-keep" disabled="@_keeping" title="Keep it inside DOG.ai as a new picture; the original stays" @onclick="KeepAsync">Keep it</button>
-                <button class="btn" id="upscale-discard" disabled="@_keeping" title="Let it go; nothing was written anywhere" @onclick="OnClose">Discard</button>
+                <button class="btn primary" id="upscale-keep" disabled="@_keeping" title="Keep it as a new picture. The original stays as it is." @onclick="KeepAsync">Keep it</button>
+                <button class="btn" id="upscale-discard" disabled="@_keeping" title="Close without keeping it. Nothing was saved." @onclick="OnClose">Discard</button>
             </div>
-            <Hint>In memory until you keep it; the original is not changed.</Hint>
+            <Hint>Nothing is saved until you press <UiName>Keep it</UiName>. The original stays as it is.</Hint>
         }
         else
         {
@@ -59,7 +59,7 @@
                     </label>
                     @if (_fellBack && _scale == PictureLevels.LargerFallbackScale)
                     {
-                        <Hint id="upscale-size-note">×1.25 is chosen: at ×1.5 the chat model would be set aside.</Hint>
+                        <Hint id="upscale-size-note">DOG.ai picked ×1.25, because ×1.5 would set the chat model aside.</Hint>
                     }
                     @if (Source.Request.Hires is not null)
                     {
@@ -81,7 +81,7 @@
                 @if (Chosen?.Verdict.Enlarges is { } times)
                 {
                     var (w, h) = PictureUpscale.Enlarged(Source.ImageWidth, Source.ImageHeight, times);
-                    <p class="small" id="upscale-becomes">It becomes @w × @h.</p>
+                    <p class="small" id="upscale-becomes">The new picture is @w × @h.</p>
                 }
             }
             else if (_ready)
@@ -209,10 +209,10 @@
     /// <summary>A redraw needs everything the picture was drawn with: its checkpoint, its VAE and its LoRAs.</summary>
     private string? RedrawWhy =>
         Root is null ? "No models folder is set."
-        : !Has(ImageFileKind.Checkpoint, Source.Checkpoint) ? $"Its checkpoint ({ImagesPanels.CheckpointName(Source.Checkpoint)}) is not in the checkpoints folder any more, so it cannot be drawn again. {PictureUpscale.EnlargeTitle} does not need it."
-        : Source.Vae is { } vae && !Has(ImageFileKind.Vae, vae) ? $"Its VAE ({ImagesPanels.CheckpointName(vae)}) is not in the vae folder any more, so it cannot be drawn again."
-        : (Source.Request.Loras ?? []).FirstOrDefault(l => !Has(ImageFileKind.Lora, l.Path)) is { } gone ? $"Its LoRA ({ImagesPanels.CheckpointName(gone.Path)}) is not in the loras folder any more, so it cannot be drawn again."
-        : Source.Request.Seed < 0 ? "Its seed is not known, so it cannot be drawn again."
+        : !Has(ImageFileKind.Checkpoint, Source.Checkpoint) ? $"This picture’s checkpoint ({ImagesPanels.CheckpointName(Source.Checkpoint)}) isn’t in the checkpoints folder anymore, so DOG.ai can’t draw it again. {ScreenNames.Name(PictureUpscale.EnlargeTitle)} doesn’t need it."
+        : Source.Vae is { } vae && !Has(ImageFileKind.Vae, vae) ? $"This picture’s VAE ({ImagesPanels.CheckpointName(vae)}) isn’t in the vae folder anymore, so DOG.ai can’t draw it again."
+        : (Source.Request.Loras ?? []).FirstOrDefault(l => !Has(ImageFileKind.Lora, l.Path)) is { } gone ? $"This picture’s LoRA ({ImagesPanels.CheckpointName(gone.Path)}) isn’t in the loras folder anymore, so DOG.ai can’t draw it again."
+        : Source.Request.Seed < 0 ? "This picture’s seed isn’t known, so DOG.ai can’t draw it again."
         : _sizes.Count == 0 ? PictureUpscale.NoRedrawSize(Source.Request)
         : null;
 
@@ -222,7 +222,7 @@
         : _upscalers.Count == 0 ? "" // said by the part itself, with what to do
         : Chosen is null ? "Choose an upscaler file."
         : Chosen.Verdict.Enlarges is { } by && PictureUpscale.EnlargeProblem(Source.ImageWidth, Source.ImageHeight, by) is { } tooLarge ? tooLarge
-        : EngineModel() is null ? "Enlarging needs the picture engine running, and it starts only with a checkpoint. Put one in the checkpoints folder first."
+        : EngineModel() is null ? "Enlarging requires the picture engine, which starts only with a checkpoint. Put one in the checkpoints folder first."
         : null;
 
     /// <summary>The picture's own model (what a redraw loads).</summary>
@@ -265,7 +265,7 @@
         {
             ImageLibrary.Ensure(root);
             var made = await Task.Run(() => Session.UpscaleAsync(Card, model, Source, way, scale, upscaler, AddToStrip));
-            _after = Coordinator.LastDecision?.Choice == CardChoice.SetChatAside ? " The chat model was set aside to make room; it loads again with your next message." : null;
+            _after = Coordinator.LastDecision?.Choice == CardChoice.SetChatAside ? " DOG.ai set the chat model aside to make room. It loads again with your next message." : null;
             if (AddToStrip) await OnDone.InvokeAsync(made);
             else _result = made;
         }
@@ -308,7 +308,7 @@
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            _error = "The folder could not be opened: " + e.Message;
+            _error = "The folder couldn’t be opened: " + e.Message;
         }
     }
 

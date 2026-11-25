@@ -67,7 +67,7 @@ public static class PicturePreview
     /// <summary>What stops these bytes from being the preview of a picture of this size, in plain words, or null.</summary>
     public static string? Problem(byte[]? preview, int imageWidth, int imageHeight)
     {
-        if (preview is null || WebpInfo.Read(preview) is not { } info) return "The preview is not a WebP image.";
+        if (preview is null || WebpInfo.Read(preview) is not { } info) return "The preview isn’t a WebP image.";
         if (preview.Length > MaxBytes) return "The preview is too large to be a preview.";
         if (info.Width > MaxSide || info.Height > MaxSide) return $"A preview is at most {MaxSide} pixels on its longest side.";
         // A place where a program could have written a prompt; the page's own previews never have one.
@@ -76,7 +76,7 @@ public static class PicturePreview
         {
             // The same shape as its picture, give or take the rounding of a small size.
             double a = (double)info.Width * imageHeight, b = (double)info.Height * imageWidth;
-            if (Math.Abs(a - b) > 0.05 * Math.Max(a, b)) return "The preview is not the shape of its picture.";
+            if (Math.Abs(a - b) > 0.05 * Math.Max(a, b)) return "The preview isn’t the shape of its picture.";
         }
         return null;
     }
@@ -280,18 +280,18 @@ public sealed class Picture
     {
         var problems = new List<string>();
         if (string.IsNullOrWhiteSpace(OwnerKind) || OwnerKind.Length > PictureOwners.MaxKindLength)
-            problems.Add("The picture does not say what it belongs to.");
+            problems.Add("The picture doesn’t say what it belongs to.");
         if (Image is null || WebpInfo.Read(Image) is not { } info)
-            problems.Add("The picture is not a WebP image.");
+            problems.Add("The picture isn’t a WebP image.");
         else if (info.Width != ImageWidth || info.Height != ImageHeight)
-            problems.Add("The picture's size does not match the image.");
+            problems.Add("The picture’s size doesn’t match the image.");
         if (Preview is not null && PicturePreview.Problem(Preview, ImageWidth, ImageHeight) is { } preview) problems.Add(preview);
         // A full path would tie the picture to one PC and one folder, and would say where the owner keeps things.
         if (!ImageRequest.IsSafeRelativePath(Checkpoint))
             problems.Add("The checkpoint must be named by its path inside the checkpoints folder.");
         if (Vae is not null && !ImageRequest.IsSafeRelativePath(Vae))
             problems.Add("The VAE must be named by its path inside the vae folder.");
-        if (Seed < 0) problems.Add("The picture's seed is not known.");
+        if (Seed < 0) problems.Add("The picture’s seed isn’t known.");
         problems.AddRange(ToRequest().Problems());
         return problems;
     }

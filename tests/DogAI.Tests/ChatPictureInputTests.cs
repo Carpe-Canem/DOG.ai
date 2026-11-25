@@ -82,7 +82,7 @@ public sealed class ChatPictureInputTests
             Assert.Equal(ModelsPlaces.LibraryName, line.PlaceName);
             Assert.Equal(ModelsPlaces.Address(ModelsPlaces.Library), line.Address);
         }
-        Assert.StartsWith("The model loaded cannot see", ComposerPictures.CannotSee(true).Text);
+        Assert.StartsWith("The model loaded can’t see", ComposerPictures.CannotSee(true).Text);
         Assert.StartsWith("Load a model", ComposerPictures.CannotSee(false).Text);
     }
 

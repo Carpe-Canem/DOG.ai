@@ -1,4 +1,5 @@
 using DogAI.Core.Models;
+using DogAI.Core.Text;
 
 namespace DogAI.Core.Chat;
 
@@ -49,13 +50,13 @@ public static class ComposerPictures
     /// </summary>
     public static PlaceLine CannotSee(bool loaded) => new(
         loaded
-            ? $"The model loaded cannot see pictures. Models that can are marked “{Projectors.Label}” in"
-            : $"Load a model that can see pictures first. They are marked “{Projectors.Label}” in",
+            ? $"The model loaded can’t see pictures. Models that can are marked “{Projectors.Label}” in"
+            : $"Load a model that can see pictures first. They’re marked “{Projectors.Label}” in",
         ModelsPlaces.LibraryName, ModelsPlaces.Address(ModelsPlaces.Library));
 
     /// <summary>Said under the box when pictures wait to be sent but the model loaded cannot see them: it would only be told they are there.</summary>
     public static PlaceLine WaitingUnseen => new(
-        $"The model loaded cannot see pictures: it will only be told they are there. Models that can are marked “{Projectors.Label}” in",
+        $"The model loaded can’t see pictures, so DOG.ai only tells it they’re there. Models that can are marked “{Projectors.Label}” in",
         ModelsPlaces.LibraryName, ModelsPlaces.Address(ModelsPlaces.Library));
 
     /// <summary>Said when more pictures were offered than a message takes.</summary>
@@ -64,16 +65,16 @@ public static class ComposerPictures
 
     /// <summary>Said when files could not be opened as pictures.</summary>
     public static string Refused(int count) => count == 1
-        ? $"That file could not be added: only {Kinds} pictures can be."
-        : $"{count} files could not be added: only {Kinds} pictures can be.";
+        ? $"That file couldn’t be added. Only {Kinds} pictures can be."
+        : $"{count} files couldn’t be added. Only {Kinds} pictures can be.";
 
     /// <summary>
     /// The note on a reply whose model could not see pictures (<see cref="Stories.StoryTurn.Unseen"/>): how many it was only
     /// told about. They may be on earlier messages too, so it does not say "this picture" for more than one.
     /// </summary>
     public static string Unseen(int count) => count == 1
-        ? "The model could not see this picture: it cannot see pictures, so it was only told one is there."
-        : $"The model could not see the {count} pictures in this chat: it cannot see pictures, so it was only told they are there.";
+        ? "The model couldn’t see this picture. It can’t see pictures, so DOG.ai only told it one is there."
+        : $"The model couldn’t see the {count} pictures in this chat. It can’t see pictures, so DOG.ai only told it they’re there.";
 
     /// <summary>
     /// What the chat will take of the next prompt, from the last reply's figures: its prompt and its answer, but not its
@@ -106,9 +107,9 @@ public static class ComposerPictures
     public static string? RoomLine(PictureRoom room, int contextLength, int pending) => room switch
     {
         PictureRoom.TooLarge =>
-            $"These pictures take {pending:N0} tokens, more than a message may have with this model ({MessageRoom(contextLength):N0} of its {contextLength:N0}; " +
-            $"the rest is kept for the reply). Remove some, or choose a larger context size in {ModelsPlaces.LibraryName}.",
-        PictureRoom.OlderLeftOut => "With these pictures the chat is longer than the model's room, so its oldest messages will be left out to fit.",
+            $"These pictures take {pending:N0} tokens, more than a message can have with this model ({MessageRoom(contextLength):N0} of its {contextLength:N0}, " +
+            $"the rest kept for the reply). Remove some, or choose a larger context size in {ScreenNames.Name(ModelsPlaces.LibraryName)}.",
+        PictureRoom.OlderLeftOut => "With these pictures the chat is longer than the model’s room, so DOG.ai will leave out its oldest messages to fit.",
         _ => null,
     };
 

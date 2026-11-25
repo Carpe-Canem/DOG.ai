@@ -161,7 +161,7 @@ public sealed class SdApi(HttpClient http, int port)
         var node = await ReadJsonAsync(response, ct).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
             throw new ImageEngineException(Refusal(response.StatusCode, node));
-        return Text(node?["id"]) ?? throw new ImageEngineException("The picture engine did not say which job it started.");
+        return Text(node?["id"]) ?? throw new ImageEngineException("The picture engine didn’t say which job it started.");
     }
 
     public async Task<SdJob> JobAsync(string id, CancellationToken ct = default)
@@ -214,7 +214,7 @@ public sealed class SdApi(HttpClient http, int port)
                         if (job.Images.Count == 0) throw new ImageEngineException("The picture engine finished but sent no picture.");
                         return new ImageResult(job.Images, request.Format, seed);
                     case "failed":
-                        throw new ImageEngineException("The picture could not be drawn." + (job.Error is { Length: > 0 } e ? " The engine said: " + e : ""));
+                        throw new ImageEngineException("The picture couldn’t be drawn." + (job.Error is { Length: > 0 } e ? " The engine said: " + e : ""));
                     case "cancelled":
                         ct.ThrowIfCancellationRequested();
                         throw new ImageEngineException("The picture engine canceled the picture.");
@@ -289,7 +289,7 @@ public sealed class SdApi(HttpClient http, int port)
         using var response = await http.PostAsync(_base + "vid_gen", JsonContent.Create(body), ct).ConfigureAwait(false);
         var node = await ReadJsonAsync(response, ct).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode) throw new VideoEngineException(Refusal(response.StatusCode, node, "video"));
-        return Text(node?["id"]) ?? throw new VideoEngineException("The video engine did not say which job it started.");
+        return Text(node?["id"]) ?? throw new VideoEngineException("The video engine didn’t say which job it started.");
     }
 
     /// <param name="shown">The preview already passed on (its step and base64 length): the engine repeats it on every poll, and it is not decoded again.</param>
@@ -405,7 +405,7 @@ public sealed class SdApi(HttpClient http, int port)
                     case "completed":
                         return job.Video ?? throw new VideoEngineException("The video engine finished but sent no video.");
                     case "failed":
-                        throw new VideoEngineException("The video could not be made." + (job.Error is { Length: > 0 } said ? " The engine said: " + said : ""));
+                        throw new VideoEngineException("The video couldn’t be made." + (job.Error is { Length: > 0 } said ? " The engine said: " + said : ""));
                     case "cancelled":
                         ct.ThrowIfCancellationRequested();
                         throw new VideoEngineException("The video engine canceled the video.");
@@ -619,7 +619,7 @@ public sealed class SdApi(HttpClient http, int port)
         var image = (node["images"] as JsonArray ?? []).OfType<JsonObject>().Select(i => Text(i["b64_json"])).OfType<string>().Select(Decode).OfType<byte[]>().FirstOrDefault()
             ?? throw new ImageEngineException("The picture engine finished but sent no picture.");
         var plain = WebpInfo.PictureOnly(image)
-            ?? throw new ImageEngineException("The picture engine sent the enlarged picture in a form DOG.ai does not keep.");
+            ?? throw new ImageEngineException("The picture engine sent the enlarged picture in a form DOG.ai doesn’t keep.");
         var info = WebpInfo.Read(plain)!.Value;
         return new ImageEnlarged(plain, info.Width, info.Height, Int(node["scale"]) ?? 0);
     }
@@ -630,7 +630,7 @@ public sealed class SdApi(HttpClient http, int port)
         if (message.StartsWith("no compatible image upscaler", StringComparison.OrdinalIgnoreCase) ||
             message.StartsWith("no RGB ESRGAN", StringComparison.OrdinalIgnoreCase) ||
             message.Contains("could not be loaded", StringComparison.OrdinalIgnoreCase))
-            return $"The picture engine cannot use “{upscaler}” as an upscaler. It works with ESRGAN upscalers (for example Real-ESRGAN x4plus).";
+            return $"The picture engine can’t use “{upscaler}” as an upscaler. It works with ESRGAN upscalers (for example Real-ESRGAN x4plus).";
         if (message.Contains("must not exceed", StringComparison.OrdinalIgnoreCase))
             return $"The enlarged picture would be larger than {ImageEnlarge.MaxSide} pixels a side, which is the most the picture engine makes.";
         return Refusal(status, node);
@@ -745,7 +745,7 @@ public sealed class SdApi(HttpClient http, int port)
         {
             "model_not_loaded" => $"The {engine} engine has no model loaded.",
             "model_busy" => $"The {engine} engine is busy with another {engine}.",
-            _ => $"The {engine} engine refused the request (HTTP {(int)status})" + (message is { Length: > 0 } ? ": " + message : "."),
+            _ => $"The {engine} engine refused (HTTP {(int)status})" + (message is { Length: > 0 } ? ": " + message : "."),
         };
     }
 

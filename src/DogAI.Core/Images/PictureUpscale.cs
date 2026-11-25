@@ -60,19 +60,19 @@ public static class PictureUpscale
     public const string EnlargeTitle = "Enlarge only";
 
     /// <summary>The one line under each way (M28 step 4); <see cref="RedrawAbout"/> and <see cref="EnlargeAbout"/> are behind its ⓘ.</summary>
-    public const string RedrawShort = "Drawn again from its seed, larger and refined: more detail, small changes.";
+    public const string RedrawShort = "DOG.ai draws it again from its seed, larger and refined. More detail, small changes.";
 
-    public const string EnlargeShort = "Made larger as it is by an upscaler file: nothing in it changes.";
+    public const string EnlargeShort = "An upscaler file enlarges it as it is. Nothing in it changes.";
 
     public const string RedrawAbout =
-        "DOG.ai draws the picture again from its seed, with its own checkpoint and settings, enlarges it and refines the enlarged picture. It adds detail; small things can change.";
+        "DOG.ai draws the picture again from its seed, checkpoint and settings, then enlarges and refines it. This adds detail, and small things can change.";
 
     public const string EnlargeAbout =
         "An upscaler file makes the picture larger as it is. Nothing is drawn again, so nothing in it changes, and it takes little graphics memory.";
 
     /// <summary>What the Enlarge only part says when no upscaler file can be used.</summary>
     public const string NoUpscaler =
-        "No upscaler file found: put an ESRGAN .safetensors at the top of the upscalers folder.";
+        "No upscaler file was found. Put an ESRGAN .safetensors file at the top of the upscalers folder.";
 
     /// <summary>
     /// The request that draws <paramref name="request"/>'s picture again at <paramref name="scale"/> times its first
@@ -123,7 +123,7 @@ public static class PictureUpscale
 
     /// <summary>Why Redraw larger has no size to offer.</summary>
     public static string NoRedrawSize(ImageRequest request) => request.Hires is { } h && h.Scale >= Scales[^1] - 0.01
-        ? $"It is already drawn ×{h.Scale.ToString("0.##", CultureInfo.InvariantCulture)} its first size, as large as a redraw goes."
+        ? $"This picture is already drawn ×{h.Scale.ToString("0.##", CultureInfo.InvariantCulture)} its first size, as large as a redraw goes."
         : $"A larger redraw would pass {ImageRequest.MaxSide} pixels, the most a picture can be drawn at.";
 
     /// <summary>
@@ -151,7 +151,7 @@ public static class PictureUpscale
     {
         var (w, h) = Enlarged(width, height, by);
         return Math.Max(w, h) > ImageEnlarge.MaxSide
-            ? $"It would become {w} × {h}; the picture engine enlarges to {ImageEnlarge.MaxSide} pixels a side at most."
+            ? $"This picture would become {w} × {h}. The picture engine enlarges to {ImageEnlarge.MaxSide} pixels a side at most."
             : null;
     }
 
