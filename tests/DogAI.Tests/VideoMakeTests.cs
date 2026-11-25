@@ -1,3 +1,4 @@
+using DogAI.Core.Text;
 using DogAI.Core.Chat;
 using DogAI.Core.Images;
 using DogAI.Core.Search;
@@ -358,7 +359,7 @@ public class VideoMakeTests : IDisposable
         Assert.Null(VideoMemory.CannotMake(sixteen, VideoQuality.Better));
         Assert.False(VideoMemory.CardCanMake(twelve, VideoQuality.Better));
         Assert.Equal("Better needs about 14.5 GB of free graphics memory, more than this card (12.0 GB) has once Windows has its part. Quick works on it.",
-            VideoMemory.CannotMake(twelve, VideoQuality.Better));
+            ScreenNames.Plain(VideoMemory.CannotMake(twelve, VideoQuality.Better)));
         // Models offers the model to both.
         Assert.True(VideoDownloads.Offered(sixteen));
         Assert.True(VideoDownloads.Offered(twelve));
@@ -366,9 +367,9 @@ public class VideoMakeTests : IDisposable
         // (CardGuestsAndSizesTests has every size); a 6 GB card makes neither.
         Assert.True(VideoMemory.CardCanMake(null, VideoQuality.Better));
         Assert.True(VideoMemory.CardCanMake(12 * Gb, VideoQuality.Quick));
-        Assert.Contains("Quick works", VideoMemory.CannotMake(12 * Gb, VideoQuality.Better));
+        Assert.Contains("Quick works", ScreenNames.Plain(VideoMemory.CannotMake(12 * Gb, VideoQuality.Better)));
         Assert.False(VideoMemory.CardCanMake(6 * Gb, VideoQuality.Quick));
-        Assert.DoesNotContain("Quick works", VideoMemory.CannotMake(6 * Gb, VideoQuality.Better));
+        Assert.DoesNotContain("Quick works", ScreenNames.Plain(VideoMemory.CannotMake(6 * Gb, VideoQuality.Better)));
         // Room on a cleared card counts within the same slack.
         Assert.True(VideoMemory.RoomEnough(15 * Gb - 400 * MiB, 15 * Gb));
         Assert.False(VideoMemory.RoomEnough(14 * Gb, 15 * Gb));

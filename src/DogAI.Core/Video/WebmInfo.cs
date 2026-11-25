@@ -123,13 +123,13 @@ public readonly record struct WebmInfo(int Width, int Height, int Frames, double
 
         /// <summary>What the file as a whole lacks, after every part was let through.</summary>
         public string? Verdict() =>
-            DocType != "webm" ? "it does not say it is a WebM"
+            DocType != "webm" ? "it doesn’t say it is a WebM"
             : Segments != 1 ? "it has no single segment"
             : TrackEntries == 0 ? "it has no video track"
             : TrackEntries > 1 ? "it has more than one track"
-            : TrackType != 1 ? "its track is not video"
-            : Codec != "V_VP8" ? "its video is not VP8"
-            : Width <= 0 || Height <= 0 ? "it does not say its size"
+            : TrackType != 1 ? "its track isn’t video"
+            : Codec != "V_VP8" ? "its video isn’t VP8"
+            : Width <= 0 || Height <= 0 ? "it doesn’t say its size"
             : Frames == 0 ? "it has no frames"
             : MixedBlocks || BlockTrack != TrackNumber ? "its frames belong to another track"
             : null;
@@ -137,7 +137,7 @@ public readonly record struct WebmInfo(int Width, int Height, int Frames, double
 
     private static string? File(ReadOnlySpan<byte> data, Found found)
     {
-        if (!Head(data, 0, data.Length, out var id, out var size, out var body) || id != Ebml || size < 0) return "it does not start as a WebM";
+        if (!Head(data, 0, data.Length, out var id, out var size, out var body) || id != Ebml || size < 0) return "it doesn’t start as a WebM";
         if (Children(data, body, body + (int)size, Ebml, false, found, out _) is { } header) return header;
         var at = body + (int)size;
         if (!Head(data, at, data.Length, out id, out size, out body) || id != Segment) return "it has no segment";
@@ -169,14 +169,14 @@ public readonly record struct WebmInfo(int Width, int Height, int Frames, double
             {
                 if (size < 0) return "it is cut short";
                 // Padding is room left for the index. It must be empty: it is the one part that could hold anything.
-                if (id == Padding && data.Slice(body, (int)size).IndexOfAnyExcept((byte)0) >= 0) return "its padding is not empty";
-                if (id == Checksum && size != 4) return "it has a part DOG.ai does not know";
+                if (id == Padding && data.Slice(body, (int)size).IndexOfAnyExcept((byte)0) >= 0) return "its padding isn’t empty";
+                if (id == Checksum && size != 4) return "it has a part DOG.ai doesn’t know";
                 found.Noted?.Extra(parent, id, at, body, body + (int)size);
                 at = body + (int)size;
                 continue;
             }
             if (!Known.TryGetValue((parent, id), out var kind))
-                return Refused.TryGetValue(id, out var why) ? why : "it has a part DOG.ai does not know";
+                return Refused.TryGetValue(id, out var why) ? why : "it has a part DOG.ai doesn’t know";
 
             if (kind == Kind.Master)
             {
@@ -208,7 +208,7 @@ public readonly record struct WebmInfo(int Width, int Height, int Frames, double
         switch (kind)
         {
             case Kind.Number or Kind.TrackType or Kind.TrackNumber or Kind.Width or Kind.Height or Kind.Scale:
-                if (value.Length > 8) return "it has a part DOG.ai does not know";
+                if (value.Length > 8) return "it has a part DOG.ai doesn’t know";
                 long number = 0;
                 foreach (var b in value) number = number << 8 | b;
                 if (kind == Kind.TrackType) found.TrackType = number;
@@ -218,16 +218,16 @@ public readonly record struct WebmInfo(int Width, int Height, int Frames, double
                 else if (kind == Kind.Scale) found.Scale = number;
                 return null;
             case Kind.Float or Kind.Duration:
-                if (value.Length is not (0 or 4 or 8)) return "it has a part DOG.ai does not know";
+                if (value.Length is not (0 or 4 or 8)) return "it has a part DOG.ai doesn’t know";
                 if (kind == Kind.Duration)
                     found.Duration = value.Length == 4 ? BinaryPrimitives.ReadSingleBigEndian(value) : value.Length == 8 ? BinaryPrimitives.ReadDoubleBigEndian(value) : 0;
                 return null;
             case Kind.DocType:
                 found.DocType = Name(value, 16);
-                return found.DocType is null ? "it does not say it is a WebM" : null;
+                return found.DocType is null ? "it doesn’t say it is a WebM" : null;
             case Kind.Codec:
                 found.Codec = Name(value, 32);
-                return found.Codec is null ? "its video is not VP8" : null;
+                return found.Codec is null ? "its video isn’t VP8" : null;
             case Kind.Language:
                 return Name(value, 8) is null ? "its track carries a description" : null;
             case Kind.App or Kind.Muxer:
@@ -238,16 +238,16 @@ public readonly record struct WebmInfo(int Width, int Height, int Frames, double
                 return null;
             case Kind.Block:
                 // The track's number (one byte for tracks 1 to 126), two bytes of time, one of switches, then the frame.
-                if (value.Length < 4 || (value[0] & 0x80) == 0) return "it has frames DOG.ai cannot count";
+                if (value.Length < 4 || (value[0] & 0x80) == 0) return "it has frames DOG.ai can’t count";
                 // Several frames packed into one block would make the count wrong; the engine writes one a block.
-                if ((value[3] & 0x06) != 0) return "it has frames DOG.ai cannot count";
+                if ((value[3] & 0x06) != 0) return "it has frames DOG.ai can’t count";
                 var track = value[0] & 0x7F;
                 if (found.BlockTrack < 0) found.BlockTrack = track;
                 else if (found.BlockTrack != track) found.MixedBlocks = true;
                 found.Frames++;
                 return null;
             default:
-                return "it has a part DOG.ai does not know";
+                return "it has a part DOG.ai doesn’t know";
         }
     }
 

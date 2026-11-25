@@ -67,7 +67,7 @@
         }
         else if (_chatNote is not null)
         {
-            <div class="notice"><span>@_chatNote</span></div>
+            <div class="notice"><span><Marked Text="@_chatNote" /></span></div>
         }
 
         <div class="row"><button class="btn" disabled="@(_busy || _installing is not null)" @onclick="CheckAsync">@(_busy ? "Checking…" : "Check again")</button></div>

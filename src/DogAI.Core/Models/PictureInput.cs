@@ -41,7 +41,7 @@ public static class PictureInput
 
     /// <summary>Remove picture input's question: which files go, from where, and that it is for good.</summary>
     public static string RemoveText(string model, IReadOnlyList<(string Name, long Bytes)> files, string folder) =>
-        $"This permanently deletes {List(files)} from {folder}. It does not go to the Recycle Bin. " +
+        $"This permanently deletes {List(files)} from {folder}. It doesn’t go to the Recycle Bin. " +
         $"{model} then loads without picture input and can’t see pictures.";
 
     public static string RemoveMore(long bytes) =>

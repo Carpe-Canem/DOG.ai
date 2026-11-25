@@ -25,7 +25,7 @@
     <div class="row"><button class="btn" disabled="@_adding" @onclick="AddFilesAsync">@(_adding ? "Adding…" : "Add files…")</button></div>
     @foreach (var problem in _problems)
     {
-        <p class="small bad-text" role="alert">@problem</p>
+        <p class="small bad-text" role="alert"><Marked Text="@problem" /></p>
     }
 
     @if (_collections.Count > 0)

@@ -150,7 +150,7 @@ public class WebmPartsTests
         var made = JoinedFiles.Parts(TestWebm.Make(frames: 4));
         Assert.Equal([(Info, 110L)], made.Index);
         Assert.Equal([new WebmCue(0, 1, 233)], made.Cues);
-        Assert.Equal("its index does not point at its parts", made.IndexProblem());
+        Assert.Equal("its index doesn’t point at its parts", made.IndexProblem());
         Assert.Equal([0L, 42, 84, 126], made.Frames.Select(f => f.Time));
         Assert.Null(WebmJoin.ShapeProblem(made));
 
@@ -162,7 +162,7 @@ public class WebmPartsTests
 
         Assert.Equal("not every frame of it stands by itself", WebmJoin.ShapeProblem(JoinedFiles.Parts(TestWebm.Make(frames: 4, blockFlags: 0x00))));
         Assert.Equal("it carries checksums", WebmJoin.ShapeProblem(JoinedFiles.Parts(TestWebm.Make(frames: 4, inInfo: TestWebm.El(0xBF, new byte[4])))));
-        Assert.Equal("it does not say how long it is", WebmJoin.ShapeProblem(JoinedFiles.Parts(TestWebm.Make(frames: 4, length: 0))));
+        Assert.Equal("it doesn’t say how long it is", WebmJoin.ShapeProblem(JoinedFiles.Parts(TestWebm.Make(frames: 4, length: 0))));
         Assert.Equal("its parts are not in the order the video engine writes them",
             WebmJoin.ShapeProblem(JoinedFiles.Parts(TestWebm.Make(frames: 4, inSegment: TestWebm.El(0xEC, new byte[3])))));
     }
@@ -331,7 +331,7 @@ public class WebmJoinTests
 
         // Anything the reader refuses, in the reader's words, and which of the two it is.
         Assert.Equal("The first video isn’t a plain WebM file: it carries tags.", JoinedFiles.Refused(TestWebm.Make(inSegment: TestWebm.TagsWith("a red fox")), b));
-        Assert.Equal("The second video isn’t a plain WebM file: it does not start as a WebM.", JoinedFiles.Refused(a, TestJpegs.Make(960, 640)));
+        Assert.Equal("The second video isn’t a plain WebM file: it doesn’t start as a WebM.", JoinedFiles.Refused(a, TestJpegs.Make(960, 640)));
         Assert.Equal("The second video isn’t a plain WebM file: it carries a title.", JoinedFiles.Refused(a, TestWebm.Make(inInfo: TestWebm.Text(0x7BA9, "a red fox"))));
         Assert.Equal("The first video isn’t a plain WebM file: it has more than one track.",
             JoinedFiles.Refused(TestWebm.Make(moreTracks: TestWebm.El(TestWebm.TrackEntry, TestWebm.Num(0xD7, 2), TestWebm.Num(0x83, 2), TestWebm.Text(0x86, "A_OPUS"))), b));
@@ -351,8 +351,8 @@ public class WebmJoinTests
         Assert.Equal("The second video can’t be joined: its frames are not written one to a cluster.", JoinedFiles.Refused(a, TestWebm.Make(frames: 5, open: true)));
         Assert.Equal("The second video can’t be joined: not every frame of it stands by itself.", JoinedFiles.Refused(a, TestWebm.Make(frames: 5, blockFlags: 0x00)));
         Assert.Equal("The first video can’t be joined: it carries checksums.", JoinedFiles.Refused(TestWebm.Make(frames: 5, inInfo: TestWebm.El(0xBF, new byte[4])), b));
-        Assert.Equal("The first video can’t be joined: it does not say how long it is.", JoinedFiles.Refused(TestWebm.Make(frames: 5, length: 0), b));
-        Assert.Equal("The second video can’t be joined: it does not say how long it is.", JoinedFiles.Refused(a, TestWebm.Make(frames: 5, length: 0)));
+        Assert.Equal("The first video can’t be joined: it doesn’t say how long it is.", JoinedFiles.Refused(TestWebm.Make(frames: 5, length: 0), b));
+        Assert.Equal("The second video can’t be joined: it doesn’t say how long it is.", JoinedFiles.Refused(a, TestWebm.Make(frames: 5, length: 0)));
         Assert.Equal("The first video can’t be joined: its parts are not in the order the video engine writes them.",
             JoinedFiles.Refused(TestWebm.Make(frames: 5, inSegment: TestWebm.El(0xEC, new byte[3])), b));
         Assert.Equal("The second video can’t be joined: its frames’ times do not rise.", JoinedFiles.Refused(a, Retimed(b, 2, 41)));
@@ -380,29 +380,29 @@ public class WebmJoinTests
         }
 
         // One byte of one frame, in either half.
-        Assert.Equal("a frame is not its part’s frame", WebmJoin.Problem(With(f => f[parts.Frames[3].At + 30] ^= 1), a, b));
-        Assert.Equal("a frame is not its part’s frame", WebmJoin.Problem(With(f => f[parts.Frames[12].At + 30] ^= 1), a, b));
+        Assert.Equal("a frame isn’t its part’s frame", WebmJoin.Problem(With(f => f[parts.Frames[3].At + 30] ^= 1), a, b));
+        Assert.Equal("a frame isn’t its part’s frame", WebmJoin.Problem(With(f => f[parts.Frames[12].At + 30] ^= 1), a, b));
         // Other parts than it was made from, or the same two the other way round.
-        Assert.Equal("a frame is not its part’s frame", WebmJoin.Problem(joined, a, c));
-        Assert.Equal("a frame is not its part’s frame", WebmJoin.Problem(joined, b, a));
+        Assert.Equal("a frame isn’t its part’s frame", WebmJoin.Problem(joined, a, c));
+        Assert.Equal("a frame isn’t its part’s frame", WebmJoin.Problem(joined, b, a));
         // A frame missing (a part of four frames in place of nine), a frame at another time.
-        Assert.Equal("it does not have its parts’ frames", WebmJoin.Problem(JoinedFiles.Join(a, TestWebm.Engine("B", frames: 4, seed: 2)), a, b));
-        Assert.Equal("a frame is not at its time", WebmJoin.Problem(With(f => f[parts.Clusters[10].Body + 3]++), a, b));
+        Assert.Equal("it doesn’t have its parts’ frames", WebmJoin.Problem(JoinedFiles.Join(a, TestWebm.Engine("B", frames: 4, seed: 2)), a, b));
+        Assert.Equal("a frame isn’t at its time", WebmJoin.Problem(With(f => f[parts.Clusters[10].Body + 3]++), a, b));
         // The track or the header changed.
-        Assert.Equal("its track is not the first part’s", WebmJoin.Problem(With(f => f[parts.First(Tracks)!.Value.Body + 8] ^= 1), a, b));
-        Assert.Equal("its header is not the first part’s", WebmJoin.Problem(With(f => f[8] = 2), a, b));
+        Assert.Equal("its track isn’t the first part’s", WebmJoin.Problem(With(f => f[parts.First(Tracks)!.Value.Body + 8] ^= 1), a, b));
+        Assert.Equal("its header isn’t the first part’s", WebmJoin.Problem(With(f => f[8] = 2), a, b));
         // The length.
-        Assert.Equal("it does not say its length right", WebmJoin.Problem(With(f => f[parts.LengthAt!.Value.At + 1] ^= 0x10), a, b));
+        Assert.Equal("it doesn’t say its length right", WebmJoin.Problem(With(f => f[parts.LengthAt!.Value.At + 1] ^= 0x10), a, b));
         // The cue list or the index pointing somewhere else (the last byte of the file is the last cue's position).
-        Assert.Equal("its cue list does not point at its frames", WebmJoin.Problem(With(f => f[^1]++), a, b));
+        Assert.Equal("its cue list doesn’t point at its frames", WebmJoin.Problem(With(f => f[^1]++), a, b));
         var entry = joined.AsSpan(parts.Top[0].At, parts.Top[0].End - parts.Top[0].At).IndexOf((byte[])[0x53, 0xAC, 0x81, 110]);
         Assert.True(entry > 0);
-        Assert.Equal("its index does not point at its parts", WebmJoin.Problem(With(f => f[parts.Top[0].At + entry + 3]++), a, b));
+        Assert.Equal("its index doesn’t point at its parts", WebmJoin.Problem(With(f => f[parts.Top[0].At + entry + 3]++), a, b));
         // Not a clip at all any more.
         Assert.Equal("it has no segment", WebmJoin.Problem(joined[..^2], a, b));
 
         // The check a kept joined clip gets has no parts to compare with; it still knows a file with a wrong index.
-        Assert.Equal("The joined video isn’t written as DOG.ai writes one: its cue list does not point at its frames.",
+        Assert.Equal("The joined video isn’t written as DOG.ai writes one: its cue list doesn’t point at its frames.",
             VideoClips.Problem(With(f => f[^1]++), 960, 640, 9, parts: 2));
     }
 
@@ -472,7 +472,7 @@ public class JoinedClipCheckTests
         // A file of the right number of frames that is not written as a joined one is (frames that do not say their size).
         Assert.Equal("The joined video isn’t written as DOG.ai writes one: its frames are not written one to a cluster.",
             VideoClips.Problem(TestWebm.Make(frames: 241, filler: 20, open: true), 960, 640, 121, parts: 2));
-        Assert.Equal("The joined video isn’t written as DOG.ai writes one: its index does not point at its parts.",
+        Assert.Equal("The joined video isn’t written as DOG.ai writes one: its index doesn’t point at its parts.",
             VideoClips.Problem(TestWebm.Make(frames: 241, filler: 20), 960, 640, 121, parts: 2));
     }
 

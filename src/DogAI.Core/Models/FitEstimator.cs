@@ -332,7 +332,7 @@ public sealed record LoadDecision(int GpuLayers, string? Refusal, FitKind? Fit =
         if (budget is not null && budget.VramBytes + budget.RamBytes >= plan.NeededBytes)
             return $"{name} is too large for this PC as things are. With a context of {context:N0} tokens it needs about {Sizes.Gb(plan.NeededBytes)}. " +
                    $"About {Sizes.Gb(budget.VramBytes)} of graphics memory and {Sizes.Gb(budget.RamBytes)} of system memory can be used, " +
-                   "but a model is shared out between the two layer by layer, and the part left for system memory does not fit there. " +
+                   "but a model is shared out between the two layer by layer, and the part left for system memory doesn’t fit there. " +
                    "Try a smaller context size, a smaller version of the model, or closing other programs.";
         var free = budget is null ? "" : $", but only about {Sizes.Gb(budget.VramBytes + budget.RamBytes)} of graphics and system memory is free";
         return $"{name} is too large for this PC. With a context of {context:N0} tokens it needs about {Sizes.Gb(plan.NeededBytes)}{free}. " +

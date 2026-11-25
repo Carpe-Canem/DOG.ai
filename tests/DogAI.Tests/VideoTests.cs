@@ -187,12 +187,12 @@ public class WebmInfoTests
         Assert.Equal("it carries words where the writing program’s name belongs", Why(TestWebm.Make(writer: new string('x', WebmInfo.MaxNameLength + 1))));
         Assert.NotNull(WebmInfo.Read(TestWebm.Make(writer: new string('x', WebmInfo.MaxNameLength))));
         // Padding is the one part that could hold anything, so it must be empty.
-        Assert.Equal("its padding is not empty", Why(TestWebm.Make(padding: Encoding.ASCII.GetBytes("a red fox in the snow"))));
+        Assert.Equal("its padding isn’t empty", Why(TestWebm.Make(padding: Encoding.ASCII.GetBytes("a red fox in the snow"))));
         // A part this reader does not know (here a made-up one, and a segment UID) is refused, not skipped.
-        Assert.Equal("it has a part DOG.ai does not know", Why(TestWebm.Make(inSegment: TestWebm.El(0x1F697654, [1]))));
-        Assert.Equal("it has a part DOG.ai does not know", Why(TestWebm.Make(inInfo: TestWebm.El(0x73A4, new byte[16]))));
+        Assert.Equal("it has a part DOG.ai doesn’t know", Why(TestWebm.Make(inSegment: TestWebm.El(0x1F697654, [1]))));
+        Assert.Equal("it has a part DOG.ai doesn’t know", Why(TestWebm.Make(inInfo: TestWebm.El(0x73A4, new byte[16]))));
         // A number is a number: a "track number" of forty bytes is words.
-        Assert.Equal("it has a part DOG.ai does not know", Why(TestWebm.Make(inTrack: TestWebm.El(0x55AA, Encoding.ASCII.GetBytes("a red fox in the snow at night")))));
+        Assert.Equal("it has a part DOG.ai doesn’t know", Why(TestWebm.Make(inTrack: TestWebm.El(0x55AA, Encoding.ASCII.GetBytes("a red fox in the snow at night")))));
         Assert.Equal("it has bytes after its end", Why(TestWebm.Make(after: Encoding.ASCII.GetBytes("a red fox"))));
     }
 
@@ -208,17 +208,17 @@ public class WebmInfoTests
         var sound = TestWebm.El(TestWebm.TrackEntry, TestWebm.Num(0xD7, 2), TestWebm.Num(0x83, 2), TestWebm.Text(0x86, "A_OPUS"));
         Assert.Equal("it has more than one track", Why(TestWebm.Make(moreTracks: sound)));
         Assert.Equal("it has sound", Why(TestWebm.Make(inTrack: TestWebm.El(0xE1, TestWebm.Num(0x9F, 2)))));
-        Assert.Equal("its track is not video", Why(TestWebm.Make(trackType: 2)));
-        Assert.Equal("its video is not VP8", Why(TestWebm.Make(codec: "V_VP9")));
-        Assert.Equal("its video is not VP8", Why(TestWebm.Make(codec: "V_MPEG4/ISO/AVC")));
-        Assert.Equal("it does not say it is a WebM", Why(TestWebm.Make(docType: "matroska")));
+        Assert.Equal("its track isn’t video", Why(TestWebm.Make(trackType: 2)));
+        Assert.Equal("its video isn’t VP8", Why(TestWebm.Make(codec: "V_VP9")));
+        Assert.Equal("its video isn’t VP8", Why(TestWebm.Make(codec: "V_MPEG4/ISO/AVC")));
+        Assert.Equal("it doesn’t say it is a WebM", Why(TestWebm.Make(docType: "matroska")));
         Assert.Equal("it has no frames", Why(TestWebm.Make(frames: 0)));
         Assert.Equal("its frames belong to another track", Why(TestWebm.Make(blockTrack: 2)));
         // Several frames packed into one block would make the count wrong.
-        Assert.Equal("it has frames DOG.ai cannot count", Why(TestWebm.Make(blockFlags: 0x82)));
-        Assert.Equal("it does not start as a WebM", Why(KeptPictureTests.Webp(960, 640)));
-        Assert.Equal("it does not start as a WebM", Why([]));
-        Assert.Equal("it does not start as a WebM", Why(TestJpegs.Make(960, 640)));
+        Assert.Equal("it has frames DOG.ai can’t count", Why(TestWebm.Make(blockFlags: 0x82)));
+        Assert.Equal("it doesn’t start as a WebM", Why(KeptPictureTests.Webp(960, 640)));
+        Assert.Equal("it doesn’t start as a WebM", Why([]));
+        Assert.Equal("it doesn’t start as a WebM", Why(TestJpegs.Make(960, 640)));
     }
 
     [Fact]

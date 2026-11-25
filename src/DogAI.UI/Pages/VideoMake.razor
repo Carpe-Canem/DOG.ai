@@ -273,13 +273,13 @@ else
                     var why = VideoMemory.CannotMake(CardTotal, quality);
                     <button type="button" id="@($"video-quality-{quality.ToString().ToLowerInvariant()}")" class="@(Quality == quality ? "active" : "")"
                             aria-pressed="@(Quality == quality ? "true" : "false")" disabled="@(why is not null || Busy)"
-                            title="@(why ?? VideoPanels.Blurb(quality, Shape, _controls.Faster))" @onclick="() => SetAsync(_controls with { Quality = quality })">@quality</button>
+                            title="@(why is not null ? ScreenNames.Plain(why) : VideoPanels.Blurb(quality, Shape, _controls.Faster))" @onclick="() => SetAsync(_controls with { Quality = quality })">@quality</button>
                 }
             </div>
             <Hint id="video-quality-about">@VideoPanels.Blurb(Quality, Shape, _controls.Faster)</Hint>
             @if (VideoMemory.CannotMake(CardTotal, VideoQuality.Better) is not null)
             {
-                <Warn id="video-better-why">@VideoMemory.CannotMake(CardTotal, VideoQuality.Better)</Warn>
+                <Warn id="video-better-why"><Marked Text="@VideoMemory.CannotMake(CardTotal, VideoQuality.Better)" /></Warn>
             }
             @if (VideoMemory.IsUntriedCard(CardTotal))
             {

@@ -249,7 +249,7 @@ else
                             @* The strength has a line of its own, so the name above it has the whole width. *@
                             <div class="images-lora-set">
                                 <label class="images-lora-strength"><span class="small strength-label">Strength</span>
-                                    <input class="field" type="number" step="0.05" min="-5" max="5" aria-label="@($"Strength of {row.Name}")" title="How strongly it is used"
+                                    <input class="field" type="number" step="0.05" min="-5" max="5" aria-label="@($"Strength of {row.Name}")" title="How strongly it’s used"
                                            value="@row.Strength.ToString(CultureInfo.InvariantCulture)" @onchange="e => StrengthAsync(controls, row, Dbl(e, row.Strength))" /></label>
                                 @if (!row.Missing && ImagesPanels.StrengthDiffers(row.Strength, row.OwnStrength))
                                 {

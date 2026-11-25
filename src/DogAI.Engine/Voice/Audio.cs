@@ -91,7 +91,7 @@ public sealed class Microphone(ISettingsStore settings, AudioDevices devices) : 
             catch (NAudio.MmException e)
             {
                 device.Dispose();
-                throw new VoiceUnavailableException("The microphone could not be opened: " + e.Message +
+                throw new VoiceUnavailableException("The microphone couldn’t be opened: " + e.Message +
                                                     ". Windows may be blocking it. Check Settings → Privacy & security → Microphone.", e);
             }
             _device = device;

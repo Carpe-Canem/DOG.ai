@@ -39,7 +39,7 @@
                         <button class="btn primary" @onclick="() => RenameFolderAsync(folder)">Save</button>
                         <button class="btn" @onclick="CloseFolderMenu">Cancel</button>
                     </div>
-                    @if (_folderNotice is { } note) { <p class="list-note">@note</p> }
+                    @if (_folderNotice is { } note) { <p class="list-note"><Marked Text="@note" /></p> }
                 </div>
             }
             else

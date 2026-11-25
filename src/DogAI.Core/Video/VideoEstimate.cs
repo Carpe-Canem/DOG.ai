@@ -593,8 +593,8 @@ public static class VideoMemory
     {
         if (CardCanMake(cardTotal, quality)) return null;
         var need = LeastNeed(quality);
-        return $"{quality} needs about {Sizes.Gb(need)} of free graphics memory, more than this card ({Sizes.Gb(cardTotal ?? 0)}) has once Windows has its part." +
-            (quality == VideoQuality.Better && CardCanMake(cardTotal, VideoQuality.Quick) ? " Quick works on it." : "");
+        return $"**{quality}** needs about {Sizes.Gb(need)} of free graphics memory, more than this card ({Sizes.Gb(cardTotal ?? 0)}) has once Windows has its part." +
+            (quality == VideoQuality.Better && CardCanMake(cardTotal, VideoQuality.Quick) ? " **Quick** works on it." : "");
     }
 }
 

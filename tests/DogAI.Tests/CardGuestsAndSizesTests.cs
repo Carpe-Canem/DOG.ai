@@ -652,7 +652,7 @@ public sealed class CardGuestsAndSizesTests : IDisposable
             Assert.StartsWith($"Fits this PC for Quick clips. This card has {gb}.0 GB, and a Quick clip can be made with 7.0 GB of it free. Better needs 14.5 GB free and isn’t offered here.", fit);
             Assert.EndsWith(ScreenNames.Plain(VideoMemory.UntriedCardNote(total)), fit);
             Assert.Contains("and needs about 12 GB of it free", fit);
-            Assert.Contains("Quick works on it.", VideoMemory.CannotMake(total, VideoQuality.Better));
+            Assert.Contains("Quick works on it.", ScreenNames.Plain(VideoMemory.CannotMake(total, VideoQuality.Better)));
         }
 
         // Through the coordinator: a Quick clip is made, the engine told what is free, without previews when planned.
@@ -738,7 +738,7 @@ public sealed class CardGuestsAndSizesTests : IDisposable
             Assert.False(VideoMemory.IsSmallCard(total));
             Assert.False(VideoDownloads.Offered(total));
             Assert.Equal($"Requires a graphics card with 8 GB or more. This one has {gb}.0 GB.", VideoDownloads.FitText(total));
-            Assert.Equal($"Quick needs about 7.0 GB of free graphics memory, more than this card ({gb}.0 GB) has once Windows has its part.", VideoMemory.CannotMake(total, VideoQuality.Quick));
+            Assert.Equal($"Quick needs about 7.0 GB of free graphics memory, more than this card ({gb}.0 GB) has once Windows has its part.", ScreenNames.Plain(VideoMemory.CannotMake(total, VideoQuality.Quick)));
 
             var rig = new Rig(chatLoaded: true, cardTotal: total);
             var e = await Assert.ThrowsAsync<VideoEngineException>(() => rig.Engine.MakeAsync(_model, Quick));

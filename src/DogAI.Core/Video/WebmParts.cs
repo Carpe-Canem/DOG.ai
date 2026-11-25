@@ -91,14 +91,14 @@ public sealed class WebmParts
     public string? IndexProblem()
     {
         foreach (var (id, position) in Index)
-            if (First(id) is not { } part || part.At - SegmentBody != position) return "its index does not point at its parts";
-        if (Cues.Count != Frames.Count) return "its cue list does not have one entry a frame";
+            if (First(id) is not { } part || part.At - SegmentBody != position) return "its index doesn’t point at its parts";
+        if (Cues.Count != Frames.Count) return "its cue list doesn’t have one entry a frame";
         for (var i = 0; i < Cues.Count; i++)
         {
             var (cue, frame) = (Cues[i], Frames[i]);
             var cluster = Clusters[frame.Cluster];
             if (cue.Position != cluster.At - SegmentBody || cue.Time != frame.Time || cue.Track != TrackNumber)
-                return "its cue list does not point at its frames";
+                return "its cue list doesn’t point at its frames";
         }
         return null;
     }

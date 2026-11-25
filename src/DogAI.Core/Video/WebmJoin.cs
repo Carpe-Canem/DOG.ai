@@ -111,7 +111,7 @@ public static class WebmJoin
     public static string? ShapeProblem(WebmParts file)
     {
         if (file.Checksums) return "it carries checksums";
-        if (file.First(WebmInfo.Info) is null || file.First(WebmInfo.Tracks) is null) return "it does not have its facts and its track";
+        if (file.First(WebmInfo.Info) is null || file.First(WebmInfo.Tracks) is null) return "it doesn’t have its facts and its track";
         var seen = new HashSet<uint>();
         var (clusters, afterFrames) = (false, false);
         foreach (var part in file.Top)
@@ -134,8 +134,8 @@ public static class WebmJoin
             if (file.Frames[i].Time < 0 || file.Clusters[i].Time < 0 || (i > 0 && file.Frames[i].Time <= file.Frames[i - 1].Time))
                 return "its frames’ times do not rise";
         }
-        if (file.TimeUnit <= 0) return "it does not say its time unit";
-        if (file.LengthAt is not { Count: 4 or 8 } || !(file.Length > 0) || double.IsInfinity(file.Length)) return "it does not say how long it is";
+        if (file.TimeUnit <= 0) return "it doesn’t say its time unit";
+        if (file.LengthAt is not { Count: 4 or 8 } || !(file.Length > 0) || double.IsInfinity(file.Length)) return "it doesn’t say how long it is";
         return null;
     }
 
@@ -149,24 +149,24 @@ public static class WebmJoin
     public static string? Problem(byte[] joined, byte[] first, byte[] second)
     {
         if (WebmInfo.Parts(joined, out var why) is not { } j) return why;
-        if (WebmInfo.Parts(first, out _) is not { } a || WebmInfo.Parts(second, out _) is not { } b) return "its parts cannot be read";
+        if (WebmInfo.Parts(first, out _) is not { } a || WebmInfo.Parts(second, out _) is not { } b) return "its parts can’t be read";
         if (ShapeProblem(j) is { } shape) return shape;
-        if (j.Info.Width != a.Info.Width || j.Info.Height != a.Info.Height) return "it is not the size of its parts";
-        if (j.Frames.Count != a.Frames.Count + b.Frames.Count - 1) return "it does not have its parts’ frames";
+        if (j.Info.Width != a.Info.Width || j.Info.Height != a.Info.Height) return "it isn’t the size of its parts";
+        if (j.Frames.Count != a.Frames.Count + b.Frames.Count - 1) return "it doesn’t have its parts’ frames";
         var raise = a.Frames[^1].Time - b.Frames[0].Time;
         for (var i = 0; i < j.Frames.Count; i++)
         {
             var (from, file, add) = i < a.Frames.Count ? (a.Frames[i], first, 0L) : (b.Frames[i - a.Frames.Count + 1], second, raise);
             var frame = j.Frames[i];
-            if (frame.Time != from.Time + add) return "a frame is not at its time";
-            if (!joined.AsSpan(frame.At, frame.Length).SequenceEqual(file.AsSpan(from.At, from.Length))) return "a frame is not its part’s frame";
+            if (frame.Time != from.Time + add) return "a frame isn’t at its time";
+            if (!joined.AsSpan(frame.At, frame.Length).SequenceEqual(file.AsSpan(from.At, from.Length))) return "a frame isn’t its part’s frame";
         }
-        if (!joined.AsSpan(0, j.SegmentAt).SequenceEqual(first.AsSpan(0, a.SegmentAt))) return "its header is not the first part’s";
-        if (!Same(joined, j.First(WebmInfo.Tracks), first, a.First(WebmInfo.Tracks))) return "its track is not the first part’s";
+        if (!joined.AsSpan(0, j.SegmentAt).SequenceEqual(first.AsSpan(0, a.SegmentAt))) return "its header isn’t the first part’s";
+        if (!Same(joined, j.First(WebmInfo.Tracks), first, a.First(WebmInfo.Tracks))) return "its track isn’t the first part’s";
         if (j.TimeUnit != a.TimeUnit || j.Info.Writer != a.Info.Writer) return "its facts are not the first part’s";
         // A length kept in four bytes is right to about seven digits.
         var length = raise + b.Length;
-        if (Math.Abs(j.Length - length) > Math.Max(0.01, Math.Abs(length) * 1e-6)) return "it does not say its length right";
+        if (Math.Abs(j.Length - length) > Math.Max(0.01, Math.Abs(length) * 1e-6)) return "it doesn’t say its length right";
         return j.IndexProblem();
     }
 

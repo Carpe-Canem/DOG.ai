@@ -282,7 +282,7 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
             var found = tts.NumSpeakers;
             tts.Dispose();
             throw new VoiceUnavailableException(
-                $"The voice \"{VoiceCatalog.Title(pack.Name)}\" holds {found} voices where DOG.ai expects {SupertonicVoices.Names.Count}. Download it again in Models.");
+                $"The voice \"{VoiceCatalog.Title(pack.Name)}\" holds {found} voices where DOG.ai expects {SupertonicVoices.Names.Count}. Download it again in " + DogAI.Core.Text.ScreenNames.Name(DogAI.Core.Models.ModelsPlaces.GetVoiceName) + ".");
         }
         _loaded[key] = (tts, DateTime.UtcNow);
         return tts;

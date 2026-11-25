@@ -317,7 +317,7 @@
                         }
                         @if (_cardError is not null)
                         {
-                            <div class="notice bad wide-field"><span>@_cardError</span></div>
+                            <div class="notice bad wide-field"><span><Marked Text="@_cardError" /></span></div>
                         }
                         <div class="row wide-field">
                             <button class="btn primary" id="lora-save" @onclick="() => SaveLoraAsync(l)">Save</button>
