@@ -33,7 +33,7 @@
         <textarea class="field" rows="2" name="negative" value="@Draft.Negative" @onchange="e => Set(Draft with { Negative = Text(e) })"></textarea>
     </label>
     <div class="field-block wide-field">
-        <span class="field-label">Rating words <Hint Inline About="rating words" Tip="The rating chosen in **Settings › Pictures** goes into the prompt; the ones above it go into the negative prompt. Leave a level empty if the checkpoint has no word for it.">The words this checkpoint knows for each rating.</Hint></span>
+        <span class="field-label">Rating words <Hint Inline About="rating words" Tip="The rating chosen in **Settings › Pictures** goes into the prompt, and the ones above it go into the negative prompt. Leave a level empty if the checkpoint has no word for it.">The words this checkpoint knows for each rating.</Hint></span>
         <div class="rating-words">
             @foreach (var r in Enum.GetValues<PictureRating>())
             {
@@ -73,7 +73,7 @@
         Steps
         <input class="field" type="number" name="steps" min="@CheckpointSettings.MinSteps" max="@CheckpointSettings.MaxSteps" value="@Draft.Steps"
                @onchange="e => { if (int.TryParse(Text(e), out var n)) Set(Draft with { Steps = n }); }" />
-        <Hint Inline>More steps take longer; 25 to 30 is usual.</Hint>
+        <Hint Inline>More steps take longer. 25 to 30 is usual.</Hint>
     </label>
     <label>
         Guidance
@@ -99,7 +99,7 @@
             <option value="@ImagePrediction.Auto" selected="@(Draft.Prediction == ImagePrediction.Auto)">Normal</option>
             <option value="@ImagePrediction.V" selected="@(Draft.Prediction == ImagePrediction.V)">V-prediction</option>
         </select>
-        <Hint Inline>@(VPrediction ? "The file says it is v-prediction." : "Almost every checkpoint is normal; only some NoobAI versions are v-prediction.")</Hint>
+        <Hint Inline>@(VPrediction ? "The file says it’s v-prediction." : "Almost every checkpoint is normal. Only some NoobAI versions are v-prediction.")</Hint>
     </label>
     <label class="wide-field">
         VAE
@@ -129,9 +129,9 @@
     private static string RatingSource(ImageFamily family) => family switch
     {
         ImageFamily.NoobAI => "These follow NoobAI’s model card and Danbooru’s own rating names.",
-        ImageFamily.Pony => "The three rating words Pony’s author names; Pony has none for **Sensitive**.",
+        ImageFamily.Pony => "Pony’s author names three rating words. Pony has none for **Sensitive**.",
         ImageFamily.Illustrious => "Danbooru’s own rating names, which Illustrious’ pictures were tagged with.",
-        _ => "Plain SDXL was not trained with rating words.",
+        _ => "Plain SDXL wasn’t trained with rating words.",
     };
 
     private Task Set(CheckpointSettings next)

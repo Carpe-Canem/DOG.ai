@@ -63,7 +63,7 @@
             <div class="model has-fit lib" data-model="@m.File.Name" data-sees="@(m.Projector is not null ? "true" : null)">
                 <div class="li-text">
                     <div class="model-name">@(m.Info?.DisplayName(m.File.Path) ?? m.File.Name)@if (loaded) {<span class="rec">Loaded</span>}@if (Same(_searchModel, m.File.Path)) {<span class="rec">Used for document search</span>}</div>
-                    <div class="model-meta">@Describe(m)@(search ? " · finds passages, does not chat" : "")</div>
+                    <div class="model-meta">@Describe(m)@(search ? " · finds passages, doesn’t chat" : "")</div>
                     @if (record?.BenchTokensPerSecond is > 0 and var tps)
                     {
                         <div class="model-meta">Measured @tps.ToString("0") tok/s writing, @((record.BenchReadPerSecond ?? 0).ToString("N0")) tok/s reading@(record.TunedGpuLayers is >= 0 and var l ? $", {l} layers on the graphics card" : ExpertPlacement.Measured(record.TunedExpertLayers))</div>
@@ -90,11 +90,11 @@
                     }
                     @if (Same(Engine.ModelPath, m.File.Path) && Engine.PictureInputProblem is { } problem)
                     {
-                        <div class="notice bad picture-input-problem" id="picture-input-problem"><span>@problem</span></div>
+                        <div class="notice bad picture-input-problem" id="picture-input-problem"><span><Marked Text="@problem" /></span></div>
                     }
                     @if (Same(Engine.ModelPath, m.File.Path) && Engine.ExpertsProblem is { } expertsProblem)
                     {
-                        <div class="notice bad picture-input-problem" id="experts-problem"><span>@expertsProblem</span></div>
+                        <div class="notice bad picture-input-problem" id="experts-problem"><span><Marked Text="@expertsProblem" /></span></div>
                     }
                 </div>
                 @* A speed measured with a layer split that is no longer used says nothing about how the model runs now. *@
@@ -130,7 +130,7 @@
 @if (_confirmDelete is { } doomed)
 {
     <Modal Title="Delete this model?" OnClose="() => _confirmDelete = null">
-        <p>This permanently deletes <b>@doomed.Name</b> (@doomed.SizeText@(doomed.Parts.Count > 1 ? $", {doomed.Parts.Count} files" : "")) from <b>@Path.GetDirectoryName(doomed.Path)</b>. It does not go to the Recycle Bin. You can download it again later.</p>
+        <p>This permanently deletes <b>@doomed.Name</b> (@doomed.SizeText@(doomed.Parts.Count > 1 ? $", {doomed.Parts.Count} files" : "")) from <b>@Path.GetDirectoryName(doomed.Path)</b>. It doesn’t go to the Recycle Bin. You can download it again later.</p>
         @if (_deleteInput.Delete.Count > 0)
         {
             <p id="delete-input">@PictureInput.DeletedWith(_deleteInput.Delete.Select(p => (p.Name, p.SizeBytes)).ToList())</p>
@@ -200,7 +200,7 @@
         {
             <p id="picture-input-remove-shared">@PictureInput.AlsoLoses(_removeFor.Users)</p>
         }
-        <Hint>@PictureInput.RemoveMore(_removeFor.Item.Projector?.SizeBytes ?? _removeFor.Item.Belonging.Max(p => p.SizeBytes))</Hint>
+        <Hint><Marked Text="@(PictureInput.RemoveMore(_removeFor.Item.Projector?.SizeBytes ?? _removeFor.Item.Belonging.Max(p => p.SizeBytes)))" /></Hint>
         <div class="modal-foot">
             <span></span>
             <div class="row">
@@ -291,7 +291,7 @@
         m.Projector is { } p ? $"picture input {Sizes.Gb(p.SizeBytes)}" : null,
         m.Info?.Architecture,
         m.Info?.ContextLength is > 0 and var c ? $"trained for {c:N0} tokens" : null,
-        m.Info is null ? "header could not be read" : null,
+        m.Info is null ? "header couldn’t be read" : null,
     }.Where(s => !string.IsNullOrEmpty(s)));
 
     private async Task AddFolderAsync()
@@ -329,7 +329,7 @@
     private void ShowFolder(ModelFile file)
     {
         if (Path.GetDirectoryName(file.Path) is not { } folder || !Desktop.OpenFolder(folder))
-            Say("That folder is not there any more.", bad: true);
+            Say("That folder isn’t there anymore.", bad: true);
     }
 
     private async Task LoadAsync(ModelFile file)
@@ -346,7 +346,7 @@
             }
             // Stopped, not failed: the owner unloaded it while it loaded (Unload everything, or Cancel in a chat's model button).
             else if (Engine.State != EngineState.Failed) Say($"Loading {file.Name} was stopped.");
-            else Say(Engine.Error ?? "The model could not be loaded.", bad: true);
+            else Say(Engine.Error ?? "The model couldn’t be loaded.", bad: true);
         }
         catch (ModelRefusedException e)
         {
@@ -418,7 +418,7 @@
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Say("Could not delete it: " + e.Message, bad: true);
+            Say("Couldn’t delete it: " + e.Message, bad: true);
         }
         await ScanAsync();
         await Changed.InvokeAsync();
@@ -486,7 +486,7 @@
         }
         catch (Exception e) when (e is HubException or HttpRequestException or OfflineException or HostNotAllowedException or System.Text.Json.JsonException)
         {
-            if (!cts.IsCancellationRequested) _getError = e is HttpRequestException ? "Could not reach Hugging Face: " + e.Message : e.Message;
+            if (!cts.IsCancellationRequested) _getError = e is HttpRequestException ? "Couldn’t reach Hugging Face: " + e.Message : e.Message;
         }
         finally
         {
@@ -556,7 +556,7 @@
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Say("Could not remove it: " + e.Message, bad: true);
+            Say("Couldn’t remove it: " + e.Message, bad: true);
         }
         finally
         {

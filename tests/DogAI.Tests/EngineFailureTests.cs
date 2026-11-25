@@ -51,15 +51,15 @@ public class EngineFailureTests
     }
 
     [Theory]
-    [InlineData(0xC0000135, "could not find a file")] // a library is missing
-    [InlineData(0xC0000139, "does not fit the others")] // a library of the wrong version
-    [InlineData(0xC000007B, "does not fit the others")] // a damaged or 32-bit library
+    [InlineData(0xC0000135, "couldn’t find a file")] // a library is missing
+    [InlineData(0xC0000139, "doesn’t fit the others")] // a library of the wrong version
+    [InlineData(0xC000007B, "doesn’t fit the others")] // a damaged or 32-bit library
     public void A_program_Windows_could_not_start_is_explained_from_its_exit_code(uint code, string expected)
     {
         Assert.Contains(expected, EngineFailure.StartProblem(unchecked((int)code)));
         var message = DogAI.Engine.Images.ImageServer.StartFailure(unchecked((int)code));
-        Assert.StartsWith("The picture engine could not start: ", message);
-        Assert.Contains("Install it again in Models › Engines", message);
+        Assert.StartsWith("The picture engine couldn’t start: ", message);
+        Assert.Contains("Install it again in Models › Engines", DogAI.Core.Text.ScreenNames.Plain(message));
     }
 
     [Theory]

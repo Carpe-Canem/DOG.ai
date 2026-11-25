@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using DogAI.Core;
 using DogAI.Core.Images;
+using DogAI.Core.Text;
 
 namespace DogAI.Engine.Images;
 
@@ -183,7 +184,7 @@ public sealed class ImageServer : IImageEngine, IDisposable
             {
                 // The program died (or was stopped) mid-picture. Its output is not quoted: it could follow a prompt.
                 await StopAsync().ConfigureAwait(false);
-                throw new ImageEngineException("The picture engine stopped while drawing. Try again; it will be started again.");
+                throw new ImageEngineException("The picture engine stopped while drawing. Try again, and DOG.ai will start it again.");
             }
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested && cancel.IsCancellationRequested)
@@ -242,15 +243,15 @@ public sealed class ImageServer : IImageEngine, IDisposable
     private static void Check(ImageModel model)
     {
         if (!File.Exists(model.CheckpointPath))
-            throw new ImageEngineException($"The checkpoint file was not found: {model.CheckpointPath}");
+            throw new ImageEngineException($"The checkpoint file wasn’t found: {model.CheckpointPath}");
         if (!model.CheckpointPath.EndsWith(".safetensors", StringComparison.OrdinalIgnoreCase))
-            throw new ImageEngineException("Only .safetensors checkpoints can be used. Older .ckpt files can carry program code, so DOG.ai does not open them.");
+            throw new ImageEngineException("Only .safetensors checkpoints can be used. Older .ckpt files can carry program code, so DOG.ai doesn’t open them.");
         if (model.VaePath is { } vae && !File.Exists(vae))
-            throw new ImageEngineException($"The VAE file was not found: {vae}");
+            throw new ImageEngineException($"The VAE file wasn’t found: {vae}");
         if (model.VaePath is { } v && !v.EndsWith(".safetensors", StringComparison.OrdinalIgnoreCase))
             throw new ImageEngineException("Only .safetensors VAE files can be used.");
         if (model.LoraFolder is { } folder && !Directory.Exists(folder))
-            throw new ImageEngineException($"The LoRA folder was not found: {folder}");
+            throw new ImageEngineException($"The LoRA folder wasn’t found: {folder}");
     }
 
     /// <summary>
@@ -264,8 +265,8 @@ public sealed class ImageServer : IImageEngine, IDisposable
         foreach (var lora in loras ?? [])
         {
             var name = Path.GetFileNameWithoutExtension(lora.Path.Replace('\\', '/').Split('/')[^1]);
-            var missing = $"The LoRA \"{name}\" was not found in the LoRA folder (DOG.ai remembers it as \"{lora.Path.Replace('\\', '/')}\"). " +
-                "Untick it (the list shows it as \"(not found)\"), or tick it again from the list if it moved.";
+            var missing = $"The LoRA \"{name}\" wasn’t found in the LoRA folder (DOG.ai remembers it as \"{lora.Path.Replace('\\', '/')}\"). " +
+                "Remove it from the LoRAs in use (marked \"(not found)\"), or pick it again in the finder if it moved.";
             if (folder is null) return missing;
             var full = Path.Combine(folder, lora.Path.Replace('/', Path.DirectorySeparatorChar));
             if (!File.Exists(full)) return missing;
@@ -318,7 +319,7 @@ public sealed class ImageServer : IImageEngine, IDisposable
                 var model = Model ?? throw new ImageEngineException("No picture model is loaded. Choose a checkpoint first.");
                 if (ImageLibrary.UpscalerFolderProblem(model.UpscalerFolder) is { } problem) throw new ImageEngineException(problem);
                 if (!File.Exists(Path.Combine(model.UpscalerFolder!, request.Upscaler + ".safetensors")))
-                    throw new ImageEngineException($"“{request.Upscaler}” is not at the top of the upscalers folder any more.");
+                    throw new ImageEngineException($"“{request.Upscaler}” isn’t at the top of the upscalers folder anymore.");
                 // A program started before the folder could be handed over does not know it: start it again with it.
                 if (_upscalers is null) StopProcess();
                 api = await EnsureStartedLockedAsync(model, ct).ConfigureAwait(false);
@@ -336,7 +337,7 @@ public sealed class ImageServer : IImageEngine, IDisposable
             catch (HttpRequestException)
             {
                 await StopAsync().ConfigureAwait(false);
-                throw new ImageEngineException("The picture engine stopped while enlarging. Try again; it will be started again.");
+                throw new ImageEngineException("The picture engine stopped while enlarging. Try again, and DOG.ai will start it again.");
             }
         }
         finally
@@ -414,7 +415,7 @@ public sealed class ImageServer : IImageEngine, IDisposable
         catch (Exception e) when (e is not OperationCanceledException)
         {
             StopProcess();
-            Error = "The picture engine could not start: " + e.Message;
+            Error = "The picture engine couldn’t start: " + e.Message;
             throw new ImageEngineException(Error);
         }
         catch
@@ -524,7 +525,7 @@ public sealed class ImageServer : IImageEngine, IDisposable
 
     /// <summary>The message for an exit code Windows gives a program it could not start; null for any other code.</summary>
     public static string? StartFailure(int exitCode) => EngineFailure.StartProblem(exitCode) is { } why
-        ? $"The picture engine could not start: {why} Install it again in {DogAI.Core.Models.ModelsPlaces.EnginesName}."
+        ? $"The picture engine couldn’t start: {why} Install it again in {ScreenNames.Name(DogAI.Core.Models.ModelsPlaces.EnginesName)}."
         : null;
 
     private string ExitMessage(string lead)

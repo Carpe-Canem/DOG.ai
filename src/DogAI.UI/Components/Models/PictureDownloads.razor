@@ -11,12 +11,12 @@
 
 @if (PictureLocator.Find() is null)
 {
-    <div class="notice" id="picture-engine-missing"><span>The picture engine is not installed yet. Install it in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Engines)">@ModelsPlaces.Name(ModelsPlaces.Engines)</a>.</span></div>
+    <div class="notice" id="picture-engine-missing"><span>The picture engine isn’t installed yet. Install it in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Engines)">@ModelsPlaces.Name(ModelsPlaces.Engines)</a>.</span></div>
 }
 
 <section class="group">
     <h3 class="group-title">Recommended downloads</h3>
-    <Hint Class="note">Each checked against its published checksum. Checkpoints are about 7 GB.</Hint>
+    <Hint Class="note">DOG.ai checks each file against its published checksum. Checkpoints are about 7 GB.</Hint>
     <div class="models" id="picture-downloads">
         @foreach (var item in ImageDownloads.All)
         {
@@ -59,7 +59,7 @@
 }
 
 <Hint Class="note" About="these downloads">
-    <ChildContent>DOG.ai never goes to Civitai: put its files in the image models folder yourself.</ChildContent>
+    <ChildContent>DOG.ai never goes to Civitai. Put its files in the image models folder yourself.</ChildContent>
     <More><a href="@ModelsPlaces.Address(ModelsPlaces.Pictures)">On this PC › Pictures</a> opens the folder, and has the settings for each checkpoint and LoRA. Pony Diffusion V6 comes from its author’s own Hugging Face page.</More>
 </Hint>
 
@@ -147,7 +147,7 @@
         }
         catch (Exception e) when (e is DownloadRefusedException or HubException or HttpRequestException or OfflineException or IOException or UnauthorizedAccessException)
         {
-            _error = e is HttpRequestException ? "Could not reach Hugging Face: " + e.Message : e.Message;
+            _error = e is HttpRequestException ? "Couldn’t reach Hugging Face: " + e.Message : e.Message;
         }
         finally
         {

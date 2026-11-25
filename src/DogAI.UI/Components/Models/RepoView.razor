@@ -68,7 +68,7 @@ else
     }
     else
     {
-        <div class="notice bad" id="repo-none-fit"><span>None of these files can run on this PC at a @Ctx.Context.ToString("N0")-token context.@(Ctx.ShowAll ? " They can still be downloaded." : " Turn on “Show models too large for this PC” to list them; they can still be downloaded.")</span></div>
+        <div class="notice bad" id="repo-none-fit"><span>None of these files can run on this PC at a @Ctx.Context.ToString("N0")-token context.@(Ctx.ShowAll ? " They can still be downloaded." : " Turn on “Show models too large for this PC” to list them. They can still be downloaded.")</span></div>
     }
     var hidden = _variants.Count(v => Ctx.Measured && Ctx.Fit(Shape(v)).Kind != FitKind.Full);
     <h4 class="group-title">Files</h4>
@@ -139,7 +139,7 @@ else
 
     private string ShapeNote => _info?.KvBytesPerToken is > 0
         ? $"Fit uses this model’s own layout, read from the first file, at a {Ctx.Context:N0}-token context."
-        : $"Fit is estimated from file sizes at a {Ctx.Context:N0}-token context; the model’s layout could not be read.";
+        : $"Fit is estimated from file sizes at a {Ctx.Context:N0}-token context, because the model’s layout couldn’t be read.";
 
     /// <summary>The projector that comes with this version (picture input), unless the model is a document search model.</summary>
     private RemoteFile? ProjectorOf(ModelVariant v) => _info?.IsEmbedding(v.Main.Path) == true || Blind(v) ? null : Ctx.ProjectorFor(Repo, v);
@@ -219,7 +219,7 @@ else
         }
         catch (Exception e) when (e is HubException or HttpRequestException or OfflineException or HostNotAllowedException or System.Text.Json.JsonException)
         {
-            if (repo == Repo) _error = e is HttpRequestException ? "Could not reach Hugging Face: " + e.Message : e.Message;
+            if (repo == Repo) _error = e is HttpRequestException ? "Couldn’t reach Hugging Face: " + e.Message : e.Message;
         }
     }
 

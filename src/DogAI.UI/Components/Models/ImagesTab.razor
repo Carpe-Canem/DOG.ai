@@ -21,7 +21,7 @@
 
 @if (_engine is null && Part != ModelsPlaces.Tags)
 {
-    <div class="notice" id="picture-engine-missing"><span>The picture engine is not installed yet. Install it in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Engines)">@ModelsPlaces.Name(ModelsPlaces.Engines)</a>.</span></div>
+    <div class="notice" id="picture-engine-missing"><span>The picture engine isn’t installed yet. Install it in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Engines)">@ModelsPlaces.Name(ModelsPlaces.Engines)</a>.</span></div>
 }
 
 <div class="pictures-part" data-part="@ModelsPlaces.Checkpoints" hidden="@(Part != ModelsPlaces.Checkpoints)">
@@ -62,7 +62,7 @@
                         {
                             var styleList = Catalog.StyleLorasFor(c.RelativePath);
                             <div class="field-block style-loras" id="style-loras">
-                                <span class="field-label">Style LoRAs <Hint Inline About="style LoRAs" Tip="At the strength on the LoRA’s own card. Saved as you pick.">In every picture drawn with this checkpoint.</Hint></span>
+                                <span class="field-label">Style LoRAs <Hint Inline About="style LoRAs" Tip="Each is used at the strength on the LoRA’s own card. DOG.ai saves them as you pick.">Used in every picture drawn with this checkpoint.</Hint></span>
                                 @if (styleList.Count > 0)
                                 {
                                     <div class="lora-chosen-list" id="style-loras-inuse">
@@ -142,7 +142,7 @@
             @if (_loraFiles.Count > 0 || _testLora.Length > 0)
             {
                 <div class="field-block wide-field test-lora">
-                    <span class="field-label">LoRA for the test picture <Hint Inline>One, or none; the style LoRAs are used too.</Hint></span>
+                    <span class="field-label">LoRA for the test picture <Hint Inline>One, or none. The style LoRAs are used too.</Hint></span>
                     @if (_testLora.Length > 0)
                     {
                         <LoraChosen Path="@_testLora" Missing="@(!_loraPaths.Contains(_testLora))" id="test-lora-chosen" Disabled="@_drawing"
@@ -212,7 +212,7 @@
 <div class="pictures-part" data-part="@ModelsPlaces.Loras" hidden="@(Part != ModelsPlaces.Loras)">
 <section class="group">
     <h3 class="group-title">LoRAs</h3>
-    <Hint Class="note" About="LoRAs" Tip="Its trigger words are put in the prompt whenever it is used.">A LoRA adds a style, a character or more detail on top of a checkpoint.</Hint>
+    <Hint Class="note" About="LoRAs" Tip="Its trigger words go into the prompt whenever it’s used.">A LoRA adds a style, a character or more detail on top of a checkpoint.</Hint>
     @{ var shelf = ShelfRows(); }
     @if (Loras.Count == 0)
     {
@@ -287,16 +287,16 @@
                         <label>
                             Your name for it
                             <input class="field" id="lora-own-name" maxlength="@LoraNotes.MaxName" placeholder="@entry.FileName" @bind="ld.Name" />
-                            <Hint Inline About="its own name" Tip="Shown wherever the LoRA is named, with the file name small under it.">Empty: the file name. Never put in a prompt.</Hint>
+                            <Hint Inline About="its own name" Tip="DOG.ai shows it wherever the LoRA is named, with the file name small under it.">Left empty, the file name is shown. It never goes into a prompt.</Hint>
                         </label>
                         <label>
                             Group
                             <input class="field" id="lora-group" list="lora-groups" maxlength="@LoraNotes.MaxGroup" placeholder="@(LoraNotes.FolderGroup(entry.Path) is { } folder ? $"{folder} (its folder)" : "No group")" @bind="ld.Group" />
-                            <Hint Inline>Only a label in DOG.ai: the file stays where it is.</Hint>
+                            <Hint Inline>This is only a label in DOG.ai. The file stays where it is.</Hint>
                         </label>
                         <div class="field-block wide-field lora-fav">
                             <LoraStar Path="@entry.Path" Starred="@entry.Starred" Name="@entry.Shown" />
-                            <Hint Inline>@(entry.Starred ? "A favorite: listed first in every finder." : "Starred, it is listed first in every finder.")</Hint>
+                            <Hint Inline>@(entry.Starred ? "A favorite, listed first in every finder." : "Starred, it’s listed first in every finder.")</Hint>
                         </div>
                         <label class="wide-field">
                             Trigger words
@@ -351,7 +351,7 @@
                             <div class="model-meta"><Marked Text="@o.Verdict.Note" /></div>
                             @if (o.Misplaced is { } home)
                             {
-                                <div class="model-meta">It is in @(o.Folder.Length == 0 ? "the image folder itself" : $"the {o.Folder} folder"); move it to the <b>@home</b> folder to use it.</div>
+                                <div class="model-meta">It is in @(o.Folder.Length == 0 ? "the image folder itself" : $"the {o.Folder} folder"). Move it to the <b>@home</b> folder to use it.</div>
                             }
                             <div class="model-meta">@Sizes.Gb(o.SizeBytes) · @(o.Folder.Length == 0 ? "image" : o.Folder)</div>
                         </div>
@@ -369,7 +369,7 @@
     <section class="group">
         <h3 class="group-title">Image models folder</h3>
         <p class="note">
-            <b id="image-folder">@(_root ?? "No models folder is set")</b><InfoButton About="the image models folder">Checkpoints go in <b>checkpoints</b>, LoRAs in <b>loras</b>, VAEs in <b>vae</b> and upscalers in <b>upscalers</b>. Only .safetensors files are used: the old .ckpt format can carry program code, so DOG.ai refuses it.</InfoButton>
+            <b id="image-folder">@(_root ?? "No models folder is set")</b><InfoButton About="the image models folder">Checkpoints go in <b>checkpoints</b>, LoRAs in <b>loras</b>, VAEs in <b>vae</b> and upscalers in <b>upscalers</b>. DOG.ai uses only .safetensors files, because the old .ckpt format can carry program code.</InfoButton>
         </p>
         <div class="row">
             <button class="btn" id="open-image-folder" disabled="@(_root is null)" @onclick="OpenFolder">Open folder</button>
@@ -626,7 +626,7 @@
 
     private static string TriggerSource(ImageFile lora) => lora.Verdict.Lora switch
     {
-        { Triggers.Count: > 0 } => "Guessed from its training pictures: check them against the LoRA’s page.",
+        { Triggers.Count: > 0 } => "DOG.ai guessed these from its training pictures. Check them against the LoRA’s page.",
         _ => "The file names no trigger words. Copy them from the LoRA’s page if it has any.",
     };
 
@@ -756,7 +756,7 @@
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            _error = "Could not create the image models folder: " + e.Message;
+            _error = "Couldn’t create the image models folder: " + e.Message;
         }
     }
 
@@ -807,7 +807,7 @@
                         (Coordinator.LastDecision?.Choice switch
                         {
                             CardChoice.KeptBoth => "Both fitted on the graphics card, so the chat model stayed loaded.",
-                            CardChoice.SetChatAside => "The chat model was set aside to make room; it loads again with your next message.",
+                            CardChoice.SetChatAside => "DOG.ai set the chat model aside to make room. It loads again with your next message.",
                             _ => "",
                         });
         }

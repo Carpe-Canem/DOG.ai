@@ -3,6 +3,7 @@ using DogAI.Core.Documents;
 using DogAI.Core.Images;
 using DogAI.Core.Models;
 using DogAI.Core.Settings;
+using DogAI.Core.Text;
 
 namespace DogAI.Engine;
 
@@ -188,11 +189,11 @@ public sealed class EmbeddingServer : IEmbedder, ICardGuest, IDisposable
                 }
                 catch (HttpRequestException e)
                 {
-                    throw new EmbedderUnavailableException("The document search model stopped answering: " + e.Message);
+                    throw new EmbedderUnavailableException("The document search model stopped answering. " + e.Message);
                 }
                 catch (EngineException e)
                 {
-                    throw new EmbedderUnavailableException("The document search model refused the request. " + e.Message);
+                    throw new EmbedderUnavailableException("The document search model refused. " + e.Message);
                 }
             }
         }
@@ -205,7 +206,7 @@ public sealed class EmbeddingServer : IEmbedder, ICardGuest, IDisposable
     private async Task<LlamaApi> EnsureStartedAsync(CancellationToken ct)
     {
         var path = await ModelPathAsync(ct).ConfigureAwait(false)
-                   ?? throw new EmbedderUnavailableException("There is no document search model yet. Get one in " + DogAI.Core.Models.ModelsPlaces.RecommendedName + ", under Document search.");
+                   ?? throw new EmbedderUnavailableException("There’s no document search model yet. Get one in " + ScreenNames.Name(DogAI.Core.Models.ModelsPlaces.RecommendedName) + ", under Document search.");
         // Not while the model is leaving the card for a video: a request that slipped in here would keep the program
         // answering, and the video waiting. It queues behind the leaving instead and then starts on the processor.
         if (_api is { } ready && _process is { HasExited: false } && _runningPath == path && InPlace && Volatile.Read(ref _leaving) == 0) return ready;
@@ -227,7 +228,7 @@ public sealed class EmbeddingServer : IEmbedder, ICardGuest, IDisposable
             IsStarting = true;
             Changed?.Invoke();
             var exe = _locator.Find() ?? throw new EmbedderUnavailableException(
-                "The model engine (llama-server) was not found on this PC, so documents cannot be searched. Install it in " + DogAI.Core.Models.ModelsPlaces.EnginesName + ".");
+                "The model engine (llama-server) wasn’t found on this PC, so documents can’t be searched. Install it in " + ScreenNames.Name(DogAI.Core.Models.ModelsPlaces.EnginesName) + ".");
 
             var port = EngineManager.FreePort();
             var key = Guid.NewGuid().ToString("N");
@@ -279,7 +280,7 @@ public sealed class EmbeddingServer : IEmbedder, ICardGuest, IDisposable
         catch (Exception e) when (e is not OperationCanceledException)
         {
             StopProcess();
-            Error = "The document search model could not start: " + e.Message;
+            Error = "The document search model couldn’t start: " + e.Message;
             throw new EmbedderUnavailableException(Error);
         }
         finally

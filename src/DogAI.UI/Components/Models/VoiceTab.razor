@@ -55,17 +55,17 @@
     <div class="notice bad"><span><Marked Text="@(_error)" /></span></div>
 }
 <Hint Class="note" About="voices">
-    <ChildContent>Voice models are in <b>@(_folder ?? "the models folder")</b>; Windows’ own voices work without one.</ChildContent>
+    <ChildContent>Voice models are in <b>@(_folder ?? "the models folder")</b>. Windows’ own voices work without one.</ChildContent>
     <More>Default voice, microphone and speakers: <a href="settings/voice">Settings › Voice</a>. A character’s own voice is chosen in its editor (<UiName>Looks and voice</UiName>), and a story’s narrator in the story’s setup (<UiName>World and style</UiName>).</More>
 </Hint>
 
 @if (_confirmDelete is { } doomed)
 {
     <Modal Title="Delete this voice model?" OnClose="() => _confirmDelete = null">
-        <p>This permanently deletes <b>@doomed.Title</b> (@Sizes.Gb(doomed.Size)) from <b>@_folder</b>. It does not go to the Recycle Bin. You can download it again later.</p>
+        <p>This permanently deletes <b>@doomed.Title</b> (@Sizes.Gb(doomed.Size)) from <b>@_folder</b>. It doesn’t go to the Recycle Bin. You can download it again later.</p>
         @if (_found.FirstOrDefault(f => f.Target == doomed.Target)?.Kind == VoiceKind.Cloned)
         {
-            <p id="cloned-kept-note">The voices you made stay in DOG.ai: they speak again once it is downloaded again.</p>
+            <p id="cloned-kept-note">The voices you made stay in DOG.ai. They speak again once it’s downloaded again.</p>
         }
         <div class="row end">
             <button class="btn" @onclick="() => _confirmDelete = null">Keep it</button>
@@ -77,8 +77,8 @@
 @code {
     private static readonly (bool Listening, string Heading, string None)[] Sections =
     [
-        (true, "Listening", "No speech recognition model yet, so the microphone cannot be used."),
-        (false, "Voices", "No downloaded voices yet; replies are read with Windows’ own voices."),
+        (true, "Listening", "No speech recognition model yet, so the microphone can’t be used."),
+        (false, "Voices", "No downloaded voices yet. Replies are read with Windows’ own voices."),
     ];
 
     private sealed record Found(string Target, long Size, bool Listening, VoiceKind? Kind = null);
@@ -146,7 +146,7 @@
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            _error = $"Could not delete it: {e.Message} If it is speaking or listening right now, try again in a moment.";
+            _error = $"Couldn’t delete it: {e.Message} If it’s speaking or listening right now, try again in a moment.";
         }
         Voices.Refresh();
         await ScanAsync();

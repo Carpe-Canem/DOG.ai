@@ -143,7 +143,7 @@ public class EngineSmokeTests
             await engine.LoadAsync(path, new EngineOptions());
 
             Assert.Equal(EngineState.Failed, engine.State);
-            Assert.Contains("not a GGUF", engine.Error);
+            Assert.Contains("isn’t a GGUF", engine.Error);
         }
         finally
         {

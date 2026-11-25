@@ -246,7 +246,7 @@ public class ExpertsInRamTests : IDisposable
     {
         var fit = FitEstimator.Estimate(Moe(), 8192, Free(11.79));
         var detail = ExpertPlacement.FitDetail(fit);
-        Assert.Contains("Every layer goes on the graphics card; the experts of 23 of its 40 layers stay in system memory.", detail);
+        Assert.Contains("Every layer goes on the graphics card, and the experts of 23 of its 40 layers stay in system memory.", detail);
         Assert.StartsWith("Needs about ", detail);
         Assert.Contains("all 40 layers", ExpertPlacement.FitDetail(FitEstimator.Estimate(Moe(), 8192, Free(4.01))));
         Assert.Equal(", the experts of 23 layers in system memory", ExpertPlacement.Measured(23));

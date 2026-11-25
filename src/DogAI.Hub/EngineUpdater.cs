@@ -48,15 +48,15 @@ public sealed partial class EngineUpdater(HttpClient http, AppPaths paths)
     public async Task<EngineRelease?> LatestAsync(Version? driverCuda, CancellationToken ct = default)
     {
         var latest = await GetAsync<ApiRelease>($"{Api}/latest", ct).ConfigureAwait(false)
-            ?? throw new HubException("GitHub did not return the latest llama.cpp release.");
+            ?? throw new HubException("GitHub didn’t return the latest llama.cpp release.");
         var release = latest;
         if (Pick(latest.Assets, driverCuda) is null &&
             latest.Assets.FirstOrDefault(a => a.Name.Equals("nightly-tag.txt", StringComparison.OrdinalIgnoreCase)) is { } pointer)
         {
             var tag = (await GetStringAsync(pointer.BrowserDownloadUrl, ct).ConfigureAwait(false)).Trim();
-            if (!TagPattern().IsMatch(tag)) throw new HubException("The llama.cpp release pointed to a build DOG.ai does not recognize.");
+            if (!TagPattern().IsMatch(tag)) throw new HubException("The llama.cpp release pointed to a build DOG.ai doesn’t recognize.");
             release = await GetAsync<ApiRelease>($"{Api}/tags/{tag}", ct).ConfigureAwait(false)
-                ?? throw new HubException($"GitHub did not return llama.cpp build {tag}.");
+                ?? throw new HubException($"GitHub didn’t return llama.cpp build {tag}.");
         }
         var picked = Pick(release.Assets, driverCuda);
         return picked is null ? null : picked with { Tag = release.TagName, Published = release.PublishedAt };
@@ -116,7 +116,7 @@ public sealed partial class EngineUpdater(HttpClient http, AppPaths paths)
         foreach (var zip in zips)
             Extract(zip, staged);
         var root = FindProgramFolder(staged)
-            ?? throw new HubException("The downloaded engine does not contain llama-server.exe.");
+            ?? throw new HubException("The downloaded engine doesn’t contain llama-server.exe.");
         if (!string.Equals(root, staged, StringComparison.OrdinalIgnoreCase))
         {
             // The program sits in a subfolder of the archive; the runtime DLLs must sit next to it.
@@ -155,7 +155,7 @@ public sealed partial class EngineUpdater(HttpClient http, AppPaths paths)
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                left.Add($"the {what} could not be moved into the new engine folder ({e.Message})");
+                left.Add($"the {what} couldn’t be moved into the new engine folder ({e.Message})");
             }
         }
         if (left.Count > 0)
@@ -179,7 +179,7 @@ public sealed partial class EngineUpdater(HttpClient http, AppPaths paths)
         foreach (var asset in assets.OfType<ReleaseAsset>())
         {
             if (requireChecksum && string.IsNullOrEmpty(asset.Sha256))
-                throw new HubException($"{asset.Name} has no published checksum, so DOG.ai cannot tell it arrived intact. It was not downloaded.");
+                throw new HubException($"{asset.Name} has no published checksum, so DOG.ai can’t tell it arrived intact. It wasn’t downloaded.");
             var zip = Path.Combine(work, asset.Name);
             var part = zip + ".part";
             if (!File.Exists(zip))
@@ -190,7 +190,7 @@ public sealed partial class EngineUpdater(HttpClient http, AppPaths paths)
                 if (!FileTransfer.HashMatches(hash, asset.Sha256))
                 {
                     File.Delete(part);
-                    throw new HubException($"{asset.Name} arrived damaged (its checksum did not match). Try again.");
+                    throw new HubException($"{asset.Name} arrived damaged (its checksum didn’t match). Try again.");
                 }
                 File.Move(part, zip, overwrite: true);
             }
@@ -210,7 +210,7 @@ public sealed partial class EngineUpdater(HttpClient http, AppPaths paths)
         {
             var destination = Path.GetFullPath(Path.Combine(full, entry.FullName));
             if (!destination.StartsWith(full, StringComparison.OrdinalIgnoreCase))
-                throw new HubException("The engine archive contains a file with an unsafe path, so it was not installed.");
+                throw new HubException("The engine archive contains a file with an unsafe path, so it wasn’t installed.");
             if (entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\'))
             {
                 Directory.CreateDirectory(destination);

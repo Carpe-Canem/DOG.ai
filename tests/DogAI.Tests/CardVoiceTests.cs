@@ -126,7 +126,7 @@ public sealed class CardVoiceTests : IDisposable
         Assert.Equal(VoiceEngine.Program.Bytes + VoiceEngine.Runtime.Bytes, picked.TotalBytes);
 
         Assert.Throws<HubException>(() => VoiceEngineUpdater.Pick(Release(tag: "b12700")));
-        Assert.Contains("not the file DOG.ai was tried with", Assert.Throws<HubException>(() =>
+        Assert.Contains("isn’t the file DOG.ai was tried with", Assert.Throws<HubException>(() =>
             VoiceEngineUpdater.Pick(Release(change: f => f == VoiceEngine.Runtime ? (f.Bytes, new string('d', 64)) : (f.Bytes, f.Sha256)))).Message);
         Assert.Throws<HubException>(() => VoiceEngineUpdater.Pick(Release(change: f => (f.Bytes - 1, f.Sha256))));
         var missing = new EngineUpdater.ApiRelease(VoiceEngine.Tag, null, Release().Assets.Where(a => a.Name != VoiceEngine.Runtime.Name).ToList());

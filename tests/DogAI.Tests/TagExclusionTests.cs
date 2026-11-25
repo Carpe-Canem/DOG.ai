@@ -69,7 +69,7 @@ public sealed class TagExclusionTests(ITestOutputHelper output)
     public void A_file_that_is_not_a_tag_list_is_refused_whole(string bad)
     {
         var e = Assert.Throws<TagFileException>(() => Read(Csv("good_tag,0,500,", bad, "other_tag,0,500,")));
-        Assert.Contains("not a tag list", e.Message);
+        Assert.Contains("isn’t a tag list", e.Message);
         Assert.Contains("Line 2", e.Message);
     }
 
@@ -104,7 +104,7 @@ public sealed class TagExclusionTests(ITestOutputHelper output)
         try
         {
             File.WriteAllBytes(path, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0xFF, 0xFE, 0x00]);
-            Assert.Contains("not a tag list", Assert.Throws<TagFileException>(() => TagCsv.ReadFile(path)).Message);
+            Assert.Contains("isn’t a tag list", Assert.Throws<TagFileException>(() => TagCsv.ReadFile(path)).Message);
         }
         finally { File.Delete(path); }
     }
@@ -452,7 +452,7 @@ public sealed class ExtraTagsTests : IDisposable
     {
         var extra = new ExtraTags();
         var e = await Assert.ThrowsAsync<TagFileException>(() => extra.AddAsync(_root, Source("<html>not a tag list</html>\r\n")));
-        Assert.Contains("not a tag list", e.Message);
+        Assert.Contains("isn’t a tag list", e.Message);
         Assert.False(extra.IsOn);
         Assert.False(File.Exists(ExtraTags.PathIn(_root)));
         Assert.Same(TagList.Bundled, TagList.Current);

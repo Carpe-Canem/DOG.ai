@@ -6,7 +6,7 @@ var app = Path.Combine(AppContext.BaseDirectory, "app", "DOG.ai.exe");
 
 if (!File.Exists(app))
 {
-    Launcher.Say("DOG.ai could not find its program files.\n\nExpected: " + app + "\n\nKeep DOG.ai.exe together with its app folder.");
+    Launcher.Say("DOG.ai couldn’t find its program files.\n\nExpected: " + app + "\n\nKeep DOG.ai.exe together with its app folder.");
     return 1;
 }
 
@@ -19,7 +19,7 @@ try
 }
 catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
 {
-    Launcher.Say("DOG.ai could not start.\n\n" + e.Message);
+    Launcher.Say("DOG.ai couldn’t start.\n\n" + e.Message);
     return 1;
 }
 

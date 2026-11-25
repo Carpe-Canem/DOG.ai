@@ -102,7 +102,7 @@ internal sealed class LlamaApi(HttpClient http, int port, string apiKey)
     /// read the engine tries to start another program, and given an address it fetches it; so neither is ever sent.
     /// </summary>
     internal static byte[] Checked(byte[] jpeg) =>
-        AttachedPictures.Problem(jpeg) is { } problem ? throw new EngineException("A picture could not be sent to the model. " + problem) : jpeg;
+        AttachedPictures.Problem(jpeg) is { } problem ? throw new EngineException("A picture couldn’t be sent to the model. " + problem) : jpeg;
 
     /// <summary>A picture as a chat message carries it: "data:image/jpeg;base64," and the stored bytes.</summary>
     internal static JsonObject PicturePart(PromptPicture picture) => new()
@@ -203,7 +203,7 @@ internal sealed class LlamaApi(HttpClient http, int port, string apiKey)
     {
         if (pictures.Count == 0) return JsonValue.Create(prompt)!;
         // A text that already holds the marker would have more markers than pictures, which the engine refuses.
-        if (prompt.Contains(marker, StringComparison.Ordinal)) throw new EngineException("The chat holds text the model engine keeps for pictures, so this reply cannot be carried on.");
+        if (prompt.Contains(marker, StringComparison.Ordinal)) throw new EngineException("The chat holds text the model engine keeps for pictures, so this reply can’t be continued.");
         var text = new StringBuilder(prompt.Length + pictures.Count * marker.Length);
         var data = new JsonArray();
         var at = 0;
@@ -366,7 +366,7 @@ internal sealed class LlamaApi(HttpClient http, int port, string apiKey)
             if (index < 0 || index >= result.Length) continue;
             result[index] = item!["embedding"]!.AsArray().Select(x => x!.GetValue<float>()).ToArray();
         }
-        if (result.Any(r => r is null)) throw new EngineException("The document search model did not return a result for every passage.");
+        if (result.Any(r => r is null)) throw new EngineException("The document search model didn’t return a result for every passage.");
         return result;
     }
 
@@ -441,7 +441,7 @@ internal sealed class LlamaApi(HttpClient http, int port, string apiKey)
         }
         catch (JsonException)
         {
-            throw new EngineException("The model engine sent an answer DOG.ai could not read.");
+            throw new EngineException("The model engine sent an answer DOG.ai couldn’t read.");
         }
     }
 
@@ -463,7 +463,7 @@ internal sealed class LlamaApi(HttpClient http, int port, string apiKey)
         catch (JsonException)
         {
         }
-        return status > 0 ? $"The model engine refused the request (HTTP {status})." : "The model engine reported an error.";
+        return status > 0 ? $"The model engine refused (HTTP {status})." : "The model engine reported an error.";
     }
 
     private static int? Int(JsonElement parent, string name) =>

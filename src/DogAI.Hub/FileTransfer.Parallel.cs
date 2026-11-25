@@ -11,7 +11,7 @@ internal sealed record TransferOptions(long ParallelFrom = 64L << 20, int Connec
     public static TransferOptions Default { get; } = new();
 }
 
-internal sealed class RangesNotSupportedException() : Exception("The server does not serve byte ranges.");
+internal sealed class RangesNotSupportedException() : Exception("The server doesn’t serve byte ranges.");
 
 internal static partial class FileTransfer
 {

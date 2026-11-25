@@ -83,14 +83,14 @@ public static class Projectors
 
     /// <summary>The line behind the mark's ⓘ.</summary>
     public const string Explanation =
-        "It can look at pictures you put in a chat. That needs a second file beside the model, its picture input (a projector), " +
-        "which is loaded with the model whenever it is there and takes its own size plus about 0.25 GB more graphics memory.";
+        "This model can look at pictures you put in a chat. That requires a second file beside the model, its picture input (a projector). " +
+        "It loads with the model whenever it’s there and takes its own size plus about 0.25 GB more graphics memory.";
 
     /// <summary>What a download with its projector says beside its size.</summary>
     public static string WithInput(long projectorBytes) => $"with picture input, + {Sizes.Gb(projectorBytes)}";
 
     /// <summary>A download row's line for a version installed here without its projector: it cannot see until it gets one.</summary>
-    public const string InstalledBlind = "Installed without picture input, so it cannot see pictures.";
+    public const string InstalledBlind = "Installed without picture input, so it can’t see pictures.";
 
     /// <summary>The download list's line for a model fetched with its projector.</summary>
     public static string WithInputParts(int modelParts) =>

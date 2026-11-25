@@ -20,10 +20,10 @@ public static class VoiceDownloadJobs
         foreach (var pin in pins)
         {
             var listed = listing.FirstOrDefault(f => f.Path.Equals(pin.Name, StringComparison.Ordinal))
-                         ?? throw new DownloadRefusedException($"{pin.Name} is no longer on Hugging Face ({d.Repo}), so {d.Title} cannot be downloaded.");
+                         ?? throw new DownloadRefusedException($"{pin.Name} is no longer on Hugging Face ({d.Repo}), so {d.Title} can’t be downloaded.");
             if (listed.Size != pin.Bytes || listed.Sha256 is null ||
                 !string.Equals(listed.Sha256.Replace("sha256:", "", StringComparison.OrdinalIgnoreCase), pin.Sha256, StringComparison.OrdinalIgnoreCase))
-                throw new DownloadRefusedException($"{pin.Name} has changed on Hugging Face since DOG.ai was made ({d.Repo}), so it is not downloaded: DOG.ai downloads only the file it was tried with.");
+                throw new DownloadRefusedException($"{pin.Name} has changed on Hugging Face since DOG.ai was made ({d.Repo}), so it isn’t downloaded. DOG.ai downloads only the file it was tried with.");
             parts.Add(new DownloadPart
             {
                 Url = HuggingFaceClient.ResolveUrl(d.Repo, pin.Name),

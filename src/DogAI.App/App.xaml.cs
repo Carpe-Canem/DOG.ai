@@ -94,7 +94,7 @@ public partial class App : Application
             var expertsLogged = false;
             engine.Changed += () =>
             {
-                if (engine.State == EngineState.Failed) log.LogWarning("Engine failed for {Model}: {Error}", engine.ModelPath, engine.Error);
+                if (engine.State == EngineState.Failed) log.LogWarning("Engine failed for {Model}: {Error}", engine.ModelPath, DogAI.Core.Text.ScreenNames.Plain(engine.Error));
                 else log.LogInformation("Engine {State} {Model}", engine.State, engine.ModelPath);
                 // Picture input (M17): which projector the model was loaded with, or why it was left out. Once per load.
                 if (engine.State != EngineState.Ready)
@@ -110,12 +110,12 @@ public partial class App : Application
                     expertsLogged = true;
                     if (engine.ExpertLayersInRam > 0)
                         log.LogInformation("Experts of {Layers} layers kept in system memory, every layer on the graphics card", engine.ExpertLayersInRam);
-                    if (engine.ExpertsProblem is { } expertsProblem) log.LogWarning("{Problem}", expertsProblem);
+                    if (engine.ExpertsProblem is { } expertsProblem) log.LogWarning("{Problem}", DogAI.Core.Text.ScreenNames.Plain(expertsProblem));
                 }
                 var pictureInput = engine.PictureInputProblem ?? engine.Projector;
                 if (pictureInput is null || pictureInput == pictureInputLogged) return;
                 pictureInputLogged = pictureInput;
-                if (engine.PictureInputProblem is { } problem) log.LogWarning("{Problem}", problem);
+                if (engine.PictureInputProblem is { } problem) log.LogWarning("{Problem}", DogAI.Core.Text.ScreenNames.Plain(problem));
                 else log.LogInformation("Picture input: loaded with {Projector}", Path.GetFileName(pictureInput));
             };
 
@@ -123,7 +123,7 @@ public partial class App : Application
             search.Output += line => log.LogDebug("search engine: {Line}", line);
             search.Changed += () =>
             {
-                if (search.Error is { } error) log.LogWarning("Document search model problem: {Error}", error);
+                if (search.Error is { } error) log.LogWarning("Document search model problem: {Error}", DogAI.Core.Text.ScreenNames.Plain(error));
             };
 
             var pictures = _services.GetRequiredService<DogAI.Engine.Images.ImageServer>();
@@ -133,7 +133,7 @@ public partial class App : Application
             var lastPictureError = (string?)null;
             pictures.Changed += () =>
             {
-                if (pictures.Error is { } error && error != lastPictureError) log.LogWarning("Picture engine problem: {Error}", error);
+                if (pictures.Error is { } error && error != lastPictureError) log.LogWarning("Picture engine problem: {Error}", DogAI.Core.Text.ScreenNames.Plain(error));
                 lastPictureError = pictures.Error;
             };
             // The video engine's lines go through the same kind of filter: status lines only, none sharing a word with
@@ -423,7 +423,7 @@ public partial class App : Application
         extraTags.Changed += () =>
         {
             // Counts only: the tags themselves are never logged.
-            if (extraTags.Problem is { } problem) log.LogWarning("Extra tags: {Problem}", problem);
+            if (extraTags.Problem is { } problem) log.LogWarning("Extra tags: {Problem}", DogAI.Core.Text.ScreenNames.Plain(problem));
             else log.LogInformation("Extra tags: {State}", extraTags.IsOn ? $"on, {extraTags.Count} extra {(extraTags.Count == 1 ? "tag" : "tags")}" : "off");
         };
         _ = extraTags.LoadAsync(settings.ImageFolder());

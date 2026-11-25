@@ -62,7 +62,7 @@
             </select>
         </label>
         <label class="wide-field">
-            <span>Context size<span class="hint-tail"> <InfoButton About="context size">The memory a conversation of this length needs is added to each model's file size and compared with free graphics memory; that is how the fit badges on every Models tab are judged. Bigger sizes need more memory. A model that is loaded already keeps its size until it loads again.</InfoButton></span></span>
+            <span>Context size<span class="hint-tail"> <InfoButton About="context size">The fit badges on every Models tab add the memory a conversation of this length needs to each model’s file size, and compare that with free graphics memory. Bigger sizes need more memory. A model that’s already loaded keeps its size until it loads again.</InfoButton></span></span>
             <select class="field narrow" id="default-context" value="@Ctx.Context" @onchange="SetContextAsync">
                 @foreach (var size in ModelsContext.ContextSizes)
                 {

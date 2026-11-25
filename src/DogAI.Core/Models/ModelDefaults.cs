@@ -25,7 +25,7 @@ public static class ModelDefaults
     /// <summary>Makes <paramref name="path"/> the default for <paramref name="mode"/>, or clears it when the path is null or empty.</summary>
     public static Outcome Set(AppSettings settings, string mode, string? path)
     {
-        if (!IsKnown(mode)) throw new ArgumentException($"\"{mode}\" is not a job with a default model.", nameof(mode));
+        if (!IsKnown(mode)) throw new ArgumentException($"\"{mode}\" isn’t a job with a default model.", nameof(mode));
         var current = For(settings, mode);
         if (string.IsNullOrEmpty(path))
         {

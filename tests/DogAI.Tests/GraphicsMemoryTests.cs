@@ -470,7 +470,7 @@ public sealed class GraphicsMemoryTests
         Assert.StartsWith("Fits beside pictures:", rule);
         Assert.Contains("12.3 GB", rule);
         Assert.Contains("waiIllustrious", rule);
-        Assert.Contains("set aside", rule);
+        Assert.Contains("sets other models aside", rule);
     }
 
     // ---- Downloading a model that is too large ----
@@ -485,7 +485,7 @@ public sealed class GraphicsMemoryTests
         Assert.Contains("8,192 tokens", text);
         Assert.Contains("needs about 75.0 GB", text);
         Assert.Contains("about 42.0 GB of graphics and system memory free", text);
-        Assert.Contains("will not load it here", text);
+        Assert.Contains("won’t load it here", text);
     }
 
     [Fact]

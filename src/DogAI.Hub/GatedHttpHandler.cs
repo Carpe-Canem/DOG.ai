@@ -46,7 +46,7 @@ public sealed class GatedHttpHandler(OnlineGate gate, NetworkAudit audit, HttpMe
         if (!gate.IsOnline)
         {
             audit.Record("hub", target, allowed: false, "offline");
-            throw new OfflineException("DOG.ai is offline. Go online from the Models section to allow this.");
+            throw new OfflineException("DOG.ai is offline. Press **Go online** in **Models** to allow this.");
         }
         if (!OriginPolicy.IsAllowedHubUri(uri))
         {

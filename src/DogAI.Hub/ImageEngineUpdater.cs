@@ -35,8 +35,8 @@ public sealed partial class ImageEngineUpdater(HttpClient http, AppPaths paths)
     /// <summary>What to say instead of offering a download when this PC cannot run the CUDA build. Null when it can.</summary>
     public static string? Unsuitable(Version? driverCuda) => driverCuda switch
     {
-        null => "The picture engine needs an NVIDIA graphics card, and no NVIDIA driver was found.",
-        { } v when v < NeedsCuda => $"The picture engine needs a graphics driver that supports CUDA 12; this one supports CUDA {v}. Update the NVIDIA driver, then check again.",
+        null => "The picture engine requires an NVIDIA graphics card, and no NVIDIA driver was found.",
+        { } v when v < NeedsCuda => $"The picture engine requires a graphics driver that supports CUDA 12. This one supports CUDA {v}. Update the NVIDIA driver, then check again.",
         _ => null,
     };
 
@@ -46,7 +46,7 @@ public sealed partial class ImageEngineUpdater(HttpClient http, AppPaths paths)
     {
         if (Unsuitable(driverCuda) is { } reason) throw new HubException(reason);
         var latest = await EngineUpdater.GetGitHubAsync<EngineUpdater.ApiRelease>(http, $"{Api}/latest", ct).ConfigureAwait(false)
-                     ?? throw new HubException("GitHub did not return the latest stable-diffusion.cpp release.");
+                     ?? throw new HubException("GitHub didn’t return the latest stable-diffusion.cpp release.");
         var picked = Pick(latest.Assets);
         return picked is null ? null : picked with { Tag = latest.TagName, Published = latest.PublishedAt };
     }
@@ -91,7 +91,7 @@ public sealed partial class ImageEngineUpdater(HttpClient http, AppPaths paths)
                        .OrderBy(p => p.Length)
                        .Select(Path.GetDirectoryName)
                        .FirstOrDefault()
-                   ?? throw new HubException("The downloaded picture engine does not contain sd-server.exe.");
+                   ?? throw new HubException("The downloaded picture engine doesn’t contain sd-server.exe.");
         if (!string.Equals(root, staged, StringComparison.OrdinalIgnoreCase))
         {
             // The program sits in a subfolder of the archive; the runtime DLLs must sit next to it.

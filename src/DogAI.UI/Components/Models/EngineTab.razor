@@ -62,7 +62,7 @@
             </div>
             @if (Engine.State is EngineState.Ready or EngineState.Loading && !current && _installing is null)
             {
-                <p class="note">Installing unloads the current model first; load it again afterwards.</p>
+                <p class="note">Installing unloads the current model first. Load it again afterwards.</p>
             }
         }
         else if (_chatNote is not null)
@@ -74,7 +74,7 @@
     }
     @if (_message is not null)
     {
-        <div class="notice @(_bad ? "bad" : "ok")"><span>@_message</span></div>
+        <div class="notice @(_bad ? "bad" : "ok")"><span><Marked Text="@_message" /></span></div>
     }
 </section>
 
@@ -145,7 +145,7 @@
 
     private static string Plain(Exception e) => e switch
     {
-        HttpRequestException => "Could not reach GitHub: " + e.Message,
+        HttpRequestException => "Couldn’t reach GitHub: " + e.Message,
         OperationCanceledException => "The check stopped because DOG.ai went offline.",
         _ => e.Message,
     };
@@ -185,13 +185,13 @@
         }
         catch (OperationCanceledException)
         {
-            Say("The install stopped because DOG.ai went offline. The engine was not changed; it continues from where it stopped next time.", bad: true);
+            Say("The install stopped because DOG.ai went offline. The engine wasn’t changed, and the install picks up where it stopped next time.", bad: true);
         }
         catch (Exception e) when (e is HubException or HttpRequestException or OfflineException or HostNotAllowedException or IOException or UnauthorizedAccessException or InvalidDataException)
         {
             // A llama.cpp update can succeed and still fail to bring the picture engine across; then it did change.
             var changed = which == Which.Chat && Updater.InstalledTag == release.Tag && Updater.IsInstalled;
-            Say(changed ? e.Message : "The engine was not changed: " + e.Message, bad: true);
+            Say(changed ? e.Message : "The engine wasn’t changed: " + e.Message, bad: true);
         }
         finally
         {

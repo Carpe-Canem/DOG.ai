@@ -32,7 +32,7 @@ public static class TagCsv
     /// <summary>Categories kept: Danbooru general, e621 general, e621 species.</summary>
     public static IReadOnlySet<int> Kept { get; } = new HashSet<int> { 0, 7, 12 };
 
-    private const string NotATagList = "This file is not a tag list DOG.ai can read. It needs one tag a line: name, category, posts and other spellings, separated by commas (like danbooru_e621_merged.csv).";
+    private const string NotATagList = "This file isn’t a tag list DOG.ai can read. A tag list has one tag a line: name, category, posts and other spellings, separated by commas (like danbooru_e621_merged.csv).";
 
     /// <summary>
     /// The tags a file keeps, in file order, without repeats. Throws <see cref="TagFileException"/> when the file is too large,
@@ -55,7 +55,7 @@ public static class TagCsv
             if (Fields(line) is not [var rawName, var rawCategory, var rawPosts, var rawSpellings]
                 || !int.TryParse(rawCategory, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var category)
                 || !int.TryParse(rawPosts, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var posts))
-                throw new TagFileException(NotATagList + $" Line {number} is not like that.");
+                throw new TagFileException(NotATagList + $" Line {number} isn’t like that.");
 
             if (!Kept.Contains(category) || posts < minPosts) continue;
             var name = rawName.Trim();
@@ -78,7 +78,7 @@ public static class TagCsv
     public static IReadOnlyList<TagRow> ReadFile(string path, TagFingerprints? excluded = null)
     {
         var info = new FileInfo(path);
-        if (!info.Exists) throw new TagFileException("The tag file is not there any more.");
+        if (!info.Exists) throw new TagFileException("The tag file isn’t there anymore.");
         if (info.Length > MaxBytes) throw new TagFileException($"This file is larger than a tag list should be (more than {MaxBytes / (1024 * 1024)} MB).");
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         using var reader = new StreamReader(stream, new UTF8Encoding(false, throwOnInvalidBytes: true), detectEncodingFromByteOrderMarks: false);
@@ -88,7 +88,7 @@ public static class TagCsv
         }
         catch (DecoderFallbackException)
         {
-            throw new TagFileException(NotATagList + " It is not UTF-8 text.");
+            throw new TagFileException(NotATagList + " It isn’t UTF-8 text.");
         }
     }
 

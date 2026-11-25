@@ -355,7 +355,7 @@ public sealed class PictureInputModelsTests : IDisposable
         var remove = PictureInput.RemoveText("Huihui", [("Huihui.mmproj-f16.gguf", 918_166_016), ("Huihui.mmproj-Q8_0.gguf", 624_229_760)], @"D:\m");
         Assert.Contains("Huihui.mmproj-f16.gguf (0.9 GB) and Huihui.mmproj-Q8_0.gguf (0.6 GB)", remove);
         Assert.Contains("permanently", remove);
-        Assert.Equal("Defiant in the same folder uses the same file and cannot see pictures afterwards either.", PictureInput.AlsoLoses(["Defiant"]));
+        Assert.Equal("Defiant in the same folder uses the same file and can’t see pictures afterwards either.", PictureInput.AlsoLoses(["Defiant"]));
         Assert.StartsWith("A and B in the same folder use", PictureInput.AlsoLoses(["A", "B"]));
         Assert.Contains("Defiant in the same folder uses it too", PictureInput.KeptOnDelete(["Huihui.mmproj-f16.gguf"], ["Defiant"]));
         Assert.Contains(Projectors.Label, PictureInput.GeneralCannotSee("Gemma"));

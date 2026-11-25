@@ -14,7 +14,7 @@ public sealed class SdServerLocator(AppPaths paths)
 
     public string? Find() => Candidates().FirstOrDefault(File.Exists);
 
-    public const string MissingMessage = "The picture engine (stable-diffusion.cpp) is not installed yet. Get it in " + DogAI.Core.Models.ModelsPlaces.EnginesName + ".";
+    public static readonly string MissingMessage = "The picture engine (stable-diffusion.cpp) isn’t installed yet. Get it in " + DogAI.Core.Text.ScreenNames.Name(DogAI.Core.Models.ModelsPlaces.EnginesName) + ".";
 
     private IEnumerable<string> Candidates()
     {

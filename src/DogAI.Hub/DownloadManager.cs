@@ -193,8 +193,8 @@ public sealed class DownloadManager : IDisposable
             .Sum(j => j.TotalBytes - j.BytesDone);
         if (_freeSpace(job.Folder) is { } free && free < needed + queuedOnSameDrive)
             throw new DownloadRefusedException(
-                $"Not enough free space on {DriveName(job.Folder)}: this needs {Sizes.Gb(needed + queuedOnSameDrive)} " +
-                $"(including other queued downloads and room to spare) and {Sizes.Gb(free)} is free.");
+                $"Not enough free space on {DriveName(job.Folder)}. This needs {Sizes.Gb(needed + queuedOnSameDrive)} " +
+                $"(other queued downloads and room to spare included), and {Sizes.Gb(free)} is free.");
 
         job.Status = DownloadStatus.Queued;
         job.BytesDone = BytesOnDisk(job);
@@ -345,7 +345,7 @@ public sealed class DownloadManager : IDisposable
                 if (!FileTransfer.HashMatches(hash, part.Sha256))
                 {
                     FileTransfer.DeletePart(temp);
-                    throw new HubException($"{part.FileName} arrived damaged (its checksum did not match), so it was deleted. Try the download again.");
+                    throw new HubException($"{part.FileName} arrived damaged (its checksum didn’t match), so it was deleted. Try the download again.");
                 }
 
                 File.Move(temp, final, overwrite: true);
@@ -456,7 +456,7 @@ public sealed class DownloadManager : IDisposable
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
-    private const string OfflineMessage = "Paused because DOG.ai went offline. Go online in the Models section to continue.";
+    private const string OfflineMessage = "Paused because DOG.ai went offline. Press **Go online** in **Models** to continue.";
 
     /// <summary>
     /// What the downloads list says about a failure. Windows' own "Access to the path '…' is denied" names the partial
@@ -465,7 +465,7 @@ public sealed class DownloadManager : IDisposable
     internal static string FailureText(Exception e, string folder) => e switch
     {
         UnauthorizedAccessException =>
-            $"Windows did not let DOG.ai write the file in {folder}. Check that the folder is not read-only and that nothing else is using the file, then Retry.",
+            $"Windows didn’t let DOG.ai write the file in {folder}. Check that the folder isn’t read-only and that nothing else is using the file, then press **Retry**.",
         HttpRequestException => "The connection failed: " + e.Message,
         _ => e.Message,
     };

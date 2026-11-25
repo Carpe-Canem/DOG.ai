@@ -27,7 +27,7 @@
                             <div class="model-meta card-mark" data-card="@d.Target">@mark</div>
                             @if (!_voiceEngine)
                             {
-                                <Warn Class="voice-engine-missing">It speaks through the voice engine, which is not installed yet: <a href="@ModelsPlaces.Address(ModelsPlaces.Engines)">@ModelsPlaces.EnginesName</a>.</Warn>
+                                <Warn Class="voice-engine-missing">It speaks through the voice engine, which isn’t installed yet: <a href="@ModelsPlaces.Address(ModelsPlaces.Engines)">@ModelsPlaces.EnginesName</a>.</Warn>
                             }
                         }
                     </div>
@@ -62,7 +62,7 @@
     <div class="notice bad"><span><Marked Text="@(_error)" /></span></div>
 }
 <Hint Class="note" About="voices">
-    <ChildContent>Listening and speaking run on this PC; nothing you say or hear leaves it.</ChildContent>
+    <ChildContent>Listening and speaking run on this PC. Nothing you say or hear leaves it.</ChildContent>
     <More>What is installed: <a href="@ModelsPlaces.Address(ModelsPlaces.Voice)">On this PC › Voice</a>. Voice, microphone and speakers: <a href="settings/voice">Settings › Voice</a>.</More>
 </Hint>
 
@@ -70,7 +70,7 @@
     private static readonly (VoiceModelUse, string, string)[] Sections =
     [
         (VoiceModelUse.Listening, "Listening", "Turns what you say into text, for the microphone button."),
-        (VoiceModelUse.Speaking, "Voices", "Read replies aloud. Windows' own voices always work; these sound far more natural."),
+        (VoiceModelUse.Speaking, "Voices", "Read replies aloud. Windows’ own voices always work, and these sound far more natural."),
     ];
 
     private string? _folder, _error;
@@ -179,7 +179,7 @@
         }
         catch (Exception e) when (e is DownloadRefusedException or HubException or HttpRequestException or OfflineException or IOException or UnauthorizedAccessException)
         {
-            _error = e is HttpRequestException ? "Could not reach Hugging Face: " + e.Message : e.Message;
+            _error = e is HttpRequestException ? "Couldn’t reach Hugging Face: " + e.Message : e.Message;
         }
         finally
         {

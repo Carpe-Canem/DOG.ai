@@ -163,7 +163,7 @@ public sealed record FitResult(FitKind Kind, int GpuLayers, int Layers, long Nee
     /// 9.4 GB of system memory can be used", for a model that needs 20.4 GB).
     /// </summary>
     public string TooLargeDetail =>
-        $"Needs about {Sizes.Gb(NeededBytes)}, which the graphics card and system memory cannot hold between them as things are.";
+        $"Needs about {Sizes.Gb(NeededBytes)}, which the graphics card and system memory can’t hold between them as things are.";
 
     public string SpeedText => Kind == FitKind.TooLarge || TokensPerSecond <= 0 ? "" : $"~{Math.Max(1, Math.Round(TokensPerSecond)):0} tok/s";
 }

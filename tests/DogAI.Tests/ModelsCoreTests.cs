@@ -324,7 +324,7 @@ public class LoadDecisionTests
     public void A_too_large_badge_never_says_that_the_two_memories_have_less_than_the_model_needs()
     {
         var detail = new FitResult(FitKind.TooLarge, 0, 40, (long)(20.4 * Sizes.GiB), 0).TooLargeDetail;
-        Assert.Equal("Needs about 20.4 GB, which the graphics card and system memory cannot hold between them as things are.", detail);
+        Assert.Equal("Needs about 20.4 GB, which the graphics card and system memory can’t hold between them as things are.", detail);
         Assert.DoesNotContain("have free", detail);
         Assert.DoesNotContain("more than", detail);
     }

@@ -11,7 +11,7 @@
 
 @if (PictureLocator.Find() is null)
 {
-    <div class="notice" id="video-engine-missing"><span>Clips are made by the picture engine, which is not installed yet. Install it in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Engines)">@ModelsPlaces.EnginesName</a>.</span></div>
+    <div class="notice" id="video-engine-missing"><span>Making clips requires the picture engine, which isn’t installed yet. Install it in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Engines)">@ModelsPlaces.EnginesName</a>.</span></div>
 }
 
 <section class="group">
@@ -40,7 +40,7 @@
                 else if (FitState == "yes")
                 {
                     <button class="btn primary" id="video-download" disabled="@(!Gate.IsOnline || _starting || _look is null || _look.Wrong.Count > 0)"
-                            title="@(_look?.Wrong.Count > 0 ? "Delete the file that is not the right one first" : Gate.IsOnline ? "" : "Go online to download")" @onclick="DownloadAsync">
+                            title="@(_look?.Wrong.Count > 0 ? "Delete the file that isn’t the right one first" : Gate.IsOnline ? "" : "Go online to download")" @onclick="DownloadAsync">
                         @(_starting ? "Starting…" : DownloadLabel)
                     </button>
                 }
@@ -72,7 +72,7 @@
     <div class="notice bad" id="video-download-error"><span><Marked Text="@(_error)" /></span></div>
 }
 
-<Hint Class="note" About="the video model" Tip="The picture engine makes the clips; while one is made, the chat model is set aside and the card is used for nothing else. Wan 2.2 TI2V-5B is made by Alibaba’s Wan team (Apache 2.0); the fast decoder, taew2_2, by Ollin Boer Bohan (MIT). Wan claims no rights over what you make with it; you answer for how you use it. A clip takes about 2 minutes at Quick and 7 at Better on a 24 GB card.">
+<Hint Class="note" About="the video model" Tip="The picture engine makes the clips. While one is made, DOG.ai sets the chat model aside and uses the card for nothing else. Wan 2.2 TI2V-5B is made by Alibaba’s Wan team (Apache 2.0); the fast decoder, taew2_2, by Ollin Boer Bohan (MIT). Wan claims no rights over what you make with it; you answer for how you use it. A clip takes about 2 minutes at Quick and 7 at Better on a 24 GB card.">
     Clips are made on this PC. What is installed: <a href="@ModelsPlaces.Address(ModelsPlaces.Video)">On this PC › Video</a>.
 </Hint>
 
@@ -112,8 +112,8 @@
     };
 
     private static string WrongLine(IReadOnlyList<VideoFileFound> wrong) => wrong.Count == 1
-        ? $"{wrong[0].Download.FileName} is in the video folder but is not the right file. {wrong[0].Note}"
-        : $"{VideoDownloads.Join(wrong.Select(w => w.Download.FileName))} are in the video folder but are not the right files.";
+        ? $"{wrong[0].Download.FileName} is in the video folder but isn’t the right file. {wrong[0].Note}"
+        : $"{VideoDownloads.Join(wrong.Select(w => w.Download.FileName))} are in the video folder but aren’t the right files.";
 
     protected override async Task OnInitializedAsync()
     {
@@ -178,7 +178,7 @@
         }
         catch (Exception e) when (e is DownloadRefusedException or HubException or HttpRequestException or OfflineException or IOException or UnauthorizedAccessException)
         {
-            _error = e is HttpRequestException ? "Could not reach Hugging Face: " + e.Message : e.Message;
+            _error = e is HttpRequestException ? "Couldn’t reach Hugging Face: " + e.Message : e.Message;
         }
         finally
         {

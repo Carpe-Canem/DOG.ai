@@ -5,7 +5,7 @@
 @* The list of downloads, shown in the tray that opens from the Models header (DownloadsTray). *@
 @if (Downloads.Jobs.Count == 0)
 {
-    <Hint Class="note" id="downloads-none" About="downloads" Tip="Models you download from **Get models** appear here. Each file is checked against its published checksum before it is used.">No downloads.</Hint>
+    <Hint Class="note" id="downloads-none" About="downloads" Tip="Models you download from **Get models** appear here. DOG.ai checks each file against its published checksum before it’s used.">No downloads.</Hint>
 }
 else
 {
@@ -24,7 +24,7 @@ else
                     <div class="model-meta">@Line(j)</div>
                     @if (j.Message is { Length: > 0 } message)
                     {
-                        <div class="model-meta @(j.Status == DownloadStatus.Failed ? "bad-text" : "")">@message</div>
+                        <div class="model-meta @(j.Status == DownloadStatus.Failed ? "bad-text" : "")"><Marked Text="@message" /></div>
                     }
                 </div>
                 <div class="progress wide">

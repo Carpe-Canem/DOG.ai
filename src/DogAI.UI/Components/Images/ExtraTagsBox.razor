@@ -15,7 +15,7 @@
     {
         <p class="note" id="extra-tags-state">
             <b>On: @Extra.Count.ToString("N0") extra @(Extra.Count == 1 ? "tag" : "tags").</b> The tag check knows the full Danbooru and e621 list, including the
-            tags DOG.ai leaves out of its own list. The planner’s tags for the two highest ratings are kept.
+            tags DOG.ai leaves out of its own list. Tags the chat model writes for pictures at the two highest ratings are kept.
         </p>
         <div class="row">
             <button class="btn" id="extra-tags-remove" disabled="@_busy" @onclick="RemoveAsync">Remove</button>
@@ -24,7 +24,7 @@
     else
     {
         <p class="note" id="extra-tags-state">
-            <b>Off.</b> Tags DOG.ai’s own list leaves out are dropped from pictures.<span class="hint-tail"> <InfoButton About="extra tags">DOG.ai’s own tag list leaves some tags out, so tags of that kind written by the chat model are dropped. Adding the full tag list brings them back, for pictures at the two highest ratings in <UiName>Settings › Pictures</UiName>.</InfoButton></span>
+            <b>Off.</b> Tags DOG.ai’s own list leaves out are dropped from pictures.<span class="hint-tail"> <InfoButton About="extra tags">DOG.ai’s own tag list leaves some tags out, so DOG.ai drops such tags when the chat model writes them. Adding the full tag list brings them back, for pictures at the two highest ratings in <UiName>Settings › Pictures</UiName>.</InfoButton></span>
         </p>
         @if (Job is { Status: not (DownloadStatus.Done or DownloadStatus.Failed) } job)
         {
@@ -68,7 +68,7 @@
                 <div class="model">
                     <div class="li-text">
                         <div class="model-name">Choose a file</div>
-                        <div class="model-meta">A copy of that file (or another tag file in the same form) already on this PC. It is copied into the image models folder.</div>
+                        <div class="model-meta">Choose a copy of that file (or another tag file in the same form) already on this PC. DOG.ai copies it into the image models folder.</div>
                     </div>
                     <div class="actions">
                         <button class="btn" id="extra-tags-choose" disabled="@_busy" @onclick="ChooseAsync">Choose a file…</button>
@@ -84,7 +84,7 @@
     {
         <p class="note" id="extra-tags-busy">Reading the tag list…</p>
     }
-    @if ((_error ?? Extra.Problem ?? (Job is { Status: DownloadStatus.Failed } failed ? "The download did not finish: " + failed.Message : null)) is { } problem)
+    @if ((_error ?? Extra.Problem ?? (Job is { Status: DownloadStatus.Failed } failed ? "The download didn’t finish: " + failed.Message : null)) is { } problem)
     {
         <div class="notice bad" id="extra-tags-error"><span><Marked Text="@(problem)" /></span></div>
     }
@@ -187,7 +187,7 @@
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            _error = "The tag file could not be removed: " + e.Message;
+            _error = "The tag file couldn’t be removed: " + e.Message;
         }
         finally
         {

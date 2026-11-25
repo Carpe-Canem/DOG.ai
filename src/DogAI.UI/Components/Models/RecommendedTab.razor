@@ -17,7 +17,7 @@
     <label class="check"><input type="checkbox" checked="@Uncensored" @onchange="e => Ctx.SetFilterAsync(e.Value is true ? ModelFilters.Uncensored : ModelFilters.Usable)" /> Uncensored versions</label>
     @if (Uncensored)
     {
-        <Hint Inline>Community edits with refusals removed; a little less accurate, maybe.</Hint>
+        <Hint Inline>Community edits with refusals removed. They may be a little less accurate.</Hint>
     }
 </div>
 
@@ -58,7 +58,7 @@
 
 <p class="note">
     Picks from @CuratedPicks.Updated. Sizes marked ≈ are estimates until DOG.ai is online.
-    @if (_error is not null) { <span> Could not fetch file lists: @_error</span> }
+    @if (_error is not null) { <span> Couldn’t fetch file lists: @_error</span> }
 </p>
 
 @code {
@@ -109,7 +109,7 @@
         if (row.Variant is null) return "No files were found for this model.";
         var size = row.Real ? Sizes.Gb(row.Variant.Size) : "≈" + Sizes.Gb(row.Variant.Size);
         return $"{row.Variant.Quant} · {size}" + (row.Projector is { } p ? $" {Projectors.WithInput(p.Size)}" : "")
-            + (row.Fit?.Kind == FitKind.TooLarge ? " · the smallest version; none can run on this PC" : "");
+            + (row.Fit?.Kind == FitKind.TooLarge ? " · the smallest version, and none can run on this PC" : "");
     }
 
     protected override async Task OnInitializedAsync()

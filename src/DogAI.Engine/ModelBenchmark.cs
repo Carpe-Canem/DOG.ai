@@ -51,7 +51,7 @@ public sealed class ModelBenchmark(EngineManager engine, ModelLauncher launcher,
                 if (engine.State != EngineState.Failed)
                     throw new EngineException("The model's load was stopped before it finished, so nothing was measured.");
                 if (attempt >= MaxAttempts || layerCount <= 0 || (experts > 0 ? experts >= layerCount : layers == 0))
-                    throw new EngineException(engine.Error ?? "The model could not be loaded.");
+                    throw new EngineException(engine.Error ?? "The model couldn’t be loaded.");
                 // Step down by about a sixth of the model each time: more layers' experts off the card, or fewer layers on it.
                 if (experts > 0)
                 {

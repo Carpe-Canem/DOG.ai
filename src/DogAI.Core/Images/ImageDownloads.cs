@@ -31,7 +31,7 @@ public static class ImageDownloads
         new(ImageFolders.Checkpoints, "stabilityai/stable-diffusion-xl-base-1.0", "sd_xl_base_1.0.safetensors", "sd_xl_base_1.0.safetensors",
             "Stable Diffusion XL 1.0", "The original SDXL: photos and general pictures. Prompts in sentences.", 6_938_078_334, "CreativeML Open RAIL++-M"),
         new(ImageFolders.Vae, "madebyollin/sdxl-vae-fp16-fix", "sdxl.vae.safetensors", "sdxl-vae-fp16-fix.safetensors",
-            "SDXL VAE (fp16 fix)", "For checkpoints that give black or washed-out pictures. Most do not need it.", 334_641_162, "MIT"),
+            "SDXL VAE (fp16 fix)", "For checkpoints that give black or washed-out pictures. Most don’t need it.", 334_641_162, "MIT"),
         new(ImageFolders.Loras, "stabilityai/stable-diffusion-xl-base-1.0", "sd_xl_offset_example-lora_1.0.safetensors", "sd_xl_offset_example-lora_1.0.safetensors",
             "SDXL offset LoRA", "Stability AI's small example LoRA: deeper darks and brighter lights.", 49_553_604, "CreativeML Open RAIL++-M"),
         // Checked on Hugging Face on 2026-11-15 and tried on this PC (M16 step 5): the engine reads it as a .safetensors file.

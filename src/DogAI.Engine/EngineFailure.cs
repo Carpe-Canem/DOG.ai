@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using DogAI.Core.Text;
 
 namespace DogAI.Engine;
 
@@ -16,10 +17,10 @@ public static partial class EngineFailure
         {
             if (UnknownArchitecture().Match(line) is { Success: true } arch)
                 return $"{lead} This model uses a newer design (\"{arch.Groups[1].Value}\") than your copy of llama-server knows. " +
-                       "Update the engine in " + DogAI.Core.Models.ModelsPlaces.EnginesName + ", then load the model again.";
+                       "Update the engine in " + ScreenNames.Name(DogAI.Core.Models.ModelsPlaces.EnginesName) + ", then load the model again.";
             if (UnknownTokenizer().IsMatch(line))
                 return $"{lead} This model is newer than your copy of llama-server. " +
-                       "Update the engine in " + DogAI.Core.Models.ModelsPlaces.EnginesName + ", then load the model again.";
+                       "Update the engine in " + ScreenNames.Name(DogAI.Core.Models.ModelsPlaces.EnginesName) + ", then load the model again.";
         }
 
         // Otherwise the first error is usually the cause; the lines after it only say that loading stopped.
@@ -35,9 +36,9 @@ public static partial class EngineFailure
     public static string? StartProblem(int exitCode) => unchecked((uint)exitCode) switch
     {
         // STATUS_DLL_NOT_FOUND
-        0xC0000135 => "Windows could not find a file it needs (one of the libraries that come with it).",
+        0xC0000135 => "Windows couldn’t find a file it needs (one of the libraries that come with it).",
         // STATUS_ENTRYPOINT_NOT_FOUND, STATUS_ORDINAL_NOT_FOUND, STATUS_INVALID_IMAGE_FORMAT, STATUS_DLL_INIT_FAILED
-        0xC0000139 or 0xC0000138 or 0xC000007B or 0xC0000142 => "one of its files does not fit the others (a wrong version, or a damaged file).",
+        0xC0000139 or 0xC0000138 or 0xC000007B or 0xC0000142 => "one of its files doesn’t fit the others (a wrong version, or a damaged file).",
         _ => null,
     };
 

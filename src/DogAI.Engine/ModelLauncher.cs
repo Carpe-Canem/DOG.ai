@@ -63,7 +63,7 @@ public sealed class ModelLauncher(EngineManager engine, HardwareProbe probe, IMo
     /// </summary>
     public static string? ChatRefusal(GgufInfo? info, string path) =>
         info?.IsEmbedding(path) == true
-            ? $"{info.DisplayName(path)} is a document search model. It finds passages in documents but cannot write replies. Pick a chat model instead."
+            ? $"{info.DisplayName(path)} is a document search model. It finds passages in documents but can’t write replies. Pick a chat model instead."
             : null;
 
     private int _loadingDefault;

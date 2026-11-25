@@ -71,10 +71,10 @@
     }
     @if (_message is not null)
     {
-        <div class="notice @(_bad ? "bad" : "ok")"><span>@_message</span></div>
+        <div class="notice @(_bad ? "bad" : "ok")"><span><Marked Text="@_message" /></span></div>
     }
     <Warn Class="note">Requires an NVIDIA graphics card and a driver for CUDA 13.5.</Warn>
-    <Hint Class="note" About="how the voice engine is installed" Tip="@($"A newer llama.cpp than the chat engine’s, which can speak: build {VoiceEngine.Tag}, the one DOG.ai was tried with. Its two files (the CUDA 13.5 build and NVIDIA’s runtime for it) must match the checksums DOG.ai holds, or nothing is downloaded. A newer DOG.ai brings a newer build. The chat engine is not changed.")">Speaks voices on the graphics card (Chatterbox and cloned voices). It goes into @Paths.VoiceEngineDirectory.</Hint>
+    <Hint Class="note" About="how the voice engine is installed" Tip="@($"A newer llama.cpp than the chat engine’s, which can speak. It’s build {VoiceEngine.Tag}, the one DOG.ai was tried with. Its two files (the CUDA 13.5 build and NVIDIA’s runtime for it) must match the checksums DOG.ai holds, or nothing is downloaded. A newer DOG.ai brings a newer build. The chat engine isn’t changed.")">The voice engine speaks Chatterbox and cloned voices on the graphics card. It goes into @Paths.VoiceEngineDirectory.</Hint>
 </section>
 
 @code {
@@ -95,8 +95,8 @@
     private string State =>
         Speech.IsBusy ? "Speaking"
         : Speech.IsStarting ? "Starting"
-        : Speech.IsRunning ? "Running; " + Holding + " memory on the graphics card until it has sat unused for " + Minutes(Speech.Chatterbox.IdleStop)
-        : "Not running; it starts with the next thing Chatterbox or a cloned voice says";
+        : Speech.IsRunning ? "Running. " + Holding + " memory on the graphics card until it has sat unused for " + Minutes(Speech.Chatterbox.IdleStop)
+        : "Not running. It starts with the next thing Chatterbox or a cloned voice says.";
 
     /// <summary>"Chatterbox holds its", "the cloned voices hold their", or both.</summary>
     private string Holding => (Speech.Chatterbox.IsRunning, Speech.Cloned.IsRunning) switch
@@ -130,7 +130,7 @@
         {
             _note = e switch
             {
-                HttpRequestException => "Could not reach GitHub: " + e.Message,
+                HttpRequestException => "Couldn’t reach GitHub: " + e.Message,
                 OperationCanceledException => "The check stopped because DOG.ai went offline.",
                 _ => e.Message,
             };
@@ -172,11 +172,11 @@
         }
         catch (OperationCanceledException)
         {
-            Say("The install stopped because DOG.ai went offline. The voice engine was not changed; it continues from where it stopped next time.", bad: true);
+            Say("The install stopped because DOG.ai went offline. The voice engine wasn’t changed, and the install picks up where it stopped next time.", bad: true);
         }
         catch (Exception e) when (e is HubException or HttpRequestException or OfflineException or HostNotAllowedException or IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            Say("The voice engine was not changed: " + e.Message, bad: true);
+            Say("The voice engine wasn’t changed: " + e.Message, bad: true);
         }
         finally
         {

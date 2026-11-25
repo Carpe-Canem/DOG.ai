@@ -2,6 +2,7 @@
 using System.Net;
 using System.Net.Sockets;
 using DogAI.Core.Chat;
+using DogAI.Core.Text;
 
 namespace DogAI.Engine;
 
@@ -183,7 +184,7 @@ public sealed class EngineManager : IChatEngine, DogAI.Core.Images.IChatModelSlo
             Set(EngineState.Loading);
 
             if (!File.Exists(modelPath)) throw new EngineException("That model file no longer exists.");
-            if (info is null) throw new EngineException("That file is not a model DOG.ai can load (it is not a GGUF file).");
+            if (info is null) throw new EngineException("That file isn’t a model DOG.ai can load (it isn’t a GGUF file).");
             var exe = _locator.Find() ?? throw new EngineException(_locator.MissingMessage);
 
             var context = Math.Max(512, options.ContextLength);
@@ -262,7 +263,7 @@ public sealed class EngineManager : IChatEngine, DogAI.Core.Images.IChatModelSlo
         catch (Exception e)
         {
             StopProcess();
-            Error = e is EngineException ? e.Message : "The model could not be loaded: " + e.Message;
+            Error = e is EngineException ? e.Message : "The model couldn’t be loaded: " + e.Message;
             // Nothing was loaded, so "loaded without picture input" would be untrue: the error above is the whole story.
             PictureInputProblem = ExpertsProblem = null;
             Set(EngineState.Failed);
@@ -285,16 +286,16 @@ public sealed class EngineManager : IChatEngine, DogAI.Core.Images.IChatModelSlo
 
     /// <summary>What <see cref="PictureInputProblem"/> says when the engine stopped with the projector.</summary>
     internal static string PictureInputStopped(string model, string projector) =>
-        $"{model} was loaded without picture input: the model engine stopped when it was given {projector}. " +
-        $"If the engine is an older one, update it in {DogAI.Core.Models.ModelsPlaces.EnginesName}.";
+        $"{model} was loaded without picture input, because the model engine stopped when it was given {projector}. " +
+        $"If the engine is an older one, update it in {ScreenNames.Name(DogAI.Core.Models.ModelsPlaces.EnginesName)}.";
 
     /// <summary>The engine's switch that keeps the expert weights of a model's first layers in system memory.</summary>
     internal const string ExpertSwitch = "--n-cpu-moe";
 
     /// <summary>What <see cref="ExpertsProblem"/> says when the engine did not know <see cref="ExpertSwitch"/>.</summary>
     internal static string ExpertsStopped(string model) =>
-        $"{model} was loaded with whole layers in system memory, which is slower: the model engine is too old to keep only the model's experts there. " +
-        $"Update it in {DogAI.Core.Models.ModelsPlaces.EnginesName}.";
+        $"{model} was loaded with whole layers in system memory, which is slower, because the model engine is too old to keep only the model’s experts there. " +
+        $"Update it in {ScreenNames.Name(DogAI.Core.Models.ModelsPlaces.EnginesName)}.";
 
     /// <summary>True when the engine's last lines name <paramref name="text"/> (an engine that does not know a switch says which).</summary>
     private bool Said(string text)

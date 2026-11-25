@@ -9,7 +9,7 @@ public static class ExpertPlacement
 {
     /// <summary>The fit badge's explanation for such a plan (the badge itself still says "Partly on GPU").</summary>
     public static string FitDetail(FitResult fit) =>
-        $"Needs about {Sizes.Gb(fit.NeededBytes)}. Every layer goes on the graphics card; the experts of {Of(fit.ExpertLayersInRam, fit.Layers)} stay in system memory. " +
+        $"Needs about {Sizes.Gb(fit.NeededBytes)}. Every layer goes on the graphics card, and the experts of {Of(fit.ExpertLayersInRam, fit.Layers)} stay in system memory. " +
         "The model reads only a few of its experts for each word, so this is slower than whole on the card and much faster than a model split by layers.";
 
     private static string Of(int inRam, int layers) => inRam >= layers ? $"all {layers} layers" : $"{inRam} of its {layers} layers";
@@ -30,5 +30,5 @@ public static class ExpertPlacement
     /// (<see cref="LoadDecision.TunedBeforeExperts"/>).
     /// </summary>
     public const string BenchmarkStale =
-        "Its layer setting is from before DOG.ai kept only a model's experts in system memory, which is faster, so it is not used now. Run the benchmark again to measure it this way.";
+        "DOG.ai isn’t using this model’s layer setting, because it’s from before DOG.ai kept only a model’s experts in system memory, which is faster. Run the benchmark again to measure it this way.";
 }

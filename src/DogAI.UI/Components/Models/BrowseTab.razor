@@ -7,7 +7,7 @@
 @if (!Gate.IsOnline)
 {
     <EmptyState IconName="models" Title="Go online to browse">
-        Press <UiName>Go online</UiName> at the top; leaving <UiName>Models</UiName> goes offline again.
+        Press <UiName>Go online</UiName> at the top. Leaving <UiName>Models</UiName> goes offline again.
     </EmptyState>
 }
 else
@@ -116,7 +116,7 @@ else
         }
         catch (Exception e) when (e is HubException or HttpRequestException or OfflineException or HostNotAllowedException or System.Text.Json.JsonException)
         {
-            _error = e is HttpRequestException ? "Could not reach Hugging Face: " + e.Message : e.Message;
+            _error = e is HttpRequestException ? "Couldn’t reach Hugging Face: " + e.Message : e.Message;
         }
         finally
         {

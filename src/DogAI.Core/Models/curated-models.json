@@ -5,7 +5,7 @@
     { "useCase": "general", "repo": "unsloth/Qwen3.8-27B-GGUF", "title": "Qwen3.8 27B", "params": 27.3, "blurb": "The strongest all-rounder for a 24 GB card." },
     { "useCase": "general", "repo": "unsloth/Qwen3.6-35B-A3B-GGUF", "title": "Qwen3.6 35B-A3B", "params": 34.7, "experts": true, "blurb": "Mixture-of-experts: it answers very quickly." },
     { "useCase": "general", "repo": "unsloth/gemma-4-12b-it-GGUF", "title": "Gemma 4 12B", "params": 11.9, "blurb": "A capable mid-size model for 8 to 12 GB cards." },
-    { "useCase": "general", "repo": "unsloth/Qwen3.5-9B-GGUF", "title": "Qwen3.5 9B", "params": 9.0, "blurb": "Small and quick; a good first model." },
+    { "useCase": "general", "repo": "unsloth/Qwen3.5-9B-GGUF", "title": "Qwen3.5 9B", "params": 9.0, "blurb": "Small and quick, a good first model." },
     { "useCase": "general", "repo": "unsloth/Qwen3.5-4B-GGUF", "title": "Qwen3.5 4B", "params": 4.2, "blurb": "Runs on almost anything, including without a graphics card." },
 
     { "useCase": "characters", "repo": "unsloth/gemma-4-31B-it-GGUF", "title": "Gemma 4 31B", "params": 30.7, "blurb": "The best prose and character voice at this size." },

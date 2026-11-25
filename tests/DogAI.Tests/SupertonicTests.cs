@@ -145,7 +145,7 @@ public sealed class SupertonicTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(_root, ArchiveUnpacker.Staging)));
 
         File.WriteAllBytes(archive, Encoding.ASCII.GetBytes("not a bzip2 file at all"));
-        Assert.Contains("could not be unpacked", Assert.Throws<HubException>(() => ArchiveUnpacker.Install(archive, _root, Unpack())).Message);
+        Assert.Contains("couldn’t be unpacked", Assert.Throws<HubException>(() => ArchiveUnpacker.Install(archive, _root, Unpack())).Message);
     }
 
     [Fact]

@@ -36,13 +36,13 @@ public static class ArchiveUnpacker
     public static void Install(string archive, string folder, ArchiveUnpack unpack, CancellationToken ct = default)
     {
         if (unpack.Into.Length == 0 || unpack.Into.StartsWith('.') || unpack.Into.IndexOfAny(['/', '\\', ':']) >= 0)
-            throw new HubException($"\"{unpack.Into}\" is not a folder name DOG.ai unpacks into.");
+            throw new HubException($"\"{unpack.Into}\" isn’t a folder name DOG.ai unpacks into.");
         var target = Path.Combine(folder, unpack.Into);
         if (!File.Exists(archive))
         {
             // Unpacked already, and stopped before the download was marked finished.
             if (unpack.Required.All(f => File.Exists(Path.Combine(target, f)))) return;
-            throw new HubException("The downloaded archive is missing, so it cannot be unpacked. Remove the download and try again.");
+            throw new HubException("The downloaded archive is missing, so it can’t be unpacked. Remove the download and try again.");
         }
 
         var staging = Path.Combine(folder, Staging, unpack.Into);
@@ -73,7 +73,7 @@ public static class ArchiveUnpacker
             }
             var missing = unpack.Required.Where(f => !written.Contains(f)).ToList();
             if (missing.Count > 0)
-                throw new HubException($"The archive does not hold {string.Join(", ", missing)}, so nothing was installed.");
+                throw new HubException($"The archive doesn’t hold {string.Join(", ", missing)}, so nothing was installed.");
 
             ct.ThrowIfCancellationRequested();
             DeleteFolder(target);
@@ -82,7 +82,7 @@ public static class ArchiveUnpacker
         catch (Exception e) when (e is InvalidDataException or FormatException or EndOfStreamException
                                       or ICSharpCode.SharpZipLib.SharpZipBaseException)
         {
-            throw new HubException("The downloaded archive could not be unpacked: " + e.Message);
+            throw new HubException("The downloaded archive couldn’t be unpacked: " + e.Message);
         }
         finally
         {

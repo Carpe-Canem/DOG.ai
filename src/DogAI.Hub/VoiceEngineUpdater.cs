@@ -40,7 +40,7 @@ public sealed class VoiceEngineUpdater(HttpClient http, AppPaths paths)
     {
         if (VoiceEngine.Unsuitable(driverCuda) is { } reason) throw new HubException(reason);
         var release = await EngineUpdater.GetGitHubAsync<EngineUpdater.ApiRelease>(http, $"{Api}/tags/{VoiceEngine.Tag}", ct).ConfigureAwait(false)
-                      ?? throw new HubException($"GitHub did not return llama.cpp build {VoiceEngine.Tag}.");
+                      ?? throw new HubException($"GitHub didn’t return llama.cpp build {VoiceEngine.Tag}.");
         return Pick(release) with { Tag = release.TagName, Published = release.PublishedAt };
     }
 
@@ -55,10 +55,10 @@ public sealed class VoiceEngineUpdater(HttpClient http, AppPaths paths)
     private static ReleaseAsset Pinned(EngineUpdater.ApiRelease release, PinnedFile pin)
     {
         var asset = release.Assets.FirstOrDefault(a => a.Name.Equals(pin.Name, StringComparison.OrdinalIgnoreCase))
-                    ?? throw new HubException($"llama.cpp build {VoiceEngine.Tag} no longer offers {pin.Name}, so the voice engine cannot be installed.");
+                    ?? throw new HubException($"llama.cpp build {VoiceEngine.Tag} no longer offers {pin.Name}, so the voice engine can’t be installed.");
         var published = EngineUpdater.ToAsset(asset);
         if (published.Size != pin.Bytes || published.Sha256 is not { } sha || !sha.Equals(pin.Sha256, StringComparison.OrdinalIgnoreCase))
-            throw new HubException($"{pin.Name} on GitHub is not the file DOG.ai was tried with, so it is not downloaded.");
+            throw new HubException($"{pin.Name} on GitHub isn’t the file DOG.ai was tried with, so it isn’t downloaded.");
         // The pin is what is checked, never what GitHub says now.
         return published with { Sha256 = pin.Sha256, Size = pin.Bytes };
     }
@@ -88,7 +88,7 @@ public sealed class VoiceEngineUpdater(HttpClient http, AppPaths paths)
                        .OrderBy(p => p.Length)
                        .Select(Path.GetDirectoryName)
                        .FirstOrDefault()
-                   ?? throw new HubException("The downloaded voice engine does not contain llama-server.exe.");
+                   ?? throw new HubException("The downloaded voice engine doesn’t contain llama-server.exe.");
         if (!string.Equals(root, staged, StringComparison.OrdinalIgnoreCase))
         {
             foreach (var file in Directory.EnumerateFiles(staged, "*.dll", SearchOption.TopDirectoryOnly))

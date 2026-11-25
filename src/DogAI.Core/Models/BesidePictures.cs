@@ -49,31 +49,31 @@ public static class BesidePictures
 
     /// <summary>The line behind the mark's ⓘ.</summary>
     public const string Explanation =
-        "It can stay in memory while a picture is drawn. A model without this mark is usually set aside for the picture and loads again with your next message.";
+        "This model can stay in memory while a picture is drawn. A model without this mark is usually set aside for the picture and loads again with your next message.";
 
     /// <summary>The line in "How fit is judged".</summary>
     public static string Rule(string checkpoint, long pictureNeed) =>
         $"{Label}: the model, plus about {Sizes.Gb(pictureNeed)} for a **Standard** picture with {DogAI.Core.Text.ScreenNames.Value(checkpoint)}, fits in graphics memory together. " +
-        "Other models are set aside while a picture is drawn.";
+        "DOG.ai sets other models aside while a picture is drawn.";
 
     /// <summary>The rule's one line in How fit is judged (M28 step 4); <see cref="Rule"/> and <see cref="RuleMore"/> are behind its ⓘ.</summary>
     public const string Short = Label + ": the model and a **Standard** picture fit in graphics memory together.";
 
     /// <summary>The rest of the rule, behind its ⓘ.</summary>
     public const string RuleMore =
-        "It is judged from a model’s size until the model has been loaded once at this context size, then from the graphics memory it really took, which is often less. " +
+        "DOG.ai judges this from a model’s size until the model has been loaded once at this context size, then from the graphics memory it really took, which is often less. " +
         "A **Fine** picture needs more room and can still set a marked model aside.";
 }
 
 /// <summary>Wording for downloading a model that is judged too large for this PC.</summary>
 public static class TooLargeDownload
 {
-    public const string Title = "Download a model that is too large for this PC?";
+    public const string Title = "Download a model that’s too large for this PC?";
 
     /// <summary>The one confirmation: the size of the download and why the model will not run here.</summary>
     public static string Warning(string name, long downloadBytes, int context, FitResult fit, FitBudget budget) =>
         $"{name} is a {Sizes.Gb(downloadBytes)} download. With a context of {context:N0} tokens it needs about {Sizes.Gb(fit.NeededBytes)} of memory, " +
-        $"and this PC has about {Sizes.Gb(budget.VramBytes + budget.RamBytes)} of graphics and system memory free, so DOG.ai will not load it here.";
+        $"and this PC has about {Sizes.Gb(budget.VramBytes + budget.RamBytes)} of graphics and system memory free, so DOG.ai won’t load it here.";
 
     public const string Advice = "Worth it only for another PC, or for when this one has more memory.";
 }

@@ -18,8 +18,8 @@ public sealed class LlamaServerLocator(AppPaths paths)
     public string MissingMessage => MissingText(paths.IsPortable);
 
     public static string MissingText(bool portable) => portable
-        ? "The model engine (llama-server) is not in DOG.ai's folder yet. Get it in " + DogAI.Core.Models.ModelsPlaces.EnginesName + "."
-        : "The model engine (llama-server) was not found on this PC. Install it with: winget install llama.cpp";
+        ? "The model engine (llama-server) isn’t in DOG.ai’s folder yet. Get it in " + DogAI.Core.Text.ScreenNames.Name(DogAI.Core.Models.ModelsPlaces.EnginesName) + "."
+        : "The model engine (llama-server) wasn’t found on this PC. Install it with: winget install llama.cpp";
 
     private IEnumerable<string> Candidates()
     {

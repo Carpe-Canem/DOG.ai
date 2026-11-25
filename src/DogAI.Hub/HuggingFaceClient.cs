@@ -160,8 +160,8 @@ public sealed class HuggingFaceClient(HttpClient http, HfToken token)
         throw new HubException(response.StatusCode switch
         {
             HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden =>
-                "Hugging Face refused access. This model may be gated: accept its terms on the website and add an access token in the Models section.",
-            HttpStatusCode.NotFound => "Hugging Face could not find that model or file.",
+                "Hugging Face refused access. This model may be gated. Accept its terms on the website, then add a Hugging Face token in **Models › Get models**.",
+            HttpStatusCode.NotFound => "Hugging Face couldn’t find that model or file.",
             HttpStatusCode.TooManyRequests => "Hugging Face is limiting requests right now. Wait a minute and try again.",
             _ => $"Hugging Face answered with an error (HTTP {(int)response.StatusCode}).",
         });
