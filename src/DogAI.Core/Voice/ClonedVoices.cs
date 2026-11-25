@@ -136,7 +136,7 @@ public static class ClonedVoices
     /// </summary>
     public static string? Problem(byte[]? wav)
     {
-        if (wav is null || wav.Length < HeaderBytes) return "The clip is not a sound DOG.ai made.";
+        if (wav is null || wav.Length < HeaderBytes) return "The clip isn’t a sound DOG.ai made.";
         var s = wav.AsSpan();
         var data = BinaryPrimitives.ReadInt32LittleEndian(s[40..]);
         if (!s[..4].SequenceEqual("RIFF"u8) || BinaryPrimitives.ReadInt32LittleEndian(s[4..]) != 36 + data
@@ -145,18 +145,18 @@ public static class ClonedVoices
             || BinaryPrimitives.ReadInt32LittleEndian(s[24..]) != SampleRate || BinaryPrimitives.ReadInt32LittleEndian(s[28..]) != SampleRate * 2
             || BinaryPrimitives.ReadInt16LittleEndian(s[32..]) != 2 || BinaryPrimitives.ReadInt16LittleEndian(s[34..]) != 16
             || !s[36..40].SequenceEqual("data"u8) || data < 0 || data % 2 != 0 || HeaderBytes + data != wav.Length)
-            return "The clip is not a sound DOG.ai made.";
+            return "The clip isn’t a sound DOG.ai made.";
         var seconds = data / 2.0 / SampleRate;
         if (seconds < MinSeconds - 0.01) return TooShort(seconds);
-        if (seconds > MaxSeconds + 0.01) return $"The clip is {seconds:0} seconds long; a voice is made from {MaxSeconds:0} seconds at most.";
+        if (seconds > MaxSeconds + 0.01) return $"The clip is {seconds:0} seconds long, and a voice is made from {MaxSeconds:0} seconds at most.";
         var loudest = 0;
         for (var i = HeaderBytes; i < wav.Length; i += 2) loudest = Math.Max(loudest, Math.Abs((int)BinaryPrimitives.ReadInt16LittleEndian(s[i..])));
-        if (loudest < 330) return "The clip is silent: nothing was heard. Check the microphone, or choose another file.";
+        if (loudest < 330) return "The clip is silent. Nothing was heard. Check the microphone, or choose another file.";
         return null;
     }
 
     public static string TooShort(double seconds) =>
-        $"The clip is {seconds:0.0} seconds long; a voice needs at least {MinSeconds:0} seconds of someone speaking.";
+        $"The clip is {seconds:0.0} seconds long. A voice requires at least {MinSeconds:0} seconds of someone speaking.";
 
     /// <summary>The clip's length in seconds, from its size (only for a clip that passed <see cref="Problem"/>).</summary>
     public static double SecondsOf(byte[] wav) => (wav.Length - HeaderBytes) / 2.0 / SampleRate;
@@ -205,10 +205,10 @@ public static class ClonedVoices
     public const string About = "Make a voice from 5 to 30 seconds of someone speaking.";
 
     public const string AboutMore =
-        "Record someone in DOG.ai, or choose a recording; the voice made from it can read replies, characters and stories. Speak naturally, in a quiet room, in the voice you want copied. The clip is kept only inside DOG.ai's database (locked with it when the lock is on), never as a file of its own. The voice speaks with Qwen3-TTS on the graphics card.";
+        "Record someone in DOG.ai, or choose a recording. The voice made from it can read replies, characters and stories. Speak naturally, in a quiet room, in the voice you want copied. DOG.ai keeps the clip only in its own data (locked with it when the lock is on), never as a file of its own. The voice speaks with Qwen3-TTS on the graphics card.";
 
     /// <summary>When talking to DOG.ai took the microphone while a clip was being recorded.</summary>
-    public const string RecordingTaken = "The recording stopped: something else took the microphone.";
+    public const string RecordingTaken = "The recording stopped, because something else took the microphone.";
 
     /// <summary>"0:14" for a clip's length.</summary>
     public static string Length(double seconds)
@@ -218,13 +218,13 @@ public static class ClonedVoices
     }
 
     public static string NoModel =>
-        $"Making a voice needs {QwenTts.Title}. Get it in {ModelsPlaces.GetVoiceName}.";
+        $"Making a voice requires {QwenTts.Title}. Get it in {ModelsPlaces.GetVoiceName}.";
 
 
-    public const string FileNotSound = "That file could not be read as sound. Choose a WAV, MP3, M4A, OGG or FLAC recording.";
+    public const string FileNotSound = "That file couldn’t be read as sound. Choose a WAV, MP3, M4A, OGG or FLAC recording.";
 
     public static string FileTooLarge => $"That file is larger than {MaxFileBytes / (1024 * 1024)} MB. Choose a shorter recording.";
 
     public static string Shortened(double seconds) =>
-        $"The recording is {Length(seconds)} long; its first {MaxSeconds:0} seconds are used.";
+        $"The recording is {Length(seconds)} long, so DOG.ai uses its first {MaxSeconds:0} seconds.";
 }

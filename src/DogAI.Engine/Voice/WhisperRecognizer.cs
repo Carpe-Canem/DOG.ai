@@ -69,7 +69,7 @@ public sealed class WhisperRecognizer : ISpeechRecognizer, DogAI.Core.Images.ICa
     public async Task<Recognized> RecognizeAsync(float[] samples, string language, CancellationToken ct = default)
     {
         var path = await ModelPathAsync(ct).ConfigureAwait(false)
-                   ?? throw new VoiceUnavailableException("No speech recognition model is downloaded. Get one in " + DogAI.Core.Models.ModelsPlaces.GetVoiceName + ".");
+                   ?? throw new VoiceUnavailableException("No speech recognition model is downloaded. Get one in " + DogAI.Core.Text.ScreenNames.Name(DogAI.Core.Models.ModelsPlaces.GetVoiceName) + ".");
         if (VoiceCatalog.IsEnglishOnly(Path.GetFileName(path))) language = "en";
         if (string.IsNullOrWhiteSpace(language)) language = "auto";
 
@@ -102,7 +102,7 @@ public sealed class WhisperRecognizer : ISpeechRecognizer, DogAI.Core.Images.ICa
         catch (Exception e) when (e is WhisperModelLoadException or DllNotFoundException or EntryPointNotFoundException or BadImageFormatException)
         {
             Unload();
-            throw new VoiceUnavailableException("The speech recognition model could not be started: " + e.Message, e);
+            throw new VoiceUnavailableException("The speech recognition model couldn’t be started: " + e.Message, e);
         }
         finally
         {

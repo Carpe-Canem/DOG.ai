@@ -92,7 +92,7 @@ public sealed class Microphone(ISettingsStore settings, AudioDevices devices) : 
             {
                 device.Dispose();
                 throw new VoiceUnavailableException("The microphone could not be opened: " + e.Message +
-                                                    ". Windows may be blocking it: check Settings → Privacy & security → Microphone.", e);
+                                                    ". Windows may be blocking it. Check Settings → Privacy & security → Microphone.", e);
             }
             _device = device;
             _rate = sampleRate;
@@ -159,7 +159,7 @@ public sealed class Speakers(ISettingsStore settings, AudioDevices devices) : IA
         }
         catch (NAudio.MmException e)
         {
-            throw new VoiceUnavailableException("The speakers could not be opened: " + e.Message, e);
+            throw new VoiceUnavailableException("The speakers couldn’t be opened: " + e.Message, e);
         }
         await using (ct.Register(() => player.Stop()))
         {
@@ -201,7 +201,7 @@ public sealed class RecordingMicrophone(string wavPath) : IMicrophone
         }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            throw new VoiceUnavailableException("The test recording could not be read: " + e.Message, e);
+            throw new VoiceUnavailableException("The test recording couldn’t be read: " + e.Message, e);
         }
         var samples = Wav.Resample(clip.Samples, clip.SampleRate, sampleRate);
         var cts = _cts = new CancellationTokenSource();

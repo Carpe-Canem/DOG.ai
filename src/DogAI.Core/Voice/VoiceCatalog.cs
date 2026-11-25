@@ -53,10 +53,10 @@ public static class VoiceCatalog
     public static IReadOnlyList<VoiceDownload> All { get; } =
     [
         new(VoiceModelUse.Listening, WhisperRepo, "Whisper large-v3 turbo",
-            "99 languages with very few mistakes; fast on a graphics card.",
+            "99 languages with very few mistakes. Fast on a graphics card.",
             574_041_195, "MIT", File: "ggml-large-v3-turbo-q5_0.bin", Recommended: true),
         new(VoiceModelUse.Listening, WhisperRepo, "Whisper small",
-            "Lighter, for many languages; quick enough without a graphics card.",
+            "Lighter, for many languages. Quick enough without a graphics card.",
             190_085_487, "MIT", File: "ggml-small-q5_1.bin"),
         new(VoiceModelUse.Listening, WhisperRepo, "Whisper base (English only)",
             "The smallest useful model. English only.",

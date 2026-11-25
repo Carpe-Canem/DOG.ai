@@ -447,7 +447,7 @@ public partial class App : Application
         var reader = services.GetRequiredService<DogAI.Core.Voice.ReadAloud>();
         reader.Changed += () =>
         {
-            if (reader.Problem is { } problem) log.LogWarning("Reading aloud stopped: {Problem}", problem);
+            if (reader.Problem is { } problem) log.LogWarning("Reading aloud stopped: {Problem}", DogAI.Core.Text.ScreenNames.Plain(problem));
         };
         await services.GetRequiredService<DogAI.Core.Voice.ReplyVoice>().LoadAsync();
 

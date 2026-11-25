@@ -163,7 +163,7 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
     /// <param name="clip">A cloned voice's clip (Qwen3-TTS); not used by Chatterbox.</param>
     public async Task<AudioClip> SpeakAsync(string folder, string text, byte[]? clip, CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(text)) throw new VoiceUnavailableException($"{_voice.Who} could not say that text.");
+        if (string.IsNullOrWhiteSpace(text)) throw new VoiceUnavailableException($"{_voice.Who} couldn’t say that text.");
         if (_voice.Kind == VoiceKind.Cloned && clip is null) throw new VoiceUnavailableException(_voice.Words.Gone);
         Interlocked.Increment(ref _busy);
         try
@@ -272,7 +272,7 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
         if (!response.IsSuccessStatusCode)
         {
             // A refused text (the engine says why in its answer, which holds no piece of the text).
-            throw new VoiceUnavailableException($"{_voice.Who} could not say that text (the voice engine answered {(int)response.StatusCode}).");
+            throw new VoiceUnavailableException($"{_voice.Who} couldn’t say that text (the voice engine answered {(int)response.StatusCode}).");
         }
         var type = response.Content.Headers.ContentType?.ToString() ?? "";
         var rate = RatePattern().Match(type) is { Success: true } r ? int.Parse(r.Groups[1].Value, CultureInfo.InvariantCulture) : 24_000;
@@ -281,7 +281,7 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
         using var bytes = new MemoryStream();
         await stream.CopyToAsync(bytes, ct).ConfigureAwait(false);
         var samples = Pcm16(bytes.GetBuffer().AsSpan(0, (int)bytes.Length), channels);
-        if (samples.Length == 0) throw new VoiceUnavailableException($"{_voice.Who} could not say that text.");
+        if (samples.Length == 0) throw new VoiceUnavailableException($"{_voice.Who} couldn’t say that text.");
         return new AudioClip(samples, rate);
     }
 
@@ -320,8 +320,8 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
             var pack = VoiceLibrary.ReadPack(folder);
             if (pack is null || pack.Kind != _voice.Kind || pack.Projector is not { } projector)
                 throw new VoiceUnavailableException(_voice.Kind == VoiceKind.Cloned
-                    ? $"The voice \"{QwenTts.Title}\" is not downloaded any more."
-                    : $"The voice \"{Chatterbox.Title}\" is not downloaded any more.");
+                    ? $"The voice \"{QwenTts.Title}\" isn’t downloaded anymore."
+                    : $"The voice \"{Chatterbox.Title}\" isn’t downloaded anymore.");
 
             // Measured before it comes on: with too little free, llama.cpp would spill into Windows' shared memory
             // and every piece would crawl. Another voice reads instead.

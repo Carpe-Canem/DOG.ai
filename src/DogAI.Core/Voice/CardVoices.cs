@@ -1,3 +1,4 @@
+using DogAI.Core.Text;
 using DogAI.Core.Models;
 
 namespace DogAI.Core.Voice;
@@ -85,10 +86,10 @@ public static class CardVoices
     private static string MarkOf(double gb) => $"Uses the graphics card · about {gb.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} GB";
 
     /// <summary>The line under Settings › Voice's speed while a card voice is on this PC.</summary>
-    public const string SpeedNote = "Chatterbox speaks at its own pace: the speed does not change it.";
+    public const string SpeedNote = "Chatterbox speaks at its own pace, so the speed doesn’t change it.";
 
     /// <summary>The same while Qwen3-TTS is on this PC (M30 step 4: the engine refuses a speed for it too).</summary>
-    public const string ClonedSpeedNote = "Cloned voices speak at their own pace: the speed does not change them.";
+    public const string ClonedSpeedNote = "Cloned voices speak at their own pace, so the speed doesn’t change them.";
 }
 
 /// <summary>
@@ -166,20 +167,20 @@ public static class CardVoiceWords
 public sealed class CardVoiceWordsFor(CardVoiceModel model)
 {
     public string NoEngine =>
-        $"{model.Who} needs the voice engine, which is not installed. Install it in {ModelsPlaces.EnginesName}.";
+        $"{model.Who} requires the voice engine, which isn’t installed. Install it in {ScreenNames.Name(ModelsPlaces.EnginesName)}.";
 
-    public string Video => $"A video is being made, so {model.Inside} keeps off the graphics card until it is done.";
+    public string Video => $"A video is being made, so {model.Inside} keeps off the graphics card until it’s done.";
 
     public string NoRoom(long freeBytes) =>
-        $"The graphics card has no room for {model.Inside} now (about {CardVoiceWords.Gb(freeBytes)} free; it needs about {CardVoiceWords.Gb(model.NeedBytes)}).";
+        $"The graphics card has no room for {model.Inside} now (about {CardVoiceWords.Gb(freeBytes)} free, and it needs about {CardVoiceWords.Gb(model.NeedBytes)}).";
 
-    public string Failed(string why) => $"{model.Who} could not start: " + why;
+    public string Failed(string why) => $"{model.Who} couldn’t start: " + why;
 
-    public string OnePiece => $"{model.Who} could not say one piece of the text.";
+    public string OnePiece => $"{model.Who} couldn’t say one piece of the text.";
 
     public string Gone => model.Kind == VoiceKind.Cloned
-        ? "That cloned voice is not in DOG.ai any more."
-        : $"The voice \"{Voice.Chatterbox.Title}\" is not downloaded any more.";
+        ? "That cloned voice isn’t in DOG.ai anymore."
+        : $"The voice \"{Voice.Chatterbox.Title}\" isn’t downloaded anymore.";
 }
 
 /// <summary>
@@ -207,8 +208,8 @@ public static class VoiceEngine
     /// <summary>What to say instead of offering it when this PC cannot run it. Null when it can.</summary>
     public static string? Unsuitable(Version? driverCuda) => driverCuda switch
     {
-        null => "The voice engine needs an NVIDIA graphics card, and no NVIDIA driver was found.",
-        { } v when v < NeedsCuda => $"The voice engine needs a graphics driver that supports CUDA {NeedsCuda}; this one supports CUDA {v}. Update the NVIDIA driver, then check again.",
+        null => "The voice engine requires an NVIDIA graphics card, and no NVIDIA driver was found.",
+        { } v when v < NeedsCuda => $"The voice engine requires a graphics driver that supports CUDA {NeedsCuda}. This one supports CUDA {v}. Update the NVIDIA driver, then check again.",
         _ => null,
     };
 }

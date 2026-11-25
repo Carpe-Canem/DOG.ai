@@ -119,17 +119,17 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
             case VoiceKind.Kokoro or VoiceKind.Piper or VoiceKind.Supertonic:
                 break;
             default:
-                throw new VoiceUnavailableException($"DOG.ai cannot speak with the voice \"{voice.Describe()}\".");
+                throw new VoiceUnavailableException($"DOG.ai can’t speak with the voice \"{voice.Describe()}\".");
         }
 
         var pack = (await PacksAsync(ct).ConfigureAwait(false)).FirstOrDefault(p => p.Name.Equals(voice.Model, StringComparison.OrdinalIgnoreCase))
-                   ?? throw new VoiceUnavailableException($"The voice \"{VoiceCatalog.Title(voice.Model)}\" is not downloaded any more.");
+                   ?? throw new VoiceUnavailableException($"The voice \"{VoiceCatalog.Title(voice.Model)}\" isn’t downloaded anymore.");
         var speaker = pack.Kind switch
         {
             VoiceKind.Kokoro => pack.Speakers.ToList().IndexOf(voice.Speaker ?? ""),
             VoiceKind.Supertonic => SupertonicVoices.Sid(voice.Speaker ?? ""),
             VoiceKind.Piper => 0,
-            _ => throw new VoiceUnavailableException($"The voice \"{VoiceCatalog.Title(pack.Name)}\" is not a sherpa-onnx voice."),
+            _ => throw new VoiceUnavailableException($"The voice \"{VoiceCatalog.Title(pack.Name)}\" isn’t a sherpa-onnx voice."),
         };
         if (speaker < 0) throw new VoiceUnavailableException($"The voice pack has no voice called {voice.Speaker}.");
 
@@ -146,12 +146,12 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
                         ? tts.GenerateWithConfig(text, SupertonicRequest(voice.Speaker ?? "", speaker, speed), (_, _, _, _) => 1)
                         : tts.Generate(text, speed, speaker);
                     if (audio is null || audio.NumSamples <= 0 || audio.SampleRate <= 0)
-                        throw new VoiceUnavailableException($"The voice \"{VoiceCatalog.Title(pack.Name)}\" could not say that text.");
+                        throw new VoiceUnavailableException($"The voice \"{VoiceCatalog.Title(pack.Name)}\" couldn’t say that text.");
                     return new AudioClip(audio.Samples, audio.SampleRate);
                 }
                 catch (NullReferenceException e)
                 {
-                    throw new VoiceUnavailableException($"The voice \"{VoiceCatalog.Title(pack.Name)}\" could not say that text.", e);
+                    throw new VoiceUnavailableException($"The voice \"{VoiceCatalog.Title(pack.Name)}\" couldn’t say that text.", e);
                 }
             }, ct).ConfigureAwait(false);
         }
@@ -169,7 +169,7 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
     {
         var model = voice.Kind == VoiceKind.Cloned ? CardVoiceModel.Cloned : CardVoiceModel.Chatterbox;
         var (pack, reference) = await CardPackAsync(voice, ct).ConfigureAwait(false);
-        if (pack is null) throw new VoiceUnavailableException($"The voice \"{voice.Describe()}\" is not downloaded any more.");
+        if (pack is null) throw new VoiceUnavailableException($"The voice \"{voice.Describe()}\" isn’t downloaded anymore.");
         if (voice.Kind == VoiceKind.Cloned && reference is null) throw new VoiceUnavailableException(model.Words.Gone);
         try
         {
@@ -258,7 +258,7 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
             VoiceKind.Kokoro => KokoroConfig(pack, language),
             VoiceKind.Supertonic => SupertonicConfig(pack),
             VoiceKind.Piper => PiperConfig(pack),
-            _ => throw new VoiceUnavailableException($"The voice \"{VoiceCatalog.Title(pack.Name)}\" is not a sherpa-onnx voice."),
+            _ => throw new VoiceUnavailableException($"The voice \"{VoiceCatalog.Title(pack.Name)}\" isn’t a sherpa-onnx voice."),
         };
         config.Model.NumThreads = Math.Clamp(Environment.ProcessorCount / 4, 2, 8);
         config.Model.Provider = "cpu";
@@ -270,12 +270,12 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
-            throw new VoiceUnavailableException($"The voice \"{VoiceCatalog.Title(pack.Name)}\" could not be loaded: {e.Message}", e);
+            throw new VoiceUnavailableException($"The voice \"{VoiceCatalog.Title(pack.Name)}\" couldn’t be loaded: {e.Message}", e);
         }
         if (tts.SampleRate <= 0)
         {
             tts.Dispose();
-            throw new VoiceUnavailableException($"The voice \"{VoiceCatalog.Title(pack.Name)}\" could not be loaded. Its files may be incomplete.");
+            throw new VoiceUnavailableException($"The voice \"{VoiceCatalog.Title(pack.Name)}\" couldn’t be loaded. Its files may be incomplete.");
         }
         if (pack.Kind == VoiceKind.Supertonic && tts.NumSpeakers != SupertonicVoices.Names.Count)
         {
@@ -393,7 +393,7 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or PlatformNotSupportedException or System.Runtime.InteropServices.COMException)
         {
-            throw new VoiceUnavailableException($"The Windows voice \"{name}\" could not speak: {e.Message}", e);
+            throw new VoiceUnavailableException($"The Windows voice \"{name}\" couldn’t speak: {e.Message}", e);
         }
     }
 

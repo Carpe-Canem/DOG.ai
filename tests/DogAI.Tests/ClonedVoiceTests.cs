@@ -116,16 +116,16 @@ public sealed class ClonedVoiceTests : IDisposable
     public void Its_words_name_the_cloned_voice_and_chatterboxs_stay_as_they_were()
     {
         var words = CardVoiceModel.Cloned.Words;
-        Assert.Equal("A video is being made, so the cloned voice keeps off the graphics card until it is done.", words.Video);
-        Assert.Equal("The graphics card has no room for the cloned voice now (about 2.7 GB free; it needs about 5.0 GB).", words.NoRoom((long)(2.7 * 1024 * 1024 * 1024)));
-        Assert.StartsWith("The cloned voice needs the voice engine", words.NoEngine);
-        Assert.Equal("The cloned voice could not say one piece of the text.", words.OnePiece);
-        // Step 3's words, letter for letter.
-        Assert.Equal("A video is being made, so Chatterbox keeps off the graphics card until it is done.", CardVoiceWords.Video);
-        Assert.Equal("The graphics card has no room for Chatterbox now (about 2.7 GB free; it needs about 3.0 GB).", CardVoiceWords.NoRoom((long)(2.7 * 1024 * 1024 * 1024)));
-        Assert.Equal("Chatterbox could not start: x", CardVoiceWords.Failed("x"));
-        Assert.Equal("Chatterbox could not say one piece of the text.", CardVoiceWords.OnePiece);
-        Assert.StartsWith("Chatterbox needs the voice engine, which is not installed.", CardVoiceWords.NoEngine);
+        Assert.Equal("A video is being made, so the cloned voice keeps off the graphics card until it’s done.", words.Video);
+        Assert.Equal("The graphics card has no room for the cloned voice now (about 2.7 GB free, and it needs about 5.0 GB).", words.NoRoom((long)(2.7 * 1024 * 1024 * 1024)));
+        Assert.StartsWith("The cloned voice requires the voice engine", words.NoEngine);
+        Assert.Equal("The cloned voice couldn’t say one piece of the text.", words.OnePiece);
+        // Step 3's words, letter for letter, as reworded in M32 step 3 (the owner's approval, 2026-11-25).
+        Assert.Equal("A video is being made, so Chatterbox keeps off the graphics card until it’s done.", CardVoiceWords.Video);
+        Assert.Equal("The graphics card has no room for Chatterbox now (about 2.7 GB free, and it needs about 3.0 GB).", CardVoiceWords.NoRoom((long)(2.7 * 1024 * 1024 * 1024)));
+        Assert.Equal("Chatterbox couldn’t start: x", CardVoiceWords.Failed("x"));
+        Assert.Equal("Chatterbox couldn’t say one piece of the text.", CardVoiceWords.OnePiece);
+        Assert.StartsWith("Chatterbox requires the voice engine, which isn’t installed.", CardVoiceWords.NoEngine);
     }
 
     // ---- Qwen3-TTS: files, switches, request ----
@@ -284,7 +284,7 @@ public sealed class ClonedVoiceTests : IDisposable
         await clones.DeleteAsync(made.Id);
         Assert.DoesNotContain(await box.VoicesAsync(), v => v.Id.Kind == VoiceKind.Cloned);
         Assert.NotEqual(id, await box.ResolveAsync(id));
-        Assert.Equal("That cloned voice is not in DOG.ai any more.",
+        Assert.Equal("That cloned voice isn’t in DOG.ai anymore.",
             (await Assert.ThrowsAsync<VoiceUnavailableException>(() => box.SynthesizeAsync("Again.", id, 1f))).Message);
         // A warm-up for it starts nothing (M30 step 5: it used to start the 4.6 GB server with no clip).
         await box.WarmUpAsync(id);

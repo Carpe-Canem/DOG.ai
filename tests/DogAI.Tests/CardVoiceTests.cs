@@ -353,7 +353,7 @@ public sealed class CardVoiceTests : IDisposable
         using (var server = new SpeechServer(http, new VoiceServerLocator(paths, readOverride: false), full, new CardDoor()))
         {
             var away = await Assert.ThrowsAsync<CardVoiceAwayException>(() => server.SpeakAsync(folder, "Hello."));
-            Assert.Equal("The graphics card has no room for Chatterbox now (about 2.0 GB free; it needs about 3.0 GB).", away.Message);
+            Assert.Equal("The graphics card has no room for Chatterbox now (about 2.0 GB free, and it needs about 3.0 GB).", away.Message);
             Assert.False(server.IsRunning);
             Assert.False(server.IsBusy);
         }
@@ -363,7 +363,7 @@ public sealed class CardVoiceTests : IDisposable
         using (var server = new SpeechServer(http, new VoiceServerLocator(paths, readOverride: false), new Meter(20L << 30), new CardDoor()))
         {
             var away = await Assert.ThrowsAsync<CardVoiceAwayException>(() => server.SpeakAsync(folder, "Hello."));
-            Assert.StartsWith("Chatterbox could not start: ", away.Message);
+            Assert.StartsWith("Chatterbox couldn’t start: ", away.Message);
             await server.WarmUpAsync(folder);
             Assert.False(server.IsRunning);
             Assert.False(server.IsBusy);
@@ -390,7 +390,7 @@ public sealed class CardVoiceTests : IDisposable
         public Task<AudioClip> SpeakAsync(string folder, string text, CancellationToken ct = default)
         {
             Asked++;
-            if (onePiece) throw new VoiceUnavailableException("Chatterbox could not say that text.");
+            if (onePiece) throw new VoiceUnavailableException("Chatterbox couldn’t say that text.");
             throw new CardVoiceAwayException(why);
         }
 

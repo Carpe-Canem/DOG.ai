@@ -28,7 +28,7 @@
 </span>
 @if (Chosen?.Card is { } mark)
 {
-    <Hint Class="voice-card-mark" Tip="It stays loaded beside the chat model while voices are in use, and gives its memory back after ten minutes unused. A picture or a video can send it off the card for a while.">@mark. When the card has no room, another voice reads meanwhile.</Hint>
+    <Hint Class="voice-card-mark" Tip="This voice stays loaded beside the chat model while voices are in use, and gives its memory back after ten minutes unused. A picture or a video can send it off the card for a while.">@mark. When the card has no room, another voice reads meanwhile.</Hint>
 }
 @if (Reader.Key == TryKey && Reader.Notice is { } notice)
 {
@@ -92,7 +92,7 @@
     {
         // A cloned voice is kept while Qwen3-TTS is gone; one deleted is gone for good.
         { ClonedId: { } cloned } => _cloned.TryGetValue(cloned, out var name)
-            ? $"{name} ({QwenTts.ShortName} is not on this PC: the default is used)"
+            ? $"{name} ({QwenTts.ShortName} isn’t on this PC, so the default is used)"
             : "A deleted cloned voice (the default is used)",
         { } id => $"{id.Describe()} (not on this PC: the default is used)",
         null => "Unknown voice (the default is used)",

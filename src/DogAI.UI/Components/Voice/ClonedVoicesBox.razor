@@ -12,11 +12,11 @@
     <Hint Tip="@ClonedVoices.AboutMore"><Marked Text="@(ClonedVoices.About)" /></Hint>
     @if (_looked && !_model)
     {
-        <Warn id="cloned-no-model">Making a voice needs @QwenTts.Title. Get it in <a href="@ModelsPlaces.Address(ModelsPlaces.GetVoice)">@ModelsPlaces.GetVoiceName</a>.</Warn>
+        <Warn id="cloned-no-model">Making a voice requires @QwenTts.Title. Get it in <a href="@ModelsPlaces.Address(ModelsPlaces.GetVoice)">@ModelsPlaces.GetVoiceName</a>.</Warn>
     }
     else if (_looked && !_engine)
     {
-        <Warn id="cloned-no-engine">Cloned voices speak through the voice engine, which is not installed: <a href="@ModelsPlaces.Address(ModelsPlaces.Engines)">@ModelsPlaces.EnginesName</a>.</Warn>
+        <Warn id="cloned-no-engine">Cloned voices speak through the voice engine, which isn’t installed: <a href="@ModelsPlaces.Address(ModelsPlaces.Engines)">@ModelsPlaces.EnginesName</a>.</Warn>
     }
 
     @if (_voices.Count > 0)
@@ -140,7 +140,7 @@
     private async Task MadeAsync(ClonedVoice made)
     {
         _making = false;
-        _made = $"\"{ScreenNames.Value(made.Name)}\" is made. Press **Listen** to hear it; it is in every voice list now.";
+        _made = $"\"{ScreenNames.Value(made.Name)}\" is made, and it’s in every voice list now. Press **Listen** to hear it.";
         // The voice lists remember what they found for a little while: they look again now.
         Synth.Refresh();
         await LoadAsync();
@@ -196,7 +196,7 @@
         }
         catch (Exception e) when (e is InvalidOperationException or IOException)
         {
-            _error = "Could not delete it: " + e.Message;
+            _error = "Couldn’t delete it: " + e.Message;
         }
     }
 

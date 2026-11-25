@@ -180,7 +180,7 @@ public class HelpLinesTests
         Assert.Contains("<Warn Inline>That file is not on this PC any more.</Warn>", Ui("Components/Library/AssistantPanel.razor"));
         Assert.Contains("<Warn Inline>The original file has moved or been deleted", Ui("Components/Documents/PassageViewer.razor"));
         Assert.Contains("<Warn>None yet: documents are searched only once there is one.</Warn>", Ui("Components/Documents/SearchModelPanel.razor"));
-        Assert.Contains("<Warn Inline>No model yet, so the microphone cannot be used.", Ui("Components/Voice/VoiceSettings.razor"));
+        Assert.Contains("<Warn Inline>No model yet, so the microphone can’t be used.", Ui("Components/Voice/VoiceSettings.razor"));
         Assert.Contains("<Warn Inline>Load a model first", Ui("Pages/CharacterEditor.razor"));
         Assert.Contains("<Warn Inline>Load a model first", Ui("Pages/StoryEditor.razor"));
         // A chat whose documents cannot be searched says so in its panel, open or closed.
