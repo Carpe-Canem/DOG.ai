@@ -21,7 +21,7 @@
         @if (_restored)
         {
             <div class="notice" id="unsaved-note">
-                <span>Your unsaved changes are back. They are kept only while DOG.ai is open; <UiName>Save</UiName> to keep them.</span>
+                <span>Your unsaved changes are back. They last only until DOG.ai closes. Press <UiName>Save</UiName> to keep them.</span>
                 <button class="btn" id="unsaved-discard" @onclick="DiscardAsync">Discard them</button>
             </div>
         }

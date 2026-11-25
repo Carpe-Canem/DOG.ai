@@ -317,7 +317,7 @@ public static partial class StoryPrompt
             {
             }
         }
-        if (o is null) throw new InvalidOperationException("The model did not give choices. Type what you do, or ask for choices again.");
+        if (o is null) throw new InvalidOperationException("The model didn’t give choices. Type what you do, or ask for choices again.");
 
         var choices = new List<StoryChoice>();
         foreach (var item in o["choices"] as JsonArray ?? [])
@@ -329,7 +329,7 @@ public static partial class StoryPrompt
             choices.Add(new StoryChoice { Text = text, Risky = risky });
             if (choices.Count == MaxChoices) break;
         }
-        if (choices.Count == 0) throw new InvalidOperationException("The model did not give choices. Type what you do, or ask for choices again.");
+        if (choices.Count == 0) throw new InvalidOperationException("The model didn’t give choices. Type what you do, or ask for choices again.");
 
         var turn = new StoryTurn { Choices = choices };
         if (story.TrackState && o["state"] is JsonObject s)

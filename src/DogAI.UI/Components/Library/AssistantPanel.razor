@@ -28,7 +28,7 @@
             <div class="notice"><span>Prefers @System.IO.Path.GetFileNameWithoutExtension(model).@(Engine.IsReady ? " Another model is loaded now." : "")</span>
                 @if (!File.Exists(model))
                 {
-                    <Warn Inline>That file is not on this PC any more.</Warn>
+                    <Warn Inline>That file isn’t on this PC anymore.</Warn>
                 }
                 else
                 {

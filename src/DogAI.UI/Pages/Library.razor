@@ -110,8 +110,8 @@
 @if (_kind == Kind.None)
 {
     <EmptyState IconName="general" Title="Assistants and prompts">
-        An <b>assistant</b> starts a chat with its own instructions and style; a <b>prompt</b> is wording you use again.<span class="hint-tail"> <InfoButton About="where to find them">An assistant can also bring a model. Pick it in a chat's side panel.
-        A prompt has blanks you fill in when you use it: choose one from the book button next to the message box.</InfoButton></span>
+        An <b>assistant</b> starts a chat with its own instructions and style. A <b>prompt</b> is wording you use again.<span class="hint-tail"> <InfoButton About="where to find them">An assistant can also bring a model. Pick it in a chat's side panel.
+        A prompt has blanks you fill in when you use it. Choose one from the book button next to the message box.</InfoButton></span>
         <span class="row center-row empty-action">
             <button class="btn primary" @onclick="NewAssistant">New assistant</button>
             <button class="btn" @onclick="NewPrompt">New prompt</button>
@@ -128,11 +128,11 @@ else if (_kind == Kind.Assistant)
                 <input class="field" aria-label="Assistant name" value="@_assistant.Name" @onchange="e => SetAssistant(nameof(Assistant.Name), e)" placeholder="Coder, Editor, Tutor…" />
             </label>
             <label class="field-block">
-                <span class="field-label">Description <Hint Inline>One line for the list.</Hint></span>
+                <span class="field-label">Description <Hint Inline>The list shows this line under the name.</Hint></span>
                 <input class="field" aria-label="Assistant description" value="@_assistant.Description" @onchange="e => SetAssistant(nameof(Assistant.Description), e)" />
             </label>
             <label class="field-block">
-                <span class="field-label">Instructions <Hint Inline>Sent ahead of every chat it starts.</Hint></span>
+                <span class="field-label">Instructions <Hint Inline>Every chat this assistant starts begins with these.</Hint></span>
                 <textarea class="field" rows="8" aria-label="Assistant instructions" value="@_assistant.Instructions"
                           @onchange="e => SetAssistant(nameof(Assistant.Instructions), e)"></textarea>
             </label>
@@ -147,7 +147,7 @@ else if (_kind == Kind.Assistant)
                 </select>
             </label>
             <label class="field-block">
-                <span class="field-label">Model <Hint Inline Tip="When a chat starts with this assistant and another model is loaded." About="the model">Optional; you are asked before a model is swapped.</Hint></span>
+                <span class="field-label">Model <Hint Inline Tip="When a chat starts with this assistant and another model is loaded." About="the model">Optional. DOG.ai asks before swapping models.</Hint></span>
                 <select class="field" aria-label="Assistant model" @onchange="e => SetAssistant(nameof(Assistant.ModelPath), e)">
                     <option value="" selected="@(_assistant.ModelPath is null)">Whichever model is loaded</option>
                     @foreach (var m in _models)
@@ -180,11 +180,11 @@ else
             <p class="small blanks-found" role="status">
                 @if (PromptVariables.Find(_prompt.Text) is { Count: > 0 } found)
                 {
-                    <span>Blanks you will fill in: @string.Join(", ", found.Select(v => v.Name)).</span>
+                    <span>Blanks you’ll fill in: @string.Join(", ", found.Select(v => v.Name)).</span>
                 }
                 else
                 {
-                    <span>No blanks yet. The text is inserted as it is.</span>
+                    <span>No blanks yet. DOG.ai inserts the text as it is.</span>
                 }
             </p>
         </section>
@@ -208,7 +208,7 @@ else
         if (_restored)
         {
             <div class="notice" id="unsaved-note">
-                <span>Your unsaved changes are back. They are kept only while DOG.ai is open; <UiName>Save</UiName> to keep them.</span>
+                <span>Your unsaved changes are back. They last only until DOG.ai closes. Press <UiName>Save</UiName> to keep them.</span>
                 <button class="btn" id="unsaved-discard" @onclick="Discard">Discard them</button>
             </div>
         }

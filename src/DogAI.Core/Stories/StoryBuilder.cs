@@ -88,11 +88,11 @@ public sealed class StoryBuilder(IChatEngine engine, StoryOptions? options = nul
     {
         var start = answer.IndexOf('{');
         var end = answer.LastIndexOf('}');
-        if (start < 0 || end <= start) throw new InvalidOperationException("The model did not write a story plan. Try again, or try another model.");
+        if (start < 0 || end <= start) throw new InvalidOperationException("The model didn’t write a story plan. Try again, or try another model.");
         JsonObject o;
         try
         {
-            o = JsonNode.Parse(answer[start..(end + 1)]) as JsonObject ?? throw new InvalidOperationException("The model did not write a story plan.");
+            o = JsonNode.Parse(answer[start..(end + 1)]) as JsonObject ?? throw new InvalidOperationException("The model didn’t write a story plan.");
         }
         catch (JsonException)
         {

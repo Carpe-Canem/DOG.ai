@@ -77,11 +77,11 @@ public sealed class CardBuilder(IChatEngine engine)
     {
         var start = answer.IndexOf('{');
         var end = answer.LastIndexOf('}');
-        if (start < 0 || end <= start) throw new InvalidOperationException("The model did not write a card. Try again, or try another model.");
+        if (start < 0 || end <= start) throw new InvalidOperationException("The model didn’t write a card. Try again, or try another model.");
         JsonObject o;
         try
         {
-            o = JsonNode.Parse(answer[start..(end + 1)]) as JsonObject ?? throw new InvalidOperationException("The model did not write a card.");
+            o = JsonNode.Parse(answer[start..(end + 1)]) as JsonObject ?? throw new InvalidOperationException("The model didn’t write a card.");
         }
         catch (JsonException)
         {

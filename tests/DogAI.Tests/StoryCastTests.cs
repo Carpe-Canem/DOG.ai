@@ -132,7 +132,7 @@ public sealed partial class ChatServiceTests
         Assert.Contains("Rex is a loyal dog who guards the main character's farm.", system);
         Assert.Contains("Rex hides bones under the oak.", system);
         Assert.DoesNotContain("barn", system);
-        Assert.DoesNotContain("Never sent to the model.", system);
+        Assert.DoesNotContain("The model never sees these.", system);
         Assert.Equal("Bones", (await ShownAsync(id))[^1].LoreUsed);
         // The choices request sees the same characters.
         Assert.Contains("[Rex] A character the narrator writes.", _engine.Prompts[^1][0].Content);

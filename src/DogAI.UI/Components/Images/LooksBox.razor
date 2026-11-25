@@ -19,7 +19,7 @@
 <div class="field-block looks-box">
     <div class="field-label">
         Looks
-        <Hint Inline>Words for every picture of @Them; never sent to the chat model.</Hint>
+        <Hint Inline>Words for every picture of @Them. The chat model never sees them.</Hint>
     </div>
     <textarea class="field" id="looks-tags" rows="2" maxlength="@Looks.MaxTagsLength" value="@Value.Tags" disabled="@(_draftCts is not null)"
               placeholder="@(_style == PromptStyle.Tags ? "1girl, silver hair, long hair, green eyes, scar on cheek" : "a tall woman with long silver hair, green eyes and a scar on her cheek")"
@@ -66,7 +66,7 @@
     {
         @* One LoRA or none (M25 step 3): the one chosen above, the finder under it; taking another replaces it. *@
         <div class="field-block looks-lora">
-            <span class="field-label">@(Persona ? "Your LoRA" : "Character LoRA") <Hint Inline Tip="@(Persona ? "A LoRA trained on how you look." : "A LoRA trained on this character.")" About="this LoRA">Optional; its trigger words are added for you.</Hint></span>
+            <span class="field-label">@(Persona ? "Your LoRA" : "Character LoRA") <Hint Inline Tip="@(Persona ? "A LoRA trained on how you look." : "A LoRA trained on this character.")" About="this LoRA">Optional. DOG.ai adds its trigger words for you.</Hint></span>
             @if (Value.Lora is { } chosen)
             {
                 <LoraChosen Path="@chosen" Missing="@(!_loraPaths.Contains(chosen))" MissingText="(not in the loras folder)" id="looks-lora-chosen"
@@ -246,9 +246,9 @@
             // Stopped, or the box was left (another character or persona opened): the draft is not theirs.
             cts.Token.ThrowIfCancellationRequested();
             await Set(Value with { Tags = draft.Tags });
-            _note = (jpeg is not null ? PortraitLooks.Drafted : "Drafted. Change what you like; it is saved with the rest.") +
+            _note = (jpeg is not null ? PortraitLooks.Drafted : "Drafted. Change what you like. It’s saved with the rest.") +
                     (draft.Notes.Corrected.Count > 0 ? " Corrected to real tags: " + string.Join("; ", draft.Notes.Corrected.Select(c => $"{c.Written} → {c.Used}")) + "." : "") +
-                    (draft.Notes.Dropped.Count > 0 ? " Left out because they are not tags these checkpoints know: " + string.Join(", ", draft.Notes.Dropped) + ". Add them by hand if you know they work." : "");
+                    (draft.Notes.Dropped.Count > 0 ? " Left out because they aren’t tags these checkpoints know: " + string.Join(", ", draft.Notes.Dropped) + ". Add them by hand if you know they work." : "");
         }
         catch (OperationCanceledException)
         {

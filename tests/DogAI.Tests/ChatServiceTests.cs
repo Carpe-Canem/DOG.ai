@@ -674,7 +674,7 @@ public sealed partial class ChatServiceTests : IDisposable
         FirstMessage = "*wags* Hello, {{user}}!",
         AlternateGreetings = ["Woof.", "  "],
         ExampleMessages = "<START>\n{{user}}: Sit.\n{{char}}: *sits*",
-        CreatorNotes = "Never sent to the model.",
+        CreatorNotes = "The model never sees these.",
     });
 
     [Fact]

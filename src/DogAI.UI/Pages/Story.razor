@@ -137,7 +137,7 @@ else
                 <a class="btn" href="story/@_conversation.Id/setup" title="The premise, cast, world and style the model follows, and this story's settings">Story bible</a>
                 @if (Interactive)
                 {
-                    <button class="btn" disabled="@(_tree.Count == 0)" @onclick="() => _map = true" title="Every path taken so far; go back to any point">Branch map</button>
+                    <button class="btn" disabled="@(_tree.Count == 0)" @onclick="() => _map = true" title="Every path taken so far. Go back to any point.">Branch map</button>
                 }
             </div>
         </SidePanel>
@@ -396,7 +396,7 @@ else
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JSException)
         {
-            _notice = "Could not save the story: " + e.Message;
+            _notice = "The story couldn’t be saved: " + e.Message;
         }
     }
 

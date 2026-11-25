@@ -77,7 +77,7 @@ public static partial class StoryPrompt
     /// <summary>What people are told about who writes a character, on the setup page and beside the story.</summary>
     public static string RoleLabel(StoryKind kind, bool main)
     {
-        if (kind == StoryKind.Interactive) return main ? "You play them; the narrator never decides for them" : "Played by the narrator";
+        if (kind == StoryKind.Interactive) return main ? "You play them. The narrator never decides for them." : "Played by the narrator";
         return main ? "The main character" : "In the story";
     }
 

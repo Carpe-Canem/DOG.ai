@@ -32,7 +32,7 @@
         @if (_restored)
         {
             <div class="notice" id="unsaved-note">
-                <span>Your unsaved changes are back. They are kept only while DOG.ai is open; <UiName>Save</UiName> to keep them.</span>
+                <span>Your unsaved changes are back. They last only until DOG.ai closes. Press <UiName>@(CharacterId is null ? "Create character" : "Save")</UiName> to keep them.</span>
                 <button class="btn" id="unsaved-discard" @onclick="DiscardAsync">Discard them</button>
             </div>
         }
@@ -40,7 +40,7 @@
         {
             <div class="card-text builder">
                 <label class="field-block">
-                    <span class="field-label">Let the model draft it <Hint Inline>A sentence or two; the loaded model fills in the card.</Hint></span>
+                    <span class="field-label">Let the model draft it <Hint Inline>A sentence or two. The loaded model fills in the card.</Hint></span>
                     <textarea class="field" rows="2" @bind="_idea" @bind:event="oninput" disabled="@(_draftCts is not null)"
                               placeholder="For example: a retired sea captain who runs a lighthouse café and hides a smuggling past"></textarea>
                 </label>
@@ -63,7 +63,7 @@
                         }
                         else if (_drafted)
                         {
-                            <span class="small" role="status">Drafted into the tabs below: read them through, then create the character.</span>
+                            <span class="small" role="status">Drafted into the tabs below. Read them through, then press <UiName>Create character</UiName>.</span>
                         }
                     }
                 </div>
@@ -124,7 +124,7 @@
             @Placeholders
             @Area("Description", "The most important part.", () => _c.Description, v => _c.Description = v, 8, more: "Who the character is: looks, background, how they behave.")
             @Area("Personality", "", () => _c.Personality, v => _c.Personality = v, 3)
-            @Area("Scenario", "Where and when the chat takes place.", () => _c.Scenario, v => _c.Scenario = v, 3, more: "And what is going on.")
+            @Area("Scenario", "Where and when the chat takes place.", () => _c.Scenario, v => _c.Scenario = v, 3, more: "Say what’s going on there, too.")
         </div>
 
         <div class="editor-tab" data-tab="@EditorTabs.Messages" hidden="@(_tab != EditorTabs.Messages)">
@@ -132,7 +132,7 @@
             @Area("First message", "", () => _c.FirstMessage, v => _c.FirstMessage = v, 6)
 
             <div class="field-block">
-                <div class="field-label">Other greetings <Hint Inline>Flipped through with the arrows in a chat.</Hint></div>
+                <div class="field-label">Other greetings <Hint Inline>In a chat, the arrows switch between them.</Hint></div>
                 @for (var i = 0; i < _c.AlternateGreetings.Count; i++)
                 {
                     var index = i;
@@ -146,7 +146,7 @@
             </div>
 
             <div class="field-block">
-                <div class="field-label">Group-only greetings <Hint Inline>Optional; used only in group chats.</Hint></div>
+                <div class="field-label">Group-only greetings <Hint Inline>Optional. Only group chats use these.</Hint></div>
                 @for (var i = 0; i < _groupGreetings.Count; i++)
                 {
                     var index = i;
@@ -173,8 +173,8 @@
         <div class="editor-tab" data-tab="@EditorTabs.Advanced" hidden="@(_tab != EditorTabs.Advanced)">
             @Placeholders
             @Area("Main instruction", "Leave empty to use DOG.ai's default.", () => _c.SystemPrompt, v => _c.SystemPrompt = v, 4, more: $"Replaces DOG.ai's default role-play instruction. Write {{{{original}}}} to include the default inside your own.")
-            @Area("Final instruction", "Added after everything else.", () => _c.PostHistoryInstructions, v => _c.PostHistoryInstructions = v, 3, more: "A reminder, such as \"Keep replies short\".")
-            @Area("Creator's notes", "Never sent to the model.", () => _c.CreatorNotes, v => _c.CreatorNotes = v, 3, measure: false, more: "For people reading the card.")
+            @Area("Final instruction", "DOG.ai adds this after everything else.", () => _c.PostHistoryInstructions, v => _c.PostHistoryInstructions = v, 3, more: "A reminder, such as \"Keep replies short\".")
+            @Area("Creator's notes", "The model never sees these.", () => _c.CreatorNotes, v => _c.CreatorNotes = v, 3, measure: false, more: "They’re for people reading the card.")
         </div>
 
         <div class="editor-foot save-bar">
@@ -212,7 +212,7 @@
 
     private static readonly RenderFragment Placeholders = __builder =>
     {
-        <Hint Tip="Write {{char}} for the character's name and {{user}} for yours; they are filled in during the chat." About="the names">{{char}} and {{user}} stand for the names.</Hint>
+        <Hint Tip="Write {{char}} for the character’s name and {{user}} for yours. DOG.ai fills them in during the chat." About="the names">{{char}} and {{user}} stand for the names.</Hint>
     };
 
     private string _idea = "";
@@ -506,7 +506,7 @@
             }
             catch (InvalidOperationException e)
             {
-                _error = "The character was saved, but its picture could not be kept for Edit and redraw: " + e.Message;
+                _error = "The character was saved, but its picture couldn’t be kept for **Edit and redraw**: " + e.Message;
                 _tab = EditorTabs.ForCharacterProblem(EditorTabs.CharacterProblem.Picture);
                 return;
             }

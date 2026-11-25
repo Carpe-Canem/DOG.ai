@@ -92,7 +92,7 @@
                                 <button class="illustrate" title="@(PictureOf(m) is null ? "Draw a picture of a moment in this passage" : "Draw another picture for this passage")"
                                         @onclick="() => _pics?.Illustrate(m)">@(PictureOf(m) is null ? "Illustrate" : "Redraw picture")</button>
                             }
-                            <button disabled="@(!Engine.IsReady)" title="Write this passage again; the earlier version is kept" @onclick="() => Run(() => Chat.RegeneratePassageAsync(m.ConversationId, m.Id))">Rewrite</button>
+                            <button disabled="@(!Engine.IsReady)" title="Write this passage again. The earlier version is kept." @onclick="() => Run(() => Chat.RegeneratePassageAsync(m.ConversationId, m.Id))">Rewrite</button>
                             @if (isLast && m.Content.Length > 0)
                             {
                                 <button disabled="@(!Engine.IsReady)" title="Carry on writing this passage" @onclick="() => Run(() => Chat.ContinuePassageAsync(m.ConversationId, m.Id))">Continue</button>
@@ -388,7 +388,7 @@
         if (_selection is not { } selected || Path.FirstOrDefault(m => m.Id == selected.PassageId) is not { } passage) return;
         if (TextSpan.Find(passage.Content, selected.Text) is not { } span)
         {
-            await NoticeChanged.InvokeAsync("That selection could not be matched to the passage's text. Try selecting whole sentences inside one paragraph.");
+            await NoticeChanged.InvokeAsync("That selection couldn’t be matched to the passage’s text. Try selecting whole sentences inside one paragraph.");
             return;
         }
         _revise = new Revision
