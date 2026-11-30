@@ -1158,7 +1158,7 @@ div.math[data-math] { margin: .6em 0; text-align: center; }
 .maker-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
 .maker-line label.check { flex: 1 1 240px; min-width: 0; }
 .maker-line-words { overflow-wrap: anywhere; }
-.maker-line .maker-line-speaker { flex: 0 1 180px; width: auto; min-width: 0; }
+.maker-line .maker-line-speaker { flex: 0 0 auto; width: auto; max-width: 100%; }
 .maker-typed { display: flex; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
 .maker-typed select { flex: 0 0 auto; width: auto; }
 .maker-typed input { flex: 1 1 200px; min-width: 0; }

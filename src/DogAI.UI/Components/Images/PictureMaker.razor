@@ -93,11 +93,11 @@
         {
             <div class="maker-words field-block" id="maker-words">
                 <span class="field-label">Words in the picture
-                    <Hint Inline About="words in the picture" Tip="@WordsTip(wordsKind)">Tick up to @PictureProse.MaxLines lines. Nothing ticked draws no words.</Hint>
+                    <Hint Inline About="words in the picture" Tip="@WordsTip(wordsKind)">Tick up to @PictureProse.MaxLines lines to put in the picture. With none ticked, it has no words.</Hint>
                 </span>
                 @if (lines.Count == 0)
                 {
-                    <p class="small" id="maker-words-none">There’s no quoted line here of @PictureProse.MaxLineWords words or fewer.</p>
+                    <p class="small" id="maker-words-none">This text has no quoted line of @PictureProse.MaxLineWords words or fewer.</p>
                 }
                 @for (var i = 0; i < _lines.Count; i++)
                 {
@@ -111,7 +111,7 @@
                         </label>
                         <select class="field maker-line-speaker" aria-label="@($"Who says “{line.Words}”")" disabled="@(Busy || _review is not null)"
                                 @onchange="e => line.Choose(e.Value?.ToString())">
-                            <option value="" selected="@(line.Kind == WordsKind.Speech && line.Speaker is null)">Not said who</option>
+                            <option value="" selected="@(line.Kind == WordsKind.Speech && line.Speaker is null)">Speaker not identified</option>
                             @foreach (var p in People)
                             {
                                 <option value="@p.Name" selected="@(line.Kind == WordsKind.Speech && line.Speaker == p.Name)">@p.Name</option>
@@ -122,7 +122,7 @@
                 }
                 @if (LinesTooLong > 0)
                 {
-                    <p class="small" id="maker-words-long">@(LinesTooLong == 1 ? "One longer line isn’t offered" : $"{LinesTooLong} longer lines aren’t offered"). Lines over @PictureProse.MaxLineWords words often come out wrong.</p>
+                    <p class="small" id="maker-words-long">@(LinesTooLong == 1 ? "One line is left out because it’s" : $"{LinesTooLong} lines are left out because they’re") over @PictureProse.MaxLineWords words. Longer lines often come out wrong.</p>
                 }
                 <div class="maker-typed">
                     <select class="field" id="maker-typed-kind" aria-label="What the typed words are" disabled="@(Busy || _review is not null)" @bind="_typedKind">
@@ -135,7 +135,7 @@
                 </div>
                 @if (PictureProse.WordCount(_typed ?? "") > PictureProse.MaxLineWords)
                 {
-                    <Warn Id="maker-typed-long">More than @PictureProse.MaxLineWords words often come out wrong.</Warn>
+                    <Warn Id="maker-typed-long">Text over @PictureProse.MaxLineWords words often comes out wrong.</Warn>
                 }
             </div>
         }
@@ -417,8 +417,8 @@
     }
 
     private static string WordsTip(PictureKind kind) =>
-        $"The quoted lines of this text, with who says each as far as DOG.ai can tell. {kind.Name} writes the words into the picture. " +
-        "Accented letters and unusual words can come out wrong, so look at the picture and use **Try again**.";
+        $"These are the quoted lines in this text, with who says each one as far as DOG.ai can tell. {kind.Name} writes the words into the picture. " +
+        "Accented letters and unusual words can come out wrong, so check the picture and use **Try again** if you need to.";
 
     /// <summary>A LoRA in the Edit and redraw box: used or not, and how strongly.</summary>
     private sealed class EditLora(string path, double strength)
@@ -550,8 +550,11 @@
         if (_kind is { } kind)
         {
             // M33 step 5: a kind takes no LoRAs, and one drawn at guidance 1 ignores a negative prompt.
-            if (!PictureRatings.KindHoldsByNegative(kind)) line += $" · {kind.Name} takes no negative prompt, so only the plan keeps to the rating.";
-            if (People.Any(p => p.Looks.Lora is not null)) line += " · Character LoRAs don’t apply. People are drawn from their Looks words alone.";
+            if (_prefs.Rating != PictureRating.Explicit && !PictureRatings.KindHoldsByNegative(kind, _prefs.Rating))
+                line += PictureRatings.KindHoldsByNegative(kind)
+                    ? " · Only the plan keeps the picture to this rating."
+                    : $" · {kind.Name} ignores negative prompts, so only the plan keeps the picture to this rating.";
+            if (People.Any(p => p.Looks.Lora is not null)) line += " · Character LoRAs aren’t used with this model. People are drawn from their Looks alone.";
         }
         else if (_styleLoras.Count > 0)
         {

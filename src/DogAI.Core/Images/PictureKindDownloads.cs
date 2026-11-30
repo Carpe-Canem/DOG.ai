@@ -108,9 +108,9 @@ public static class PictureKindDownloads
     /// </param>
     public static string WhereUsed(PictureKind kind, string? checkpoint, bool imagesFollows = true) =>
         (imagesFollows
-            ? $"**Images** and story and chat pictures draw with {kind.Name}. "
-            : $"Story and chat pictures draw with {kind.Name}. **Images** draws with the model picked there. Pick {kind.Name} in its **Model** group to draw with it. ") +
+            ? $"**Images**, story pictures and chat pictures use {kind.Name}. "
+            : $"Story pictures and chat pictures use {kind.Name}. **Images** uses the model picked there. To use {kind.Name} there too, pick it in the **Model** group. ") +
         (checkpoint is null
             ? "Portraits need an SDXL checkpoint."
-            : $"Portraits draw with {ScreenNames.Value(checkpoint)}.");
+            : $"Portraits use {ScreenNames.Value(checkpoint)}.");
 }

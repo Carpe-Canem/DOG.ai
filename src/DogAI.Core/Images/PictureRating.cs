@@ -105,17 +105,16 @@ public static class PictureRatings
 
     /// <summary>
     /// The negative prompt that holds a picture model kind to <paramref name="rating"/> (M33 step 5): a kind takes no rating
-    /// words, so what lies above the level is asked against instead. Empty for Explicit, and for a kind drawn at guidance
-    /// 1 (Z-Image Turbo, FLUX.2 klein), where a negative prompt does nothing: only the planner's rating line holds those.
+    /// words, so what lies above the level is asked against instead. **General only** (the owner, 2026-11-30): it was tried
+    /// there (a hot spring at General showed cleavage in 2 of 20 with it, 7 of 20 without); Sensitive and Questionable were
+    /// not tried, so they send none, and Explicit sets no limit. Empty too for a kind drawn at guidance 1 (Z-Image Turbo,
+    /// FLUX.2 klein), where a negative prompt does nothing. Where it is empty, only the planner's rating line holds.
     /// </summary>
     public static string KindNegative(PictureKind kind, PictureRating rating) =>
-        !KindHoldsByNegative(kind) ? "" : rating switch
-        {
-            PictureRating.Sensitive => "nudity, nsfw, sexual content, exposed breasts, genitals, gore",
-            PictureRating.Questionable => "sexual intercourse, explicit sexual content, genitals",
-            PictureRating.Explicit => "",
-            _ => "nudity, nsfw, sexual content, suggestive pose, revealing clothing, underwear, cleavage, gore, blood",
-        };
+        KindHoldsByNegative(kind, rating) ? "nudity, nsfw, sexual content, suggestive pose, revealing clothing, underwear, cleavage, gore, blood" : "";
+
+    /// <summary>True when a negative prompt holds this kind to this rating: General, at real guidance.</summary>
+    public static bool KindHoldsByNegative(PictureKind kind, PictureRating rating) => rating == PictureRating.General && KindHoldsByNegative(kind);
 
     /// <summary>True when a negative prompt can hold the rating for this kind: it is drawn with real guidance (above 1).</summary>
     public static bool KindHoldsByNegative(PictureKind kind) => kind.Sampling.Guidance > 1.0;

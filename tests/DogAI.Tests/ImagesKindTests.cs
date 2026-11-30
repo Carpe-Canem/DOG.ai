@@ -246,10 +246,10 @@ public class ImagesKindTests
     public void The_line_under_the_settings_choice_says_images_and_story_pictures_draw_with_it_and_portraits_do_not()
     {
         // Since M33 step 5 story and chat pictures draw with the kind too; portraits stay on an SDXL checkpoint.
-        Assert.Equal("Images and story and chat pictures draw with Qwen-Image-2512. Portraits draw with nova_v6.",
+        Assert.Equal("Images, story pictures and chat pictures use Qwen-Image-2512. Portraits use nova_v6.",
             ScreenNames.Plain(PictureKindDownloads.WhereUsed(Qwen, "nova_v6")));
         Assert.Contains("Portraits need an SDXL checkpoint.", PictureKindDownloads.WhereUsed(Qwen, null));
-        Assert.Equal("Story and chat pictures draw with Qwen-Image-2512. Images draws with the model picked there. Pick Qwen-Image-2512 in its Model group to draw with it. Portraits draw with nova_v6.",
+        Assert.Equal("Story pictures and chat pictures use Qwen-Image-2512. Images uses the model picked there. To use Qwen-Image-2512 there too, pick it in the Model group. Portraits use nova_v6.",
             ScreenNames.Plain(PictureKindDownloads.WhereUsed(Qwen, "nova_v6", imagesFollows: false)));
     }
 

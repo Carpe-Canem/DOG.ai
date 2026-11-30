@@ -144,8 +144,12 @@ public sealed class StoryKindPictureTests
     public void The_rating_is_held_by_a_negative_prompt_only_for_a_kind_with_real_guidance()
     {
         Assert.Contains("nudity", PictureRatings.KindNegative(Qwen, PictureRating.General));
-        Assert.Contains("nudity", PictureRatings.KindNegative(PictureKinds.QwenImage21, PictureRating.Sensitive));
+        // General only (the owner, 2026-11-30): the other levels were not tried, so they send none.
+        Assert.Equal("", PictureRatings.KindNegative(PictureKinds.QwenImage21, PictureRating.Sensitive));
+        Assert.Equal("", PictureRatings.KindNegative(Qwen, PictureRating.Questionable));
         Assert.Equal("", PictureRatings.KindNegative(Qwen, PictureRating.Explicit));
+        Assert.True(PictureRatings.KindHoldsByNegative(Qwen, PictureRating.General));
+        Assert.False(PictureRatings.KindHoldsByNegative(Qwen, PictureRating.Sensitive));
         foreach (var kind in new[] { PictureKinds.ZImageTurbo, PictureKinds.Flux2Klein4B, PictureKinds.Flux2Klein9B })
         {
             Assert.False(PictureRatings.KindHoldsByNegative(kind));
