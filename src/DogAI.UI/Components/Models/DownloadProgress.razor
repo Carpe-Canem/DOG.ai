@@ -1,0 +1,29 @@
+@* A download's bar where its Download button was, and, once it has stopped (paused, or failed), the button that takes it
+   up again from where it stopped: Resume or Retry, as in the downloads list. Without it a failed download sat on
+   "Failed" with an empty bar and no way on, because the row hides its own button while the download is in the list. *@
+@inject DownloadManager Downloads
+@inject OnlineGate Gate
+
+<div class="progress" title="@DownloadButton.StatusText(Job)">
+    <div class="meter"><i style="width:@((Job.Fraction * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></i></div>
+    <span>@DownloadButton.StatusText(Job)</span>
+</div>
+@if (Job.Status is DownloadStatus.Paused or DownloadStatus.Failed)
+{
+    <button class="btn download-again" id="@Id" disabled="@(!Gate.IsOnline)" title="@(Gate.IsOnline ? "" : "Go online to download")"
+            @onclick="() => Downloads.Resume(Job.Id)">@(Job.Status == DownloadStatus.Failed ? "Retry" : "Resume")</button>
+}
+
+@code {
+    [Parameter, EditorRequired] public DownloadJob Job { get; set; } = null!;
+
+    /// <summary>The Resume or Retry button's id.</summary>
+    [Parameter] public string? Id { get; set; }
+
+    /// <summary>
+    /// What a stopped download says about itself (why it failed, or that it waits to go online), for under the row's
+    /// text: null while it runs, or when it said nothing.
+    /// </summary>
+    public static string? Why(DownloadJob job) =>
+        job.Status is DownloadStatus.Paused or DownloadStatus.Failed && job.Message is { Length: > 0 } message ? message : null;
+}

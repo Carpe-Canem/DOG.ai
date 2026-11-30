@@ -74,14 +74,15 @@
                     <Hint id="@($"kind-{kind.Id}-gated")" About="putting the file in yourself" Tip="@PictureKindDownloads.ByHand(kind, _root)"><Marked Text="@PictureKindDownloads.GatedNote" /></Hint>
                 }
                 <div class="small video-fit @(fit == "no" ? "bad-text" : "")" id="kind-@(kind.Id)-fit"><Marked Text="@FitLine(kind)" /></div>
+                @if (JobOf(kind) is { } stopped && DownloadProgress.Why(stopped) is { } why)
+                {
+                    <div class="notice @(stopped.Status == DownloadStatus.Failed ? "bad" : "")" id="kind-@(kind.Id)-why" role="@(stopped.Status == DownloadStatus.Failed ? "alert" : null)"><span><Marked Text="@why" /></span></div>
+                }
             </div>
             <div class="actions">
                 @if (JobOf(kind) is { } job)
                 {
-                    <div class="progress" title="@DownloadButton.StatusText(job)">
-                        <div class="meter"><i style="width:@((job.Fraction * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></i></div>
-                        <span>@DownloadButton.StatusText(job)</span>
-                    </div>
+                    <DownloadProgress Job="job" Id="@($"kind-{kind.Id}-again")" />
                 }
                 else if (look?.Ready == true)
                 {

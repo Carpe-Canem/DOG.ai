@@ -24,14 +24,15 @@
                 <div class="model-meta">@VideoDownloads.Blurb</div>
                 <div class="model-meta">4 files · @Sizes.Gb(VideoDownloads.TotalBytes) · Apache 2.0 and MIT</div>
                 <div class="small video-fit @(FitState == "no" ? "bad-text" : "")" id="video-fit"><Marked Text="@FitLine" /></div>
+                @if (Job is { } stopped && DownloadProgress.Why(stopped) is { } why)
+                {
+                    <div class="notice @(stopped.Status == DownloadStatus.Failed ? "bad" : "")" id="video-download-why" role="@(stopped.Status == DownloadStatus.Failed ? "alert" : null)"><span><Marked Text="@why" /></span></div>
+                }
             </div>
             <div class="actions">
                 @if (Job is { } job)
                 {
-                    <div class="progress" title="@DownloadButton.StatusText(job)">
-                        <div class="meter"><i style="width:@((job.Fraction * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></i></div>
-                        <span>@DownloadButton.StatusText(job)</span>
-                    </div>
+                    <DownloadProgress Job="job" Id="video-download-again" />
                 }
                 else if (_look?.Ready == true)
                 {

@@ -9,10 +9,11 @@
    names the size and why it will not run here. *@
 @if (Job is { } job && job.Status != DownloadStatus.Done)
 {
-    <div class="progress" title="@StatusText(job)">
-        <div class="meter"><i style="width:@((job.Fraction * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></i></div>
-        <span>@StatusText(job)</span>
-    </div>
+    <DownloadProgress Job="job" />
+    @if (DownloadProgress.Why(job) is { } why)
+    {
+        <div class="notice @(job.Status == DownloadStatus.Failed ? "bad" : "") span-all" role="@(job.Status == DownloadStatus.Failed ? "alert" : null)"><span><Marked Text="@why" /></span></div>
+    }
 }
 else if (Installed || Job?.Status == DownloadStatus.Done)
 {
