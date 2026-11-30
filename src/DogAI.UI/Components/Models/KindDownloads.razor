@@ -1,0 +1,208 @@
+@* Models › Get models › Pictures, its first part (M33 step 3): the picture models that write words, each one set of three
+   files downloaded together into its own folder inside the image models folder and checked against its pinned
+   checksums, as the video model's four are. Qwen-Image-2512 first (the owner's choice), the optional ones under it with
+   their licences and what DOG.ai's trial counted. Offered only on a card that can hold one. Opening this reads file
+   headers only (and, once per file, the checksum of a VAE the header cannot tell). *@
+@using DogAI.Core.Images
+@using DogAI.Engine.Images
+@implements IDisposable
+@inject DownloadManager Downloads
+@inject OnlineGate Gate
+@inject HuggingFaceClient Hf
+@inject ISettingsStore SettingsStore
+@inject ModelsContext Ctx
+
+<section class="group" id="kind-downloads">
+    <h3 class="group-title">Picture models that write words</h3>
+    <Hint Class="note" About="picture models that write words" Tip="Each is three files: the model that draws, a language model that reads the prompt, and the part that turns the drawing into a picture. DOG.ai checks each file against its published checksum and sets the chat model aside for every picture, because these models take most of the graphics card.">Titles, signs and speech bubbles, written by the model itself.</Hint>
+    <div class="models">
+        @Row(PictureKinds.Default)
+    </div>
+    <div class="part-label kind-optional-label" id="kind-optional-label">Optional downloads</div>
+    <Hint Class="note" id="kind-optional-about">These didn’t pass DOG.ai’s trial, or weren’t counted in it. You can still try them.</Hint>
+    <div class="models" id="kind-optional">
+        @foreach (var k in PictureKinds.Optionals)
+        {
+            @Row(k)
+        }
+    </div>
+</section>
+
+@if (_error is not null)
+{
+    <div class="notice bad" id="kind-download-error"><span><Marked Text="@(_error)" /></span></div>
+}
+
+@code {
+    private string? _root, _error;
+    private readonly Dictionary<PictureModelKind, PictureKindLook> _looks = [];
+    private readonly HashSet<PictureModelKind> _starting = [];
+    private string? _arrivingShown;
+
+    private long? CardBytes => Ctx.Hardware.MainGpu?.TotalBytes;
+
+    /// <summary>Fit is judged only once this PC is measured: judged against nothing, it would read "not offered".</summary>
+    private string FitState(PictureKind kind) => !Ctx.Measured ? "measuring" : PictureKindDownloads.Offered(kind, CardBytes) ? "yes" : "no";
+
+    private string FitLine(PictureKind kind) => !Ctx.Measured ? "Measuring this PC…" : PictureKindDownloads.FitText(kind, CardBytes);
+
+    private DownloadJob? JobOf(PictureKind kind) => PictureKindDownloadJobs.Unfinished(Downloads.Jobs, _root, kind);
+
+    private RenderFragment Row(PictureKind kind) => __builder =>
+    {
+        var look = _looks.GetValueOrDefault(kind.Kind);
+        var fit = FitState(kind);
+        <div class="model kind-set" id="kind-@kind.Id" data-kind="@kind.Id" data-state="@(look?.State ?? "reading")" data-fit="@fit">
+            <div class="li-text">
+                <div class="model-name">@kind.Name@if (!kind.Optional) {<span class="rec">Best pick</span>}</div>
+                <div class="model-meta">@kind.Blurb</div>
+                <div class="model-meta">3 files · @Sizes.Gb(kind.TotalBytes) · @kind.Licences</div>
+                @if (kind.Counts is { } counts)
+                {
+                    <div class="model-meta kind-counts" id="kind-@(kind.Id)-counts">@counts</div>
+                }
+                else if (kind.Tried is { } tried)
+                {
+                    <div class="model-meta kind-counts" id="kind-@(kind.Id)-tried">@tried</div>
+                }
+                @if (kind.LicenceWarning is { } warning)
+                {
+                    <Warn id="@($"kind-{kind.Id}-license")">@warning</Warn>
+                }
+                @if (kind.Gated)
+                {
+                    <Hint id="@($"kind-{kind.Id}-gated")"><Marked Text="@PictureKindDownloads.GatedNote" /></Hint>
+                }
+                <div class="small video-fit @(fit == "no" ? "bad-text" : "")" id="kind-@(kind.Id)-fit"><Marked Text="@FitLine(kind)" /></div>
+            </div>
+            <div class="actions">
+                @if (JobOf(kind) is { } job)
+                {
+                    <div class="progress" title="@DownloadButton.StatusText(job)">
+                        <div class="meter"><i style="width:@((job.Fraction * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></i></div>
+                        <span>@DownloadButton.StatusText(job)</span>
+                    </div>
+                }
+                else if (look?.Ready == true)
+                {
+                    <span class="chip" id="kind-@(kind.Id)-installed">Installed</span>
+                }
+                else if (fit == "yes")
+                {
+                    <button class="btn @(kind.Optional ? "" : "primary")" id="kind-@(kind.Id)-download" disabled="@(!Gate.IsOnline || _starting.Contains(kind.Kind) || look is null || look.Wrong.Count > 0)"
+                            title="@(look?.Wrong.Count > 0 ? "Delete the file that isn’t the right one first" : Gate.IsOnline ? "" : "Go online to download")" @onclick="() => DownloadAsync(kind)">
+                        @(_starting.Contains(kind.Kind) ? "Starting…" : look is null ? "Download" : PictureKindDownloads.DownloadLabel(look))
+                    </button>
+                }
+                else if (fit == "no")
+                {
+                    <span class="chip" id="kind-@(kind.Id)-not-offered">Not offered on this PC</span>
+                }
+            </div>
+            <ul class="video-files" id="kind-@(kind.Id)-files">
+                @foreach (var f in kind.Files)
+                {
+                    var found = look?.Files.FirstOrDefault(x => x.Role == f.Role);
+                    <li data-role="@RoleId(f.Role)" data-status="@(found?.State.ToString().ToLowerInvariant() ?? "reading")">
+                        <span class="video-file-name"><b>@PictureKindDownloads.TitleOf(f.Role)</b> · @f.FileName</span>
+                        <span class="video-file-meta">@Sizes.Gb(f.Bytes) · Hugging Face @f.Repo · @f.Licence@(found is null ? "" : " · " + PictureKindDownloads.StatusWord(found.State))</span>
+                    </li>
+                }
+            </ul>
+            @if (look?.Wrong is { Count: > 0 })
+            {
+                <div class="notice bad" id="kind-@(kind.Id)-wrong"><span><Marked Text="@PictureKindDownloads.WrongLine(look)" /> Delete it in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Pictures)">@ModelsPlaces.PicturesName</a>, then download again.</span></div>
+            }
+        </div>
+    };
+
+    internal static string RoleId(PictureFileRole role) => role switch
+    {
+        PictureFileRole.Model => "model",
+        PictureFileRole.TextEncoder => "text-encoder",
+        _ => "vae",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        Downloads.Changed += OnDownloadsChanged;
+        Downloads.Completed += OnCompleted;
+        Gate.Changed += Refresh;
+        Ctx.Changed += Refresh;
+        await ScanAsync();
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    private string ArrivingNow() => string.Join(";", PictureKinds.All.Select(k => string.Join(",", PictureKindDownloadJobs.Arriving(Downloads.Jobs, _root, k))));
+
+    private void OnDownloadsChanged()
+    {
+        // Progress redraws the bar; a file starting or arriving changes the list below it.
+        if (ArrivingNow() != _arrivingShown) _ = InvokeAsync(ScanAsync);
+        else Refresh();
+    }
+
+    private void OnCompleted(DownloadJob job)
+    {
+        if (job.UseCase == PictureKindDownloads.UseCase) _ = InvokeAsync(ScanAsync);
+    }
+
+    private async Task ScanAsync()
+    {
+        _root = (await SettingsStore.LoadAsync()).ImageFolder();
+        var root = _root;
+        _arrivingShown = ArrivingNow();
+        var arriving = PictureKinds.All.ToDictionary(k => k.Kind, k => PictureKindDownloadJobs.Arriving(Downloads.Jobs, root, k));
+        var looks = await Task.Run(() => PictureKinds.All.Select(k => PictureKindLibrary.Look(root, k, arriving[k.Kind])).ToList());
+        foreach (var look in looks) _looks[look.Kind.Kind] = look;
+        StateHasChanged();
+    }
+
+    private async Task DownloadAsync(PictureKind kind)
+    {
+        _error = null;
+        if (_root is null || _looks.GetValueOrDefault(kind.Kind) is not { } look)
+        {
+            _error = "No models folder is set.";
+            return;
+        }
+        if (look.Wrong.Count > 0)
+        {
+            _error = PictureKindDownloads.WrongLine(look) + " Delete it in " + ScreenNames.Name(ModelsPlaces.PicturesName) + " first.";
+            return;
+        }
+        _starting.Add(kind.Kind);
+        try
+        {
+            var roles = look.ToDownload;
+            var listings = new Dictionary<string, IReadOnlyList<RemoteFile>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var repo in PictureKindDownloadJobs.ReposFor(kind, roles)) listings[repo] = await Hf.FilesAsync(repo);
+            var job = PictureKindDownloadJobs.Build(_root, kind, roles, listings);
+            // A finished or failed download of the set is cleared from the list, so it can be fetched again.
+            var folder = job.Folder;
+            foreach (var old in Downloads.Jobs.Where(j => j.UseCase == PictureKindDownloads.UseCase && j.Status is DownloadStatus.Done or DownloadStatus.Failed
+                         && string.Equals(j.Folder, folder, StringComparison.OrdinalIgnoreCase)).ToList())
+                await Downloads.RemoveAsync(old.Id);
+            PictureKindLibrary.Ensure(_root, kind);
+            await Downloads.EnqueueAsync(job);
+            await ScanAsync();
+        }
+        catch (Exception e) when (e is DownloadRefusedException or HubException or HttpRequestException or OfflineException or IOException or UnauthorizedAccessException)
+        {
+            _error = e is HttpRequestException ? "Couldn’t reach Hugging Face: " + e.Message : e.Message;
+        }
+        finally
+        {
+            _starting.Remove(kind.Kind);
+        }
+    }
+
+    public void Dispose()
+    {
+        Downloads.Changed -= OnDownloadsChanged;
+        Downloads.Completed -= OnCompleted;
+        Gate.Changed -= Refresh;
+        Ctx.Changed -= Refresh;
+    }
+}

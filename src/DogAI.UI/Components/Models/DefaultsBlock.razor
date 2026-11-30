@@ -2,6 +2,7 @@
    load with. Chat modes and document search write AppSettings.DefaultModels through ModelDefaults (Core); Pictures writes
    ImageModelCatalog.Chosen, the same choice as Settings › Pictures and "Draw with" in the test picture (On this PC › Pictures). Opening it only
    reads file headers: it starts and creates nothing. *@
+@using DogAI.Core.Images
 @using DogAI.Engine.Images
 @implements IDisposable
 @inject ISettingsStore SettingsStore
@@ -46,20 +47,33 @@
                 }
             </select>
         </label>
-        @{ var chosenPicture = Catalog.Chosen; }
+        @{ var chosenPicture = Catalog.Chosen; var chosenKind = Catalog.ChosenKindAmong(_kinds.Select(k => k.Kind)); }
         <label>
             Pictures
             <select class="field" id="default-pictures" @onchange="SetPicturesAsync">
-                <option value="" selected="@(chosenPicture is null)">Pick automatically@(chosenPicture is null && _checkpoints.Count > 0 ? $" ({_checkpoints[0].Name})" : "")</option>
+                <option value="" selected="@(chosenKind is null && chosenPicture is null)">Pick automatically@(chosenPicture is null && _checkpoints.Count > 0 ? $" ({_checkpoints[0].Name})" : "")</option>
                 @foreach (var c in _checkpoints)
                 {
-                    <option value="@c.RelativePath" selected="@SamePicture(c.RelativePath, chosenPicture)">@c.Name</option>
+                    <option value="@c.RelativePath" selected="@(chosenKind is null && SamePicture(c.RelativePath, chosenPicture))">@c.Name</option>
                 }
-                @if (chosenPicture is not null && _scanned && !_checkpoints.Any(c => SamePicture(c.RelativePath, chosenPicture)))
+                @if (chosenKind is null && chosenPicture is not null && _scanned && !_checkpoints.Any(c => SamePicture(c.RelativePath, chosenPicture)))
                 {
                     <option value="@chosenPicture" selected>@Path.GetFileNameWithoutExtension(chosenPicture) (not found)</option>
                 }
+                @if (_kinds.Count > 0)
+                {
+                    <optgroup label="Writes words">
+                        @foreach (var k in _kinds)
+                        {
+                            <option value="@PictureSettings.KindValue(k)" selected="@(chosenKind == k)">@k.Name</option>
+                        }
+                    </optgroup>
+                }
             </select>
+            @if (chosenKind is not null)
+            {
+                <Hint Inline id="default-pictures-kind"><Marked Text="@PictureKindDownloads.NotYetUsed(chosenKind, _checkpoints.FirstOrDefault(c => SamePicture(c.RelativePath, Catalog.ChosenAmong(_checkpoints.Select(x => x.RelativePath).ToList())))?.Name)" /></Hint>
+            }
         </label>
         <label class="wide-field">
             <span>Context size<span class="hint-tail"> <InfoButton About="context size">The fit badges on every Models tab add the memory a conversation of this length needs to each model’s file size, and compare that with free graphics memory. Bigger sizes need more memory. A model that’s already loaded keeps its size until it loads again.</InfoButton></span></span>
@@ -94,6 +108,7 @@
     [Parameter] public EventCallback<string> Changed { get; set; }
 
     private IReadOnlyList<ImageFile> _checkpoints = [];
+    private IReadOnlyList<PictureKind> _kinds = [];
     private bool _scanned;
 
     private IEnumerable<Choice> ChatModels => Models.Where(m => !m.Search);
@@ -119,6 +134,8 @@
         var root = (await SettingsStore.LoadAsync()).ImageFolder();
         var files = await Task.Run(() => ImageLibrary.Scan(root));
         _checkpoints = files.Where(f => f.Usable && f.Kind == ImageFileKind.Checkpoint).ToList();
+        var ready = await Task.Run(() => PictureKindLibrary.Ready(root));
+        _kinds = [.. PictureKinds.All.Where(k => ready.Contains(k.Kind))];
         _scanned = true;
     }
 
@@ -148,9 +165,16 @@
     private async Task SetPicturesAsync(ChangeEventArgs e)
     {
         var value = e.Value?.ToString();
+        if (PictureSettings.KindOf(value ?? "") is { } kind)
+        {
+            if (!_kinds.Contains(kind)) return;
+            await Catalog.ChooseKindAsync(kind);
+            await Changed.InvokeAsync($"{kind.Name} is now the default model for pictures.");
+            return;
+        }
         if (string.IsNullOrEmpty(value))
         {
-            if (Catalog.Chosen is null) return;
+            if (Catalog.Chosen is null && Catalog.ChosenKind is null) return;
             await Catalog.ChooseAsync(null);
             await Changed.InvokeAsync(_checkpoints.Count > 0
                 ? $"Pictures use the first checkpoint found ({_checkpoints[0].Name})."

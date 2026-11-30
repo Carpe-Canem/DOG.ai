@@ -1,0 +1,195 @@
+@* Models › On this PC › Pictures › Checkpoints, its second part (M33 step 3): the picture models that write words whose
+   files are here (or on their way), each a set of three in its own folder: what each file is by its header, what is
+   missing, and deleting the set whole. Downloading is Get models › Pictures (KindDownloads). Deleting is refused while a
+   picture is drawn or the set is being downloaded, and lets the picture engine go first when it holds the set. *@
+@using DogAI.Core.Images
+@using DogAI.Engine.Images
+@implements IDisposable
+@inject DownloadManager Downloads
+@inject ISettingsStore SettingsStore
+@inject CardCoordinator Card
+@inject IDesktopShell Desktop
+@inject ImageModelCatalog Catalog
+
+<section class="group" id="kinds-here">
+    <h3 class="group-title">Picture models that write words</h3>
+    @if (_looks is null)
+    {
+        <p class="note" id="kinds-reading">Looking in the image models folder…</p>
+    }
+    else if (Shown.Count == 0)
+    {
+        <Hint Class="note" id="kinds-none">None on this PC. Get one in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.GetPictures)">@ModelsPlaces.GetPicturesName</a>.</Hint>
+    }
+    else
+    {
+        <div class="models">
+            @foreach (var l in Shown)
+            {
+                var look = l;
+                var kind = look.Kind;
+                <div class="model kind-here" id="kind-here-@kind.Id" data-kind="@kind.Id" data-state="@look.State">
+                    <div class="li-text">
+                        <div class="model-name">@kind.Name@if (Catalog.ChosenKind?.Kind == kind.Kind && look.Ready) {<span class="rec">Chosen in Settings</span>}</div>
+                        <p class="model-meta" id="kind-here-@(kind.Id)-state"><Marked Text="@PictureKindDownloads.StateLine(look)" /></p>
+                        @if (kind.LicenceWarning is { } warning)
+                        {
+                            <Warn>@warning</Warn>
+                        }
+                        <ul class="video-files" id="kind-here-@(kind.Id)-files">
+                            @foreach (var f in look.Files)
+                            {
+                                var file = f;
+                                <li data-role="@KindDownloads.RoleId(file.Role)" data-status="@file.State.ToString().ToLowerInvariant()">
+                                    <span class="video-file-name"><b>@PictureKindDownloads.TitleOf(file.Role)</b> · @Path.GetFileName(file.FullPath)@(file.Size > 0 ? " · " + Sizes.Gb(file.Size) : "") · @Word(file)</span>
+                                    <span class="video-file-meta">@PictureKindDownloads.AboutOf(file.Role)</span>
+                                    @if (file.State == PictureKindFileState.Wrong || file.Unusual)
+                                    {
+                                        <span class="small @(file.State == PictureKindFileState.Wrong ? "bad-text" : "")" role="@(file.State == PictureKindFileState.Wrong ? "alert" : null)"><Marked Text="@file.Note" /></span>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                    <div class="actions">
+                        @if (look.AnyThere)
+                        {
+                            <button class="btn danger" id="kind-here-@(kind.Id)-delete" disabled="@(DeleteBlocked(kind) is not null || _busy)" @onclick="() => _confirm = look">Delete…</button>
+                        }
+                        <button class="btn" id="kind-here-@(kind.Id)-folder" disabled="@(_root is null)" @onclick="() => OpenFolder(kind)">Open folder</button>
+                    </div>
+                    @if (look.AnyThere && DeleteBlocked(kind) is { } why)
+                    {
+                        <p class="small" id="kind-here-@(kind.Id)-delete-why"><Marked Text="@(why)" /></p>
+                    }
+                </div>
+            }
+        </div>
+    }
+</section>
+
+@if (_error is not null)
+{
+    <div class="notice bad" id="kinds-error"><span><Marked Text="@(_error)" /></span></div>
+}
+
+@if (_confirm is { } doomed)
+{
+    <Modal Title="@($"Delete {doomed.Kind.Name}?")" OnClose="() => _confirm = null">
+        <div id="kind-delete-confirm">
+            <p>This permanently deletes @(doomed.Kind.Name)’s files (@Sizes.Gb(doomed.BytesThere)) from <b>@PictureKindLibrary.FolderOf(_root ?? "", doomed.Kind)</b>. They don’t go to the Recycle Bin. Kept pictures stay, and drawing with it again requires the files again. You can download them again later.</p>
+            <div class="row end">
+                <button class="btn" id="kind-delete-no" @onclick="() => _confirm = null">Keep them</button>
+                <button class="btn danger" id="kind-delete-yes" @onclick="DeleteAsync">Delete</button>
+            </div>
+        </div>
+    </Modal>
+}
+
+@code {
+    private string? _root, _error;
+    private IReadOnlyList<PictureKindLook>? _looks;
+    private PictureKindLook? _confirm;
+    private bool _busy;
+    private string? _shown;
+
+    /// <summary>The kinds with any file here or on its way: the default first, as the table orders them.</summary>
+    private IReadOnlyList<PictureKindLook> Shown => _looks is null ? [] : [.. _looks.Where(l => l.State != "none")];
+
+    /// <summary>Why the set may not be deleted now, in words, or null.</summary>
+    private string? DeleteBlocked(PictureKind kind) =>
+        Card.IsBusy ? "A picture is being drawn. Delete when it has finished."
+        : PictureKindDownloadJobs.Unfinished(Downloads.Jobs, _root, kind) is not null ? $"{kind.Name} is in the download list. Cancel it there (the downloads button above) to delete."
+        : null;
+
+    private static string Word(PictureKindFileFound f) => f.State switch
+    {
+        PictureKindFileState.Ready => "Installed",
+        PictureKindFileState.Arriving => "Downloading",
+        PictureKindFileState.Wrong => "Not the right file",
+        _ => "Missing",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        Downloads.Changed += OnDownloadsChanged;
+        Downloads.Completed += OnCompleted;
+        Card.Changed += Refresh;
+        Catalog.Changed += Refresh;
+        await ScanAsync();
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    private string Now() => string.Join(";", PictureKinds.All.Select(k =>
+        string.Join(",", PictureKindDownloadJobs.Arriving(Downloads.Jobs, _root, k)) + (PictureKindDownloadJobs.Unfinished(Downloads.Jobs, _root, k) is null ? "" : "+")));
+
+    private void OnDownloadsChanged()
+    {
+        if (Now() != _shown) _ = InvokeAsync(ScanAsync);
+    }
+
+    private void OnCompleted(DownloadJob job)
+    {
+        if (job.UseCase == PictureKindDownloads.UseCase) _ = InvokeAsync(ScanAsync);
+    }
+
+    /// <summary>Reads the folders again (Look again on the page above calls it too).</summary>
+    public async Task ScanAsync()
+    {
+        _root = (await SettingsStore.LoadAsync()).ImageFolder();
+        var root = _root;
+        _shown = Now();
+        var arriving = PictureKinds.All.ToDictionary(k => k.Kind, k => PictureKindDownloadJobs.Arriving(Downloads.Jobs, root, k));
+        _looks = await Task.Run(() => PictureKinds.All.Select(k => PictureKindLibrary.Look(root, k, arriving[k.Kind])).ToList());
+        StateHasChanged();
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_confirm is not { } doomed || _root is null) return;
+        _confirm = null;
+        _error = null;
+        if (DeleteBlocked(doomed.Kind) is { } why)
+        {
+            _error = why;
+            return;
+        }
+        _busy = true;
+        try
+        {
+            // The picture engine holds the files open while it runs this set: it is let go first.
+            if (Card.IsRunning && Card.Model?.Kind == doomed.Kind.Kind) await Card.ReleaseAsync();
+            var root = _root;
+            _error = await Task.Run(() => PictureKindLibrary.DeleteSet(root, doomed.Kind));
+        }
+        finally
+        {
+            _busy = false;
+        }
+        await ScanAsync();
+    }
+
+    private void OpenFolder(PictureKind kind)
+    {
+        if (_root is null) return;
+        _error = null;
+        try
+        {
+            PictureKindLibrary.Ensure(_root, kind);
+            Desktop.OpenFolder(PictureKindLibrary.FolderOf(_root, kind));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _error = "Couldn’t create the folder: " + e.Message;
+        }
+    }
+
+    public void Dispose()
+    {
+        Downloads.Changed -= OnDownloadsChanged;
+        Downloads.Completed -= OnCompleted;
+        Card.Changed -= Refresh;
+        Catalog.Changed -= Refresh;
+    }
+}

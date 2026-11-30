@@ -1,6 +1,7 @@
 @* Settings → Pictures: the checkpoint pictures are drawn with (the same choice as the Pictures default in Models › On this PC), the
    quality and size pictures start at, whether the prompt is shown before drawing, and the rating pictures aim for. Saved as chosen.
    Opening it only reads file headers: it starts nothing. *@
+@using DogAI.Core.Images
 @using DogAI.Engine.Images
 @implements IDisposable
 @inject ImageModelCatalog Catalog
@@ -10,17 +11,33 @@
 <div class="picture-settings form-grid">
     <label>
         Checkpoint
-        <select class="field" id="pictures-checkpoint" @onchange="ChooseAsync" disabled="@(_checkpoints.Count == 0)">
-            @if (_checkpoints.Count == 0)
+        <select class="field" id="pictures-checkpoint" @onchange="ChooseAsync" disabled="@(_checkpoints.Count == 0 && _kinds.Count == 0)">
+            @if (_checkpoints.Count == 0 && _kinds.Count == 0)
             {
                 <option selected>None installed</option>
             }
             @foreach (var c in _checkpoints)
             {
-                <option value="@c.RelativePath" selected="@(c.RelativePath == _chosen)">@c.Name</option>
+                <option value="@c.RelativePath" selected="@(Kind is null && c.RelativePath == _chosen)">@c.Name</option>
+            }
+            @if (_kinds.Count > 0)
+            {
+                <optgroup label="Writes words">
+                    @foreach (var k in _kinds)
+                    {
+                        <option value="@KindValue(k)" selected="@(Kind == k)">@k.Name</option>
+                    }
+                </optgroup>
             }
         </select>
-        <Hint Inline>@(_checkpoints.Count == 0 ? $"Get one in {ModelsPlaces.GetPicturesName}." : $"Its settings, rating words and style LoRAs are in {ModelsPlaces.PicturesName}.")</Hint>
+        @if (Kind is { } kind)
+        {
+            <Hint Inline id="pictures-kind-note"><Marked Text="@PictureKindDownloads.NotYetUsed(kind, _checkpoints.FirstOrDefault(c => c.RelativePath == _chosen)?.Name)" /></Hint>
+        }
+        else
+        {
+            <Hint Inline>@(_checkpoints.Count == 0 ? $"Get one in {ModelsPlaces.GetPicturesName}." : $"Its settings, rating words and style LoRAs are in {ModelsPlaces.PicturesName}.")</Hint>
+        }
     </label>
     <label>
         <span class="label-text">Quality to start at @if (ChangedMark.Picture(P, p => p.Quality)) { <ChangedDot Default="@PictureLevels.Title(PicturePreferences.Default.Quality)" /> }</span>
@@ -68,7 +85,16 @@
 
 @code {
     private IReadOnlyList<ImageFile> _checkpoints = [];
+    private IReadOnlyList<PictureKind> _kinds = [];
     private string? _chosen;
+
+    /// <summary>The picture model kind chosen, when its files are ready (M33 step 3); null while a checkpoint draws.</summary>
+    private PictureKind? Kind => Catalog.ChosenKindAmong(_kinds.Select(k => k.Kind));
+
+    /// <summary>A kind's value in the list: never a checkpoint's path (those end in ".safetensors").</summary>
+    internal static string KindValue(PictureKind kind) => "kind:" + kind.Id;
+
+    internal static PictureKind? KindOf(string value) => value.StartsWith("kind:", StringComparison.Ordinal) ? PictureKinds.ById(value[5..]) : null;
 
     private PicturePreferences P => Catalog.Preferences;
 
@@ -89,13 +115,21 @@
         var files = await Task.Run(() => ImageLibrary.Scan(root));
         _checkpoints = files.Where(f => f.Usable && f.Kind == ImageFileKind.Checkpoint).ToList();
         _chosen = Catalog.ChosenAmong(_checkpoints.Select(c => c.RelativePath).ToList());
+        var ready = await Task.Run(() => PictureKindLibrary.Ready(root));
+        _kinds = [.. PictureKinds.All.Where(k => ready.Contains(k.Kind))];
     }
 
     private void Refresh() => _ = InvokeAsync(StateHasChanged);
 
     private async Task ChooseAsync(ChangeEventArgs e)
     {
-        if (e.Value?.ToString() is not { Length: > 0 } value || _checkpoints.All(c => c.RelativePath != value)) return;
+        if (e.Value?.ToString() is not { Length: > 0 } value) return;
+        if (KindOf(value) is { } kind)
+        {
+            if (_kinds.Contains(kind)) await Catalog.ChooseKindAsync(kind);
+            return;
+        }
+        if (_checkpoints.All(c => c.RelativePath != value)) return;
         await Catalog.ChooseAsync(value);
         _chosen = value;
     }

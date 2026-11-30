@@ -193,6 +193,37 @@ public static partial class GgufReader
         }
     }
 
+    /// <summary>
+    /// A GGUF file's tensors by name, with their dimensions as the file lists them (M33 step 3: picture model files that
+    /// name no architecture are told by one tensor's shape). Reads only the header.
+    /// </summary>
+    public static IReadOnlyDictionary<string, long[]> TensorShapes(Stream stream)
+    {
+        using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
+        try
+        {
+            var (tensors, _) = ReadValues(reader);
+            if (tensors > MaxTensors) throw new InvalidDataException("The GGUF header lists more tensors than any model has.");
+            var shapes = new Dictionary<string, long[]>(StringComparer.Ordinal);
+            for (ulong i = 0; i < tensors; i++)
+            {
+                var name = ReadString(reader);
+                var dims = reader.ReadUInt32();
+                if (dims > 8) throw new InvalidDataException("A GGUF tensor has more dimensions than any has.");
+                var shape = new long[dims];
+                for (var d = 0; d < dims; d++) shape[d] = (long)reader.ReadUInt64();
+                reader.ReadUInt32(); // type
+                reader.ReadUInt64(); // offset
+                shapes[name] = shape;
+            }
+            return shapes;
+        }
+        catch (EndOfStreamException)
+        {
+            throw new InvalidDataException("The GGUF header is cut short.");
+        }
+    }
+
     /// <summary>The start of a GGUF file: how many tensors it lists, and the values DOG.ai wants. Leaves the reader at the tensor list.</summary>
     private static (ulong Tensors, Dictionary<string, object> Values) ReadValues(BinaryReader reader)
     {

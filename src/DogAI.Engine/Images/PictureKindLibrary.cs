@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using DogAI.Core.Images;
+using DogAI.Core.Text;
 
 namespace DogAI.Engine.Images;
 
@@ -18,19 +19,65 @@ public static class PictureKindLibrary
     /// <summary>The kind's folder inside the image models folder.</summary>
     public static string FolderOf(string imageRoot, PictureKind kind) => Path.Combine(imageRoot, kind.Folder);
 
-    /// <summary>The kind's files as they are now. Looking creates nothing.</summary>
-    public static PictureKindLook Look(string? imageRoot, PictureKind kind)
+    /// <summary>
+    /// The kind's files as they are now. <paramref name="arriving"/> are the roles a download in the list is still
+    /// bringing (M33 step 3): such a file that is not there yet is Arriving, not Missing. Looking creates nothing.
+    /// </summary>
+    public static PictureKindLook Look(string? imageRoot, PictureKind kind, IReadOnlyCollection<PictureFileRole>? arriving = null)
     {
         if (imageRoot is null) return new PictureKindLook(kind, null, []);
         var folder = FolderOf(imageRoot, kind);
-        return new PictureKindLook(kind, imageRoot, [.. kind.Files.Select(f => Find(folder, f))]);
+        return new PictureKindLook(kind, imageRoot, [.. kind.Files.Select(f => Find(folder, f, arriving?.Contains(f.Role) == true))]);
     }
 
-    private static PictureKindFileFound Find(string folder, PictureKindFile file)
+    /// <summary>The kinds whose files are all here and right (the ones that may be chosen to draw with).</summary>
+    public static IReadOnlyList<PictureModelKind> Ready(string? imageRoot) =>
+        imageRoot is null ? [] : [.. PictureKinds.All.Where(k => Look(imageRoot, k).Ready).Select(k => k.Kind)];
+
+    /// <summary>Creates the kind's folder (before a download, or Open folder).</summary>
+    public static void Ensure(string imageRoot, PictureKind kind) => Directory.CreateDirectory(FolderOf(imageRoot, kind));
+
+    /// <summary>
+    /// Deletes the kind's files: only the names its table gives, and their unfinished downloads (".part",
+    /// ".part.segments"). Nothing else in the folder is touched; the folder goes only when it is empty afterwards.
+    /// Null, or why a file could not be deleted.
+    /// </summary>
+    public static string? DeleteSet(string imageRoot, PictureKind kind)
+    {
+        var folder = FolderOf(imageRoot, kind);
+        foreach (var file in kind.Files)
+        {
+            foreach (var path in new[] { file.FileName, file.FileName + ".part", file.FileName + ".part.segments" }.Select(n => Path.Combine(folder, n)))
+            {
+                try
+                {
+                    if (File.Exists(path)) File.Delete(path);
+                    Known.TryRemove(path, out _);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    return $"Couldn’t delete {ScreenNames.Value(Path.GetFileName(path))}: {e.Message}";
+                }
+            }
+        }
+        try
+        {
+            if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // An empty folder left behind is harmless.
+        }
+        return null;
+    }
+
+    private static PictureKindFileFound Find(string folder, PictureKindFile file, bool arriving)
     {
         var path = Path.Combine(folder, file.FileName);
         var info = new FileInfo(path);
-        if (!info.Exists) return new PictureKindFileFound(file.Role, path, PictureKindFileState.Missing, 0, "Not on this PC.");
+        if (!info.Exists) return arriving
+            ? new PictureKindFileFound(file.Role, path, PictureKindFileState.Arriving, 0, "Being downloaded.")
+            : new PictureKindFileFound(file.Role, path, PictureKindFileState.Missing, 0, "Not on this PC.");
         var (state, note, unusual) = Recognise(info, file);
         return new PictureKindFileFound(file.Role, path, state, info.Length, note, unusual);
     }
@@ -76,7 +123,13 @@ public static class PictureKindLibrary
         {
             using var stream = Open(info, 1 << 16);
             var header = GgufReader.Read(stream);
-            problem = PictureKinds.GgufProblem(file, header.Architecture, header.EmbeddingLength);
+            IReadOnlyDictionary<string, long[]>? shapes = null;
+            if (file.Sign.GgufTensor is not null)
+            {
+                stream.Position = 0;
+                shapes = GgufReader.TensorShapes(stream);
+            }
+            problem = PictureKinds.GgufProblem(file, header.Architecture, header.EmbeddingLength, name => shapes?.GetValueOrDefault(name));
         }
         else
         {

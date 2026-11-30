@@ -31,6 +31,7 @@ public class HelpLinesTests
         "Components/Models/ConnectionPanel.razor", "Components/Models/DefaultsBlock.razor", "Components/Models/DownloadButton.razor",
         "Components/Models/DownloadsList.razor", "Components/Models/DownloadsTray.razor", "Components/Models/EngineTab.razor",
         "Components/Models/FilterBar.razor", "Components/Models/FitBadge.razor", "Components/Models/GetVideoTab.razor",
+        "Components/Models/KindDownloads.razor", "Components/Models/KindsOnPc.razor",
         "Components/Models/ImagesTab.razor", "Components/Models/LibraryTab.razor", "Components/Models/PictureDownloads.razor",
         "Components/Models/PictureEngineBox.razor", "Components/Models/VoiceEngineBox.razor", "Components/Models/RecommendedTab.razor", "Components/Models/RepoView.razor",
         "Components/Models/VideoTab.razor", "Components/Models/VoiceDownloads.razor", "Components/Models/VoiceTab.razor",

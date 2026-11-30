@@ -68,6 +68,13 @@ public sealed class ImageModelDocument
 
     public string? Chosen { get; set; }
 
+    /// <summary>
+    /// The picture model kind chosen to draw with instead of a checkpoint (M33 step 3: its <see cref="PictureKind.Id"/>), or
+    /// null for an SDXL checkpoint. <see cref="Chosen"/> stays as it was, so the checkpoint is there again when the kind
+    /// is not chosen, or its files are gone. A document from before has none.
+    /// </summary>
+    public string? ChosenKind { get; set; }
+
     /// <summary>Settings → Pictures, apart from the checkpoint (<see cref="Chosen"/>). Null until the owner changes one.</summary>
     public PicturePreferences? Preferences { get; set; }
 }
@@ -125,6 +132,7 @@ public sealed class ImageModelCatalog(IDocumentStore? documents = null)
             StyleLoras = new(doc?.StyleLoras ?? [], StringComparer.OrdinalIgnoreCase),
             LoraNotes = new((doc?.LoraNotes ?? []).Where(n => n.Value is { IsEmpty: false }), StringComparer.OrdinalIgnoreCase),
             Chosen = doc?.Chosen,
+            ChosenKind = doc?.ChosenKind,
             Preferences = doc?.Preferences is { } p && !Enum.IsDefined(p.Size) ? p with { Size = PictureSize.Small } : doc?.Preferences,
         };
         Changed?.Invoke();
@@ -282,9 +290,28 @@ public sealed class ImageModelCatalog(IDocumentStore? documents = null)
         LoraNotesChanged?.Invoke();
     }
 
+    /// <summary>Chooses a checkpoint (null: pick automatically). A picture model kind chosen before is no longer chosen.</summary>
     public async Task ChooseAsync(string? checkpoint, CancellationToken ct = default)
     {
         _doc.Chosen = checkpoint is null ? null : Normalise(checkpoint);
+        _doc.ChosenKind = null;
+        await PersistAsync(ct);
+    }
+
+    /// <summary>
+    /// The picture model kind chosen to draw with (M33 step 3), or null. It is not a checkpoint: <see cref="Chosen"/> and
+    /// <see cref="ChosenAmong"/> still give the SDXL checkpoint, which every SDXL place draws with.
+    /// </summary>
+    public PictureKind? ChosenKind => PictureKinds.ById(_doc.ChosenKind);
+
+    /// <summary>The kind to draw with among those whose files are ready, or null (the SDXL checkpoint then). Never picked by itself.</summary>
+    public PictureKind? ChosenKindAmong(IEnumerable<PictureModelKind> ready) =>
+        ChosenKind is { } kind && ready.Contains(kind.Kind) ? kind : null;
+
+    /// <summary>Chooses a picture model kind to draw with. The checkpoint chosen before is kept for when it is not.</summary>
+    public async Task ChooseKindAsync(PictureKind kind, CancellationToken ct = default)
+    {
+        _doc.ChosenKind = kind.Id;
         await PersistAsync(ct);
     }
 
