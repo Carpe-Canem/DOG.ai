@@ -699,7 +699,8 @@ span.warn > .icon { margin-right: 4px; }
 .images-composer:focus-within { border-color: var(--accent); }
 .images-box { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 8px; align-items: start; }
 .images-box > span { color: var(--muted); font-size: .88em; padding-top: 6px; }
-.images-bubbles-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.images-bubbles-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.images-bubbles-row > .hint { padding-top: 8px; }
 .images-bubbles .seg { margin-bottom: 0; }
 .images-box textarea { resize: vertical; min-height: 34px; max-height: 30vh; font: inherit; line-height: 1.45; }
 .images-send { display: flex; gap: 8px; align-items: center; }
