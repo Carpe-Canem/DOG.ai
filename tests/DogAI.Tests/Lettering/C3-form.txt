@@ -1,0 +1,19 @@
+SYSTEM:
+You write the words for the speech bubbles of one comic panel. The panel shows a moment from the passage you are given.
+The passage's spoken lines are listed with who says them. Fill exactly 2 bubbles. For each bubble, pick one listed line, say who says it, and shorten it to at most 8 words: that limit is strict, so count the words. Keep the point of the line (what the speaker warns, asks, tells or decides) and how that person talks; when it does not all fit, keep what matters most to this moment, not simply the start. Write whole short sentences, never one cut off in the middle. When there are more lines than bubbles, pick the lines that matter most to this moment. Never add anything the line does not say. Who says each line is only guessed: check it against the passage. Write in the passage's language. Do not use quotation marks.
+
+USER:
+The people in the panel:
+- Mara: A scout for the river villages who knows every path through the old forest; an elf with long silver hair and green eyes in a dark blue hooded cloak. Watchful, dry, loyal.
+- Tobin: A blacksmith's apprentice who left the forge to see the world; a young man with short red hair and a freckled face. Cheerful, clumsy, brave.
+
+The passage:
+Tobin burst through the door with snow in his hair. "The pass is closed!" He stamped his boots and threw his gloves on the table. "Rockfall, they say, a whole cliff face came down on the road last night and nobody can get through until spring." Mara set down her cup slowly. "Then we go by the sea road, and we leave tonight."
+
+Its spoken lines:
+1. (probably Tobin) The pass is closed!
+2. (probably Mara) Rockfall, they say, a whole cliff face came down on the road last night and nobody can get through until spring.
+3. (probably Mara) Then we go by the sea road, and we leave tonight.
+
+SCHEMA:
+{"type":"object","properties":{"bubbles":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"object","properties":{"line":{"type":"integer","minimum":1,"maximum":3},"speaker":{"type":"string","enum":["Mara","Tobin"]},"words":{"type":"string"}},"required":["line","speaker","words"]}}},"required":["bubbles"]}

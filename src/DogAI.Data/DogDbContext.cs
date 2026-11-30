@@ -35,6 +35,7 @@ public sealed partial class DogDbContext(DbContextOptions<DogDbContext> options)
     public DbSet<AttachedPicture> AttachedPictures => Set<AttachedPicture>();
     public DbSet<Clip> Clips => Set<Clip>();
     public DbSet<ClonedVoice> ClonedVoices => Set<ClonedVoice>();
+    public DbSet<KeptLettering> Letterings => Set<KeptLettering>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -174,6 +175,15 @@ public sealed partial class DogDbContext(DbContextOptions<DogDbContext> options)
         {
             e.Property(v => v.Name).HasMaxLength(DogAI.Core.Voice.ClonedVoices.MaxName);
             e.Property(v => v.Clip).IsRequired();
+        });
+        // Kept pictures' lettering (M34): one row per picture, keyed by its id. No foreign key (a later rebuild of
+        // Pictures would drop the table under it): the migration's trigger on Pictures removes a picture's lettering.
+        model.Entity<KeptLettering>(e =>
+        {
+            e.ToTable("Letterings");
+            e.HasKey(l => l.PictureId);
+            e.Property(l => l.PictureId).ValueGeneratedNever();
+            e.Property(l => l.Pieces).IsRequired();
         });
         model.Entity<ModelRecord>(e =>
         {

@@ -18,6 +18,7 @@
     <Using Include="Xunit" />
     <None Include="ModelCards\*.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Pictures\*.jpg" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Lettering\*.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

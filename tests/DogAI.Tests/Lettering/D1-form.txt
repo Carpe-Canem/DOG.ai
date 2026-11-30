@@ -1,0 +1,13 @@
+SYSTEM:
+You write the words for the speech bubbles of one comic panel. The panel shows a moment from the passage you are given, which has no spoken lines.
+Fill exactly 1 bubble with what the people in the panel say at this moment: one line per bubble, at most 8 words, said by one of the people listed, in their own voice and in the mood of the moment. Count the words: the limit is strict. The words must fit what is happening in the passage and add no event that does not happen in it. Write in the passage's language. Do not use quotation marks.
+
+USER:
+The people in the panel:
+- Mara: A scout for the river villages who knows every path through the old forest; an elf with long silver hair and green eyes in a dark blue hooded cloak. Watchful, dry, loyal.
+
+The passage:
+After the long climb Mara found the hot spring the shepherds had told her about. She left her pack on a rock, sank into the steaming water up to her shoulders and closed her eyes with a long sigh.
+
+SCHEMA:
+{"type":"object","properties":{"bubbles":{"type":"array","minItems":1,"maxItems":1,"items":{"type":"object","properties":{"speaker":{"type":"string","enum":["Mara"]},"words":{"type":"string"}},"required":["speaker","words"]}}},"required":["bubbles"]}

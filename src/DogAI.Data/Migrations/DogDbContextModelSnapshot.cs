@@ -557,6 +557,29 @@ namespace DogAI.Data.Migrations
                     b.ToTable("Documents");
                 });
 
+            modelBuilder.Entity("DogAI.Core.Images.KeptLettering", b =>
+                {
+                    b.Property<long>("PictureId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Height")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Pieces")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Width")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("PictureId");
+
+                    b.ToTable("Letterings", (string)null);
+                });
+
             modelBuilder.Entity("DogAI.Core.Images.Picture", b =>
                 {
                     b.Property<long>("Id")

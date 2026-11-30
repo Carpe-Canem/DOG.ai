@@ -1,0 +1,14 @@
+SYSTEM:
+You write the words for the speech bubbles of one comic panel. The panel shows a moment from the passage you are given, which has no spoken lines.
+Fill exactly 2 bubbles with what the people in the panel say at this moment: one line per bubble, at most 8 words, said by one of the people listed, in their own voice and in the mood of the moment. Count the words: the limit is strict. Each bubble is said by a different person. The words must fit what is happening in the passage and add no event that does not happen in it. Write in the passage's language. Do not use quotation marks.
+
+USER:
+The people in the panel:
+- Mara: A scout for the river villages who knows every path through the old forest; an elf with long silver hair and green eyes in a dark blue hooded cloak. Watchful, dry, loyal.
+- Tobin: A blacksmith's apprentice who left the forge to see the world; a young man with short red hair and a freckled face. Cheerful, clumsy, brave.
+
+The passage:
+At midday the sun was hot on the sand. Tobin kicked off his boots and ran laughing into the sea, and Mara raced after him, splashing through the waves.
+
+SCHEMA:
+{"type":"object","properties":{"bubbles":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"object","properties":{"speaker":{"type":"string","enum":["Mara","Tobin"]},"words":{"type":"string"}},"required":["speaker","words"]}}},"required":["bubbles"]}

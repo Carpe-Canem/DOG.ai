@@ -1,0 +1,18 @@
+SYSTEM:
+You write the words for the speech bubbles of one comic panel. The panel shows a moment from the passage you are given.
+The passage's spoken lines are listed with who says them. Fill exactly 2 bubbles. For each bubble, pick one listed line, say who says it, and shorten it to at most 10 words: that limit is strict, so count the words. Keep the point of the line (what the speaker warns, asks, tells or decides) and how that person talks; when it does not all fit, keep what matters most to this moment, not simply the start. Write whole short sentences, never one cut off in the middle. When there are more lines than bubbles, pick the lines that matter most to this moment. Never add anything the line does not say. Who says each line is only guessed: check it against the passage. Write in the passage's language. Do not use quotation marks.
+
+USER:
+The people in the panel:
+- Mara: A scout for the river villages who knows every path through the old forest; an elf with long silver hair and green eyes in a dark blue hooded cloak. Watchful, dry, loyal.
+- Tobin: A blacksmith's apprentice who left the forge to see the world; a young man with short red hair and a freckled face. Cheerful, clumsy, brave.
+
+The passage:
+The innkeeper set down two bowls of stew and left them to it. Tobin leaned across the table, grinning. "I asked around the stables, and a carter says the north bridge is open again, so we could be in Brackwater by Thursday." Mara did not look up from her bowl. "A carter who drinks here all day will tell you anything you like if you buy him another cup."
+
+Its spoken lines:
+1. (probably Mara) I asked around the stables, and a carter says the north bridge is open again, so we could be in Brackwater by Thursday.
+2. (probably Mara) A carter who drinks here all day will tell you anything you like if you buy him another cup.
+
+SCHEMA:
+{"type":"object","properties":{"bubbles":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"object","properties":{"line":{"type":"integer","minimum":1,"maximum":2},"speaker":{"type":"string","enum":["Mara","Tobin"]},"words":{"type":"string"}},"required":["line","speaker","words"]}}},"required":["bubbles"]}

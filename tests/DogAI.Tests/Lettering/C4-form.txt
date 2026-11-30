@@ -1,0 +1,19 @@
+SYSTEM:
+You write the words for the speech bubbles of one comic panel. The panel shows a moment from the passage you are given.
+The passage's spoken lines are listed with who says them. Fill exactly 1 bubble. For each bubble, pick one listed line, say who says it, and shorten it to at most 10 words: that limit is strict, so count the words. Keep the point of the line (what the speaker warns, asks, tells or decides) and how that person talks; when it does not all fit, keep what matters most to this moment, not simply the start. Write whole short sentences, never one cut off in the middle. When there are more lines than bubbles, pick the lines that matter most to this moment. Never add anything the line does not say. Who says each line is only guessed: check it against the passage. Write in the passage's language. Do not use quotation marks.
+
+USER:
+The people in the panel:
+- Mara: A scout for the river villages who knows every path through the old forest; an elf with long silver hair and green eyes in a dark blue hooded cloak. Watchful, dry, loyal.
+- Ilse: A travelling healer; a young woman with a brown braid and a grey robe, who carries a satchel of herbs. Gentle, careful, stubborn.
+
+The passage:
+Mara and Ilse reached the ford at dusk. The water was high and brown, and the stepping stones were gone under it.
+
+She tested the current with her staff and shook her head. "It is too deep to wade tonight, so we camp on this bank and try again when the water has gone down."
+
+Its spoken lines:
+1. (not known who says it; one of Mara, Ilse) It is too deep to wade tonight, so we camp on this bank and try again when the water has gone down.
+
+SCHEMA:
+{"type":"object","properties":{"bubbles":{"type":"array","minItems":1,"maxItems":1,"items":{"type":"object","properties":{"line":{"type":"integer","minimum":1,"maximum":1},"speaker":{"type":"string","enum":["Mara","Ilse"]},"words":{"type":"string"}},"required":["line","speaker","words"]}}},"required":["bubbles"]}
