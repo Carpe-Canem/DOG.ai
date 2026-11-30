@@ -329,6 +329,19 @@ public partial class App : Application
         services.AddSingleton<DogAI.Core.Search.JumpKey>();
         services.AddSingleton<DogAI.Core.Characters.CardBuilder>();
         services.AddSingleton<DogAI.Core.Images.PictureWriter>();
+        // Write the lines (M34): the engine drops a connection now and then (twice in 120 answers in step 2); the writer
+        // then loads the same model again through the launcher (which takes the card turn) and asks once more.
+        services.AddSingleton(sp =>
+        {
+            var engine = sp.GetRequiredService<EngineManager>();
+            var launcher = sp.GetRequiredService<ModelLauncher>();
+            return new DogAI.Core.Images.LetteringWriter(engine, async ct =>
+            {
+                if (engine.ModelPath is { } path) await launcher.LoadAsync(path, engine.ContextLength).ConfigureAwait(false);
+            });
+        });
+        // A try's lettering while DOG.ai is open: memory only, like the try (M34 step 3).
+        services.AddSingleton<DogAI.Core.Images.TryLettering>();
         services.AddSingleton<DogAI.Core.Video.VideoWriter>();
         services.AddSingleton<DogAI.Core.Stories.StoryBuilder>();
         services.AddSingleton<DogAI.Core.Stories.StoryOptions>();

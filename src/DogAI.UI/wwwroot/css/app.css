@@ -2,6 +2,15 @@
    Structure: (1) tokens per skin and theme, (2) shared components that only use tokens,
    (3) per-skin layout and signature overrides. New screens should need only section 2. */
 
+/* The lettering fonts (M34), bundled unchanged (SIL Open Font License 1.1; app\licenses\THIRD-PARTY-NOTICES.txt). Letters
+   they lack come from Windows' own fonts (lettering.js names them after these). */
+@font-face { font-family: "Comic Neue"; src: url("../fonts/ComicNeue-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Comic Neue"; src: url("../fonts/ComicNeue-Bold.ttf") format("truetype"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Comic Neue"; src: url("../fonts/ComicNeue-Italic.ttf") format("truetype"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "Comic Neue"; src: url("../fonts/ComicNeue-BoldItalic.ttf") format("truetype"); font-weight: 700; font-style: italic; font-display: swap; }
+@font-face { font-family: "Bangers"; src: url("../fonts/Bangers-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Patrick Hand"; src: url("../fonts/PatrickHand-Regular.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+
 html, body { margin: 0; height: 100%; background: #16181c; }
 
 /* ───────── 1. Tokens ───────── */
@@ -1294,3 +1303,32 @@ kbd { display: inline-block; padding: 0 5px; border: 1px solid var(--line); bord
 .fold > .fold-body[hidden] { opacity: 0; }
 @starting-style { .fold.open > .fold-body { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .fold > .fold-body, .fold-chevron, .lora-chevron { transition: none; } }
+
+/* Lettering (M34 step 3): the layer drawn over a picture (lettering.js places the canvas on the picture's drawn part),
+   and the Letter… editor. */
+.lettering-over { position: absolute; display: none; pointer-events: none; }
+.modal.lettering-editor { width: min(1180px, 100%); }
+.lettering-carried { margin: 0 0 8px; }
+.lettering-work { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 320px); gap: 16px; align-items: start; }
+.lettering-stage { min-width: 0; display: flex; justify-content: center; }
+.lettering-stage canvas { display: block; max-width: 100%; border-radius: min(var(--r), 8px); background: var(--surface2); touch-action: none; }
+.lettering-stage canvas:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.lettering-side { display: grid; gap: 8px; min-width: 0; align-content: start; }
+.lettering-side .row { margin-top: 0; }
+.lettering-tools select { width: auto; flex: 0 1 auto; }
+.lettering-pieces { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 190px; overflow: auto; }
+.lettering-piece { width: 100%; display: grid; gap: 2px; justify-items: start; padding: 6px 8px; text-align: left; border: 1px solid var(--line); border-radius: min(var(--r), 8px); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.lettering-piece:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+.lettering-piece.on { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.lettering-piece:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.lettering-piece-kind { font-weight: 600; overflow-wrap: anywhere; }
+.lettering-piece-words { color: var(--muted); overflow-wrap: anywhere; }
+.lettering-mark { padding: 0 7px; border: 1px dashed var(--accent); border-radius: 999px; color: var(--text); }
+.lettering-piece-edit { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.lettering-field { display: grid; gap: 4px; min-width: 0; }
+.lettering-font { gap: 8px; }
+.lettering-font .lettering-field { flex: 1 1 130px; }
+.lettering-styles { gap: 14px; align-items: center; }
+.lettering-foot { margin-top: 14px; }
+.maker-note { margin: 0 0 4px; }
+@media (max-width: 760px) { .lettering-work { grid-template-columns: minmax(0, 1fr); } }

@@ -18,6 +18,10 @@
 @inject IJSRuntime JS
 
 <Modal Title="@Title" Class="wide picture-maker" OnClose="CloseAsync">
+    @if (Note is not null)
+    {
+        <p class="small maker-note" id="maker-lettering-note"><Marked Text="@Note" /></p>
+    }
     @if (!_ready)
     {
         <p class="small" role="status">Looking at the image models…</p>
@@ -350,6 +354,9 @@
     [Parameter] public string ChatMode { get; set; } = "characters";
 
     [Parameter] public string Intro { get; set; } = "The chat model plans a picture from what is written here.";
+
+    /// <summary>A line at the top, always shown (M34: the lettering that moves to the new picture).</summary>
+    [Parameter] public string? Note { get; set; }
 
     /// <summary>True when <see cref="Used.Png"/> is wanted (portraits go to the cropper as PNG); false leaves it empty.</summary>
     [Parameter] public bool Png { get; set; } = true;

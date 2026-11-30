@@ -1,0 +1,552 @@
+@* Letter… (M34 step 3): words over a picture, as a layer kept beside it and never painted into it. Find bubbles (the ones
+   the picture drew), Add bubbles (DOG.ai's own, one per speaker), drag, resize and point tails on the canvas, type the
+   words, and Write the lines (the chat model shortens the passage's lines, or writes new ones when it has none). Lines
+   the model wrote are marked until the owner types over them. The page draws (lettering.js); every change it hands back
+   goes through LetteringEdit, so what is saved is always a layer DOG.ai can keep. Nothing here is logged. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject LetteringWriter Writer
+@inject ModelLauncher Launcher
+@inject EngineManager Engine
+@inject ISettingsStore SettingsStore
+@inject ChatService Chat
+@inject DogAI.Core.Images.CardCoordinator Coordinator
+
+<Modal Title="Lettering" Class="wide lettering-editor" OnClose="CloseAsync">
+    @if (Note is not null)
+    {
+        <p class="small lettering-carried" id="lettering-carried"><Marked Text="@Note" /></p>
+    }
+    <div class="lettering-work">
+        <div class="lettering-stage">
+            <canvas id="lettering-canvas" tabindex="0" @ref="_canvas"
+                    aria-label="The picture with its lettering. Drag a bubble to move it, or use the arrow keys to move the chosen one."></canvas>
+        </div>
+        <div class="lettering-side">
+            <div class="row lettering-tools">
+                <button class="btn" id="lettering-find" disabled="@Busy" title="Look for empty bubbles the picture drew, and use them"
+                        @onclick="FindAsync">Find bubbles</button>
+                <button class="btn" id="lettering-add-bubbles" disabled="@(Busy || Full)"
+                        title="@(People.Count > 0 ? "Add a speech bubble for each speaker, along the top" : "Add a speech bubble along the top")"
+                        @onclick="AddBubbles">Add bubbles</button>
+                <select class="field" id="lettering-add" aria-label="Add a piece" disabled="@(Busy || Full)" @bind="_addChoice" @bind:after="AddKind">
+                    <option value="">Add…</option>
+                    @foreach (var kind in Enum.GetValues<LetteringKind>())
+                    {
+                        <option value="@kind">@LetteringEdit.KindName(kind)</option>
+                    }
+                </select>
+            </div>
+            <Hint id="lettering-help" About="moving bubbles" Tip="Drag the round handle at the end of a tail to point it at the speaker. The arrow keys move the chosen bubble too.">Drag a bubble to move it, or a corner to resize it.</Hint>
+            @if (Passage is not null && People.Count > 0)
+            {
+                <div class="row lettering-write">
+                    @if (_writing is null)
+                    {
+                        <button class="btn primary" id="lettering-write" disabled="@(Busy || Chat.IsBusy)"
+                                title="@(Chat.IsBusy ? "Wait for the reply to finish." : "The chat model fills two bubbles from the passage")"
+                                @onclick="WriteAsync">Write the lines</button>
+                    }
+                    else
+                    {
+                        <button class="btn" id="lettering-write-stop" @onclick="() => _writing?.Cancel()">Stop</button>
+                    }
+                </div>
+                <Hint id="lettering-write-help" Tip="DOG.ai fills empty bubbles first, then bubbles with lines the chat model wrote. Words you typed yourself stay as they are. When the passage has spoken lines, the model shortens them to fit. When it has none, the model writes new ones." About="Write the lines">It fills two bubbles at a time. Your own words stay.</Hint>
+            }
+            else
+            {
+                <Hint id="lettering-write-none"><Marked Text="@NoLinesWhy" /></Hint>
+            }
+            @if (_status is not null)
+            {
+                <p class="small" id="lettering-status" role="status">@_status</p>
+            }
+            @if (_note is not null)
+            {
+                <p class="small lettering-note" id="lettering-note" role="status"><Marked Text="@_note" /></p>
+            }
+            @if (_error is not null)
+            {
+                <div class="notice bad" id="lettering-error" role="alert"><span><Marked Text="@_error" /></span></div>
+            }
+
+            @if (_layer.Pieces.Count == 0)
+            {
+                <p class="small" id="lettering-empty">No lettering yet. Find the picture’s own bubbles, or add some.</p>
+            }
+            else
+            {
+                <ol class="lettering-pieces" id="lettering-pieces" aria-label="Lettering on this picture">
+                    @for (var i = 0; i < _layer.Pieces.Count; i++)
+                    {
+                        var index = i;
+                        var p = _layer.Pieces[i];
+                        <li>
+                            <button class="lettering-piece @(index == _selected ? "on" : "")" data-piece="@index" data-shape="@p.Shape"
+                                    data-box="@FormattableString.Invariant($"{p.Box.X:0.####},{p.Box.Y:0.####},{p.Box.W:0.####},{p.Box.H:0.####}")" aria-pressed="@(index == _selected ? "true" : "false")"
+                                    @onclick="() => PickAsync(index)">
+                                <span class="lettering-piece-kind">@LetteringEdit.KindName(p.Kind)@(p.Speaker is null ? "" : " · " + p.Speaker)</span>
+                                <span class="lettering-piece-words">@(p.Words.Length == 0 ? "(empty)" : p.Words.ReplaceLineEndings(" "))</span>
+                                @if (p.From != WordsFrom.Owner && p.Words.Length > 0)
+                                {
+                                    <span class="lettering-mark" data-from="@p.From">@(p.From == WordsFrom.Shortened ? "Shortened by the model" : "Written by the model")</span>
+                                }
+                            </button>
+                        </li>
+                    }
+                </ol>
+            }
+
+            @if (Selected is { } piece)
+            {
+                <div class="lettering-piece-edit" id="lettering-piece">
+                    <label class="lettering-field">
+                        <span class="field-label">Kind</span>
+                        <select class="field" id="lettering-kind" value="@piece.Kind" @onchange="ChangeKind">
+                            @foreach (var kind in Enum.GetValues<LetteringKind>())
+                            {
+                                <option value="@kind" selected="@(kind == piece.Kind)">@LetteringEdit.KindName(kind)</option>
+                            }
+                        </select>
+                    </label>
+                    <label class="lettering-field">
+                        <span class="field-label">Words</span>
+                        <textarea class="field" id="lettering-words" rows="3" maxlength="@Lettering.MaxWordsLength"
+                                  @bind="_typed" @bind:event="oninput" @bind:after="WordsTyped"></textarea>
+                    </label>
+                    @if (piece.From != WordsFrom.Owner && piece.Words.Length > 0)
+                    {
+                        <p class="small lettering-mark-line" id="lettering-mark">
+                            @(piece.From == WordsFrom.Shortened ? "The chat model shortened this line from the passage. Check it says what was meant." : "The chat model wrote this line. Check it fits the moment.")
+                        </p>
+                    }
+                    @if (Overflows(_selected))
+                    {
+                        <Warn id="lettering-overflow">The words don’t fit in this bubble. Make it larger, or shorten them.</Warn>
+                    }
+                    @if (piece.Shape == LetteringShape.Found)
+                    {
+                        <Hint id="lettering-found">The picture drew this bubble, so it stays where it is. DOG.ai paints its inside white.</Hint>
+                    }
+                    @if (Speakers.Count > 0 && LetteringEdit.IsBubble(piece.Kind))
+                    {
+                        <label class="lettering-field">
+                            <span class="field-label">Who says it</span>
+                            <select class="field" id="lettering-speaker" @onchange="ChangeSpeaker">
+                                <option value="" selected="@(piece.Speaker is null)">Nobody in particular</option>
+                                @foreach (var name in Speakers)
+                                {
+                                    <option value="@name" selected="@(name == piece.Speaker)">@name</option>
+                                }
+                            </select>
+                        </label>
+                    }
+                    <div class="row lettering-font">
+                        <label class="lettering-field">
+                            <span class="field-label">Font</span>
+                            <select class="field" id="lettering-face" @onchange="ChangeFace">
+                                @foreach (var face in Enum.GetValues<LetteringFace>())
+                                {
+                                    <option value="@face" selected="@(face == piece.Font.Face)">@LetteringEdit.FaceName(face)</option>
+                                }
+                            </select>
+                        </label>
+                        <label class="lettering-field">
+                            <span class="field-label">Size</span>
+                            <select class="field" id="lettering-size" @onchange="ChangeSize">
+                                @for (var s = 0; s < LetteringEdit.Sizes.Count; s++)
+                                {
+                                    <option value="@s" selected="@(LetteringEdit.Sizes[s].Size == piece.Font.Size)">@LetteringEdit.Sizes[s].Name</option>
+                                }
+                            </select>
+                        </label>
+                    </div>
+                    <div class="row lettering-styles">
+                        @if (LetteringEdit.HasStyles(piece.Font.Face))
+                        {
+                            <label class="check"><input type="checkbox" id="lettering-bold" checked="@piece.Font.Bold" @onchange="e => SetFont(piece.Font with { Bold = e.Value is true })" /> Bold</label>
+                            <label class="check"><input type="checkbox" id="lettering-italic" checked="@piece.Font.Italic" @onchange="e => SetFont(piece.Font with { Italic = e.Value is true })" /> Italic</label>
+                        }
+                        @if (Lettering.TakesTail(piece.Kind) && piece.Shape != LetteringShape.Found)
+                        {
+                            <label class="check"><input type="checkbox" id="lettering-tail" checked="@(piece.Tail is not null)" @onchange="ToggleTail" /> Tail</label>
+                        }
+                        <button class="btn" id="lettering-remove" @onclick="RemovePiece">Remove</button>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+    <div class="row lettering-foot">
+        <button class="btn primary" id="lettering-save" disabled="@(Busy || _saving)" @onclick="SaveAsync">Save</button>
+        <button class="btn" id="lettering-cancel" @onclick="CloseAsync">Cancel</button>
+        @if (_layer.Pieces.Count > 0)
+        {
+            <button class="btn" id="lettering-clear" disabled="@Busy" title="Take every piece of lettering off this picture (Save to keep that)" @onclick="ClearAll">Remove all</button>
+        }
+    </div>
+</Modal>
+
+@code {
+    /// <summary>The picture as a data: address, at its own size.</summary>
+    [Parameter, EditorRequired] public string Src { get; set; } = "";
+
+    [Parameter, EditorRequired] public int Width { get; set; }
+    [Parameter, EditorRequired] public int Height { get; set; }
+
+    /// <summary>The picture's lettering as it is now, or null for none.</summary>
+    [Parameter] public Lettering? Layer { get; set; }
+
+    /// <summary>Who may be in the picture (story and chat pictures): the speakers a bubble may name.</summary>
+    [Parameter] public IReadOnlyList<LetteringPerson> People { get; set; } = [];
+
+    /// <summary>The passage or reply the picture is of; null where there is none (Images): then there is no Write the lines.</summary>
+    [Parameter] public string? Passage { get; set; }
+
+    /// <summary>Why there is no Write the lines here, shown in its place.</summary>
+    [Parameter] public string NoLinesWhy { get; set; } = "Type the words yourself here. **Write the lines** is on story and chat pictures.";
+
+    /// <summary>The mode whose default chat model writes the lines when none is loaded.</summary>
+    [Parameter] public string ChatMode { get; set; } = "story";
+
+    /// <summary>A line at the top (the lettering carried over from the picture before).</summary>
+    [Parameter] public string? Note { get; set; }
+
+    /// <summary>Keeps the layer; returns what stopped it, in words, or null. Called with an empty layer for none.</summary>
+    [Parameter, EditorRequired] public Func<Lettering, Task<string?>> OnSave { get; set; } = default!;
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private ElementReference _canvas;
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<LetteringEditor>? _self;
+    private Lettering _layer = Lettering.Empty(1, 1);
+    private int _selected = -1;
+    private string _typed = "";
+    private bool[] _overflow = [];
+    private string? _status, _note, _error;
+    private bool _finding, _saving, _gone;
+    private CancellationTokenSource? _writing;
+    private string? _drawnJson;
+    private int _drawnSelected = -2;
+
+    private bool Busy => _finding || _writing is not null;
+    private bool Full => _layer.Pieces.Count >= Lettering.MaxPieces;
+    private LetteringPiece? Selected => _selected >= 0 && _selected < _layer.Pieces.Count ? _layer.Pieces[_selected] : null;
+    private bool Overflows(int i) => i >= 0 && i < _overflow.Length && _overflow[i];
+
+    /// <summary>The names a bubble may give: the people, and a name a piece already has.</summary>
+    private IReadOnlyList<string> Speakers =>
+        People.Select(p => Lettering.CleanSpeaker(p.Name)).OfType<string>()
+            .Concat(Selected?.Speaker is { } s ? [s] : [])
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+    protected override void OnInitialized()
+    {
+        _layer = Layer is { } given && given.Width == Width && given.Height == Height ? given : (Layer?.CarriedTo(Width, Height) ?? Lettering.Empty(Width, Height));
+        if (_layer.Pieces.Count > 0) Pick(0);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_gone) return;
+        var json = LetteringEdit.PageJson(_layer);
+        if (json == _drawnJson && _selected == _drawnSelected) return;
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/DogAI.UI/js/lettering.js");
+            _self ??= DotNetObjectReference.Create(this);
+            _drawnJson = json;
+            _drawnSelected = _selected;
+            var overflow = await _module.InvokeAsync<bool[]>("edit", _canvas, Src, json, _selected, _self);
+            if (!overflow.SequenceEqual(_overflow))
+            {
+                _overflow = overflow;
+                StateHasChanged();
+            }
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or OperationCanceledException or ObjectDisposedException)
+        {
+            _error ??= "The picture couldn’t be drawn here. Close the lettering and open it again.";
+        }
+    }
+
+    // ---- From the page ----
+
+    [JSInvokable]
+    public Task Picked(int index)
+    {
+        Pick(index);
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    [JSInvokable]
+    public Task Placed(int index, double x, double y, double w, double h, double tx, double ty)
+    {
+        LetteringPoint? tail = tx < 0 || ty < 0 ? null : new LetteringPoint(tx, ty);
+        _layer = LetteringEdit.Place(_layer, index, new LetteringBox(x, y, w, h), tail);
+        _note = null;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private void Pick(int index)
+    {
+        _selected = index >= 0 && index < _layer.Pieces.Count ? index : -1;
+        _typed = Selected?.Words ?? "";
+    }
+
+    private Task PickAsync(int index)
+    {
+        Pick(index);
+        return Task.CompletedTask;
+    }
+
+    // ---- Changing the chosen piece ----
+
+    private void Change(Func<LetteringPiece, LetteringPiece> change)
+    {
+        if (Selected is not { } piece) return;
+        _layer = LetteringEdit.Replace(_layer, _selected, change(piece));
+        _error = null;
+    }
+
+    private void WordsTyped() => Change(p => p.WithWords(_typed));
+
+    private void ChangeKind(ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<LetteringKind>(e.Value as string, out var kind)) return;
+        Change(p => LetteringEdit.ChangeKind(p, kind));
+    }
+
+    private void ChangeSpeaker(ChangeEventArgs e) => Change(p => p with { Speaker = Lettering.CleanSpeaker(e.Value as string) });
+
+    private void ChangeFace(ChangeEventArgs e)
+    {
+        if (!Enum.TryParse<LetteringFace>(e.Value as string, out var face)) return;
+        Change(p => p with { Font = LetteringEdit.WithFace(p.Font, face) });
+    }
+
+    private void ChangeSize(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value as string, out var i) || i < 0 || i >= LetteringEdit.Sizes.Count) return;
+        Change(p => p with { Font = p.Font with { Size = LetteringEdit.Sizes[i].Size } });
+    }
+
+    private void SetFont(LetteringFont font) => Change(p => p with { Font = font });
+
+    private void ToggleTail(ChangeEventArgs e) =>
+        Change(p => p with { Tail = e.Value is true ? LetteringEdit.TailUnder(p.Box) : null });
+
+    private void RemovePiece()
+    {
+        if (_selected < 0) return;
+        _layer = LetteringEdit.Remove(_layer, _selected);
+        Pick(Math.Min(_selected, _layer.Pieces.Count - 1));
+        _note = null;
+    }
+
+    private void ClearAll()
+    {
+        _layer = Lettering.Empty(Width, Height);
+        Pick(-1);
+        _note = "Everything was taken off. Press **Save** to keep the picture without lettering, or **Cancel** to keep it as it was.";
+    }
+
+    // ---- Adding ----
+
+    private string _addChoice = "";
+
+    private void AddKind()
+    {
+        var choice = _addChoice;
+        _addChoice = "";
+        if (!Enum.TryParse<LetteringKind>(choice, out var kind)) return;
+        if (LetteringEdit.Add(_layer, kind) is not { } added)
+        {
+            _note = $"A picture can have up to {Lettering.MaxPieces} pieces of lettering.";
+            return;
+        }
+        _layer = added;
+        Pick(_layer.Pieces.Count - 1);
+        _note = _error = null;
+    }
+
+    private void AddBubbles()
+    {
+        var (layer, added) = LetteringEdit.AddForSpeakers(_layer, People.Select(p => p.Name).ToList());
+        if (added == 0)
+        {
+            _note = Full ? $"A picture can have up to {Lettering.MaxPieces} pieces of lettering." : "Every speaker already has a bubble. Use **Add…** for another.";
+            return;
+        }
+        _layer = layer;
+        Pick(_layer.Pieces.Count - added);
+        _note = added == 1 ? "A bubble was added along the top. Drag it where it belongs, and point its tail at the speaker."
+            : $"{added} bubbles were added along the top, one for each speaker. Drag them where they belong, and point their tails.";
+        _error = null;
+    }
+
+    private async Task FindAsync()
+    {
+        if (Busy) return;
+        _finding = true;
+        _note = _error = null;
+        _status = "Looking for bubbles…";
+        try
+        {
+            var (fw, fh) = LetteringEdit.FinderSize(Width, Height);
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/DogAI.UI/js/lettering.js");
+            var rgba = await _module.InvokeAsync<byte[]>("pixels", Src, fw, fh);
+            var found = await Task.Run(() => BubbleFinder.Find(rgba, fw, fh));
+            var before = _layer.Pieces.Count;
+            var (layer, added) = LetteringEdit.AddFound(_layer, found);
+            _layer = layer;
+            if (added > 0) Pick(before);
+            _note = (found.Count, added) switch
+            {
+                (0, _) => "DOG.ai didn’t find an empty bubble in this picture. Press **Add bubbles** to add your own.",
+                (_, 0) => Full ? $"A picture can have up to {Lettering.MaxPieces} pieces of lettering." : "The bubbles DOG.ai found are already here.",
+                (_, 1) => "DOG.ai found a bubble the picture drew. Type in it, or press **Write the lines**.",
+                _ => $"DOG.ai found {added} bubbles the picture drew. Type in them, or press **Write the lines**.",
+            };
+            if (Passage is null || People.Count == 0) _note = _note.Replace(", or press **Write the lines**", "");
+        }
+        catch (Exception e) when (e is JSException or ArgumentException)
+        {
+            _error = "DOG.ai couldn’t look at this picture’s pixels, so no bubbles were found.";
+        }
+        finally
+        {
+            _finding = false;
+            _status = null;
+        }
+    }
+
+    // ---- Write the lines ----
+
+    private async Task WriteAsync()
+    {
+        if (Busy || Passage is null) return;
+        _note = _error = null;
+        var chosen = LetteringEdit.ToFill(_layer);
+        if (chosen.Count == 0)
+        {
+            _error = _layer.Pieces.Any(p => LetteringEdit.IsBubble(p.Kind))
+                ? "Every bubble has your own words. Empty one or add another, then press **Write the lines** again."
+                : "There are no bubbles yet. Press **Find bubbles** or **Add bubbles** first.";
+            return;
+        }
+        var cts = new CancellationTokenSource();
+        _writing = cts;
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/DogAI.UI/js/lettering.js");
+            var fits = await _module.InvokeAsync<int[]>("wordsThatFit", LetteringEdit.PageJson(_layer), chosen, LetteringEdit.ReadableSize);
+            if (LetteringEdit.Limit(fits) is not { } limit)
+            {
+                _error = chosen.Count == 1 ? "This bubble is too small for words you can read. Make it larger first."
+                    : "One of these bubbles is too small for words you can read. Make it larger first.";
+                return;
+            }
+            if (!Engine.IsReady)
+            {
+                _status = "Loading the chat model…";
+                StateHasChanged();
+                bool ready;
+                try
+                {
+                    ready = await Launcher.EnsureReadyAsync(await SettingsStore.LoadAsync(), ChatMode, cts.Token);
+                }
+                catch (ModelRefusedException e)
+                {
+                    _error = e.Message;
+                    return;
+                }
+                if (!ready)
+                {
+                    _error = "No chat model is loaded, and none is set as the default here. Choose one in " + ScreenNames.Name(ModelsPlaces.LibraryName) + ", or load one with the model button, then try again.";
+                    return;
+                }
+            }
+            _status = Engine.IsLoaded ? "The chat model is writing the lines…" : SetAsideWords.Away(Coordinator.SetAsideForVideo) + " It’s loading again, then it writes the lines…";
+            StateHasChanged();
+            var lines = await Writer.WriteAsync(Passage, People, chosen.Count, limit, cts.Token);
+            var filled = lines.Bubbles.Count;
+            _layer = LetteringEdit.Fill(_layer, chosen, lines);
+            Pick(chosen[0]);
+            _note = (lines.Shortened
+                    ? "The chat model shortened the passage’s lines to fit. They’re marked, so check them."
+                    : "The passage has no spoken lines, so the chat model wrote new ones. They’re marked, so check them.")
+                + (filled < chosen.Count ? " The passage has only one spoken line, so one bubble stays as it was." : "")
+                + (lines.Bubbles.Any(b => b.Cut) ? " One line was still too long, so DOG.ai cut it short." : "");
+        }
+        catch (OperationCanceledException)
+        {
+            _note = "Stopped. The bubbles are as they were.";
+        }
+        catch (Exception e) when (e is InvalidOperationException or EngineException or JSException or System.Net.Http.HttpRequestException or System.IO.IOException)
+        {
+            _error = e is InvalidOperationException or EngineException ? e.Message : "The chat model stopped answering. Try again.";
+        }
+        finally
+        {
+            if (ReferenceEquals(_writing, cts)) _writing = null;
+            cts.Dispose();
+            _status = null;
+        }
+    }
+
+    // ---- Saving ----
+
+    private async Task SaveAsync()
+    {
+        if (Busy || _saving) return;
+        _saving = true;
+        _error = null;
+        try
+        {
+            // The editor only ever holds what LetteringEdit made, so this is a check, not a correction.
+            if (_layer.Problem() is not null)
+            {
+                _error = "The lettering couldn’t be kept as it is. Remove the last piece you changed and try again.";
+                return;
+            }
+            if (await OnSave(_layer) is { } problem)
+            {
+                _error = problem;
+                return;
+            }
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+
+    private async Task CloseAsync()
+    {
+        _writing?.Cancel();
+        await OnClose.InvokeAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _gone = true;
+        _writing?.Cancel();
+        try
+        {
+            if (_module is not null)
+            {
+                await _module.InvokeVoidAsync("endEdit", _canvas);
+                await _module.DisposeAsync();
+            }
+        }
+        catch (Exception e) when (e is JSDisconnectedException or ObjectDisposedException or JSException)
+        {
+        }
+        _self?.Dispose();
+    }
+}

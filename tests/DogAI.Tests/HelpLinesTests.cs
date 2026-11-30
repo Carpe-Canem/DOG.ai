@@ -21,7 +21,7 @@ public class HelpLinesTests
     public static readonly string[] Converted =
     [
         "Pages/ImagesMake.razor", "Pages/VideoMake.razor", "Pages/Models.razor",
-        "Components/Images/KeptPictures.razor", "Components/Images/PromptHelperBox.razor", "Components/Images/TagCheckBox.razor",
+        "Components/Images/KeptPictures.razor", "Components/Images/LetteringEditor.razor", "Components/Images/PromptHelperBox.razor", "Components/Images/TagCheckBox.razor",
         "Components/Images/SavedPromptsBox.razor", "Components/Images/UpscaleBox.razor", "Components/Images/PictureMaker.razor",
         "Components/Images/SeedRow.razor", "Components/Images/LoraFinderBox.razor", "Components/Images/LoraChosen.razor",
         "Components/Images/ExtraTagsBox.razor",

@@ -218,6 +218,7 @@
     {
         <button class="illustration" data-picture="@Illustrations.Shown(m)" title="Open the picture large" @onclick="() => _pics?.View(m)">
             <img src="@src" alt="Picture of this reply" />
+            <LetteringLayer Layer="@_pics?.LayerOf(m)" />
         </button>
     };
 

@@ -1,0 +1,60 @@
+@* A picture's lettering drawn over it (M34 step 3): place it right after the picture's <img>. The canvas follows the
+   picture's drawn size (object-fit included) and draws the layer in the picture's own pixels (lettering.js), so the
+   words break into the same lines on a tile, in a passage and in a large view. Draws again only when the layer
+   changes, never on every render (threads render on every streamed token). The picture itself stays clean. *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+@if (Layer is { Pieces.Count: > 0 })
+{
+    <canvas class="lettering-over" aria-hidden="true" @ref="_canvas"></canvas>
+}
+
+@code {
+    /// <summary>The layer to draw; null or empty draws nothing.</summary>
+    [Parameter] public Lettering? Layer { get; set; }
+
+    private ElementReference _canvas;
+    private IJSObjectReference? _module;
+    private Lettering? _drawn;
+    private bool _shown;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var showing = Layer is { Pieces.Count: > 0 };
+        if (!showing)
+        {
+            _drawn = null;
+            _shown = false;
+            return;
+        }
+        // The same layer (by reference) on an element that is already drawn: nothing to do.
+        if (_shown && ReferenceEquals(_drawn, Layer)) return;
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/DogAI.UI/js/lettering.js");
+            _drawn = Layer;
+            _shown = true;
+            await _module.InvokeVoidAsync("over", _canvas, LetteringEdit.PageJson(Layer!));
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or OperationCanceledException or ObjectDisposedException)
+        {
+            // Without the script the picture still shows, without its lettering.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_module is not null)
+            {
+                if (_shown) await _module.InvokeVoidAsync("forget", _canvas);
+                await _module.DisposeAsync();
+            }
+        }
+        catch (Exception e) when (e is JSDisconnectedException or ObjectDisposedException or JSException)
+        {
+        }
+    }
+}

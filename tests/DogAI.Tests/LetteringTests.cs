@@ -615,7 +615,7 @@ public sealed class LetteringTests
     public void The_lettering_code_never_names_the_picture_engine_or_a_request()
     {
         var core = Path.Combine(Repo, "src", "DogAI.Core", "Images");
-        foreach (var file in new[] { "Lettering.cs", "LetteringWriter.cs", "BubbleFinder.cs" })
+        foreach (var file in new[] { "Lettering.cs", "LetteringWriter.cs", "BubbleFinder.cs", "LetteringEdit.cs" })
         {
             var text = File.ReadAllText(Path.Combine(core, file));
             foreach (var name in new[] { "IImageEngine", "SdApi", "ImageServer", "ImageRequest", "CardCoordinator", "Logged", "ILogger", "Console." })

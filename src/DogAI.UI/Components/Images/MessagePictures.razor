@@ -3,11 +3,13 @@
    draws the small picture and the Illustrate button itself, through Src, View and Illustrate. *@
 @inject ChatService Chat
 @inject IPictureStore Pictures
+@inject ILetteringStore Letterings
 
 @if (Viewing is { } viewed && Src(viewed) is { } large)
 {
     <Modal Title="Picture" Class="wide picture-view" OnClose="CloseView">
         <img class="picture-large" id="picture-large" src="@large" alt="@($"Picture of this {What}")" />
+        <LetteringLayer Layer="@LayerOf(viewed)" />
         @if (_problem is not null)
         {
             <div class="notice bad"><span><Marked Text="@(_problem)" /></span></div>
@@ -15,6 +17,7 @@
         <div class="row">
             <button class="btn primary" id="picture-redraw" disabled="@Chat.IsBusy" title="Open the picture maker with this picture, to try again, change it, or plan a new one"
                     @onclick="() => RedrawFromView(viewed)">Redraw</button>
+            <button class="btn" id="picture-letter" title="Put speech bubbles, captions and sound effects over this picture" @onclick="() => LetterFromView(viewed)">Letter…</button>
             <AnimateButton Id="picture-animate" Picture="() => ImageOf(viewed)" From="@(What == "passage" ? VideoPanels.FromStory : VideoPanels.FromChat)"
                            Blocked="@(Chat.IsBusy ? "Wait for the reply to finish." : null)" />
             @if (_confirmRemove)
@@ -37,8 +40,16 @@
     <PictureMaker Title="@($"Picture for this {What}")" OwnerKind="@PictureOwners.Message" OwnerId="@message.Id" People="@PeopleWithLooks"
                   WithKinds="true" Lines="@offered.Lines" LinesTooLong="@offered.TooLong"
                   Plan="(style, rating, ct) => Plan(message, style, rating, ct)"
-                  DefaultShape="@DefaultShape" ChatMode="@ChatMode" Png="false" Intro="@Intro"
+                  DefaultShape="@DefaultShape" ChatMode="@ChatMode" Png="false" Intro="@Intro" Note="@CarryNote(message)"
                   OnUse="used => KeepAsync(message, used)" OnClose="() => _illustratingId = null" />
+}
+
+@if (LetteredMessage is { } lettered && Src(lettered) is { } letterSrc && Illustrations.Shown(lettered) is { } letterId && _sizes.TryGetValue(letterId, out var letterSize))
+{
+    <LetteringEditor Src="@letterSrc" Width="@letterSize.W" Height="@letterSize.H" Layer="@_layers.GetValueOrDefault(letterId)"
+                     People="@LetteringPeople" Passage="@lettered.Content" ChatMode="@ChatMode" Note="@_carried"
+                     NoLinesWhy="Type the words yourself here. **Write the lines** needs a character in the chat to say them."
+                     OnSave="layer => SaveLetteringAsync(letterId, layer)" OnClose="CloseLettering" />
 }
 
 @code {
@@ -70,7 +81,11 @@
     private Dictionary<long, string> _pictures = [];
     private readonly Dictionary<long, string> _meta = [];
     private readonly HashSet<long> _missing = [];
-    private long? _illustratingId, _viewingId;
+    private long? _illustratingId, _viewingId, _letteringId;
+    // Each shown picture's lettering (M34), read with the picture, and its own size (the layer is made for it).
+    private readonly Dictionary<long, Lettering> _layers = [];
+    private readonly Dictionary<long, (int W, int H)> _sizes = [];
+    private string? _carried;
     private long _shownConversation = -1;
     private bool _confirmRemove;
     private string? _problem;
@@ -78,6 +93,22 @@
 
     private ChatMessage? Viewing => _viewingId is { } id ? Path.FirstOrDefault(m => m.Id == id) : null;
     private ChatMessage? Illustrating => _illustratingId is { } id ? Path.FirstOrDefault(m => m.Id == id) : null;
+    private ChatMessage? LetteredMessage => _letteringId is { } id ? Path.FirstOrDefault(m => m.Id == id) : null;
+
+    private IReadOnlyList<LetteringPerson> LetteringPeople => People.Select(p => new LetteringPerson(p.Name, p.Pronoun, p.About)).ToList();
+
+    /// <summary>The lettering over the picture a message shows, or null for none.</summary>
+    public Lettering? LayerOf(ChatMessage m) => Illustrations.Shown(m) is { } id ? _layers.GetValueOrDefault(id) : null;
+
+    /// <summary>
+    /// What the maker says before a redraw of a lettered picture (M34 default 5): the lettering moves to the new picture,
+    /// and bubbles the old picture drew become DOG.ai's own there.
+    /// </summary>
+    private string? CarryNote(ChatMessage m) => LayerOf(m) is { Pieces.Count: > 0 } layer
+        ? "This picture has lettering. It moves to the picture you use"
+          + (layer.Pieces.Any(p => p.Shape == LetteringShape.Found) ? ", and bubbles this picture drew become DOG.ai’s own" : "")
+          + ". The lettering opens afterwards, so you can move it."
+        : null;
 
     private string Intro => ChatPictures.MakerIntro(What, People.Count > 0);
 
@@ -173,6 +204,9 @@
             if (await Pictures.GetAsync(id) is { Image: { } image } row)
             {
                 next[id] = "data:image/webp;base64," + Convert.ToBase64String(image);
+                _sizes[id] = (row.ImageWidth, row.ImageHeight);
+                if (await Letterings.GetAsync(id) is { } layer) _layers[id] = layer;
+                else _layers.Remove(id);
                 _meta[id] = $"{row.ImageWidth}×{row.ImageHeight} · seed {row.Seed} · {PictureKinds.Of(row.Kind)?.Name ?? System.IO.Path.GetFileNameWithoutExtension(row.Checkpoint)}";
             }
             else
@@ -181,6 +215,7 @@
             }
         }
         _pictures = next;
+        foreach (var gone in _layers.Keys.Where(k => !next.ContainsKey(k)).ToList()) _layers.Remove(gone);
         return true;
     }
 
@@ -188,6 +223,37 @@
     {
         CloseView();
         _illustratingId = message.Id;
+    }
+
+    private void LetterFromView(ChatMessage message)
+    {
+        CloseView();
+        _carried = null;
+        _letteringId = message.Id;
+    }
+
+    private void CloseLettering()
+    {
+        _letteringId = null;
+        _carried = null;
+    }
+
+    /// <summary>The editor's Save: the layer is kept beside the picture (an empty one takes it off).</summary>
+    private async Task<string?> SaveLetteringAsync(long pictureId, Lettering layer)
+    {
+        try
+        {
+            await Letterings.SetAsync(pictureId, layer);
+        }
+        catch (InvalidOperationException e)
+        {
+            return "The lettering couldn’t be kept: " + e.Message;
+        }
+        if (layer.Pieces.Count == 0) _layers.Remove(pictureId);
+        else _layers[pictureId] = layer;
+        CloseLettering();
+        await OnLoaded.InvokeAsync();
+        return null;
     }
 
     private void CloseView()
@@ -202,15 +268,37 @@
     {
         // A failure reaches the maker, which says so; the picture stays there to try again. The maker expects an
         // InvalidOperationException; a database failure (disk full, database busy) is put into the same words.
+        // The lettering of the picture being replaced is read first: keeping the new one deletes the old row, and its
+        // lettering with it (M34 default 5).
+        var oldId = Illustrations.Shown(message);
+        var carried = oldId is { } was ? _layers.GetValueOrDefault(was) : null;
+        long keptId;
         try
         {
-            await Illustrations.KeepAsync(Pictures, Chat, message.ConversationId, message.Id, used.Try);
+            keptId = await Illustrations.KeepAsync(Pictures, Chat, message.ConversationId, message.Id, used.Try);
         }
         catch (Exception e) when (e is not InvalidOperationException and not OperationCanceledException)
         {
             throw new InvalidOperationException(e.InnerException?.Message ?? e.Message, e);
         }
         _illustratingId = null;
+        if (carried is { Pieces.Count: > 0 } && keptId != oldId)
+        {
+            var moved = carried.CarriedTo(used.Try.ImageWidth, used.Try.ImageHeight);
+            try
+            {
+                await Letterings.SetAsync(keptId, moved);
+                _layers[keptId] = moved;
+                _sizes[keptId] = (used.Try.ImageWidth, used.Try.ImageHeight);
+                _carried = "The lettering moved here from the picture before. Drag the bubbles to where they belong now, then press **Save**.";
+            }
+            catch (InvalidOperationException)
+            {
+                _carried = "The lettering of the picture before couldn’t be moved here, so it’s gone. Letter this picture again if you like.";
+            }
+            // The editor opens once the thread has the new picture (its row is read with the next load).
+            _letteringId = message.Id;
+        }
     }
 
     private async Task RemoveAsync(ChatMessage message)

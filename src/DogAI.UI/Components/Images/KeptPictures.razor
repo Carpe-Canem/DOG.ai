@@ -2,6 +2,8 @@
 @implements IDisposable
 @inject IPictureStore Pictures
 @inject ImagesSession Session
+@inject ILetteringStore Letterings
+@inject TryLettering TryLayers
 @inject IDesktopShell Desktop
 @inject IJSRuntime JS
 
@@ -69,6 +71,7 @@
                     @if (_src.TryGetValue(item.Id, out var src))
                     {
                         <img src="@src" alt="@($"Kept picture {item.Id}")" loading="lazy" />
+                        <LetteringLayer Layer="@_layers.GetValueOrDefault(item.Id)" />
                     }
                     else
                     {
@@ -97,6 +100,7 @@
 {
     <Modal Title="Kept picture" Class="wide picture-view kept-view" OnClose="Close">
         <img class="picture-large" id="kept-large" src="@large" alt="@($"Kept picture {viewed.Id}")" />
+        <LetteringLayer Layer="@_layers.GetValueOrDefault(viewed.Id)" />
         <p class="small kept-meta" id="kept-meta">@ImagesPanels.KeptMeta(viewed, Local(viewed.CreatedAt))</p>
         <div class="kept-prompts">
             <div><span class="field-label">Prompt</span><p class="kept-text" id="kept-prompt">@viewed.Prompt</p></div>
@@ -114,6 +118,8 @@
                     @onclick="() => LikeAsync(viewed)">Make one like this</button>
             <button class="btn" id="kept-write" disabled="@_busy" title="The chat model looks at this picture and writes a prompt for one like it (Write it for me on the Make tab)"
                     @onclick="() => WriteAsync(viewed)">Write a prompt from it…</button>
+            <button class="btn" id="kept-letter" disabled="@_busy" title="Put speech bubbles, captions and sound effects over this picture"
+                    @onclick="() => _lettering = true">Letter…</button>
             <button class="btn" id="kept-upscale" disabled="@((UpscaleBlocked ?? UpscaleSource.KindProblemOf(viewed.Kind)) is not null || _busy)"
                     title="@((UpscaleBlocked ?? UpscaleSource.KindProblemOf(viewed.Kind)) is { } noUpscale ? ScreenNames.Plain(noUpscale) : "Make a larger picture from this one, as a new picture beside it")"
                     @onclick="() => UpscaleAsync(viewed)">Upscale…</button>
@@ -139,6 +145,12 @@
             <Warn id="kept-remove-note">The picture and its settings leave DOG.ai for good. Save it as a file first to keep a copy.</Warn>
         }
     </Modal>
+}
+
+@if (_lettering && _viewing is { } toLetter && _large is { } letterSrc)
+{
+    <LetteringEditor Src="@letterSrc" Width="@toLetter.ImageWidth" Height="@toLetter.ImageHeight" Layer="@_layers.GetValueOrDefault(toLetter.Id)"
+                     OnSave="layer => SaveLetteringAsync(toLetter.Id, layer)" OnClose="() => _lettering = false" />
 }
 
 @code {
@@ -188,7 +200,10 @@
     private List<string> _checkpoints = [];
     private readonly List<Picture> _items = [];
     private int _total;
-    private bool _hasMore, _loaded, _loading, _busy, _confirmRemove, _disposed;
+    private bool _hasMore, _loaded, _loading, _busy, _confirmRemove, _disposed, _lettering;
+
+    // The lettering of the pictures shown (M34), drawn over their previews and over the large view.
+    private readonly Dictionary<long, Lettering> _layers = [];
     private int _version;
     private string? _error, _note, _viewError;
     private Picture? _viewing;
@@ -238,6 +253,7 @@
                 if (p.Preview is { } preview) _src.TryAdd(p.Id, "data:image/webp;base64," + Convert.ToBase64String(preview));
                 p.Preview = null; // the address holds it now
             }
+            await ReadLayersAsync(page.Pictures.Select(p => p.Id).ToList());
             _loaded = true;
             _error = null;
         }
@@ -254,6 +270,31 @@
     }
 
     private Task MoreAsync() => LoadAsync(reset: false);
+
+    /// <summary>Reads the lettering of these pictures (only those that have some).</summary>
+    private async Task ReadLayersAsync(IReadOnlyCollection<long> ids)
+    {
+        foreach (var id in await Letterings.LetteredAsync(ids))
+            if (await Letterings.GetAsync(id) is { } layer) _layers[id] = layer;
+    }
+
+    /// <summary>The editor's Save: kept beside the picture; a try on the Make tab kept as this picture shows it too.</summary>
+    private async Task<string?> SaveLetteringAsync(long id, Lettering layer)
+    {
+        try
+        {
+            await Letterings.SetAsync(id, layer);
+        }
+        catch (InvalidOperationException e)
+        {
+            return "The lettering couldn’t be kept: " + e.Message;
+        }
+        if (layer.Pieces.Count == 0) _layers.Remove(id);
+        else _layers[id] = layer;
+        foreach (var kept in Session.Tries.Where(t => t.KeptId == id)) TryLayers.Set(kept.Image, layer);
+        _lettering = false;
+        return null;
+    }
 
     private void Typed(ChangeEventArgs e)
     {
@@ -341,10 +382,13 @@
         }
         _viewing = picture;
         _large = "data:image/webp;base64," + Convert.ToBase64String(image);
+        _lettering = false;
+        if (!_layers.ContainsKey(id)) await ReadLayersAsync([id]);
     }
 
     private void Close()
     {
+        _lettering = false;
         _viewing = null;
         _large = null;
         _confirmRemove = false;
@@ -444,6 +488,7 @@
     {
         if (_items.RemoveAll(p => p.Id == id) > 0) _total = Math.Max(0, _total - 1);
         _src.Remove(id);
+        _layers.Remove(id);
     }
 
     private static string Short(string prompt) => prompt.Length <= 300 ? prompt : prompt[..300] + "…";

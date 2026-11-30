@@ -11,6 +11,8 @@
 @inject IImageEngine Card
 @inject CardCoordinator Coordinator
 @inject IPictureStore Pictures
+@inject ILetteringStore Letterings
+@inject TryLettering TryLayers
 @inject EngineManager Engine
 @inject ISettingsStore SettingsStore
 @inject SdServerLocator PictureLocator
@@ -92,6 +94,7 @@ else
                 else if (shown is not null)
                 {
                     <img id="images-picture" src="@shown.Src" alt="@($"Try {shown.Number}")" />
+                    <LetteringLayer Layer="@TryLayers.Of(shown.Image)" />
                 }
                 else
                 {
@@ -132,6 +135,7 @@ else
                 }
                 <button class="btn" id="images-use" disabled="@Session.IsDrawing" title="Put this picture’s prompt, checkpoint and settings back, with a new seed (Keep under Seed takes its own)"
                         @onclick="() => UseSettingsAsync(shown)">Use these settings</button>
+                <button class="btn" id="images-letter" title="Put speech bubbles, captions and sound effects over this picture" @onclick="() => _lettering = shown">Letter…</button>
                 <button class="btn" id="images-upscale" disabled="@(Session.IsDrawing || UpscaleSource.Of(shown).KindProblem is not null)"
                         title="@(UpscaleSource.Of(shown).KindProblem is { } noUpscale ? ScreenNames.Plain(noUpscale) : "Make a larger picture from this one, as a new try beside it")"
                         @onclick="() => OpenUpscale(UpscaleSource.Of(shown), kept: false)">Upscale…</button>
@@ -509,8 +513,18 @@ else
                 OnDone="Upscaled" OnKeep="KeepUpscaledAsync" OnClose="() => _upscale = null" />
 }
 
+@if (_lettering is not null && !_kept)
+{
+    var toLetter = _lettering;
+    <LetteringEditor Src="@toLetter.Src" Width="@toLetter.ImageWidth" Height="@toLetter.ImageHeight" Layer="@TryLayers.Of(toLetter.Image)"
+                     OnSave="layer => SaveLetteringAsync(toLetter, layer)" OnClose="() => _lettering = null" />
+}
+
 @code {
     private bool _ready, _keeping, _savedOpen, _writerOpen, _tagsOpen;
+
+    /// <summary>The try the Letter… editor is open on (M34 step 3).</summary>
+    private ImagesTry? _lettering;
     private string? _root, _engine, _error, _note;
     private IReadOnlyList<ImageFile> _files = [];
     private List<ImageFile> _checkpoints = [];
@@ -1028,7 +1042,45 @@ else
         }
         var row = await Pictures.AddAsync(picture);
         Session.Kept(shown, row.Id);
+        // A lettered try's layer is kept with it (M34): written beside the row only now, never before.
+        if (TryLayers.Of(shown.Image) is { Pieces.Count: > 0 } layer)
+        {
+            try
+            {
+                await Letterings.SetAsync(row.Id, layer);
+            }
+            catch (InvalidOperationException e)
+            {
+                _error = "The picture was kept, but its lettering couldn’t be: " + e.Message;
+            }
+        }
         return (row, previewNote);
+    }
+
+    // ── Lettering ──
+
+    /// <summary>
+    /// The editor's Save on a try: held in memory beside the try (it goes with the try), and written beside the kept
+    /// picture as well when the try is kept already.
+    /// </summary>
+    private async Task<string?> SaveLetteringAsync(ImagesTry lettered, Lettering layer)
+    {
+        var current = Session.Tries.FirstOrDefault(t => ReferenceEquals(t.Image, lettered.Image)) ?? lettered;
+        if (current.KeptId is { } id)
+        {
+            try
+            {
+                await Letterings.SetAsync(id, layer);
+            }
+            catch (InvalidOperationException e)
+            {
+                return "The lettering couldn’t be kept: " + e.Message;
+            }
+        }
+        TryLayers.Set(lettered.Image, layer);
+        _lettering = null;
+        StateHasChanged();
+        return null;
     }
 
     // ── Upscale ──
