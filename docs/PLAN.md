@@ -12,7 +12,17 @@
   - *Left on purpose:* a model record (`ModelRecords`: benchmark, measured memory, where it came from) and a default whose file is missing are kept, not cleaned up: every place that uses a record matches it to a file found on disk, a default shows "(not found)" in Default models, and with all three defaults' file deleted outside DOG.ai and a restart, General says "Load a model to start", Characters and Story open as usual and no load is tried (seen), and a file on an added folder's unplugged drive must not lose its benchmark. A deleted checkpoint chosen in Settings falls back to the next one found (`ChosenAmong`), as before; a deleted LoRA in use shows as not found.
   - *Checked:* **2,021 tests pass** (`DeletingModelsTests` new, 14; `CardVoiceTests.One_engine_installs_at_a_time` changed on purpose: the picture and voice engine boxes also wait while an engine is removed; `HelpLinesTests.Converted` lists `EngineRemove.razor`). In the app (Debug build, throwaway data and models folders on D:, hard links only): the reproduction before and after, both ways (deleted outside DOG.ai, and DOG.ai's own **Delete…** with the finished download still listed: **Download** after the fix); the 9B downloaded again from a complete `.part` link; a LoRA and a video file deleted outside DOG.ai while their tabs were open (gone on **Measure again**), a checkpoint likewise (gone on a change of part); a checkpoint, a made-up LoRA, an unreadable VAE and an old `.pth` upscaler deleted, the first while the picture engine held it (one `sd-server` before, none after), Delete off with its reason while a test picture was drawn; the three engines removed from hard-linked copies (the owner's 146 engine files untouched), again under load: the picture engine running idle after a test picture (one `sd-server` before, none after), the chat engine with the 9B loaded (unloaded first, none left), **Remove…** off with its line while a reply was written, and a removal stopped by a file held open (the error shown, **Remove…** still offered, then finished). The two confirmation dialogs and the note after a delete in the six looks at 1,400 and 700 px (36 shots, nothing past the window's edge, every one looked at). The reason lines (`#image-delete-why`, `#chat-engine-remove-why`) seen in Workbench dark at 1,400 px only. **Not checked:** a picture file in use by another program (the engine's own hold was), the voice engine removed while it speaks.
   - *Guide:* not changed (decision 4); lines added under "Guide changes waiting" (Models, Install). The owner's folders: `D:\DOG.ai\Models` read only (1,583 files, 272,797,268,319 bytes before and after), `D:\DOG.ai\data\engine` read only (linked, never written). Scratch: `D:\dogai-b-data\delfix` (`repro.ps1`, `repro2.ps1`, `redownload.ps1`, `pictures.ps1`, `engines.ps1`, `verify.ps1` (`-Stage default|pictures|engines`), `seed.py`, `mkimage.py`, `out\`, `sheets\`; the hard links removed).
-- **Next: M34 step 1, the lettering trial** (planned with the owner 2026-11-30; see "M34: Lettering"). Still waiting on the owner: **Enlarge only, which the installed picture engine cannot do for any picture** (M33 step 4 below), bringing the guide up to date (the list below; decision 4 of M28: made only when the owner asks), the M30 checks only the owner can make (below), the spot-check of M33's counted pictures, and two questions from M33 step 6 (below): whether the lighter picture models should get RAM lines of their own, and the rating at Sensitive and Questionable.
+- **Now: M34 step 1, the lettering trial (2026-11-30). Not finished: bars (c) and (d) wait for the owner's reading.** No app code. The numbers are in "M34 › Step 1: results".
+  - *Confirmed by the owner before any picture was drawn:* the bars (a) to (d) with what a usable bubble is ("M34 › Step 1: the trial's criteria"). A first pass on all 15 checkpoints, with the 20s for those that draw bubbles. The three fonts downloaded (sizes and SHA-256 in the plan). **The owner reads (c) as well as (d).**
+  - *(a) Empty bubbles:* passes for 14 of the 15 checkpoints. Their better variant drew a usable bubble in 13 to 20 of 20 pictures on fresh seeds. **Checkpoint D fails** (14 of 20 in the 20s, 11 on fresh seeds), so by default 2 it gets no "leave room for bubbles" choice.
+    - `thought bubble` and `blank speech bubble` work; `text box` draws subtitle bars.
+    - "text" in the negative words makes almost no difference.
+    - Checkpoints draw bubbles unasked in about 1 picture in 10 when the scene says "talking".
+  - *(b) Find bubbles:* passes. On held-out pictures it found 93.9% of the usable bubbles counted by hand, with 2 false boxes in 600 bubble pictures and none in 300 plain ones. So by default 6, Find bubbles is built in step 2.
+  - *(c) and (d):* the line form (run 3 of three) keeps every bubble within its word limit (120 of 120: by retry, and 3 by a cut). Whether shortened lines keep the speaker and the point, and whether new lines fit, is the owner's reading of `D:\dogai-b-data\m34\owner\lines.html`.
+    - **Found:** `SpeakerGuess` pins a second speaker's line to the first when two talk in one paragraph.
+  - *Guide:* not changed (no screen changed). The owner's models folder: read only, 1,580 files, 245,594,352,691 bytes before and after.
+- **Next, once (c) and (d) are read: M34 step 2, Core and storage.** Still waiting on the owner: **Enlarge only, which the installed picture engine cannot do for any picture** (M33 step 4 below), bringing the guide up to date (the list below; decision 4 of M28: made only when the owner asks), the M30 checks only the owner can make (below), the spot-check of M33's counted pictures, and two questions from M33 step 6 (below): whether the lighter picture models should get RAM lines of their own, and the rating at Sensitive and Questionable.
 - **M33 step 6, Finish (2026-11-30). Done. M33 is finished.** No code changed in this step; the numbers are in "M33 › Step 6: results".
   - *What it showed:* **SDXL pictures send exactly what M32 sent** (ten request bodies and every start list, recorded through a stand-in engine from M32's build and this one doing the same things), **each picture model that writes words sends exactly what its pinned builder gives** (all five, in Images and in a story picture), and **the chat model that plans a story picture is sent exactly what M32 sent** for a sentence checkpoint: the words ticked or typed in **Words in the picture** never reach it. **Kept SDXL pictures from M32's build draw again byte for byte** after the upgrade, on a plain and on a locked folder. **Nothing is left on disk that was not kept** (plain), and nothing at all (locked). **With RAM locked to "32 GB" the two kinds tried (Qwen-Image-2512 and FLUX.2 klein 4B) draw; at "16 GB" both are refused in words** before they draw (the other three take the same lines, so they would be too; not run).
   - *Seen in the app for the first time:* Images' line while such a model draws and documents are indexed ("Documents are being indexed on the processor while Qwen-Image-2512 has the graphics card, which is slower."), and a card voice's stand-in line in Settings › Voice ("Qwen-Image-2512 has the graphics card, so Chatterbox keeps off it until two minutes after the last picture. … reads meanwhile."), both in the six looks at 1,400 and 700 px with the RAM refusal (36 shots, nothing past the window's edge, every one looked at); Z-Image Turbo, Qwen Image 2.1 and FLUX.2 klein 9B drawn from a story's maker; a typed title drawn (Qwen-Image-2512 and Z-Image Turbo: "THE SALT ROAD" letter for letter).
@@ -1428,6 +1438,94 @@ Possible later additions, not planned: local OpenAI-compatible API for other too
 | 5 | **Finish** | The whole path recorded through a stand-in engine (picture requests unchanged; the line form's request as pinned); a leak check with lettering (plain and locked: a lettered try not kept, a kept picture lettered, its layer changed, and the picture removed); an upgrade from M33's build; `CLAUDE.md`'s short map; the guide changes logged. | Opus 5.5, high |
 
 **Not in M34:** a comic page of several pictures, reading a picture's bubbles aloud in each speaker's voice, translating the bubbles (all possible later, on the same layer).
+
+### Step 1: the trial's criteria (confirmed by the owner 2026-11-30, before any picture was drawn)
+
+- **What is drawn (a):** each checkpoint with its family card's settings as DOG.ai sends them (quality words, sampler, steps, guidance, clip skip 2), the General rating's word, and the negative words `PictureRatings.Apply` gives at General; Small, Wide, **960 × 640** (where a story picture starts). Two scenes, by seed: one girl talking in a forest, and a boy and a girl talking in a tavern. **Eight variants:** the tags `blank speech bubble`, `empty speech bubble`, `thought bubble`, `text box`, each with "text" in the negative words and without it (NoobAI's card has no "text": "with" adds it). PNG, so the finder reads the engine's own pixels.
+- **A usable empty bubble:** a closed outline (a gap is fine where the shape still reads as a bubble), its inside mostly blank (faint marks or scribbles are fine, since Find bubbles paints the inside white; drawn content is not), its inside at least 2% of the picture (about 110 × 110 px at 960 × 640: room for three words), at least three quarters inside the frame, and not over a face.
+- **Bar (a):** at least one usable bubble in at least 12 of 20 pictures. **The owner's choice of checkpoints:** a first pass of 4 pictures a variant on all 15 of the owner's checkpoints; the 20s only for the checkpoints that draw bubbles at all, plus any the owner names. A checkpoint passes when its best variant reaches 12 of 20 **and again on 20 fresh seeds** (so a best-of-eight is not luck).
+- **Bar (b):** every usable bubble counted by hand first; a found box counts when it sits on a counted bubble. The finder's rule is tuned on half the pictures and scored on the other half. False bubbles are counted on the bubble pictures and on 20 plain pictures a checkpoint (no bubble tag: the button runs on any picture). Pass: at least 9 in 10 found, at most 1 false per 10 pictures.
+- **Bars (c) and (d):** the guide's chat model (Qwen3.5 9B), no thinking, a schema, the answer checked; lines found with `Quotations` and `SpeakerGuess` directly (no 12-word cap); the word limit a case parameter. Cases cover lines over 12 words, two speakers, more lines than bubbles, and a speaker `SpeakerGuess` does not pin. (c): keeps the speaker and the point in at least 16 of 20 a case, **read by the owner** (the owner's choice: the owner reads (c) as well as (d)); fits the word limit 20 of 20 after a cut or one retry (code), and the raw rate is recorded too. (d): fits the scene and the speakers in at least 16 of 20 a case, read by the owner.
+- **Fonts (the owner's yes, 2026-11-30):** downloaded unchanged from `github.com/google/fonts` at commit `6cef440` (`ofl/comicneue`, `ofl/bangers`, `ofl/patrickhand`) into `D:\dogai-b-data\m34\fonts`; each file's git object id matched the repository's listing. All three are under the SIL Open Font License 1.1 (the standard text, word for word the same in all three) and **none declares a Reserved Font Name**, so the files may be bundled unchanged with their copyright line and the licence. Copyright lines: "Copyright 2014 The Comic Neue Project Authors (https://github.com/crozynski/comicneue)", "Copyright 2010 The Bangers Project Authors (https://github.com/googlefonts/bangers)", "Copyright (c) 2010-2012 Patrick Wagesreiter (mail@patrickwagesreiter.at)".
+
+  | File | Bytes | SHA-256 |
+  |---|---|---|
+  | `ComicNeue-Regular.ttf` | 57,248 | `a0ee5a37c8b27c4db0700137d928598b1e23b0089e1546a8961909176b779360` |
+  | `ComicNeue-Bold.ttf` | 55,716 | `3e7e5fccfd7e0788f317b43312151c1bd5cf058c9697a8d83eac3939050bd61e` |
+  | `ComicNeue-Italic.ttf` | 54,392 | `e06bfd1552f5c9464c5665733ffd69239b0593885dbb9e059688a5900f78cf98` |
+  | `ComicNeue-BoldItalic.ttf` | 55,928 | `5c312c2a2fa64eee82f3b87fcfab8f3b12a5e59b043124401d322eb323cfbf16` |
+  | `Bangers-Regular.ttf` | 93,148 | `4160a7311de9342674cce9160cde9fcbb30f48190397d86ff1b70b455af65824` |
+  | `PatrickHand-Regular.ttf` | 214,772 | `0f173b3e6cb6d1af25babf7f0057c5ac4ee11f9992b0469bb817e967ef4ad0fc` |
+
+- **Names:** the owner's checkpoints are letters A to O here and everywhere outside the scratch folder (the key is `D:\dogai-b-data\m34\ck-key.txt`).
+
+### Step 1: results (2026-11-30)
+
+**(a) Empty bubbles: passes for 14 of the 15 checkpoints; D fails.** 1,680 pictures were drawn, about 5.3 s each, with the card at no more than 10.7 GiB. Counted by eye from contact sheets by helper readers working to one written brief (`tools\count-brief.md`). They measured every bubble near the 2% line on the original picture.
+
+- **First pass** (4 pictures a variant, 480 pictures): every checkpoint drew usable bubbles. By tag, out of 8 pictures a checkpoint:
+  - `thought bubble` was the most reliable (4 to 8). Its clouds are nearly always full of fake lettering, which counts, since the inside is painted white. Now and then a cloud holds a drawing (a house, food), which does not count.
+  - `blank speech bubble` came next (3 to 8), and is the cleanest: empty white ovals.
+  - `empty speech bubble` (3 to 8) also fills its bubbles with fake lettering.
+  - `text box` (0 to 6) mostly draws dark see-through subtitle bars, which are not usable.
+- **"text" in the negative words changes almost nothing.** The same seed draws nearly the same picture with or without it. In 240 pairs, 12 differed, 9 of them for leaving "text" out. So the 20s and the confirmation were drawn without it.
+- **The 20s:** `thought bubble` and `blank speech bubble` on all 15 checkpoints, 600 pictures. Every checkpoint's better variant reached 14 to 20 of 20.
+- **The confirmation:** the better variant again, on 20 fresh seeds, 300 pictures. Of 20 pictures: A 19 (blank), B 14 (thought), C 17 (blank), **D 11 (thought; it had 14 in the 20s)**, E 19 (blank), F 17 (thought), G 19 (blank), H 17 (blank), I 17 (thought), J 16 (thought), K 15 (thought), L 13 (thought), M 18 (blank), N 16 (blank), O 20 (blank).
+- **Unasked bubbles:** the plain pictures (no bubble tag) still drew bubbles full of fake lettering in 30 of 300, because their scenes say "talking". So Find bubbles is of use on ordinary pictures too, and the bubble tag takes a checkpoint from about one picture in ten to most of them.
+- **Calls the readers made the same way:**
+  - A dark or see-through caption bar, a subtitle strip, a plaque, a sign or a held card is not a bubble.
+  - A faintly see-through cloud counts when its fill is as light as an opaque one (about 175 of 255).
+  - A cloud holding a drawing counts 0.
+  - A joined shape with one inside counts once.
+  - Readers differed on a handful of faint see-through clouds. No checkpoint's verdict depends on them.
+
+**(b) Find bubbles: passes.** The scratch finder is `tools\Finder` (C#, over raw RGBA bytes, so the same rule ports to Core or the page's canvas).
+
+- **How it finds a bubble:**
+  - It grows each light, flat area from pixel to pixel: lightness at least 175, a tint of at most 48, neighbours within 5 of each other. A bubble in a dim tavern is grey (about 208), and in lamplight beige (about 192,176,160), so a fixed "near white" line missed them.
+  - It fills the holes (lettering).
+  - It then keeps an area that is 1.6 to 30% of the picture, has a dark outline beyond at least 72% of its edge, solidity at least 0.80, bounding-box fill at least 0.55, holes at most 35%, an aspect up to 9, and touches the frame on at most a quarter of its box.
+  - It drops an area whose inside is more than 0.5% coloured. A pale face framed by dark hair, with red or blue eyes and a pink mouth, was the one class of false find in the first pass: 10 of them in 480 pictures.
+- **Tuned and frozen** on the first pass only (`finder-frozen.cs.txt`), then scored on the 20s: 600 pictures, judged on overlays by readers other than the counters.
+  - **600 bubbles found, 41 usable bubbles missed: 93.6%.** Against the separate clean count of 639 usable bubbles it is 93.9%, over the bar of 90%.
+  - 43 more boxes sat on real bubbles under 2%.
+  - **2 false boxes in 600 pictures** (a white sleeve, a held card): 0.03 per 10 pictures, under the bar of 1.
+- **On the 300 plain pictures:** 32 boxes, every one on a real bubble the checkpoint drew unasked. **No false box.** The 270 pictures without a bubble got no box at all.
+- **What it misses:** bubbles whose outline has gaps, bubbles joined into one shape, tall dense-lettering boxes, and see-through grey clouds.
+
+**(c) and (d) The line form: (c)'s word limit passes by code; the readings are with the owner.**
+
+- **The model and how it was asked:** Qwen3.5 9B on the installed chat engine (b12359, CUDA), 8,192 tokens, no thinking, a schema, temperature 0.6, about 0.9 s an answer.
+- **The cases** are six made-up passages, 20 runs each (`lines-criteria.md`):
+  - Shorten: C1 one line of 29 words into 8; C2 two speakers with 23 and 19 words into 10 each; C3 three lines into two bubbles of 8; C4 a line of 22 words that `SpeakerGuess` cannot pin, into 10.
+  - Write new: D1 one person, D2 two people, 8 words each.
+- **Three forms were tried:**
+  - Run 1, the first draft: when a line was too long it asked again once, then cut. A cut gave "…a carter says the.", and C1 kept only the first half of the line.
+  - Run 2: the limit was called strict, it asked for whole sentences and the point of the line, and named the speaker as "probably". It cut at a clause end and asked again twice. Its cuts kept "Listen to me." alone, and one answer was "}, {".
+  - **Run 3, the form for the owner:** a retry shows the model its own answer and which line was too long, by how many words. Answers with no letters, or with brackets, are refused.
+- **Run 3 against the limit:** **every bubble within its word limit in 120 of 120.**
+  - At first ask: C1 11, C2 8, C3 19, C4 6, D1 20 and D2 20 of 20.
+  - After at most two retries, 3 answers still needed a cut (C2 twice, C4 once).
+- **Found on the way, not changed:** `SpeakerGuess` pinned both lines of C2, and Tobin's second line in C3, to Mara, when two speakers talk in one paragraph. The model still answered Tobin for C2's line, since the form calls a speaker only "probably" so-and-so. Step 2 should keep the speaker a guess the model checks, and the editor lets the owner change it.
+- **The owner's reading** (`D:\dogai-b-data\m34\owner\lines.html`, 120 rows) decides bar (c)'s speaker and point (16 of 20 a case) and bar (d) (16 of 20 a case).
+
+**Scratch:** `D:\dogai-b-data\m34`.
+
+- **Tools** (in `tools\`):
+  - `draw.py`: M33's harness with clip skip.
+  - `bubble_jobs.py`, `chain.ps1`, `sheets.ps1`, `prep.ps1`: the passes and the sheets.
+  - `count-brief.md`, `judge-brief.md`: the readers' briefs.
+  - `tally.py`, `pairs.py`, `compare.py`: the counts.
+  - `Finder`, `hist.ps1`: the bubble finder.
+  - `Lines`, `owner_page.py`: the line form and the owner's page.
+  - `blobs.ps1`, `seedfill.ps1`, `whiteblobs.ps1`: the readers' measurers.
+- **Data:**
+  - `runs\` (first, twenty, plain, confirmAG, confirmHO): the pictures.
+  - `counts\`, `finder\`, `overlay\`, `sheets\`: the counts, boxes, overlays and sheets.
+  - `lines\run1` to `run3`: each run's forms, answers and source.
+  - `fonts\`: the six font files and the three licences.
+- **Hard links:** of the engine (`engine\`), the checkpoints (`ck\`, as letters) and the chat model (`chat\`).
+- **The owner's models folder:** 1,580 files, 245,594,352,691 bytes before and after.
 
 ## M33: Text in pictures (planned with the owner 2026-11-29; after M32)
 
