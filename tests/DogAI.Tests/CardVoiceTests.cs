@@ -529,8 +529,8 @@ public sealed class CardVoiceTests : IDisposable
     public void One_engine_installs_at_a_time()
     {
         var tab = File.ReadAllText(Path.Combine(Src(), "DogAI.UI", "Components", "Models", "EngineTab.razor"));
-        Assert.Contains("<PictureEngineBox Blocked=\"@(_installing is not null || _voiceInstalling)\"", tab);
-        Assert.Contains("<VoiceEngineBox Blocked=\"@(_installing is not null || _pictureInstalling)\"", tab);
+        Assert.Contains("<PictureEngineBox Blocked=\"@(_installing is not null || _voiceInstalling || _removing)\"", tab);
+        Assert.Contains("<VoiceEngineBox Blocked=\"@(_installing is not null || _pictureInstalling || _removing)\"", tab);
         Assert.Contains("await Speech.StopAsync();", tab);
     }
 

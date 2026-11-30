@@ -156,6 +156,26 @@ public sealed class DownloadManager : IDisposable
 
     public bool HasPending => Jobs.Any(j => j.Status is DownloadStatus.Queued or DownloadStatus.Running or DownloadStatus.Verifying);
 
+    /// <summary>
+    /// Whether a finished download is still on this PC: every file of the model itself (its projector left out, which
+    /// may be deleted on its own), or the folder an archive was unpacked into. A finished job is kept in the list across
+    /// restarts, so it is history, never proof the files are there: the files may have been deleted since, in DOG.ai or
+    /// outside it. Anything that says "Installed" because of a finished job asks this first.
+    /// </summary>
+    public static bool StillThere(DownloadJob job)
+    {
+        if (job.Status != DownloadStatus.Done) return false;
+        try
+        {
+            if (job.Unpack is { } unpack) return Directory.Exists(Path.Combine(job.Folder, unpack.Into));
+            return job.Parts.Take(job.ModelParts).All(p => File.Exists(Path.Combine(job.Folder, p.FileName)));
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Restores the saved queue. Anything that was running is paused until the user resumes it online.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
     {

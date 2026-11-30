@@ -1,0 +1,62 @@
+@* Remove… for DOG.ai's own copy of an engine (asked for by the owner, 2026-11-30), with one confirmation that says what
+   goes, what stops working until it is installed again, and what stays. The box that hosts it stops the engine and
+   deletes (OnRemove); it shows this only while DOG.ai's own copy is installed. *@
+
+<div class="row engine-remove">
+    <button class="btn danger" id="@Id" disabled="@(Why is not null || _removing)" title="@Why" @onclick="() => _confirm = true">@(_removing ? "Removing…" : "Remove…")</button>
+</div>
+@if (Why is { } why && !_removing)
+{
+    <p class="small" id="@($"{Id}-why")">@why</p>
+}
+
+@if (_confirm)
+{
+    <Modal Title="@($"Remove the {Name}?")" OnClose="() => _confirm = false">
+        <div id="@($"{Id}-confirm")">
+            <p>This deletes DOG.ai’s copy of the @Name (@Sizes.Gb(Bytes)) from <b>@Folder</b>, with its saved download. It doesn’t go to the Recycle Bin.</p>
+            <p id="@($"{Id}-after")">@After</p>
+            <div class="row end">
+                <button class="btn" id="@($"{Id}-no")" @onclick="() => _confirm = false">Keep it</button>
+                <button class="btn danger" id="@($"{Id}-yes")" @onclick="RemoveAsync">Remove</button>
+            </div>
+        </div>
+    </Modal>
+}
+
+@code {
+    /// <summary>The button's id; the dialog's parts are <c>{Id}-confirm</c>, <c>{Id}-yes</c>, <c>{Id}-no</c>, <c>{Id}-after</c>.</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+
+    /// <summary>"chat engine", "picture engine" or "voice engine".</summary>
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+
+    [Parameter, EditorRequired] public string Folder { get; set; } = "";
+    [Parameter] public long Bytes { get; set; }
+
+    /// <summary>What stops working until it is installed again, and what stays.</summary>
+    [Parameter, EditorRequired] public string After { get; set; } = "";
+
+    /// <summary>Why it may not be removed now, in words, or null.</summary>
+    [Parameter] public string? Why { get; set; }
+
+    /// <summary>An EventCallback, so the host is drawn again afterwards (a plain Func would not redraw it).</summary>
+    [Parameter, EditorRequired] public EventCallback OnRemove { get; set; }
+
+    private bool _confirm, _removing;
+
+    private async Task RemoveAsync()
+    {
+        _confirm = false;
+        if (Why is not null || _removing) return;
+        _removing = true;
+        try
+        {
+            await OnRemove.InvokeAsync();
+        }
+        finally
+        {
+            _removing = false;
+        }
+    }
+}

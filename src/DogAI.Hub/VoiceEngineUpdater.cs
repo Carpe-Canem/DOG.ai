@@ -29,6 +29,13 @@ public sealed class VoiceEngineUpdater(HttpClient http, AppPaths paths)
 
     public bool IsInstalled => File.Exists(Path.Combine(paths.VoiceEngineDirectory, ProgramName));
 
+    /// <summary>What DOG.ai's copy takes on the disk.</summary>
+    public long InstalledBytes => EngineRemoval.Bytes(paths.VoiceEngineDirectory);
+
+    /// <summary>Deletes DOG.ai's copy of the voice engine and its saved download. Stop the speech servers first. Returns why it failed, or null.</summary>
+    public string? Remove() => EngineRemoval.Remove(paths, paths.VoiceEngineDirectory, [],
+        Path.Combine(paths.Root, "voice-engine-download"), Path.Combine(paths.Root, "voice-engine-new"), Path.Combine(paths.Root, "voice-engine-old"));
+
     /// <summary>True when what is installed is the build this DOG.ai pins (else an older pin: "Update").</summary>
     public bool IsCurrent => IsInstalled && InstalledTag == VoiceEngine.Tag;
 

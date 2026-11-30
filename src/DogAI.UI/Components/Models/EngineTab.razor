@@ -7,6 +7,9 @@
 @inject OnlineGate Gate
 @inject OnlineSession Session
 @inject AppPaths Paths
+@inject CardCoordinator Card
+@inject ModelBenchmark Bench
+@inject EmbeddingServer SearchModel
 
 @* Models › Engines: the chat engine (llama.cpp) and, under it, the picture engine (stable-diffusion.cpp) and the voice
    engine (a pinned llama.cpp for voices, M30 step 3), each with its own check and install. Only one install runs at a
@@ -22,6 +25,11 @@
         }
         <div class="kv"><span>Graphics driver</span><span>@(Ctx.Hardware.DriverCuda is { } cuda ? $"NVIDIA, supports CUDA {cuda}" : "No NVIDIA driver found")</span></div>
     </div>
+    @if (Updater.IsInstalled && _installing is null)
+    {
+        <EngineRemove Id="chat-engine-remove" Name="chat engine" Folder="@Paths.EngineDirectory" Bytes="@Updater.InstalledBytes"
+                      After="Chat models and document search can’t run until you install it again. Your models and the picture and voice engines stay." Why="@RemoveBlocked" OnRemove="RemoveChatAsync" />
+    }
 </section>
 
 <section class="group">
@@ -57,7 +65,7 @@
                 }
                 else
                 {
-                    <button class="btn primary" id="chat-engine-install" disabled="@(_installing is not null || _pictureInstalling || _voiceInstalling)" @onclick="InstallChatAsync">@(Updater.IsInstalled ? "Update" : "Install")</button>
+                    <button class="btn primary" id="chat-engine-install" disabled="@(_installing is not null || _pictureInstalling || _voiceInstalling || _removing)" @onclick="InstallChatAsync">@(Updater.IsInstalled ? "Update" : "Install")</button>
                 }
             </div>
             @if (Engine.State is EngineState.Ready or EngineState.Loading && !current && _installing is null)
@@ -80,9 +88,9 @@
 
 <Hint Class="note" About="how the chat engine is installed" Tip="The CUDA build that matches your graphics driver (Vulkan on other cards), from the project’s GitHub releases. Every file is checked against its published checksum, and the engine is only replaced once the new one is complete.">The llama.cpp build for your graphics card goes into @Paths.EngineDirectory.</Hint>
 
-<PictureEngineBox Blocked="@(_installing is not null || _voiceInstalling)" Working="on => _pictureInstalling = on" />
+<PictureEngineBox Blocked="@(_installing is not null || _voiceInstalling || _removing)" Working="on => _pictureInstalling = on" />
 
-<VoiceEngineBox Blocked="@(_installing is not null || _pictureInstalling)" Working="on => _voiceInstalling = on" />
+<VoiceEngineBox Blocked="@(_installing is not null || _pictureInstalling || _removing)" Working="on => _voiceInstalling = on" />
 
 @code {
     private enum Which { Chat }
@@ -107,6 +115,7 @@
         Gate.Changed += Refresh;
         Ctx.Changed += Refresh;
         Engine.Changed += Refresh;
+        Card.Changed += Refresh;
     }
 
     private void Refresh() => InvokeAsync(StateHasChanged);
@@ -163,7 +172,7 @@
 
     private async Task InstallAsync(Which which, EngineRelease? release, Func<EngineRelease, Action<long>, CancellationToken, Task<string>> install)
     {
-        if (release is null || _installing is not null || _pictureInstalling || _voiceInstalling) return;
+        if (release is null || _installing is not null || _pictureInstalling || _voiceInstalling || _removing) return;
         _installing = which;
         _message = null;
         _done = 0;
@@ -200,6 +209,41 @@
         }
     }
 
+    private bool _removing;
+
+    /// <summary>Why DOG.ai's copy of llama.cpp may not be removed now, in words, or null.</summary>
+    private string? RemoveBlocked =>
+        _pictureInstalling || _voiceInstalling ? "Another engine is being installed. Remove it when that has finished."
+        : Bench.IsRunning ? "A benchmark is running. Remove it when that has finished."
+        : Card.BusyReason is { } busy ? DogAI.Core.Text.ScreenNames.Plain(busy)
+        : null;
+
+    /// <summary>
+    /// Unloads the model and stops the document search model (both run on this engine), then deletes DOG.ai's copy of
+    /// llama.cpp. The picture and voice engines in its subfolders stay, and keep running.
+    /// </summary>
+    private async Task RemoveChatAsync()
+    {
+        if (RemoveBlocked is not null || _installing is not null) return;
+        _removing = true;
+        _message = null;
+        try
+        {
+            await Engine.UnloadAsync();
+            await SearchModel.StopAsync();
+            var problem = await Task.Run(Updater.Remove);
+            _exe = Engine.FindExecutable();
+            _release = null;
+            _checked = false;
+            if (problem is null) Say("DOG.ai’s copy of the chat engine is removed.");
+            else Say(problem, bad: true);
+        }
+        finally
+        {
+            _removing = false;
+        }
+    }
+
     private void Say(string text, bool bad = false)
     {
         _message = text;
@@ -211,5 +255,6 @@
         Gate.Changed -= Refresh;
         Ctx.Changed -= Refresh;
         Engine.Changed -= Refresh;
+        Card.Changed -= Refresh;
     }
 }

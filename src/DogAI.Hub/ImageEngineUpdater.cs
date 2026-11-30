@@ -32,6 +32,13 @@ public sealed partial class ImageEngineUpdater(HttpClient http, AppPaths paths)
 
     public bool IsInstalled => File.Exists(Path.Combine(paths.ImageEngineDirectory, ProgramName));
 
+    /// <summary>What DOG.ai's copy takes on the disk.</summary>
+    public long InstalledBytes => EngineRemoval.Bytes(paths.ImageEngineDirectory);
+
+    /// <summary>Deletes DOG.ai's copy of the picture engine and its saved download. Stop the engine first. Returns why it failed, or null.</summary>
+    public string? Remove() => EngineRemoval.Remove(paths, paths.ImageEngineDirectory, [],
+        Path.Combine(paths.Root, "image-engine-download"), Path.Combine(paths.Root, "image-engine-new"), Path.Combine(paths.Root, "image-engine-old"));
+
     /// <summary>What to say instead of offering a download when this PC cannot run the CUDA build. Null when it can.</summary>
     public static string? Unsuitable(Version? driverCuda) => driverCuda switch
     {

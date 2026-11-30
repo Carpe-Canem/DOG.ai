@@ -29,7 +29,7 @@ public class HelpLinesTests
         "Components/Video/VideoModelMissing.razor", "Components/Video/VideoQueuePanel.razor",
         "Components/Models/BesidePicturesChip.razor", "Components/Models/BrowseTab.razor", "Components/Models/CheckpointCard.razor",
         "Components/Models/ConnectionPanel.razor", "Components/Models/DefaultsBlock.razor", "Components/Models/DownloadButton.razor",
-        "Components/Models/DownloadsList.razor", "Components/Models/DownloadsTray.razor", "Components/Models/EngineTab.razor",
+        "Components/Models/DownloadsList.razor", "Components/Models/DownloadsTray.razor", "Components/Models/EngineRemove.razor", "Components/Models/EngineTab.razor",
         "Components/Models/FilterBar.razor", "Components/Models/FitBadge.razor", "Components/Models/GetVideoTab.razor",
         "Components/Models/KindDownloads.razor", "Components/Models/KindsOnPc.razor",
         "Components/Models/ImagesTab.razor", "Components/Models/LibraryTab.razor", "Components/Models/PictureDownloads.razor",

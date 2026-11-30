@@ -41,6 +41,18 @@ public sealed partial class EngineUpdater(HttpClient http, AppPaths paths)
 
     public bool IsInstalled => File.Exists(Path.Combine(paths.EngineDirectory, "llama-server.exe"));
 
+    private static readonly string[] Others = [AppPaths.ImageEngineFolderName, AppPaths.VoiceEngineFolderName];
+
+    /// <summary>What DOG.ai's copy takes on the disk (the picture and voice engines inside its folder left out).</summary>
+    public long InstalledBytes => EngineRemoval.Bytes(paths.EngineDirectory, Others);
+
+    /// <summary>
+    /// Deletes DOG.ai's copy of llama.cpp and its saved download. The picture and voice engines in subfolders of the
+    /// engine folder stay. Unload the model and stop the document search model first. Returns why it failed, or null.
+    /// </summary>
+    public string? Remove() => EngineRemoval.Remove(paths, paths.EngineDirectory, Others,
+        Path.Combine(paths.Root, "engine-download"), Path.Combine(paths.Root, "engine-new"), Path.Combine(paths.Root, "engine-old"));
+
     /// <summary>
     /// Finds the newest stable build. The project marks numbered builds as pre-releases and publishes a
     /// stable release whose "nightly-tag.txt" names the build it stands for.

@@ -6,7 +6,8 @@
 
 @* Download control for one variant: shows progress if it is already queued, "Installed" if it is on disk. A model
    judged too large for this PC can still be downloaded: its fit badge stays beside the button, and one confirmation
-   names the size and why it will not run here. *@
+   names the size and why it will not run here. A finished download counts only while its files are still there
+   (DownloadManager.StillThere): the list keeps finished downloads after their files are deleted. *@
 @if (Job is { } job && job.Status != DownloadStatus.Done)
 {
     <DownloadProgress Job="job" />
@@ -15,7 +16,7 @@
         <div class="notice @(job.Status == DownloadStatus.Failed ? "bad" : "") span-all" role="@(job.Status == DownloadStatus.Failed ? "alert" : null)"><span><Marked Text="@why" /></span></div>
     }
 }
-else if (Installed || Job?.Status == DownloadStatus.Done)
+else if (Installed || (Job is { } finished && DownloadManager.StillThere(finished)))
 {
     <span class="chip">Installed</span>
 }

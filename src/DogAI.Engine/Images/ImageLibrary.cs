@@ -112,6 +112,41 @@ public static class ImageLibrary
         }
     }
 
+    /// <summary>
+    /// Deletes one file of the image models folder (a checkpoint, a LoRA, a VAE, an upscaler or a file DOG.ai cannot use),
+    /// with what a download of it left beside it (<c>.part</c>, <c>.part.segments</c>). Refuses anything outside the image
+    /// folder, and the folders of picture models that write words (each is deleted whole, <see cref="PictureKindLibrary.DeleteSet"/>).
+    /// Returns why it failed, in words, or null.
+    /// </summary>
+    public static string? DeleteFile(string root, string fullPath)
+    {
+        string folder, path;
+        try
+        {
+            folder = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            path = Path.GetFullPath(fullPath);
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return "That file isn’t in the image models folder.";
+        }
+        if (!path.StartsWith(folder, StringComparison.OrdinalIgnoreCase)) return "That file isn’t in the image models folder.";
+        if (PictureKinds.All.Any(k => path.StartsWith(Path.Combine(folder, k.Folder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
+            return "That file belongs to a picture model that writes words. Delete that model whole.";
+        if (!ImageFileRecognizer.IsModelFile(path)) return "That isn’t a model file.";
+        try
+        {
+            foreach (var p in new[] { path, path + ".part", path + ".part.segments" })
+                if (File.Exists(p)) File.Delete(p);
+            Known.TryRemove(path, out _);
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return $"Couldn’t delete {Path.GetFileName(path)}: {e.Message}";
+        }
+    }
+
     /// <summary>What the file is. Never throws: a file that cannot be read is said to be unusable, with why.</summary>
     public static ImageFileVerdict Recognise(FileInfo file)
     {

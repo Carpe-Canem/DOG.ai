@@ -283,7 +283,7 @@ else
     {
         Session.EnterModels();
         Gate.Changed += Refresh;
-        Ctx.Changed += Refresh;
+        Ctx.Changed += OnContext;
         Downloads.Changed += Refresh;
         Downloads.Completed += OnCompleted;
         Engine.Changed += OnCardChanged;
@@ -308,6 +308,9 @@ else
             return;
         }
         _lastIn[Place.Group] = Place.Id;
+        // Another tab: what is installed is read from the disk again, since files may have been deleted meanwhile (in
+        // DOG.ai or outside it). The first look is OnInitializedAsync's.
+        if (_scannedFor is not null && _scannedFor != Place.Id) _ = ScanAsync();
         // The picture engine or the checkpoint in use may have changed on another tab.
         if (Ctx.Measured && ShowsHardware) _ = Ctx.RefreshPicturesAsync();
     }
@@ -315,8 +318,22 @@ else
     private void Refresh() => InvokeAsync(StateHasChanged);
     private void OnCompleted(DownloadJob job) => InvokeAsync(ScanAsync);
 
+    /// <summary>
+    /// Measured again (Measure again, a load, a changed setting): the disk is read again too, so a model deleted outside
+    /// DOG.ai stops counting as installed (Recommended's mark, the count beside On this PC).
+    /// </summary>
+    private void OnContext() => InvokeAsync(ScanAsync);
+
+    /// <summary>The tab the installed files were last read for: a tab change reads them again.</summary>
+    private string? _scannedFor;
+
+    /// <summary>
+    /// Reads which chat models are on this PC, from the disk (never from the download list or the model records): the
+    /// "Installed" marks on Recommended and Browse and the count beside On this PC come from it.
+    /// </summary>
     private async Task ScanAsync()
     {
+        _scannedFor = Place.Id;
         var settings = await SettingsStore.LoadAsync();
         var folders = new[] { settings.ModelsDirectory }.Concat(settings.ExtraModelFolders);
         var files = await Task.Run(() => ModelLibrary.ScanAll(folders));
@@ -335,7 +352,7 @@ else
     {
         Session.LeaveModels();
         Gate.Changed -= Refresh;
-        Ctx.Changed -= Refresh;
+        Ctx.Changed -= OnContext;
         Downloads.Changed -= Refresh;
         Downloads.Completed -= OnCompleted;
         Engine.Changed -= OnCardChanged;

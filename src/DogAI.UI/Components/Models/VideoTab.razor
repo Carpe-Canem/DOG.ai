@@ -6,6 +6,7 @@
 @inject ISettingsStore SettingsStore
 @inject CardCoordinator Card
 @inject IDesktopShell Desktop
+@inject ModelsContext Ctx
 
 <VideoModelMissing Look="_look" />
 
@@ -142,6 +143,7 @@
         Downloads.Changed += OnDownloadsChanged;
         Downloads.Completed += OnCompleted;
         Card.Changed += Refresh;
+        Ctx.Changed += OnContext;
         await ScanAsync();
     }
 
@@ -157,6 +159,9 @@
     {
         if (job.UseCase == VideoDownloads.UseCase) _ = InvokeAsync(ScanAsync);
     }
+
+    /// <summary>Measured again (Measure again in the side panel): the folder is read again too, for files deleted outside DOG.ai.</summary>
+    private void OnContext() => InvokeAsync(ScanAsync);
 
     private async Task ScanAsync()
     {
@@ -211,5 +216,6 @@
         Downloads.Changed -= OnDownloadsChanged;
         Downloads.Completed -= OnCompleted;
         Card.Changed -= Refresh;
+        Ctx.Changed -= OnContext;
     }
 }

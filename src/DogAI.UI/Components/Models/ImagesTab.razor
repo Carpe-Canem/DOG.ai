@@ -24,6 +24,18 @@
     <div class="notice" id="picture-engine-missing"><span>The picture engine isn’t installed yet. Install it in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Engines)">@ModelsPlaces.Name(ModelsPlaces.Engines)</a>.</span></div>
 }
 
+@if (Part != ModelsPlaces.Tags)
+{
+    @if (_deleteNote is not null)
+    {
+        <div class="notice @(_deleteBad ? "bad" : "ok")" id="image-delete-note" role="@(_deleteBad ? "alert" : "status")"><span><Marked Text="@_deleteNote" /></span></div>
+    }
+    else if (DeleteBlocked is { } blocked && _files.Count > 0)
+    {
+        <div class="notice" id="image-delete-why" role="status"><span>@blocked</span></div>
+    }
+}
+
 <div class="pictures-part" data-part="@ModelsPlaces.Checkpoints" hidden="@(Part != ModelsPlaces.Checkpoints)">
 <section class="group">
     <h3 class="group-title">Checkpoints</h3>
@@ -53,6 +65,7 @@
                         <button class="btn" disabled="@_drawing" @onclick="() => ChooseAsync(c.RelativePath)">Draw with this</button>
                     }
                     <button class="btn" aria-expanded="@(_open == c.FullPath ? "true" : "false")" @onclick="() => Toggle(c, settings)">Settings</button>
+                    <button class="btn danger" data-act="delete" disabled="@(DeleteBlocked is not null)" title="@DeleteBlocked" @onclick="() => _confirmDelete = c">Delete…</button>
                 </div>
                 @if (_open == c.FullPath && _draft is { } d)
                 {
@@ -282,6 +295,7 @@
                 </div>
                 <div class="actions">
                     <button class="btn" aria-expanded="@(_open == l.FullPath ? "true" : "false")" @onclick="() => ToggleLora(l, settings)">Settings</button>
+                    <button class="btn danger" data-act="delete" disabled="@(DeleteBlocked is not null)" title="@DeleteBlocked" @onclick="() => _confirmDelete = l">Delete…</button>
                 </div>
                 @if (_open == l.FullPath && _loraDraft is { } ld)
                 {
@@ -357,6 +371,9 @@
                             }
                             <div class="model-meta">@Sizes.Gb(o.SizeBytes) · @(o.Folder.Length == 0 ? "image" : o.Folder)</div>
                         </div>
+                        <div class="actions">
+                            <button class="btn danger" data-act="delete" disabled="@(DeleteBlocked is not null)" title="@DeleteBlocked" @onclick="() => _confirmDelete = o">Delete…</button>
+                        </div>
                     </div>
                 }
             </div>
@@ -379,6 +396,23 @@
         </div>
     </section>
 </div>
+
+@if (_confirmDelete is { } doomed)
+{
+    <Modal Title="@DeleteTitle(doomed)" OnClose="() => _confirmDelete = null">
+        <div id="image-delete-confirm">
+            <p>This permanently deletes <b>@Path.GetFileName(doomed.RelativePath)</b> (@Sizes.Gb(doomed.SizeBytes)) from <b>@Path.GetDirectoryName(doomed.FullPath)</b>. It doesn’t go to the Recycle Bin.</p>
+            @if (DeleteKeeps(doomed) is { } keeps)
+            {
+                <p id="image-delete-keeps">@keeps</p>
+            }
+            <div class="row end">
+                <button class="btn" id="image-delete-no" @onclick="() => _confirmDelete = null">Keep it</button>
+                <button class="btn danger" id="image-delete-yes" @onclick="DeleteAsync">Delete</button>
+            </div>
+        </div>
+    </Modal>
+}
 
 @code {
     /// <summary>The part shown: checkpoints, loras or tags (ModelsPlaces).</summary>
@@ -517,6 +551,8 @@
         Downloads.Completed += OnCompleted;
         Catalog.Changed += CardsChanged;
         Catalog.LoraNotesChanged += CardsChanged;
+        Ctx.Changed += OnContext;
+        Coordinator.Changed += Refresh;
         await ScanAsync();
         if (_keepWords is not null) await LoadKeptAsync();
     }
@@ -835,8 +871,85 @@
 
     private void CancelDrawing() => _drawCts?.Cancel();
 
+    // ---- Deleting a file (checkpoint, LoRA, VAE, upscaler, or one DOG.ai can't use) ----
+
+    private ImageFile? _confirmDelete;
+    private string? _deleteNote;
+    private bool _deleteBad, _deleting;
+
+    /// <summary>Why no file may be deleted now, in words, or null: the picture engine has its files open while it draws.</summary>
+    private string? DeleteBlocked =>
+        _deleting ? "Deleting…"
+        : _drawing || Card.IsBusy ? "A picture is being drawn. Delete when it has finished."
+        : null;
+
+    private static string DeleteTitle(ImageFile f) => f.Usable ? f.Kind switch
+    {
+        ImageFileKind.Checkpoint => "Delete this checkpoint?",
+        ImageFileKind.Lora => "Delete this LoRA?",
+        ImageFileKind.Vae => "Delete this VAE?",
+        ImageFileKind.Upscaler => "Delete this upscaler?",
+        _ => "Delete this file?",
+    } : "Delete this file?";
+
+    /// <summary>What stays when the file goes, for the files DOG.ai keeps something about.</summary>
+    private static string? DeleteKeeps(ImageFile f) => !f.Usable ? null : f.Kind switch
+    {
+        ImageFileKind.Checkpoint => "Pictures you kept stay, and so do its settings in DOG.ai, in case you put it back.",
+        ImageFileKind.Lora => "Pictures you kept stay, and so do its name, group and settings in DOG.ai, in case you put it back.",
+        _ => null,
+    };
+
+    /// <summary>
+    /// Deletes the file after the confirmation. The picture engine is let go first when it runs (it holds the checkpoint
+    /// and VAE open, and reads the LoRA and upscaler folders); nothing that points at the file is changed, so a checkpoint
+    /// chosen in Settings falls back to the next one found, and a LoRA in use shows as not found.
+    /// </summary>
+    private async Task DeleteAsync()
+    {
+        if (_confirmDelete is not { } doomed || _root is null) return;
+        _confirmDelete = null;
+        _deleteNote = null;
+        if (DeleteBlocked is { } why)
+        {
+            Said(why, bad: true);
+            return;
+        }
+        _deleting = true;
+        try
+        {
+            if (Coordinator.IsRunning) await Coordinator.ReleaseAsync();
+            var root = _root;
+            if (await Task.Run(() => ImageLibrary.DeleteFile(root, doomed.FullPath)) is { } problem) Said(problem, bad: true);
+            else Said($"Deleted {Path.GetFileName(doomed.RelativePath)}.");
+            if (_open == doomed.FullPath) Close();
+            _picked.Remove(ImageModelCatalog.Normalise(doomed.RelativePath));
+            if (_testLora.Equals(ImageModelCatalog.Normalise(doomed.RelativePath), StringComparison.OrdinalIgnoreCase)) _testLora = "";
+        }
+        finally
+        {
+            _deleting = false;
+        }
+        await ScanAsync();
+        await Ctx.RefreshPicturesAsync();
+    }
+
+    private void Said(string text, bool bad = false)
+    {
+        _deleteNote = text;
+        _deleteBad = bad;
+    }
+
+    /// <summary>Measured again (Measure again in the side panel): the folder is read again too, for files deleted outside DOG.ai.</summary>
+    private void OnContext()
+    {
+        if (!_drawing) _ = InvokeAsync(ScanAsync);
+    }
+
     public void Dispose()
     {
+        Ctx.Changed -= OnContext;
+        Coordinator.Changed -= Refresh;
         _drawCts?.Cancel();
         Downloads.Changed -= Refresh;
         Downloads.Completed -= OnCompleted;

@@ -11,6 +11,7 @@
 @inject IDesktopShell Desktop
 @inject ImageModelCatalog Catalog
 @inject ImagesMemory ImagesChoice
+@inject ModelsContext Ctx
 
 <section class="group" id="kinds-here">
     <h3 class="group-title">Picture models that write words</h3>
@@ -116,6 +117,7 @@
         Downloads.Changed += OnDownloadsChanged;
         Downloads.Completed += OnCompleted;
         Card.Changed += Refresh;
+        Ctx.Changed += OnContext;
         Catalog.Changed += Refresh;
         await ScanAsync();
     }
@@ -134,6 +136,9 @@
     {
         if (job.UseCase == PictureKindDownloads.UseCase) _ = InvokeAsync(ScanAsync);
     }
+
+    /// <summary>Measured again (Measure again in the side panel): the folder is read again too, for files deleted outside DOG.ai.</summary>
+    private void OnContext() => InvokeAsync(ScanAsync);
 
     /// <summary>Reads the folders again (Look again on the page above calls it too).</summary>
     public async Task ScanAsync()
@@ -194,6 +199,7 @@
         Downloads.Changed -= OnDownloadsChanged;
         Downloads.Completed -= OnCompleted;
         Card.Changed -= Refresh;
+        Ctx.Changed -= OnContext;
         Catalog.Changed -= Refresh;
     }
 }
