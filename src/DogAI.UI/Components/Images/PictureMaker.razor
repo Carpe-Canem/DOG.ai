@@ -643,7 +643,7 @@
                 await KindPlannedAsync(kind, scene, cts.Token);
                 return;
             }
-            var order = new PictureOrder(_settings, PeopleLooks(), _styleLoras, _shape, PictureQuality.Standard, -1, _prefs.Rating, _size);
+            var order = new PictureOrder(_settings!, PeopleLooks(), _styleLoras, _shape, PictureQuality.Standard, -1, _prefs.Rating, _size);
             var planned = PicturePrompt.Assemble(scene, order);
             if (_prefs.ShowPromptFirst)
             {
