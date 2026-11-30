@@ -171,6 +171,15 @@ public sealed class CardVoiceWordsFor(CardVoiceModel model)
 
     public string Video => $"A video is being made, so {model.Inside} keeps off the graphics card until it’s done.";
 
+    /// <summary>
+    /// The same while a picture model kind holds the card (M33 step 4): for its picture, and while its idle engine keeps
+    /// the card, up to two minutes after the last picture.
+    /// </summary>
+    public string Picture(string kind) => $"{kind} has the graphics card, so {model.Inside} keeps off it until two minutes after the last picture.";
+
+    /// <summary>The line for a closed door: a video's, or a picture model kind's.</summary>
+    public string Away(DogAI.Core.Images.CardDoor door) => door.PictureHolder is { } kind ? Picture(kind) : Video;
+
     public string NoRoom(long freeBytes) =>
         $"The graphics card has no room for {model.Inside} now (about {CardVoiceWords.Gb(freeBytes)} free, and it needs about {CardVoiceWords.Gb(model.NeedBytes)}).";
 

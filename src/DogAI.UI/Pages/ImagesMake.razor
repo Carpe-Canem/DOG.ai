@@ -18,13 +18,20 @@
 @inject ExtraTags ExtraTagList
 @inject IJSRuntime JS
 @inject NavigationManager Nav
+@inject EmbeddingServer Search
+@inject DocumentLibrary Library
+@inject Dictation Dict
+@inject CardDoor Door
 
 @* The Images section (M16, layout B "Canvas"), both tabs. Make (step 2): the picture fills the page with the strip of
    tries beside it, the two prompt boxes sit where the chat box is, and every control is in the side panel as folds.
    What is typed goes out exactly as typed (ImagesDraw): nothing is added. The boxes and the tries live in ImagesSession
    (memory only); the controls are remembered by ImagesMemory; a picture reaches the disk only through Keep.
    Kept pictures (step 3, images/kept): KeptPictures. Both addresses are this one page, so going from tab to tab keeps
-   the page (and a Draw in progress) alive; the tab is told from the address. *@
+   the page (and a Draw in progress) alive; the tab is told from the address.
+   Picture model kinds (M33 step 4: Qwen-Image-2512 and the optional ones) are picked in the Model group beside the
+   checkpoints. While one is picked the page draws with it (ImagesDraw's kind overloads): the controls it does not take
+   (VAE, LoRAs, Size Small, typed sizes, clip skip, the hires fix) are not shown, and its own sampling and sizes are. *@
 
 <SectionContent SectionName="title">
     <div class="head-row">
@@ -113,7 +120,8 @@ else
                 }
                 <button class="btn" id="images-use" disabled="@Session.IsDrawing" title="Put this picture’s prompt, checkpoint and settings back, with a new seed (Keep under Seed takes its own)"
                         @onclick="() => UseSettingsAsync(shown)">Use these settings</button>
-                <button class="btn" id="images-upscale" disabled="@Session.IsDrawing" title="Make a larger picture from this one, as a new try beside it"
+                <button class="btn" id="images-upscale" disabled="@(Session.IsDrawing || UpscaleSource.Of(shown).KindProblem is not null)"
+                        title="@(UpscaleSource.Of(shown).KindProblem is { } noUpscale ? ScreenNames.Plain(noUpscale) : "Make a larger picture from this one, as a new try beside it")"
                         @onclick="() => OpenUpscale(UpscaleSource.Of(shown), kept: false)">Upscale…</button>
                 <AnimateButton Id="images-animate" Picture="() => Task.FromResult<byte[]?>(shown.Image)" From="@VideoPanels.FromTry"
                                Blocked="@(Session.IsDrawing ? "A Draw is going on. Wait for it, or cancel it. Leaving Images stops it." : null)" />
@@ -137,12 +145,16 @@ else
         <div class="images-composer" id="images-composer">
             <label class="images-box">
                 <span>Prompt</span>
-                <textarea class="field" id="images-prompt" rows="3" spellcheck="false" placeholder="What to draw, e.g. masterpiece, castle on a cliff, sunset"
+                <textarea class="field" id="images-prompt" rows="3" spellcheck="false" placeholder="@(_kind is null ? "What to draw, e.g. masterpiece, castle on a cliff, sunset" : ImagesPanels.KindPlaceholder)"
                           value="@Session.Prompt" @oninput="e => Session.Type(Text(e), Session.Negative)"></textarea>
             </label>
+            @if (_kind is not null)
+            {
+                <Hint id="images-prose" Class="images-prose"><Marked Text="@ImagesPanels.KindProse" /></Hint>
+            }
             <label class="images-box">
                 <span>Negative</span>
-                <textarea class="field" id="images-negative" rows="2" spellcheck="false" placeholder="What to keep out, e.g. lowres, watermark"
+                <textarea class="field" id="images-negative" rows="2" spellcheck="false" placeholder="@(_kind is null ? "What to keep out, e.g. lowres, watermark" : "What to keep out, in words, e.g. blurry, extra fingers")"
                           value="@Session.Negative" @oninput="e => Session.Type(Session.Prompt, Text(e))"></textarea>
             </label>
             <div class="images-send">
@@ -165,11 +177,15 @@ else
             {
                 <p class="small bad-text" id="images-problems" role="alert"><Marked Text="@string.Join(" ", FieldProblems)" /></p>
             }
+            @if (Session.IsDrawing && GuestsLine is not null)
+            {
+                <p class="small" id="images-guests" role="status">@GuestsLine</p>
+            }
         </div>
     </SectionContent>
 }
 
-@if (!_kept && _ready && Missing() is null && _controls is not null && _card is not null)
+@if (!_kept && _ready && Missing() is null && _controls is not null && (_card is not null || _kind is not null))
 {
     // Declared here, not as a pattern in the condition: a variable declared in a top-level if belongs to the whole
     // page, and once a handler uses it, the content of every region (title, composer) hangs off an object made anew
@@ -177,20 +193,45 @@ else
     // after every key. A test checks every page that fills regions.
     var controls = _controls;
     var card = _card;
+    var kind = _kind;
     <AsideRegion Place="images" Hideable="false" Title="Picture settings">
-        <Fold Id="@ImagesPanels.Model" IconName="checkpoint" Title="@ImagesPanels.Title(ImagesPanels.Model)" Summary="@_checkpoint?.Name" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Model)" Level="4" Class="panel images-fold">
+        <Fold Id="@ImagesPanels.Model" IconName="checkpoint" Title="@ImagesPanels.Title(ImagesPanels.Model)" Summary="@(kind?.Name ?? _checkpoint?.Name)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Model)" Level="4" Class="panel images-fold">
             @* The section's own checkpoint (M28 step 1: moved here from the page header, where it stood apart from every
-               other picture setting). Off while drawing; choosing one never changes Settings › Pictures. *@
+               other picture setting), and since M33 step 4 the picture model kinds whose files are ready, in a group of
+               their own as Settings › Pictures lists them. Off while drawing; choosing one never changes Settings › Pictures. *@
             <label class="field-block">
                 <span class="field-label">Checkpoint</span>
                 <select class="field" id="images-checkpoint" title="The checkpoint DOG.ai draws with here"
                         disabled="@Session.IsDrawing" @onchange="ChooseCheckpointAsync">
                     @foreach (var c in _checkpoints)
                     {
-                        <option value="@c.RelativePath" selected="@(c.RelativePath == _checkpoint?.RelativePath)">@c.Name</option>
+                        <option value="@c.RelativePath" selected="@(kind is null && c.RelativePath == _checkpoint?.RelativePath)">@c.Name</option>
+                    }
+                    @if (_kinds.Count > 0)
+                    {
+                        <optgroup label="Writes words">
+                            @foreach (var k in _kinds)
+                            {
+                                <option value="@PictureSettings.KindValue(k)" selected="@(kind == k)">@k.Name</option>
+                            }
+                        </optgroup>
                     }
                 </select>
             </label>
+            @if (kind is not null)
+            {
+                <Hint id="images-kind-about" About="this model" Tip="@ImagesPanels.KindMore(kind)"><Marked Text="@kind.Blurb" /></Hint>
+                @if (kind.LicenceWarning is { } licence)
+                {
+                    <Warn id="images-kind-license">@licence</Warn>
+                }
+                @if (Memory.KindSamplingChanged(kind))
+                {
+                    <button class="btn" id="images-reset-sampling" title="Sampler, steps and guidance as the model’s own settings say" @onclick="ResetSamplingAsync">Back to the model’s own numbers</button>
+                }
+            }
+            else
+            {
             <label class="field-block">
                 <span class="field-label">VAE</span>
                 <select class="field" id="images-vae" @onchange="e => SetAsync(controls with { Sampling = controls.Sampling with { Vae = Text(e) is { Length: > 0 } v ? v : null } })">
@@ -211,8 +252,11 @@ else
             {
                 <button class="btn" id="images-reset-sampling" title="Sampler, steps, guidance, clip skip and VAE as the settings card says" @onclick="ResetSamplingAsync">Back to the card’s numbers</button>
             }
+            }
         </Fold>
 
+        @if (kind is null && card is not null)
+        {
         <Fold Id="@ImagesPanels.Loras" IconName="layers" Title="@ImagesPanels.Title(ImagesPanels.Loras)" Summary="@ImagesPanels.LorasSummary(LoraNames(controls))" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Loras)" Level="4" Class="panel images-fold images-loras">
             @if (_loraFiles.Count == 0 && controls.Loras.Count == 0)
             {
@@ -292,7 +336,25 @@ else
             }
             <Hint id="images-loras-about" About="LoRAs" Tip="@ImagesPanels.LorasMore"><Marked Text="@(ImagesPanels.LorasAbout)" /></Hint>
         </Fold>
+        }
 
+        @if (kind is not null)
+        {
+        <Fold Id="@ImagesPanels.Size" IconName="size" Title="@ImagesPanels.Title(ImagesPanels.Size)" Summary="@ImagesPanels.SizeSummary(controls.Width, controls.Height)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Size)" Level="4" Class="panel images-fold">
+            <div class="seg images-shapes" role="group" aria-label="Shape">
+                @foreach (var s in Enum.GetValues<PictureShape>())
+                {
+                    var shape = s;
+                    var (w, h) = kind.Size(shape);
+                    <button type="button" id="@($"images-shape-{shape.ToString().ToLowerInvariant()}")" class="@(controls.Shape == shape ? "active" : "")"
+                            aria-pressed="@(controls.Shape == shape ? "true" : "false")" title="@($"{shape}, {w} × {h}")" @onclick="() => SetAsync(controls with { Width = w, Height = h })">@shape</button>
+                }
+            </div>
+            <Hint id="images-kind-size">@ImagesPanels.KindSize(kind)</Hint>
+        </Fold>
+        }
+        else if (card is not null)
+        {
         <Fold Id="@ImagesPanels.Size" IconName="size" ChangedFrom="@(ChangedMark.Size(controls, card, Catalog.Preferences.Size) ? ChangedMark.SizeDefault(card, Catalog.Preferences.Size) : null)" Title="@ImagesPanels.Title(ImagesPanels.Size)" Summary="@ImagesPanels.SizeSummary(controls.Width, controls.Height)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Size)" Level="4" Class="panel images-fold">
             <div class="seg images-sizes" role="group" aria-label="Size">
                 @foreach (var z in Enum.GetValues<PictureSize>())
@@ -320,8 +382,9 @@ else
             </div>
             <Hint About="sizes" Tip="@ImagesPanels.SizeMore">Multiples of 8, from @ImageRequest.MinSide to @ImageRequest.MaxSide pixels.</Hint>
         </Fold>
+        }
 
-        <Fold Id="@ImagesPanels.Sampling" IconName="settings" ChangedFrom="@(ChangedMark.Sampling(controls.Sampling, card) ? ChangedMark.SamplingDefault : null)" Title="@ImagesPanels.Title(ImagesPanels.Sampling)" Summary="@ImagesPanels.SamplingSummary(controls.Sampling)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Sampling)" Level="4" Class="panel images-fold">
+        <Fold Id="@ImagesPanels.Sampling" IconName="settings" ChangedFrom="@(kind is not null ? (ChangedMark.Sampling(controls.Sampling, kind) ? ChangedMark.KindSamplingDefault : null) : ChangedMark.Sampling(controls.Sampling, card!) ? ChangedMark.SamplingDefault : null)" Title="@ImagesPanels.Title(ImagesPanels.Sampling)" Summary="@ImagesPanels.SamplingSummary(controls.Sampling)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Sampling)" Level="4" Class="panel images-fold">
             <div class="two">
                 <label class="field-block"><span class="field-label">Sampler</span>
                     <select class="field" id="images-sampler" @onchange="e => SetAsync(controls with { Sampling = controls.Sampling with { Sampler = Text(e) } })">
@@ -347,9 +410,12 @@ else
                 <label class="field-block"><span class="field-label">Guidance</span>
                     <input class="field" id="images-guidance" type="number" step="0.5" min="0" max="30" value="@controls.Sampling.Guidance.ToString(CultureInfo.InvariantCulture)"
                            @onchange="e => SetAsync(controls with { Sampling = controls.Sampling with { Guidance = Dbl(e, controls.Sampling.Guidance) } })" /></label>
+                @if (kind is null)
+                {
                 <label class="field-block"><span class="field-label">Clip skip</span>
                     <input class="field" id="images-clipskip" type="number" min="1" max="12" placeholder="Default" value="@controls.Sampling.ClipSkip"
                            @onchange="e => SetAsync(controls with { Sampling = controls.Sampling with { ClipSkip = Text(e).Trim().Length == 0 ? null : Int(e, controls.Sampling.ClipSkip ?? 0) } })" /></label>
+                }
             </div>
         </Fold>
 
@@ -361,6 +427,8 @@ else
             }
         </Fold>
 
+        @if (kind is null)
+        {
         <Fold Id="@ImagesPanels.Hires" IconName="enlarge" ChangedFrom="@(ChangedMark.Hires(controls) ? ChangedMark.HiresDefault : null)" Title="@ImagesPanels.Title(ImagesPanels.Hires)" Summary="@ImagesPanels.HiresSummary(controls.HiresOn, controls.Hires)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Hires)" Level="4" Class="panel images-fold">
             <label class="check"><input type="checkbox" id="images-hires-on" checked="@controls.HiresOn" @onchange="e => SetAsync(controls with { HiresOn = e.Value is true })" /> Draw it larger, then refine it</label>
             <div class="two">
@@ -390,6 +458,7 @@ else
                 <Hint About="the hires fix" Tip="@ImagesPanels.HiresMore" />
             }
         </Fold>
+        }
 
         <Fold Id="@ImagesPanels.Count" IconName="count" Title="@ImagesPanels.Title(ImagesPanels.Count)" Summary="@ImagesPanels.CountSummary(controls.Count)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Count)" Level="4" Class="panel images-fold">
             <select class="field" id="images-count" aria-label="Pictures per Draw" @onchange="e => SetAsync(controls with { Count = Int(e, controls.Count) })">
@@ -409,9 +478,9 @@ else
     <SavedPromptsBox Prompt="@Session.Prompt" Negative="@Session.Negative" OnPut="PutSaved" OnClose="() => _savedOpen = false" />
 }
 
-@if (_writerOpen && !_kept && _card is not null)
+@if (_writerOpen && !_kept && (_card is not null || _kind is not null))
 {
-    <PromptHelperBox Style="@_card.Style" Rating="@Catalog.Preferences.Rating" Root="@_root" Prompt="@Session.Prompt" Shown="@Session.Selected"
+    <PromptHelperBox Style="@(_card?.Style ?? PromptStyle.Sentences)" Prose="@(_kind is not null)" Rating="@Catalog.Preferences.Rating" Root="@_root" Prompt="@Session.Prompt" Shown="@Session.Selected"
                      Blocked="@(Session.IsDrawing ? "Wait for the Draw to end. The chat model and the picture share the graphics card." : null)"
                      OnPut="PutWritten" OnClose="() => _writerOpen = false" />
 }
@@ -435,6 +504,12 @@ else
     private List<ImageFile> _checkpoints = [];
     private ImageFile? _checkpoint;
     private CheckpointSettings? _card;
+
+    /// <summary>The picture model kinds whose files are all ready (M33 step 4), read once with the folder.</summary>
+    private IReadOnlyList<PictureKind> _kinds = [];
+
+    /// <summary>The picture model kind this page draws with, or null while a checkpoint does (M33 step 4).</summary>
+    private PictureKind? _kind;
     private ImagesControls? _controls;
     private SeedChoice _seed = SeedChoice.New;
     private IJSObjectReference? _module, _attach;
@@ -479,29 +554,49 @@ else
             _files = await Task.Run(() => ImageLibrary.Scan(root));
             _checkpoints = Files(ImageFileKind.Checkpoint).ToList();
             ReadLoras();
+            // Hashes a pinned VAE once per size and date: never on the page's thread.
+            var ready = await Task.Run(() => PictureKindLibrary.Ready(root));
+            _kinds = [.. PictureKinds.All.Where(k => ready.Contains(k.Kind))];
             var paths = _checkpoints.Select(c => c.RelativePath).ToList();
-            if (Memory.CheckpointAmong(paths, Catalog) is { } chosen) Use(_checkpoints.First(c => c.RelativePath == chosen));
+            var (kind, checkpoint) = Memory.Pick(paths, ready, Catalog);
+            // A checkpoint's card is read even while a kind draws, so switching back has its controls ready (its starting
+            // words go into the boxes only when it is the one drawn with).
+            if ((checkpoint ?? Memory.CheckpointAmong(paths, Catalog)) is { } first) Use(_checkpoints.First(c => c.RelativePath == first), start: kind is null);
+            if (kind is not null) UseKind(kind);
         }
         _ready = true;
     }
 
     private IEnumerable<ImageFile> Files(ImageFileKind kind) => _files.Where(f => f.Usable && f.Kind == kind);
 
-    /// <summary>Makes a checkpoint the one shown, with its card and the controls remembered for it. The boxes are filled once per run.</summary>
-    private void Use(ImageFile checkpoint)
+    /// <summary>
+    /// Makes a picture model kind the one drawn with (M33 step 4), with the controls remembered for kinds. The boxes are
+    /// filled once per run, empty for a kind: it reads sentences, and an SDXL card's starting words are tags.
+    /// </summary>
+    private void UseKind(PictureKind kind)
     {
+        _kind = kind;
+        _controls = Memory.ForKind(kind);
+        _seed = _controls.Seed is null ? SeedChoice.New : SeedChoice.Keep;
+        Session.Start(() => ("", ""));
+    }
+
+    /// <summary>Makes a checkpoint the one shown, with its card and the controls remembered for it. The boxes are filled once per run.</summary>
+    private void Use(ImageFile checkpoint, bool start = true)
+    {
+        _kind = null;
         _checkpoint = checkpoint;
         _card = Catalog.CheckpointFor(checkpoint.RelativePath, checkpoint.Verdict);
         _controls = Memory.For(checkpoint.RelativePath, _card, Catalog.Preferences.Size);
         _seed = _controls.Seed is null ? SeedChoice.New : SeedChoice.Keep;
         var card = _card;
-        Session.Start(() => Saved.StartingBoxes(card));
+        if (start) Session.Start(() => Saved.StartingBoxes(card));
     }
 
     private string? Missing() =>
         _engine is null ? "The picture engine isn’t installed. Install it in " + ScreenNames.Name(ModelsPlaces.EnginesName) + "."
         : _root is null ? "No models folder is set. Choose one in **Models**."
-        : _checkpoint is null || _card is null ? "There’s no checkpoint to draw with. Download one in " + ScreenNames.Name(ModelsPlaces.GetPicturesName) + ", or put a .safetensors checkpoint in the checkpoints folder (" + ScreenNames.Name(ModelsPlaces.PicturesName) + " opens it)."
+        : _kind is null && (_checkpoint is null || _card is null) ? "There’s no checkpoint to draw with. Download one in " + ScreenNames.Name(ModelsPlaces.GetPicturesName) + ", or put a .safetensors checkpoint in the checkpoints folder (" + ScreenNames.Name(ModelsPlaces.PicturesName) + " opens it)."
         : null;
 
     private void Refresh() => _ = InvokeAsync(StateHasChanged);
@@ -509,6 +604,7 @@ else
     /// <summary>Everything that stops a Draw, the empty prompt included.</summary>
     private IReadOnlyList<string> Problems =>
         _controls is null ? ["Nothing to draw with."]
+        : _kind is { } kind ? [.. (_seed.Problem is { } kindSeed ? [kindSeed] : Array.Empty<string>()).Concat(ImagesDraw.Problems(Session.Prompt, Session.Negative, _controls, kind)).Distinct()]
         : [.. (_seed.Problem is { } seed ? [seed] : Array.Empty<string>()).Concat(ImagesDraw.Problems(Session.Prompt, Session.Negative, _controls)).Concat(GoneLoras()).Distinct()];
 
     /// <summary>A ticked LoRA whose file is not found stops a Draw: the engine would refuse the whole picture for it.</summary>
@@ -528,13 +624,21 @@ else
         {
             if (Session.IsDrawing)
             {
-                var stage = Session.Progress is { } p ? PictureWords.Of(p)
+                var stage = Session.Progress is { } p ? PictureWords.Of(p, _kind)
                     : Engine.State == EngineState.Loading ? "Waiting for the chat model to finish loading…" : null;
                 return Session.IsUpscaling ? ImagesPanels.Upscaling(stage) : ImagesPanels.Doing(Session.Drawing, Session.Of, stage);
             }
             return null;
         }
     }
+
+    /// <summary>
+    /// The line under the boxes while a kind draws and a guest works on the processor meanwhile (M33 step 4: the door is
+    /// closed for the picture, as for a clip); null when none does.
+    /// </summary>
+    private string? GuestsLine => Door.PictureHolder is { } holder
+        ? CardGuestWords.MeanwhileFor(holder, Search.OnProcessor, Library.IsIndexing, Dict.IsOn && Dict.Slower is not null)
+        : null;
 
     private string? PreviewSrc() => Session.Preview is { } p ? "data:image/png;base64," + Convert.ToBase64String(p) : null;
 
@@ -560,6 +664,20 @@ else
     {
         _controls = next;
         _error = null;
+        if (_kind is { } kind)
+        {
+            if (ImagesDraw.Problems("x", "", next, kind).Count > 0) return;
+            try
+            {
+                await Memory.SaveKindAsync(kind, next);
+                _controls = Memory.ForKind(kind);
+            }
+            catch (InvalidOperationException e)
+            {
+                _error = e.Message;
+            }
+            return;
+        }
         if (_checkpoint is null || _card is null || next.Problems().Count > 0) return;
         try
         {
@@ -575,14 +693,37 @@ else
 
     private async Task ChooseCheckpointAsync(ChangeEventArgs e)
     {
+        if (PictureSettings.KindOf(Text(e)) is { } kind)
+        {
+            if (!_kinds.Contains(kind)) return;
+            await Memory.ChooseKindAsync(kind);
+            // Untouched starting words of a checkpoint's card (tags, and "text, watermark" in the negative) go: a kind reads sentences.
+            if (_card is not null && (Session.Prompt, Session.Negative) == Saved.StartingBoxes(_card)) Session.Type("", "");
+            UseKind(kind);
+            _note = null;
+            return;
+        }
         if (_checkpoints.FirstOrDefault(c => c.RelativePath == Text(e)) is not { } chosen) return;
+        var wasKind = _kind is not null;
         await Memory.ChooseAsync(chosen.RelativePath);
         Use(chosen);
+        // Empty boxes left by a kind get the checkpoint's starting words back.
+        if (wasKind && _card is not null && Session.Prompt.Length == 0 && Session.Negative.Length == 0)
+        {
+            var (prompt, negative) = Saved.StartingBoxes(_card);
+            Session.Type(prompt, negative);
+        }
         _note = null;
     }
 
     private async Task ResetSamplingAsync()
     {
+        if (_kind is { } kind)
+        {
+            await Memory.ResetKindSamplingAsync(kind);
+            _controls = Memory.ForKind(kind);
+            return;
+        }
         if (_checkpoint is null || _card is null) return;
         await Memory.ResetSamplingAsync(_checkpoint.RelativePath);
         _controls = Memory.For(_checkpoint.RelativePath, _card, Catalog.Preferences.Size);
@@ -661,7 +802,8 @@ else
 
     /// <summary>Why Check my tags cannot be used now, or null.</summary>
     private string? CheckBlocked =>
-        _card?.Style == PromptStyle.Sentences ? "This checkpoint reads plain sentences, not tags, so there are no tags to check."
+        _kind is { } kind ? $"{kind.Name} reads plain sentences, not tags, so there are no tags to check."
+        : _card?.Style == PromptStyle.Sentences ? "This checkpoint reads plain sentences, not tags, so there are no tags to check."
         : string.IsNullOrWhiteSpace(Session.Prompt) && string.IsNullOrWhiteSpace(Session.Negative) ? "Both boxes are empty."
         : null;
 
@@ -740,6 +882,11 @@ else
 
     private async Task DrawAsync()
     {
+        if (_kind is { } kind)
+        {
+            await DrawKindAsync(kind);
+            return;
+        }
         // A second click that arrives before the page has drawn Cancel in Draw's place starts nothing.
         if (_controls is not { } controls || _checkpoint is null || _card is null || _root is null || Problems.Count > 0 || _starting || Session.IsDrawing) return;
         _starting = true;
@@ -774,6 +921,41 @@ else
     }
 
     private bool _starting;
+
+    /// <summary>
+    /// A Draw with a picture model kind (M33 step 4): what is typed, exactly as typed, with the controls the kind takes
+    /// and its own flow shift, through the card coordinator (which sets the chat model aside and clears the card for
+    /// it). Each try keeps its kind, so Keep writes a kind's row that draws the same picture again.
+    /// </summary>
+    private async Task DrawKindAsync(PictureKind kind)
+    {
+        if (_controls is not { } controls || _root is null || Problems.Count > 0 || _starting || Session.IsDrawing) return;
+        _starting = true;
+        _error = null;
+        _note = null;
+        var request = ImagesDraw.Request(Session.Prompt, Session.Negative, controls, kind);
+        var model = ImagesDraw.Model(_root, kind);
+        var (file, vae) = (kind.File(PictureFileRole.Model).FileName, kind.File(PictureFileRole.Vae).FileName);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var chatWasIn = Engine.IsLoaded;
+        try
+        {
+            var drawn = await Task.Run(() => Session.DrawAsync(Card, model, file, vae, ImagePrediction.Auto, request, kind: kind.Kind));
+            _note = (drawn == 1 ? $"Drawn in {clock.Elapsed.TotalSeconds:0.0} seconds." : $"{drawn} pictures drawn in {clock.Elapsed.TotalSeconds:0} seconds.") + Afterwards(chatWasIn);
+        }
+        catch (OperationCanceledException)
+        {
+            _note = Session.Tries.Count > 0 ? "Canceled. The pictures already drawn stay in the strip." : "Canceled.";
+        }
+        catch (Exception e) when (e is ImageEngineException or InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            _error = e.Message;
+        }
+        finally
+        {
+            _starting = false;
+        }
+    }
 
     /// <param name="chatWasIn">
     /// Whether the chat model was in memory before the Draw. With several pictures the coordinator's last decision is the
@@ -914,9 +1096,27 @@ else
     /// </summary>
     private async Task<string?> PutBackAsync(Picture picture)
     {
+        if (PictureKinds.Of(picture.Kind) is { } kind)
+        {
+            // A kind's picture (M33 step 4): the kind is picked here first, so the controls are its own.
+            if (!_kinds.Contains(kind))
+                return $"This picture was drawn with {kind.Name}, whose files aren’t all on this PC anymore, so its settings can’t be used. Get them in {ScreenNames.Name(ModelsPlaces.GetPicturesName)}.";
+            if (_kind != kind)
+            {
+                await Memory.ChooseKindAsync(kind);
+                UseKind(kind);
+            }
+            if (_controls is null) return "There’s nothing to draw with.";
+            var likeKind = ImagesDraw.Like(picture, _controls);
+            Session.Type(likeKind.Prompt, likeKind.NegativePrompt);
+            await SetAsync(likeKind.Controls);
+            _seed = SeedChoice.New;
+            _offer = likeKind.Seed >= 0 ? (likeKind.Seed, Session.Selected?.Number) : null;
+            return null;
+        }
         if (_checkpoints.FirstOrDefault(c => string.Equals(ImageModelCatalog.Normalise(c.RelativePath), ImageModelCatalog.Normalise(picture.Checkpoint), StringComparison.OrdinalIgnoreCase)) is not { } checkpoint)
             return $"This picture’s checkpoint ({ImagesPanels.CheckpointName(picture.Checkpoint)}) isn’t in the checkpoints folder anymore, so its settings can’t be used.";
-        if (checkpoint.RelativePath != _checkpoint?.RelativePath || _controls is null)
+        if (checkpoint.RelativePath != _checkpoint?.RelativePath || _controls is null || _kind is not null)
         {
             await Memory.ChooseAsync(checkpoint.RelativePath);
             Use(checkpoint);

@@ -11,6 +11,10 @@ namespace DogAI.Core.Images;
 /// <param name="Request">The one-picture request sent to the engine, with the seed it drew from.</param>
 /// <param name="Took">How long the picture took, from asking the engine to having it.</param>
 /// <param name="KeptId">The <see cref="Picture"/> row it was kept as, once kept.</param>
+/// <param name="Kind">
+/// The picture model kind it was drawn with (M33 step 4). For any kind but SDXL, <paramref name="Checkpoint"/> is the
+/// kind's diffusion model and <paramref name="Vae"/> its VAE, both file names inside the kind's folder.
+/// </param>
 public sealed record ImagesTry(
     int Number,
     string Checkpoint,
@@ -21,10 +25,13 @@ public sealed record ImagesTry(
     int ImageWidth,
     int ImageHeight,
     TimeSpan Took,
-    long? KeptId = null)
+    long? KeptId = null,
+    PictureModelKind Kind = PictureModelKind.Sdxl)
 {
     /// <summary>The row to keep in the Images section: this picture as it was drawn. Add a preview before keeping it.</summary>
-    public Picture ToKeep() => ImagesDraw.KeepAs(Checkpoint, Vae, Prediction, Request, new ImageResult([Image], ImageFormat.Webp, Request.Seed));
+    public Picture ToKeep() => PictureKinds.Of(Kind) is { } kind
+        ? ImagesDraw.KeepAs(kind, Request, new ImageResult([Image], ImageFormat.Webp, Request.Seed))
+        : ImagesDraw.KeepAs(Checkpoint, Vae, Prediction, Request, new ImageResult([Image], ImageFormat.Webp, Request.Seed));
 
     // Kept beside the picture's bytes, not in the record: a record's fields count when two tries are compared.
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<byte[], string> Addresses = new();
@@ -217,8 +224,9 @@ public sealed class ImagesSession
     /// </summary>
     /// <param name="model">The checkpoint with the VAE of the controls (<see cref="ImagesDraw.Model"/>).</param>
     /// <exception cref="InvalidOperationException">Another Draw is in progress, or the request has a problem.</exception>
+    /// <param name="kind">The picture model kind (M33 step 4); SDXL for a checkpoint. A kind's tries keep their kind, so Keep writes a kind's row.</param>
     public async Task<int> DrawAsync(IImageEngine engine, ImageModel model, string checkpoint, string? vae, ImagePrediction prediction,
-        ImageRequest request, CancellationToken ct = default)
+        ImageRequest request, CancellationToken ct = default, PictureModelKind kind = PictureModelKind.Sdxl)
     {
         if (request.Problems() is { Count: > 0 } problems) throw new InvalidOperationException(string.Join(" ", problems));
         var singles = ImagesDraw.Singles(request);
@@ -248,7 +256,7 @@ public sealed class ImagesSession
                 var image = result.Images[0];
                 var size = WebpInfo.Read(image);
                 Add(new ImagesTry(++_number, ImageModelCatalog.Normalise(checkpoint), vae, prediction, single with { Seed = result.Seed },
-                    image, size?.Width ?? 0, size?.Height ?? 0, clock.Elapsed));
+                    image, size?.Width ?? 0, size?.Height ?? 0, clock.Elapsed, Kind: kind));
                 drawn++;
             }
             return drawn;
@@ -307,7 +315,7 @@ public sealed class ImagesSession
                 var image = result.Images[0];
                 var size = WebpInfo.Read(image);
                 made = new ImagesTry(add ? ++_number : 0, checkpoint, source.Vae, source.Prediction, redraw with { Seed = result.Seed },
-                    image, size?.Width ?? 0, size?.Height ?? 0, clock.Elapsed);
+                    image, size?.Width ?? 0, size?.Height ?? 0, clock.Elapsed, Kind: source.Kind);
             }
             else
             {
@@ -315,7 +323,7 @@ public sealed class ImagesSession
                 if (engine.Model is null) await engine.LoadAsync(model, cts.Token).ConfigureAwait(false);
                 var larger = await engine.EnlargeAsync(new ImageEnlarge(source.Image, upscaler!), reporter, cts.Token).ConfigureAwait(false);
                 made = new ImagesTry(add ? ++_number : 0, checkpoint, source.Vae, source.Prediction, source.Request with { Count = 1, Preview = false },
-                    larger.Image, larger.Width, larger.Height, clock.Elapsed);
+                    larger.Image, larger.Width, larger.Height, clock.Elapsed, Kind: source.Kind);
             }
             if (add) Add(made);
             return made;
@@ -407,6 +415,20 @@ public static class ImagesPanels
         string.IsNullOrWhiteSpace(path) ? "Unknown checkpoint" : System.IO.Path.GetFileNameWithoutExtension(path.Replace('\\', '/').Split('/')[^1]);
 
     /// <summary>
+    /// How a kept picture's model is named (M33 step 4): a picture model kind by its own name ("Qwen-Image-2512"), a
+    /// checkpoint as <see cref="CheckpointName"/>.
+    /// </summary>
+    public static string ModelName(Picture p) => PictureKinds.Of(p.Kind)?.Name ?? CheckpointName(p.Checkpoint);
+
+    /// <summary>
+    /// The same from what the checkpoint filter lists (only the files are listed): a kind's diffusion model by the
+    /// kind's name, anything else as <see cref="CheckpointName"/>.
+    /// </summary>
+    public static string ModelName(string? checkpoint) =>
+        PictureKinds.All.FirstOrDefault(k => string.Equals(k.File(PictureFileRole.Model).FileName, checkpoint, StringComparison.OrdinalIgnoreCase))?.Name
+        ?? CheckpointName(checkpoint);
+
+    /// <summary>
     /// The line under the grid: "18 kept pictures", "312 kept pictures · showing 40", "3 found", or what it says when there
     /// is nothing. <paramref name="filtered"/> is true when words, a checkpoint or a shape narrow the list.
     /// </summary>
@@ -434,7 +456,7 @@ public static class ImagesPanels
         if (p.Hires is { } h) parts.Add("hires ×" + h.Scale.ToString("0.##", CultureInfo.InvariantCulture));
         if (PictureUpscale.EnlargedBy(p) is { } by) parts.Add($"enlarged ×{by}");
         if (p.Loras.Count > 0) parts.Add(p.Loras.Count == 1 ? "1 LoRA" : $"{p.Loras.Count} LoRAs");
-        parts.Add(CheckpointName(p.Checkpoint));
+        parts.Add(ModelName(p));
         parts.Add("kept " + keptLocal.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture));
         return string.Join(" · ", parts);
     }
@@ -488,6 +510,21 @@ public static class ImagesPanels
 
     /// <summary>The rest of the LoRAs' line, behind its ⓘ (M28 step 4).</summary>
     public const string LorasMore = "DOG.ai draws with each LoRA in use at the strength beside it. It never adds trigger words by itself. Press a trigger word to put it into the prompt, and press it again to take it out.";
+
+    /// <summary>The prompt box's placeholder while a picture model kind is picked (M33 step 4).</summary>
+    public const string KindPlaceholder = "What to draw, in sentences, e.g. A bakery window with a sign that says \"FRESH BREAD\"";
+
+    /// <summary>The line under the prompt box while a picture model kind is picked (M33 step 4: the trial's way of asking for words).</summary>
+    public const string KindProse = "Write it in sentences. Put the words to show in double quotes.";
+
+    /// <summary>Behind the ⓘ of a picture model kind's line in the Model group (M33 step 4).</summary>
+    public static string KindMore(PictureKind kind) =>
+        $"{kind.Name} draws from sentences and can write words into the picture: a title, a sign or what a speech bubble says. Say where the words go and who says them. " +
+        $"It takes no LoRAs, no hires fix and no clip skip, and it draws at its own sizes. DOG.ai sets the chat model aside for each picture. " +
+        (kind.Counts ?? kind.Tried ?? "");
+
+    /// <summary>The line in the Size group while a picture model kind is picked (M33 step 4).</summary>
+    public static string KindSize(PictureKind kind) => $"{kind.Name} draws at its own sizes, about one megapixel.";
 
     /// <summary>Behind the ⓘ of the Size group.</summary>
     public const string SizeMore = "**Small** is about 0.6 million pixels and faster. **Normal** is SDXL’s own size, about 1024 × 1024 in all. To make a picture you like larger, use **Upscale** under it.";

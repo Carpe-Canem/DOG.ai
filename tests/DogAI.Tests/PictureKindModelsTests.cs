@@ -2,6 +2,7 @@ using System.Text;
 using DogAI.Core;
 using DogAI.Core.Images;
 using DogAI.Core.Models;
+using DogAI.Core.Text;
 using DogAI.Core.Video;
 using DogAI.Engine;
 using DogAI.Engine.Images;
@@ -369,8 +370,9 @@ public class PictureKindModelsTests
     [Fact]
     public void The_line_under_the_choice_says_what_draws_meanwhile()
     {
-        Assert.Equal("Images and story and chat pictures can’t draw with Qwen-Image-2512 yet. Until they can, they draw with nova_v6.",
-            PictureKindDownloads.NotYetUsed(PictureKinds.QwenImage, "nova_v6"));
+        // Since M33 step 4 Images draws with the kind; story and chat pictures not yet (ImagesKindTests has the words).
+        Assert.Equal("Images draws with Qwen-Image-2512. Story and chat pictures can’t yet, so they draw with nova_v6.",
+            ScreenNames.Plain(PictureKindDownloads.NotYetUsed(PictureKinds.QwenImage, "nova_v6")));
         Assert.Contains("need an SDXL checkpoint", PictureKindDownloads.NotYetUsed(PictureKinds.QwenImage, null));
     }
 

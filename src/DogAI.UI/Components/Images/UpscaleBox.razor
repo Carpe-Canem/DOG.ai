@@ -204,7 +204,7 @@
         string.Equals(ImageModelCatalog.Normalise(f.RelativePath), ImageModelCatalog.Normalise(path), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Why the way chosen cannot run, in words, or null.</summary>
-    private string? Why => Blocked ?? (_way == UpscaleWay.Redraw ? RedrawWhy : EnlargeWhy);
+    private string? Why => Blocked ?? Source.KindProblem ?? (_way == UpscaleWay.Redraw ? RedrawWhy : EnlargeWhy);
 
     /// <summary>A redraw needs everything the picture was drawn with: its checkpoint, its VAE and its LoRAs.</summary>
     private string? RedrawWhy =>

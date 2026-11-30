@@ -147,7 +147,7 @@ public sealed class WhisperRecognizer : ISpeechRecognizer, DogAI.Core.Images.ICa
     /// runs on the processor. Null otherwise, and on a PC where it runs on the processor anyway.
     /// </summary>
     public string? Slower =>
-        _door is { IsClosed: true } && (_cardSeen || RuntimeOptions.LoadedLibrary is null) ? DogAI.Core.Images.CardGuestWords.SpeechOnProcessor : null;
+        _door is { IsClosed: true } && (_cardSeen || RuntimeOptions.LoadedLibrary is null) ? DogAI.Core.Images.CardGuestWords.SpeechOnProcessorNow(_door) : null;
 
     string DogAI.Core.Images.ICardGuest.Name => "the speech recognition model";
 

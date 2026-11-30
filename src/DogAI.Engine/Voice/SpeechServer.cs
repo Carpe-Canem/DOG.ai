@@ -171,7 +171,7 @@ public sealed partial class SpeechServer : ICardSpeech, ICardGuest, IDisposable
             // Every piece takes working memory on the card, so it asks at the door each time; a video that is asked
             // for meanwhile waits for the piece, then sends the voice off the card.
             IDisposable? entry = null;
-            if (_door is not null && (entry = _door.Enter()) is null) throw new CardVoiceAwayException(_voice.Words.Video);
+            if (_door is not null && (entry = _door.Enter()) is null) throw new CardVoiceAwayException(_voice.Words.Away(_door));
             using (entry)
             {
                 for (var attempt = 0; ; attempt++)

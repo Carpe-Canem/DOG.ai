@@ -1,4 +1,5 @@
 using System.Globalization;
+using DogAI.Core.Text;
 
 namespace DogAI.Core.Images;
 
@@ -24,14 +25,27 @@ public enum UpscaleWay
 /// </summary>
 /// <param name="Request">The one-picture request that drew it, with its seed.</param>
 /// <param name="Image">The picture as WebP.</param>
-public sealed record UpscaleSource(string Checkpoint, string? Vae, ImagePrediction Prediction, ImageRequest Request, byte[] Image, int ImageWidth, int ImageHeight)
+/// <param name="Kind">The picture model kind it was drawn with (M33 step 4): a kind's upscaled copy is kept as that kind's row.</param>
+public sealed record UpscaleSource(string Checkpoint, string? Vae, ImagePrediction Prediction, ImageRequest Request, byte[] Image, int ImageWidth, int ImageHeight,
+    PictureModelKind Kind = PictureModelKind.Sdxl)
 {
     public static UpscaleSource Of(ImagesTry made) =>
-        new(made.Checkpoint, made.Vae, made.Prediction, made.Request, made.Image, made.ImageWidth, made.ImageHeight);
+        new(made.Checkpoint, made.Vae, made.Prediction, made.Request, made.Image, made.ImageWidth, made.ImageHeight, made.Kind);
 
     /// <summary>From a kept picture read with its image (<see cref="IPictureStore.GetAsync"/>); null when the image was left out.</summary>
     public static UpscaleSource? Of(Picture kept) => kept.Image is { } image
-        ? new(kept.Checkpoint, kept.Vae, kept.Prediction, kept.ToRequest(), image, kept.ImageWidth, kept.ImageHeight)
+        ? new(kept.Checkpoint, kept.Vae, kept.Prediction, kept.ToRequest(), image, kept.ImageWidth, kept.ImageHeight, kept.Kind)
+        : null;
+
+    /// <summary>
+    /// Why a kind's picture cannot be upscaled, in words, or null for an SDXL picture. Redraw larger is a hires fix,
+    /// which no kind takes; Enlarge only needs a route the installed engine does not have (M33 step 4).
+    /// </summary>
+    public string? KindProblem => KindProblemOf(Kind);
+
+    /// <summary>The same for a kept picture's kind (the large view's Upscale button).</summary>
+    public static string? KindProblemOf(PictureModelKind kind) => PictureKinds.Of(kind) is { } entry
+        ? $"Pictures drawn with {entry.Name} can’t be upscaled yet. {ScreenNames.Name(PictureUpscale.RedrawTitle)} is a hires fix, which {entry.Name} doesn’t take."
         : null;
 }
 

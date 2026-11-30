@@ -14,6 +14,9 @@ public sealed record ImagesSampling(string Sampler, string? Scheduler, int Steps
         string.IsNullOrWhiteSpace(card.Scheduler) ? null : card.Scheduler, card.Steps, card.Guidance, card.ClipSkip,
         string.IsNullOrWhiteSpace(card.Vae) ? null : ImageModelCatalog.Normalise(card.Vae));
 
+    /// <summary>A picture model kind's own numbers (M33 step 4): its page's sampling, no clip skip, no separate VAE.</summary>
+    public static ImagesSampling Of(PictureKind kind) => new(kind.Sampling.Sampler, kind.Sampling.Scheduler, kind.Sampling.Steps, kind.Sampling.Guidance, null);
+
     /// <summary>What is wrong with these numbers in plain words, or nothing.</summary>
     public IReadOnlyList<string> Problems()
     {
@@ -62,6 +65,17 @@ public sealed record ImagesControls(
     {
         var (width, height) = PictureLevels.Size(StartShape, size);
         return new(ImagesSampling.Of(card), width, height, [], null, false, PictureLevels.FineHires(card.Steps), 1);
+    }
+
+    /// <summary>
+    /// The controls of a picture model kind before the owner has changed anything (M33 step 4): its own sampling, its
+    /// own size for the starting shape (today's Normal sizes: it takes no Small), no LoRAs, no hires fix, one picture.
+    /// </summary>
+    public static ImagesControls StartFor(PictureKind kind)
+    {
+        var (width, height) = kind.Size(StartShape);
+        var sampling = ImagesSampling.Of(kind);
+        return new(sampling, width, height, [], null, false, PictureLevels.FineHires(sampling.Steps), 1);
     }
 
     /// <summary>
@@ -140,6 +154,34 @@ public static class ImagesDraw
     public static IReadOnlyList<string> Problems(string prompt, string negativePrompt, ImagesControls controls) =>
         [.. controls.Problems().Concat(Request(prompt, negativePrompt, controls).Problems()).Distinct()];
 
+    /// <summary>
+    /// The raw request for a picture model kind (M33 step 4): what is typed, exactly as typed, with the controls a kind
+    /// takes and its own flow shift (Qwen-Image's 3; none for a kind that takes none). No LoRAs, no hires fix and no clip
+    /// skip go out, whatever the shared controls hold for the SDXL checkpoints. The same fields as
+    /// <see cref="PictureKind.Request"/>, so a kind's picture from Images is drawn as the M33 trial drew it.
+    /// </summary>
+    public static ImageRequest Request(string prompt, string negativePrompt, ImagesControls controls, PictureKind kind) =>
+        Request(prompt, negativePrompt, ForKind(controls)) with { FlowShift = kind.Sampling.FlowShift };
+
+    /// <summary>What stops a Draw with a kind: the controls' and the request's problems, and what the kind does not take.</summary>
+    public static IReadOnlyList<string> Problems(string prompt, string negativePrompt, ImagesControls controls, PictureKind kind)
+    {
+        var request = Request(prompt, negativePrompt, controls, kind);
+        return [.. ForKind(controls).Problems().Concat(request.Problems()).Concat(kind.Problems(request)).Distinct()];
+    }
+
+    /// <summary>The controls with what no kind takes left out: LoRAs, the hires fix, clip skip and a separate VAE.</summary>
+    private static ImagesControls ForKind(ImagesControls controls) =>
+        controls with { Loras = [], HiresOn = false, Sampling = controls.Sampling with { ClipSkip = null, Vae = null } };
+
+    /// <summary>A kind's model, every file as its table names it (<see cref="PictureKinds.ModelFor(string, PictureKind)"/>).</summary>
+    public static ImageModel Model(string imageRoot, PictureKind kind) => PictureKinds.ModelFor(imageRoot, kind);
+
+    /// <summary>A kind's picture as a row to keep in the Images section: its three files, by their names in the kind's folder.</summary>
+    public static Picture KeepAs(PictureKind kind, ImageRequest request, ImageResult result, int index = 0) =>
+        Picture.Of(PictureOwners.Images, PictureOwners.ImagesOwner, kind, kind.File(PictureFileRole.Model).FileName,
+            kind.File(PictureFileRole.TextEncoder).FileName, kind.File(PictureFileRole.Vae).FileName, request, result, index);
+
     /// <summary>The model to load: the checkpoint with the VAE chosen in the controls and the prediction its card says.</summary>
     public static ImageModel Model(string imageRoot, string checkpoint, CheckpointSettings card, ImagesControls controls) =>
         ImageFolders.ModelFor(imageRoot, ImageModelCatalog.Normalise(checkpoint), controls.Sampling.Vae, card.Prediction);
@@ -170,7 +212,8 @@ public static class ImagesDraw
         picture.NegativePrompt,
         now with
         {
-            Sampling = new(picture.Sampler, picture.Scheduler, picture.Steps, picture.Guidance, picture.ClipSkip, picture.Vae),
+            // A kind's VAE is one of its own files (M33), never a VAE chosen in the vae folder.
+            Sampling = new(picture.Sampler, picture.Scheduler, picture.Steps, picture.Guidance, picture.ClipSkip, picture.Kind == PictureModelKind.Sdxl ? picture.Vae : null),
             Width = picture.Width,
             Height = picture.Height,
             Loras = [.. picture.Loras],
@@ -233,15 +276,91 @@ public sealed class ImagesMemory(IDocumentStore? documents = null)
         installed.FirstOrDefault(c => string.Equals(ImageModelCatalog.Normalise(c), _doc.Checkpoint, StringComparison.OrdinalIgnoreCase))
         ?? catalog.ChosenAmong(installed);
 
-    /// <summary>Picks the Images section's checkpoint; null follows the Pictures default again.</summary>
+    /// <summary>Picks the Images section's checkpoint; null follows the Pictures default again. Ends a kind picked here (M33 step 4).</summary>
     public async Task ChooseAsync(string? checkpoint, CancellationToken ct = default)
     {
         if (checkpoint is not null && !ImageRequest.IsSafeRelativePath(checkpoint))
             throw new InvalidOperationException("The checkpoint must be named by its path inside the checkpoints folder.");
         var chosen = checkpoint is null ? null : ImageModelCatalog.Normalise(checkpoint);
-        if (chosen == _doc.Checkpoint) return;
+        if (chosen == _doc.Checkpoint && _doc.Kind is null) return;
         _doc.Checkpoint = chosen;
+        _doc.Kind = null;
         await PersistAsync(ct);
+    }
+
+    /// <summary>
+    /// The picture model kind picked in the Images section (M33 step 4), by its id; null while a checkpoint is picked
+    /// here or nothing is. Picking one keeps the checkpoint picked here, for when the kind's files are gone.
+    /// </summary>
+    public string? Kind => _doc.Kind;
+
+    /// <summary>Picks a picture model kind for the Images section. Settings › Pictures is not changed.</summary>
+    public async Task ChooseKindAsync(PictureKind kind, CancellationToken ct = default)
+    {
+        if (_doc.Kind == kind.Id) return;
+        _doc.Kind = kind.Id;
+        await PersistAsync(ct);
+    }
+
+    /// <summary>
+    /// What the Images section draws with (M33 step 4): the kind picked here while its files are ready; else the
+    /// checkpoint picked here while it is installed; else what Settings › Pictures chose (its kind while ready, else its
+    /// checkpoint, else the first). Exactly one of the two is given, or neither when nothing can draw.
+    /// </summary>
+    /// <param name="installed">The usable checkpoints, by their paths inside the checkpoints folder.</param>
+    /// <param name="ready">The kinds whose files are all ready (<c>PictureKindLibrary.Ready</c>).</param>
+    public (PictureKind? Kind, string? Checkpoint) Pick(IReadOnlyList<string> installed, IReadOnlyCollection<PictureModelKind> ready, ImageModelCatalog catalog)
+    {
+        if (PictureKinds.ById(_doc.Kind) is { } own && ready.Contains(own.Kind)) return (own, null);
+        if (installed.FirstOrDefault(c => string.Equals(ImageModelCatalog.Normalise(c), _doc.Checkpoint, StringComparison.OrdinalIgnoreCase)) is { } mine)
+            return (null, mine);
+        if (catalog.ChosenKindAmong(ready) is { } settings) return (settings, null);
+        return catalog.ChosenAmong(installed) is { } checkpoint ? (null, checkpoint) : (null, null);
+    }
+
+    /// <summary>
+    /// A kind's controls (M33 step 4): its sampling as the owner left it here, else its own; its size for the shape last
+    /// picked for a kind (its own sizes only); the seed and the count shared with the checkpoints. LoRAs and the hires fix
+    /// stay the checkpoints' own: a kind takes neither, and nothing about them is read or changed for it.
+    /// </summary>
+    public ImagesControls ForKind(PictureKind kind)
+    {
+        var start = ImagesControls.StartFor(kind);
+        var sampling = _doc.KindSampling.TryGetValue(kind.Id, out var saved) ? saved : start.Sampling;
+        var (width, height) = kind.Size(_doc.KindShape ?? ImagesControls.StartShape);
+        return start with { Sampling = sampling, Width = width, Height = height, Seed = _seed, Hires = PictureLevels.FineHires(sampling.Steps), Count = _doc.Count ?? start.Count };
+    }
+
+    /// <summary>True when a kind's sampling numbers here are the owner's, not the kind's own.</summary>
+    public bool KindSamplingChanged(PictureKind kind) => _doc.KindSampling.ContainsKey(kind.Id);
+
+    /// <summary>
+    /// Remembers a kind's controls: its sampling (forgotten when equal to its own), the shape, the seed and the count.
+    /// The checkpoints' LoRAs, hires fix and size are left as they are. Throws <see cref="InvalidOperationException"/>
+    /// with what is wrong.
+    /// </summary>
+    public async Task SaveKindAsync(PictureKind kind, ImagesControls controls, CancellationToken ct = default)
+    {
+        if (ImagesDraw.Problems("x", "", controls, kind) is { Count: > 0 } problems) throw new InvalidOperationException(string.Join(" ", problems));
+        var sampling = controls.Sampling with
+        {
+            Scheduler = string.IsNullOrWhiteSpace(controls.Sampling.Scheduler) ? null : controls.Sampling.Scheduler,
+            ClipSkip = null,
+            Vae = null,
+        };
+        if (sampling == ImagesSampling.Of(kind)) _doc.KindSampling.Remove(kind.Id);
+        else _doc.KindSampling[kind.Id] = sampling;
+        var shape = controls.Shape ?? PictureTries.ShapeOf(controls.Width, controls.Height);
+        _doc.KindShape = shape == ImagesControls.StartShape ? null : shape;
+        _seed = controls.Seed;
+        _doc.Count = controls.Count;
+        await PersistAsync(ct);
+    }
+
+    /// <summary>Forgets the owner's sampling numbers for a kind: it follows its own again.</summary>
+    public async Task ResetKindSamplingAsync(PictureKind kind, CancellationToken ct = default)
+    {
+        if (_doc.KindSampling.Remove(kind.Id)) await PersistAsync(ct);
     }
 
     /// <summary>
@@ -318,6 +437,13 @@ public sealed class ImagesMemory(IDocumentStore? documents = null)
         var clean = new ImagesDocument();
         if (doc is null) return clean;
         clean.Checkpoint = ImageRequest.IsSafeRelativePath(doc.Checkpoint) ? ImageModelCatalog.Normalise(doc.Checkpoint!) : null;
+        clean.Kind = PictureKinds.ById(doc.Kind)?.Id;
+        foreach (var (id, sampling) in doc.KindSampling ?? [])
+        {
+            if (PictureKinds.ById(id) is { } kind && sampling is { Sampler: not null, ClipSkip: null, Vae: null } && sampling.Problems().Count == 0)
+                clean.KindSampling[kind.Id] = sampling;
+        }
+        clean.KindShape = doc.KindShape is { } kindShape && Enum.IsDefined(kindShape) ? kindShape : null;
         foreach (var (name, sampling) in doc.Sampling ?? [])
         {
             if (clean.Sampling.Count >= MaxCheckpoints) break;
@@ -355,6 +481,15 @@ public sealed class ImagesMemory(IDocumentStore? documents = null)
     public sealed class ImagesDocument
     {
         public string? Checkpoint { get; set; }
+
+        /// <summary>The picture model kind picked here, by its id (M33 step 4); null while a checkpoint is.</summary>
+        public string? Kind { get; set; }
+
+        /// <summary>A kind's sampling numbers the owner changed here, by the kind's id (never in <see cref="Sampling"/>, whose keys are paths).</summary>
+        public Dictionary<string, ImagesSampling> KindSampling { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The shape last picked for a kind (it draws at its own sizes); null for the starting shape.</summary>
+        public PictureShape? KindShape { get; set; }
         public Dictionary<string, ImagesSampling> Sampling { get; set; } = new(StringComparer.OrdinalIgnoreCase);
         public int? Width { get; set; }
         public int? Height { get; set; }

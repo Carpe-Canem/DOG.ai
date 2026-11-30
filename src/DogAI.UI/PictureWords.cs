@@ -17,4 +17,13 @@ public static class PictureWords
         "conditioning" or "preparing" => "Reading the prompt (the first picture also loads the checkpoint, a few seconds)…",
         _ => "Finishing the picture…",
     };
+
+    /// <summary>
+    /// The same for a picture model kind (M33 step 4): its first picture reads the model and its text encoder, about a
+    /// minute for Qwen-Image-2512 (73 s in the app), not a few seconds as a checkpoint does.
+    /// </summary>
+    public static string Of(ImageProgress p, PictureKind? kind) =>
+        kind is not null && p.Stage is "conditioning" or "preparing"
+            ? $"Reading the prompt (the first picture also loads {kind.Name}, up to a minute or two)…"
+            : Of(p);
 }

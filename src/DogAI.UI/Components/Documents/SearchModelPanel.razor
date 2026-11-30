@@ -17,7 +17,7 @@
         <div class="kv"><span>State</span><span id="search-model-state" data-state="@StateId">@State</span></div>
         @if (StateId == "processor")
         {
-            <p class="small" id="search-model-processor">@CardGuestWords.SearchAbout</p>
+            <p class="small" id="search-model-processor">@CardGuestWords.SearchAboutNow(Door)</p>
         }
         <Hint About="the document search model"><ChildContent>Loads when needed and leaves memory after two minutes unused.</ChildContent><More>The search model loads when a search or a new document needs it. It runs beside the chat model and takes some graphics memory. It makes room at once for a chat model or a picture, except while it’s indexing or searching. To use another, pick it in <a href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName › Default models</a>. DOG.ai then indexes your documents again.</More></Hint>
     }
@@ -39,7 +39,7 @@
     private string State => StateId switch
     {
         "loading" => "Loading…",
-        "processor" => (Door.IsClosed ? CardGuestWords.SearchOnProcessor : CardGuestWords.SearchStillOnProcessor) + (Library.IsIndexing ? ", indexing documents" : ""),
+        "processor" => (Door.IsClosed ? CardGuestWords.SearchOnProcessorNow(Door) : CardGuestWords.SearchStillOnProcessor) + (Library.IsIndexing ? ", indexing documents" : ""),
         "indexing" => "In memory, indexing documents",
         "in" => "In memory",
         _ => "Not in memory (loads when needed)",

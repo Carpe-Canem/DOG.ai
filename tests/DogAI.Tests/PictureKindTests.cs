@@ -638,7 +638,14 @@ public class PictureKindCardTests
         Assert.True(rig.Guest.OnProcessor);
         rig.Images.Hold.SetResult();
         await drawing;
+        // M33 step 4: the door stays closed while the idle engine still holds the model on the card, and opens when it lets go.
+        Assert.True(rig.Door.IsClosed);
+        Assert.True(rig.Coordinator.HoldsDoorForKind);
+        Assert.Equal("Qwen-Image-2512", rig.Door.PictureHolder);
+        await rig.Coordinator.ReleaseAsync();
         Assert.False(rig.Door.IsClosed);
+        Assert.False(rig.Coordinator.HoldsDoorForKind);
+        Assert.Contains(rig.Notes, n => n.Contains("let Qwen-Image-2512 go", StringComparison.Ordinal));
         Assert.StartsWith("guest-card let-go draw guest-processor drawn", rig.Order());
     }
 

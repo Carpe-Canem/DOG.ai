@@ -26,6 +26,12 @@ public static class ChangedMark
     /// <summary>Sampler, scheduler, steps, guidance, clip skip or VAE differ from the checkpoint's card.</summary>
     public static bool Sampling(ImagesSampling shown, CheckpointSettings card) => Clean(shown) != ImagesSampling.Of(card);
 
+    /// <summary>A picture model kind's default (M33 step 4): its own numbers, the ones the M33 trial drew with.</summary>
+    public const string KindSamplingDefault = "the model’s own settings";
+
+    /// <summary>Sampler, scheduler, steps or guidance differ from a picture model kind's own (M33 step 4).</summary>
+    public static bool Sampling(ImagesSampling shown, PictureKind kind) => Clean(shown) != ImagesSampling.Of(kind);
+
     /// <summary>The size differs from where the section starts: the starting shape at Settings' start size.</summary>
     public static bool Size(ImagesControls shown, CheckpointSettings card, PictureSize startSize)
     {

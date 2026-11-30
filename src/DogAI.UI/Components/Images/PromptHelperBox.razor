@@ -70,8 +70,8 @@
             </label>
         }
         <Hint id="writer-about" About="what the model writes">
-            <ChildContent>@(Style == PromptStyle.Tags ? "Tags, each looked up in the tag list" : "Plain words"), rated @PictureRatings.Title(Rating), with no quality words.</ChildContent>
-            <More>The chat model writes @(Style == PromptStyle.Tags ? "tags for this checkpoint" : "a prompt in plain words for this checkpoint"), keeping to the rating in <UiName>Settings › Pictures</UiName>.
+            <ChildContent>@(Prose ? "Sentences, the words to show in quotes" : Style == PromptStyle.Tags ? "Tags, each looked up in the tag list" : "Plain words"), rated @PictureRatings.Title(Rating), with no quality words.</ChildContent>
+            <More>The chat model writes @(Prose ? "a prompt in sentences for this model, with the words the picture should show in double quotes" : Style == PromptStyle.Tags ? "tags for this checkpoint" : "a prompt in plain words for this checkpoint"), keeping to the rating in <UiName>Settings › Pictures</UiName>.
                 DOG.ai uses the chat model that’s loaded, or else the default for <UiName>General</UiName> (<a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName</a>).</More>
         </Hint>
         <div class="row writer-row">
@@ -115,6 +115,12 @@
 
 @code {
     [Parameter] public PromptStyle Style { get; set; }
+
+    /// <summary>
+    /// True for a picture model that writes words (M33 step 4): the prose form, with the words to show in double quotes
+    /// (PictureWriter.ProsePromptAsync). <see cref="Style"/> is not used then.
+    /// </summary>
+    [Parameter] public bool Prose { get; set; }
     [Parameter] public PictureRating Rating { get; set; }
     [Parameter] public string? Root { get; set; }
 
@@ -224,9 +230,13 @@
                 (false, false) => SetAsideWords.Away(Coordinator.SetAsideForVideo) + " It’s loading again, then it looks at the picture…",
             };
             StateHasChanged();
-            _draft = picture is null
-                ? await Writer.PromptAsync(Session.Sentence, Style, Rating, TagList.Current, cts.Token)
-                : await Writer.PromptFromPictureAsync(picture.Jpeg, Style, Rating, TagList.Current, cts.Token);
+            _draft = (picture, Prose) switch
+            {
+                (null, true) => await Writer.ProsePromptAsync(Session.Sentence, Rating, cts.Token),
+                (not null, true) => await Writer.ProsePromptFromPictureAsync(picture.Jpeg, Rating, cts.Token),
+                (null, false) => await Writer.PromptAsync(Session.Sentence, Style, Rating, TagList.Current, cts.Token),
+                _ => await Writer.PromptFromPictureAsync(picture!.Jpeg, Style, Rating, TagList.Current, cts.Token),
+            };
             _status = null;
         }
         catch (OperationCanceledException)

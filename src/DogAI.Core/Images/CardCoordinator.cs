@@ -109,6 +109,8 @@ public sealed class CardDoor
 {
     private readonly object _lock = new();
     private int _closed;
+    private int _video;
+    private string? _holder, _last;
     private int _entering;
     private TaskCompletionSource? _empty;
 
@@ -139,17 +141,55 @@ public sealed class CardDoor
         }
     }
 
-    /// <summary>Closes the door for a video. Every call is answered by one <see cref="Open"/>.</summary>
-    public void Close()
+    /// <summary>
+    /// Closes the door for a video, or (M33 step 4) for a picture model kind that fills the card: <paramref name="kind"/>
+    /// is its name. Every call is answered by one <see cref="Open"/> with the same <paramref name="kind"/>.
+    /// </summary>
+    public void Close(string? kind = null)
     {
-        lock (_lock) _closed++;
+        lock (_lock)
+        {
+            _closed++;
+            if (kind is null) _video++;
+            else _holder = kind;
+            _last = kind;
+        }
         Changed?.Invoke();
     }
 
-    public void Open()
+    public void Open(string? kind = null)
     {
-        lock (_lock) _closed = Math.Max(0, _closed - 1);
+        lock (_lock)
+        {
+            _closed = Math.Max(0, _closed - 1);
+            if (kind is null) _video = Math.Max(0, _video - 1);
+            if (_closed == 0) _holder = null;
+        }
         Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// The picture model kind the door is closed for (M33 step 4: its name, "Qwen-Image-2512"), or null while it is open
+    /// or a video closed it: the guests' words then say a video.
+    /// </summary>
+    public string? PictureHolder
+    {
+        get
+        {
+            lock (_lock) return _closed > 0 && _video == 0 ? _holder : null;
+        }
+    }
+
+    /// <summary>
+    /// The picture model kind the door was last closed for, or null when a video closed it last (or nothing has): a
+    /// guest still on the processor after the door opened says why it went there.
+    /// </summary>
+    public string? LastPictureHolder
+    {
+        get
+        {
+            lock (_lock) return _video > 0 ? null : _last;
+        }
     }
 
     /// <summary>Returns once no guest is on its way onto the card any more. Call it after <see cref="Close"/>.</summary>
@@ -218,6 +258,43 @@ public static class CardGuestWords
 
     /// <summary>On the Video page while a clip is made and the document search model was needed meanwhile.</summary>
     public const string SearchMeanwhile = "The document search model runs on the processor while the clip is made.";
+
+    // A picture model kind that fills the card (M33 step 4) closes the door for its picture and while its idle engine
+    // still holds the card (up to two minutes after the last picture). The same words, for that.
+
+    /// <summary>The search model's state while a picture model kind holds the card.</summary>
+    public static string SearchOnProcessorFor(string kind) => $"On the processor while {kind} has the graphics card";
+
+    /// <summary>The line under that state.</summary>
+    public static string SearchAboutFor(string kind) =>
+        $"While {kind} has the graphics card, the search model indexes and searches documents on the processor. That’s slower, about 8 passages a second instead of 100. " +
+        "It moves back to the graphics card the first time it’s used after the picture engine lets go, two minutes after the last picture.";
+
+    /// <summary>Added to the chat box's dictation line while a picture model kind holds the card.</summary>
+    public static string SpeechOnProcessorFor(string kind) =>
+        $"While {kind} has the graphics card, DOG.ai writes down what you say on the processor. That takes about as long as you spoke.";
+
+    /// <summary>The search model's state: by why the door is closed (a video, or a picture model kind).</summary>
+    public static string SearchOnProcessorNow(CardDoor door) => door.PictureHolder is { } kind ? SearchOnProcessorFor(kind) : SearchOnProcessor;
+
+    /// <summary>The line under the search model's state, by why the door was closed (it may still be on the processor after).</summary>
+    public static string SearchAboutNow(CardDoor door) => door.LastPictureHolder is { } kind ? SearchAboutFor(kind) : SearchAbout;
+
+    /// <summary>The dictation line, by why the door is closed.</summary>
+    public static string SpeechOnProcessorNow(CardDoor door) => door.PictureHolder is { } kind ? SpeechOnProcessorFor(kind) : SpeechOnProcessor;
+
+    /// <summary>
+    /// The line on the Images page while a picture model kind draws and a guest works on the processor meanwhile
+    /// (M33 step 4); null when none does.
+    /// </summary>
+    public static string? MeanwhileFor(string kind, bool searchOnProcessor, bool indexing, bool dictating)
+    {
+        var parts = new List<string>();
+        if (searchOnProcessor)
+            parts.Add(indexing ? $"Documents are being indexed on the processor while {kind} has the graphics card, which is slower." : $"The document search model runs on the processor while {kind} has the graphics card.");
+        if (dictating) parts.Add(SpeechOnProcessorFor(kind));
+        return parts.Count == 0 ? null : string.Join(" ", parts);
+    }
 
     /// <summary>
     /// The line on the Video page, the screen the owner is on while a clip is made, when a guest works on the
@@ -423,7 +500,11 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
         _fileSize = fileSize ?? SizeOf;
         _guests = guests?.ToList() ?? [];
         _video = video;
-        _images.Changed += () => Changed?.Invoke();
+        _images.Changed += () =>
+        {
+            LetHoldGo();
+            Changed?.Invoke();
+        };
         if (_video is not null) _video.Changed += () => Changed?.Invoke();
         _chat.CardTurn = TakeChatTurnAsync;
     }
@@ -662,7 +743,7 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
         Interlocked.Increment(ref _pictures);
         try
         {
-            _door.Close();
+            _door.Close(kind.Name);
             Changed?.Invoke();
             await SetAsidePageLoadAsync().ConfigureAwait(false);
             if (_turn.CurrentCount == 0) progress?.Report(new ImageProgress(Waiting, null, null));
@@ -683,8 +764,58 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
         finally
         {
             Interlocked.Decrement(ref _pictures);
-            _door.Open();
+            HoldOrOpen(kind);
             Changed?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// The picture model kind the door is held closed for after its picture (M33 step 4), or null. Once a kind has drawn,
+    /// its engine keeps the model on the card (about 20 GB for Qwen-Image-2512) until it has been idle for two minutes, a
+    /// chat model comes back, or another model is chosen. A guest that came onto the card meanwhile would find no room
+    /// (a card voice) or load without measuring (the search and speech models) and overfill it, so the door stays closed
+    /// until the engine lets go: guests carry on on the processor meanwhile, and say why.
+    /// </summary>
+    private string? _heldFor;
+    private readonly object _hold = new();
+
+    /// <summary>After a kind's picture: keeps this picture's close as the hold while the engine still holds the card, else opens.</summary>
+    private void HoldOrOpen(PictureKind kind)
+    {
+        bool keep;
+        lock (_hold)
+        {
+            keep = _heldFor is null && RunsFillingKind();
+            if (keep) _heldFor = kind.Name;
+        }
+        if (!keep) _door.Open(kind.Name);
+        // The engine may have stopped between the look and the hold.
+        LetHoldGo();
+    }
+
+    /// <summary>Opens the door held after a kind's picture once the picture engine no longer holds that model.</summary>
+    private void LetHoldGo()
+    {
+        string? name;
+        lock (_hold)
+        {
+            if (_heldFor is null || RunsFillingKind()) return;
+            name = _heldFor;
+            _heldFor = null;
+        }
+        _door.Open(name);
+        Noted?.Invoke($"The picture engine let {name} go, so the document search, speech and voice models may use the graphics card again.");
+    }
+
+    /// <summary>True while the picture engine runs a kind that fills the card.</summary>
+    private bool RunsFillingKind() => _images.IsRunning && _images.Model is { } model && PictureKinds.Of(model.Kind) is { Memory.FillsCard: true };
+
+    /// <summary>True while the door is held closed after a kind's picture (for tests).</summary>
+    public bool HoldsDoorForKind
+    {
+        get
+        {
+            lock (_hold) return _heldFor is not null;
         }
     }
 

@@ -270,7 +270,7 @@ public static class PictureKinds
         ],
         [],
         new PictureKindSampling(Steps: 20, Sampler: "euler", Scheduler: null, Guidance: 2.5, FlowShift: 3.0, Negative: ""),
-        new PictureKindTakes(Loras: false, Hires: false, ClipSkip: false, RatingWords: false, ChosenVae: false, Small: false, Enlarge: false),
+        TakesNone,
         PicturePromptStyle.Prose,
         Filling,
         Previews: true,
@@ -285,6 +285,11 @@ public static class PictureKinds
     private static PictureKindMemory Filling => new(FillsCard: true, PlanSwitch: "--max-vram", ReserveBytes: 3 * Gb, WholeCardFreeBytes: 21 * Gb,
         LeastPlanBytes: 12 * Gb, LeastFreeRamBytes: 29 * Gb / 2, PlanRamBytes: 63 * Gb / 2);
 
+    /// <summary>
+    /// What every kind so far takes of DOG.ai's SDXL controls: none. Not Upscale's Enlarge only either: the installed
+    /// engine (master-1127) has no route that enlarges a picture without drawing it (M33 step 4: HTTP 404 for every
+    /// model, SDXL too), so it could not be tried.
+    /// </summary>
     private static PictureKindTakes TakesNone => new(Loras: false, Hires: false, ClipSkip: false, RatingWords: false, ChosenVae: false, Small: false, Enlarge: false);
 
     /// <summary>
@@ -451,7 +456,10 @@ public static class PictureKinds
     public static ImageModel ModelFor(string imageRoot, PictureKind kind, string model, string textEncoder, string vae)
     {
         string In(string relative) => Path.Combine(imageRoot, kind.Folder, relative.Replace('/', Path.DirectorySeparatorChar));
-        return new ImageModel(In(model), VaePath: In(vae), Kind: kind.Kind, TextEncoderPath: In(textEncoder));
+        // The one builder of a kind's model: the engine keeps a running program only for an equal model, so every place
+        // builds it here (with the upscalers folder for a kind that takes Enlarge only, as SDXL's ImageFolders.ModelFor does).
+        return new ImageModel(In(model), VaePath: In(vae), UpscalerFolder: kind.Takes.Enlarge ? Path.Combine(imageRoot, ImageFolders.Upscalers) : null,
+            Kind: kind.Kind, TextEncoderPath: In(textEncoder));
     }
 
     /// <summary>The model with the kind's own files as the table names them.</summary>

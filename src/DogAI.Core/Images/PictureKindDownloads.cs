@@ -99,9 +99,10 @@ public static class PictureKindDownloads
 
     /// <summary>
     /// The line under the Pictures choice while a kind is chosen (M33 step 3, the owner's yes to offering it before the
-    /// screens draw with it): Images and the picture maker draw with an SDXL checkpoint until steps 4 and 5.
+    /// screens draw with it). Since step 4 <b>Images</b> draws with it; story and chat pictures draw with an SDXL
+    /// checkpoint until step 5.
     /// </summary>
     public static string NotYetUsed(PictureKind kind, string? checkpoint) => checkpoint is null
-        ? $"Images and story and chat pictures can’t draw with {kind.Name} yet. Until they can, they need an SDXL checkpoint."
-        : $"Images and story and chat pictures can’t draw with {kind.Name} yet. Until they can, they draw with {ScreenNames.Value(checkpoint)}.";
+        ? $"**Images** draws with {kind.Name}. Story and chat pictures can’t yet, so they need an SDXL checkpoint."
+        : $"**Images** draws with {kind.Name}. Story and chat pictures can’t yet, so they draw with {ScreenNames.Value(checkpoint)}.";
 }
