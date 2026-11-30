@@ -1492,6 +1492,21 @@ Possible later additions, not planned: local OpenAI-compatible API for other too
   - **2 false boxes in 600 pictures** (a white sleeve, a held card): 0.03 per 10 pictures, under the bar of 1.
 - **On the 300 plain pictures:** 32 boxes, every one on a real bubble the checkpoint drew unasked. **No false box.** The 270 pictures without a bubble got no box at all.
 - **What it misses:** bubbles whose outline has gaps, bubbles joined into one shape, tall dense-lettering boxes, and see-through grey clouds.
+- **On WebP, as the app keeps pictures:** the trial drew PNG, while a try or a kept picture is the engine's WebP at quality 90. So 120 of the 20s were drawn again as WebP (A, I, L, N; both tags; seeds 201–215), decoded with Windows' own codec, and run through the frozen finder.
+  - 116 of 120 got the same boxes, and the total was the same (129).
+  - One grey bubble was lost, and one box appeared on a dark cloud the readers had not counted: at most one hit and one false box in 120.
+- **On bright scenes** (100 pictures on A, E, I, N, O: snow and a white dress, a white shirt and paper on a white background, white clouds, a white kimono by a sunny window, a chef in a white kitchen; no bubble tag): 3 false boxes, all in the kitchen scene (a window pane, an apron, an oven panel). That is 0.3 per 10 pictures, under the bar. Step 2 may tighten the outline rule for such flat white objects.
+
+**Where the run departed from what the owner confirmed** (said so here; no verdict depends on it):
+
+- The 20s covered 2 of the 8 variants: `thought bubble` and `blank speech bubble` without "text". The first pass showed `text box` and `empty speech bubble` behind on every checkpoint, and the two negative-word arms nearly identical.
+- "A light inside" was added to the readers' brief after the first pass of A–H was counted, when dark caption bars turned up as "text boxes"; A–H's text boxes were counted again under it.
+- In (b), a box on a real bubble under 2% is neither a hit nor a false box.
+
+**Open for the owner, from (a):** which tag "leave room for bubbles" sends.
+- Eight checkpoints did better with `blank speech bubble` and seven with `thought bubble`, and with one fixed tag a few drop near or under the bar. In the 20s: I at 11 with blank, H at 12 and C at 13 with thought.
+- The app cannot know which suits a checkpoint. A choice of speech or thought, or a setting per checkpoint, would cover it. Both tags together was not tried.
+- D's fails were checked by eye and stand: its clouds in the tavern come out at about 1 to 1.4% of the picture, and three hold drawings. L's 13 stands for the same reason: its misses are all small clouds.
 
 **(c) and (d) The line form: (c)'s word limit passes by code; the readings are with the owner.**
 
@@ -1524,7 +1539,8 @@ Possible later additions, not planned: local OpenAI-compatible API for other too
   - `counts\`, `finder\`, `overlay\`, `sheets\`: the counts, boxes, overlays and sheets.
   - `lines\run1` to `run3`: each run's forms, answers and source.
   - `fonts\`: the six font files and the three licences.
-- **Hard links:** of the engine (`engine\`), the checkpoints (`ck\`, as letters) and the chat model (`chat\`).
+- **Hard links:** the engine's and the checkpoints' were removed after the drawing (`ck-key.txt` and a few lines of PowerShell make them again). The chat model's (`chat\`) stays until (c) and (d) are settled.
+- **Also:** `runs\webp`, `runs\webp-png`, `runs\bright`, `tools\webp2png.ps1`.
 - **The owner's models folder:** 1,580 files, 245,594,352,691 bytes before and after.
 
 ## M33: Text in pictures (planned with the owner 2026-11-29; after M32)
