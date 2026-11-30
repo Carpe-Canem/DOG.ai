@@ -380,7 +380,8 @@ public static class PictureKinds
         Filling,
         Previews: true,
         Blurb: "Small and fast. Its makers say written words may come out wrong.",
-        Optional: true);
+        Optional: true,
+        Tried: "Not counted in DOG.ai’s trial. In a short look on this PC (2 seconds a picture), its titles came out right and its speech bubbles had misspellings.");
 
     /// <summary>
     /// FLUX.2 klein 9B in bf16 (the official single file, gated on Hugging Face) with the Qwen3 8B encoder its page names
@@ -413,6 +414,7 @@ public static class PictureKinds
         Previews: true,
         Blurb: "The larger klein. Its makers say written words may come out wrong.",
         Optional: true,
+        Tried: "Not counted in DOG.ai’s trial. In a short look on this PC (4 seconds a picture), most of its titles and speech bubbles came out right.",
         LicenceWarning: "Its license allows non-commercial use only.");
 
     /// <summary>The SHA-256 of FLUX.2 klein 9B's official file, read from the owner's own copy: the gated listing hides it (M33 step 3).</summary>

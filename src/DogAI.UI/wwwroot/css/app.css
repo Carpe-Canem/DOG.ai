@@ -1106,6 +1106,8 @@ div.math[data-math] { margin: .6em 0; text-align: center; }
 .video-file-name { overflow-wrap: anywhere; font-size: .92em; }
 .video-file-meta { color: var(--muted); font-size: .82em; overflow-wrap: anywhere; }
 .video-files li[data-status=ready] .video-file-meta, .video-files li[data-status=arriving] .video-file-meta { color: var(--text); opacity: .8; }
+/* M33 step 3: the optional picture model kinds under the default in Get models › Pictures. */
+.kind-optional-label { display: block; margin-top: 16px; }
 .video-fit { margin-top: 4px; }
 .video-file-word { margin-left: 8px; font-size: .72em; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 1px 7px; border-radius: 999px; vertical-align: middle; border: 1px solid var(--line); color: var(--muted); }
 .video-file[data-status=ready] .video-file-word { border-color: var(--ok); color: var(--ok); }

@@ -99,16 +99,20 @@
                     <span class="chip" id="kind-@(kind.Id)-not-offered">Not offered on this PC</span>
                 }
             </div>
-            <ul class="video-files" id="kind-@(kind.Id)-files">
-                @foreach (var f in kind.Files)
-                {
-                    var found = look?.Files.FirstOrDefault(x => x.Role == f.Role);
-                    <li data-role="@RoleId(f.Role)" data-status="@(found?.State.ToString().ToLowerInvariant() ?? "reading")">
-                        <span class="video-file-name"><b>@PictureKindDownloads.TitleOf(f.Role)</b> · @f.FileName</span>
-                        <span class="video-file-meta">@Sizes.Gb(f.Bytes) · Hugging Face @f.Repo · @f.Licence@(found is null ? "" : " · " + PictureKindDownloads.StatusWord(found.State))</span>
-                    </li>
-                }
-            </ul>
+            @* An optional set lists its files once one of them is here or on its way: the line above says what it is. *@
+            @if (!kind.Optional || look is { State: not "none" })
+            {
+                <ul class="video-files" id="kind-@(kind.Id)-files">
+                    @foreach (var f in kind.Files)
+                    {
+                        var found = look?.Files.FirstOrDefault(x => x.Role == f.Role);
+                        <li data-role="@RoleId(f.Role)" data-status="@(found?.State.ToString().ToLowerInvariant() ?? "reading")">
+                            <span class="video-file-name"><b>@PictureKindDownloads.TitleOf(f.Role)</b> · @f.FileName</span>
+                            <span class="video-file-meta">@Sizes.Gb(f.Bytes) · Hugging Face @f.Repo · @f.Licence@(found is null ? "" : " · " + PictureKindDownloads.StatusWord(found.State))</span>
+                        </li>
+                    }
+                </ul>
+            }
             @if (look?.Wrong is { Count: > 0 })
             {
                 <div class="notice bad" id="kind-@(kind.Id)-wrong"><span><Marked Text="@PictureKindDownloads.WrongLine(look)" /> Delete it in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Pictures)">@ModelsPlaces.PicturesName</a>, then download again.</span></div>

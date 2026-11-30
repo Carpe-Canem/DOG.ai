@@ -19,8 +19,15 @@ namespace DogAI.Tests;
 public class PictureKindSmokeTests(ITestOutputHelper output)
 {
     public const string FolderVariable = "DOGAI_TEST_QWEN_IMAGE_DIR";
+
+    /// <summary>The kind to run (its id, M33 step 3: each optional kind's short run); Qwen-Image-2512 when not set.</summary>
+    public const string KindVariable = "DOGAI_TEST_PICTURE_KIND";
+
+    /// <summary>A folder the short run writes its pictures into, to be looked at; nothing is written without it.</summary>
+    public const string OutVariable = "DOGAI_TEST_PICTURE_OUT";
+
     private const string Marker = "quokkalanternmarker";
-    private static readonly PictureKind Kind = PictureKinds.QwenImage;
+    private static readonly PictureKind Kind = PictureKinds.ById(Environment.GetEnvironmentVariable(KindVariable)) ?? PictureKinds.QwenImage;
 
     private static ImageModel? ModelFrom(string? folder) => string.IsNullOrEmpty(folder) ? null : new ImageModel(
         Path.Combine(folder, Kind.File(PictureFileRole.Model).FileName),
@@ -59,7 +66,7 @@ public class PictureKindSmokeTests(ITestOutputHelper output)
             output.WriteLine($"first (loading the model): {clock.Elapsed.TotalSeconds:0.0} s, {first.Images[0].Length} bytes, {Sha(first.Images[0])}; " +
                 $"previews {progress.Items.Count(p => p.Preview is not null)}; stages {string.Join(",", progress.Items.Select(p => p.Stage).Distinct())}");
             Assert.Equal(1101, first.Seed);
-            Assert.Equal((832, 1216), WebpInfo.Read(first.Images[0]) is { } info ? (info.Width, info.Height) : (0, 0));
+            Assert.Equal(Kind.Size(PictureShape.Tall), WebpInfo.Read(first.Images[0]) is { } info ? (info.Width, info.Height) : (0, 0));
             Assert.False(WebpInfo.Read(first.Images[0])!.Value.HasMetadata);
 
             clock.Restart();
@@ -78,6 +85,15 @@ public class PictureKindSmokeTests(ITestOutputHelper output)
             output.WriteLine($"fresh program, plan 15.0: {clock.Elapsed.TotalSeconds:0.0} s, {Sha(planned.Images[0])}; running plan {server.RunningPlan}");
             Assert.Equal(15.0, server.RunningPlan);
             Assert.Equal(first.Images[0], planned.Images[0]);
+
+            // The smallest plan DOG.ai gives (M33 step 3: each optional kind drawn with it before it was offered).
+            await server.StopAsync();
+            clock.Restart();
+            var least = await server.DrawPlannedAsync(request, 12.0);
+            output.WriteLine($"fresh program, plan 12.0: {clock.Elapsed.TotalSeconds:0.0} s, same bytes: {least.Images[0].SequenceEqual(first.Images[0])}");
+            Assert.Equal(first.Images[0], least.Images[0]);
+            await server.StopAsync();
+            await server.DrawPlannedAsync(request, 15.0);
 
             // A plan as large or larger keeps the program.
             clock.Restart();
@@ -209,6 +225,59 @@ public class PictureKindSmokeTests(ITestOutputHelper output)
             Assert.Equal(first.Images[0], third.Images[0]);
             await server.StopAsync();
             await engine.UnloadAsync();
+        }
+        finally
+        {
+            try { Directory.Delete(root, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    /// <summary>
+    /// A short run of a kind (M33 step 3, before an optional kind is offered): M33's title and speech-bubble ideas, four
+    /// seeds each, through DOG.ai's own coordinator with the real meter, each picture timed and written to
+    /// DOGAI_TEST_PICTURE_OUT to be looked at. Not a count: the pictures are looked at, not read letter by letter.
+    /// </summary>
+    [Fact]
+    public async Task A_short_run_draws_the_trials_title_and_bubble_ideas()
+    {
+        var exe = Environment.GetEnvironmentVariable(SdServerLocator.OverrideVariable);
+        var outDir = Environment.GetEnvironmentVariable(OutVariable);
+        if (string.IsNullOrEmpty(exe) || string.IsNullOrEmpty(outDir) || ModelFrom(Environment.GetEnvironmentVariable(FolderVariable)) is not { } model) return;
+        Directory.CreateDirectory(outDir);
+        var root = Path.Combine(Path.GetTempPath(), "dogai-kindshort-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var paths = new AppPaths(root);
+            using var http = new LoopbackHttp();
+            using var engine = new EngineManager(http, new LlamaServerLocator(new AppPaths(Path.GetTempPath())));
+            using var server = new ImageServer(http, new SdServerLocator(paths), paths);
+            var probe = new HardwareProbe();
+            var meter = new CardMeter(probe, engine, server);
+            var card = new CardCoordinator(server, engine, meter);
+            card.Noted += note => output.WriteLine("  note: " + note);
+            await card.LoadAsync(model);
+            (string Id, PictureShape Shape, string Prompt)[] ideas =
+            [
+                ("title", PictureShape.Tall, "A travel poster of a quiet fishing harbor at night under a full moon, small boats and lantern light on calm water, painted in a flat vintage poster style. Across the top in large bold letters is the title \"MOONLIT HARBOR\"."),
+                ("bubble", PictureShape.Wide, "A colorful comic book panel of two travelers lost in a misty forest at a fork in the path, one of them pointing back with an annoyed face. A white speech bubble from the pointing traveler says \"We should have taken the left road!\"."),
+            ];
+            var clock = Stopwatch.StartNew();
+            long peak = 0;
+            foreach (var (id, shape, prompt) in ideas)
+            {
+                for (var seed = 1001; seed <= 1004; seed++)
+                {
+                    clock.Restart();
+                    var result = await card.DrawAsync(Kind.Request(prompt, shape, seed).ForKeeping());
+                    var reading = await meter.ReadAsync();
+                    peak = Math.Max(peak, reading?.PictureBytes ?? 0);
+                    output.WriteLine($"{Kind.Id} {id}-{seed}: {clock.Elapsed.TotalSeconds:0.0} s, picture engine {(reading?.PictureBytes ?? 0) / (double)(1L << 30):0.0} GB on the card, RAM free {(reading?.FreeRamBytes ?? 0) / (double)(1L << 30):0.0} GB");
+                    await File.WriteAllBytesAsync(Path.Combine(outDir, $"{Kind.Id}-{id}-{seed}.webp"), result.Images[0]);
+                }
+            }
+            output.WriteLine($"{Kind.Id}: the picture engine held at most {peak / (double)(1L << 30):0.0} GB of the card after a picture");
+            await server.StopAsync();
         }
         finally
         {
