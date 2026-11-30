@@ -58,6 +58,9 @@ public sealed class StoryKindPictureTests
         Assert.Equal("A speech bubble says \"Hello?\".", PictureProse.Clause(new WordsToShow("Hello?", WordsKind.Speech)));
         Assert.Equal("A large comic sound effect in bold letters reads \"KRUNCH!\".", PictureProse.Clause(new WordsToShow("KRUNCH!", WordsKind.Sound)));
         Assert.Equal("Across the top is the title in large decorative letters: \"The Salt Road\".", PictureProse.Clause(new WordsToShow("The Salt Road", WordsKind.Title)));
+        Assert.Equal("A sign in the picture reads \"Fresh Bread Daily\".", PictureProse.Clause(new WordsToShow("Fresh Bread Daily", WordsKind.Sign)));
+        // Words on a sign bring nobody into the picture.
+        Assert.Empty(PictureProse.WithSpeakers([], [new("Fresh Bread Daily", WordsKind.Sign, "Mara")], 2));
     }
 
     // ---- The prose ----
@@ -229,16 +232,26 @@ public sealed class StoryKindPictureTests
         // Portraits are not moved by it: they draw with Settings' checkpoint.
         Assert.Equal(((PictureKind?)null, "c.safetensors"), held.Pick(Installed, catalog, Ready, withKinds: false));
         Assert.Equal("c.safetensors", held.Among(Installed, catalog));
+        Assert.Null(held.Held);
 
-        // A checkpoint picked in a story maker while Settings chose a kind: held (it is not what Settings gives there).
+        // A checkpoint picked in a portrait's maker never takes story makers off their kind.
+        held.Hold("a.safetensors", Installed, catalog);
+        Assert.Equal("a.safetensors", held.Held);
+        Assert.Equal((PictureKinds.Flux2Klein4B, (string?)null), held.Pick(Installed, catalog, Ready, withKinds: true));
+        Assert.Equal(((PictureKind?)null, "a.safetensors"), held.Pick(Installed, catalog, Ready, withKinds: false));
+
+        // A checkpoint picked in a story maker while Settings chose a kind: held for stories (it is not what Settings gives
+        // there), and the portraits' hold is not touched.
         await catalog.ChooseKindAsync(Qwen);
         held.Hold("c.safetensors", Installed, catalog, Ready, withKinds: true);
-        Assert.Equal("c.safetensors", held.Held);
+        Assert.Equal("c.safetensors", held.HeldForStories);
+        Assert.Null(held.HeldKind);
+        Assert.Equal("a.safetensors", held.Held);
         Assert.Equal(((PictureKind?)null, "c.safetensors"), held.Pick(Installed, catalog, Ready, withKinds: true));
         // Picking Settings' kind again lets the hold go.
         held.HoldKind(Qwen, Installed, catalog, Ready);
         Assert.Null(held.HeldKind);
-        Assert.Null(held.Held);
+        Assert.Null(held.HeldForStories);
         Assert.Equal((Qwen, (string?)null), held.Pick(Installed, catalog, Ready, withKinds: true));
     }
 

@@ -56,7 +56,8 @@
                     }
                 </select>
             </label>
-            @if (_kind is null)
+            @* Quality and Size are a checkpoint's: not for a kind, and not before anything is picked ("Pick one…"). *@
+            @if (_kind is null && _checkpoint is not null)
             {
                 <label class="inline-field">
                     Quality
@@ -82,7 +83,7 @@
                 <select class="field" id="maker-shape" @bind="_shape" disabled="@Busy">
                     @foreach (var s in Enum.GetValues<PictureShape>())
                     {
-                        <option value="@s">@PictureLevels.Title(s, _kind is null ? _size : PictureSize.Normal)</option>
+                        <option value="@s">@PictureLevels.Title(s, _kind is null && _checkpoint is not null ? _size : PictureSize.Normal)</option>
                     }
                 </select>
             </label>
@@ -104,17 +105,18 @@
                     var n = i;
                     <div class="maker-line" data-line="@n">
                         <label class="check">
-                            <input type="checkbox" id="@($"maker-line-{n}")" checked="@line.On" disabled="@(Busy || (!line.On && TickedLines >= PictureProse.MaxLines))"
+                            <input type="checkbox" id="@($"maker-line-{n}")" checked="@line.On" disabled="@(Busy || _review is not null || (!line.On && TickedLines >= PictureProse.MaxLines))"
                                    @onchange="e => line.On = e.Value is true" />
                             <span class="maker-line-words">“@line.Words”</span>
                         </label>
-                        <select class="field maker-line-speaker" aria-label="@($"Who says “{line.Words}”")" disabled="@Busy"
-                                @onchange="e => line.Speaker = e.Value?.ToString() is { Length: > 0 } who ? who : null">
-                            <option value="" selected="@(line.Speaker is null)">Not said who</option>
+                        <select class="field maker-line-speaker" aria-label="@($"Who says “{line.Words}”")" disabled="@(Busy || _review is not null)"
+                                @onchange="e => line.Choose(e.Value?.ToString())">
+                            <option value="" selected="@(line.Kind == WordsKind.Speech && line.Speaker is null)">Not said who</option>
                             @foreach (var p in People)
                             {
-                                <option value="@p.Name" selected="@(line.Speaker == p.Name)">@p.Name</option>
+                                <option value="@p.Name" selected="@(line.Kind == WordsKind.Speech && line.Speaker == p.Name)">@p.Name</option>
                             }
+                            <option value="@WordsLine.OnSign" selected="@(line.Kind == WordsKind.Sign)">On a sign</option>
                         </select>
                     </div>
                 }
@@ -123,16 +125,17 @@
                     <p class="small" id="maker-words-long">@(LinesTooLong == 1 ? "One longer line isn’t offered" : $"{LinesTooLong} longer lines aren’t offered"). Lines over @PictureProse.MaxLineWords words often come out wrong.</p>
                 }
                 <div class="maker-typed">
-                    <select class="field" id="maker-typed-kind" aria-label="What the typed words are" disabled="@Busy" @bind="_typedKind">
+                    <select class="field" id="maker-typed-kind" aria-label="What the typed words are" disabled="@(Busy || _review is not null)" @bind="_typedKind">
                         <option value="@WordsKind.Sound">Sound effect</option>
                         <option value="@WordsKind.Title">Title</option>
+                        <option value="@WordsKind.Sign">Sign</option>
                     </select>
-                    <input class="field" id="maker-typed" maxlength="@PictureProse.MaxTypedLength" disabled="@Busy" placeholder="@(_typedKind == WordsKind.Title ? "Optional, like The Salt Road" : "Optional, like KRUNCH!")"
+                    <input class="field" id="maker-typed" maxlength="@PictureProse.MaxTypedLength" disabled="@(Busy || _review is not null)" placeholder="@(_typedKind switch { WordsKind.Title => "Optional, like The Salt Road", WordsKind.Sign => "Optional, like Fresh Bread", _ => "Optional, like KRUNCH!" })"
                            @bind="_typed" @bind:event="oninput" />
                 </div>
                 @if (PictureProse.WordCount(_typed ?? "") > PictureProse.MaxLineWords)
                 {
-                    <Warn Id="maker-typed-long">Words over @PictureProse.MaxLineWords often come out wrong.</Warn>
+                    <Warn Id="maker-typed-long">More than @PictureProse.MaxLineWords words often come out wrong.</Warn>
                 }
             </div>
         }
@@ -371,11 +374,22 @@
         PictureKind? Kind = null, IReadOnlyList<WordsToShow>? Words = null);
 
     /// <summary>A quoted line in <b>Words in the picture</b>: ticked or not, and who says it (the guess, which the owner can change).</summary>
-    private sealed class WordsLine(string words, string? speaker)
+    private sealed class WordsLine(string words, string? speaker, WordsKind kind)
     {
+        /// <summary>The list's value for "On a sign" (no name can be it: names are never empty and this is a control character).</summary>
+        public const string OnSign = "\u0001sign";
+
         public string Words { get; } = words;
-        public string? Speaker { get; set; } = speaker;
+        public string? Speaker { get; private set; } = speaker;
+        public WordsKind Kind { get; private set; } = kind;
         public bool On { get; set; }
+
+        /// <summary>A pick in the line's list: someone who says it, nobody known, or words written on a sign.</summary>
+        public void Choose(string? value)
+        {
+            Kind = value == OnSign ? WordsKind.Sign : WordsKind.Speech;
+            Speaker = Kind == WordsKind.Speech && value is { Length: > 0 } who ? who : null;
+        }
     }
 
     private List<WordsLine> _lines = [];
@@ -397,14 +411,14 @@
     /// <summary>The words to show, as ticked and typed: lines first, then a sound effect or a title.</summary>
     private IReadOnlyList<WordsToShow> WordsNow()
     {
-        var words = _lines.Where(l => l.On).Take(PictureProse.MaxLines).Select(l => new WordsToShow(l.Words, WordsKind.Speech, l.Speaker)).ToList();
+        var words = _lines.Where(l => l.On).Take(PictureProse.MaxLines).Select(l => new WordsToShow(l.Words, l.Kind, l.Speaker)).ToList();
         if (PictureProse.Clean(_typed ?? "") is { Length: > 0 } typed) words.Add(new WordsToShow(typed, _typedKind));
         return words;
     }
 
     private static string WordsTip(PictureKind kind) =>
         $"The quoted lines of this text, with who says each as far as DOG.ai can tell. {kind.Name} writes the words into the picture. " +
-        "Accented letters and unusual words can come out wrong, so look at the picture and use Try again.";
+        "Accented letters and unusual words can come out wrong, so look at the picture and use **Try again**.";
 
     /// <summary>A LoRA in the Edit and redraw box: used or not, and how strongly.</summary>
     private sealed class EditLora(string path, double strength)
@@ -477,7 +491,8 @@
             _readyKinds = await Task.Run(() => PictureKindLibrary.Ready(root));
             _kinds = [.. PictureKinds.All.Where(k => _readyKinds.Contains(k.Kind))];
         }
-        _lines = [.. (Lines ?? []).Select(l => new WordsLine(l.Words, l.Speaker))];
+        // With nobody in the picture who could say it (General), a quoted line is words written somewhere: on a sign.
+        _lines = [.. (Lines ?? []).Select(l => new WordsLine(l.Words, l.Speaker, People.Count == 0 ? WordsKind.Sign : WordsKind.Speech))];
         // What a maker picked earlier in this run, else what Settings › Pictures chose (also when the picked one is gone).
         var (kind, chosen) = MakerChoice.Pick(CheckpointPaths(), Catalog, _readyKinds, WithKinds);
         if (kind is not null) _kind = kind;

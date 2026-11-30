@@ -4,8 +4,8 @@ using DogAI.Core.Text;
 
 namespace DogAI.Core.Images;
 
-/// <summary>What words are for in a picture: a line someone says, a sound effect, a title.</summary>
-public enum WordsKind { Speech, Sound, Title }
+/// <summary>What words are for in a picture: a line someone says, a sound effect, a title, words written on a sign.</summary>
+public enum WordsKind { Speech, Sound, Title, Sign }
 
 /// <summary>
 /// Words to be written into a picture by a picture model that can write (M33 step 5): the words exactly as they are to
@@ -187,7 +187,10 @@ public static partial class PictureProse
         return (text.ToString(), place);
     }
 
-    /// <summary>One piece of words as the M33 trial wrote it (the speaker by name: named speakers 8 of 10, as described ones).</summary>
+    /// <summary>
+    /// One piece of words: a speech bubble and a sound effect as the M33 trial wrote them (the speaker by name: named
+    /// speakers 8 of 10, as described ones); a title as the trial's, without "the story's" (chats have titles too).
+    /// </summary>
     public static string Clause(WordsToShow w)
     {
         var words = Clean(w.Words);
@@ -196,6 +199,7 @@ public static partial class PictureProse
             WordsKind.Speech when w.Speaker is { Length: > 0 } who => $"A speech bubble from {who.Trim()} says \"{words}\".",
             WordsKind.Speech => $"A speech bubble says \"{words}\".",
             WordsKind.Sound => $"A large comic sound effect in bold letters reads \"{words}\".",
+            WordsKind.Sign => $"A sign in the picture reads \"{words}\".",
             _ => $"Across the top is the title in large decorative letters: \"{words}\".",
         };
     }

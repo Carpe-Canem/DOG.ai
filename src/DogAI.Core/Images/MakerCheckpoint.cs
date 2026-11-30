@@ -2,61 +2,72 @@ namespace DogAI.Core.Images;
 
 /// <summary>
 /// The checkpoint or picture model kind picked in the picture maker's header (M27; kinds since M33 step 5), held in
-/// memory for the rest of the run: every maker opened afterwards (story passages, chat replies, portraits) starts on it.
-/// A singleton with no store: nothing of it is written anywhere, so it is gone when DOG.ai closes or locks. Settings ›
-/// Pictures and the Pictures default (<see cref="ImageModelCatalog.Chosen"/>, <see cref="ImageModelCatalog.ChosenKind"/>)
-/// are never changed by it.
+/// memory for the rest of the run, so every maker opened afterwards starts on it. A singleton with no store: nothing of
+/// it is written anywhere, so it is gone when DOG.ai closes or locks. Settings › Pictures and the Pictures default
+/// (<see cref="ImageModelCatalog.Chosen"/>, <see cref="ImageModelCatalog.ChosenKind"/>) are never changed by it.
 /// </summary>
 /// <remarks>
-/// Kinds are offered only where a story or chat picture is made (<c>withKinds</c>): portraits stay on SDXL checkpoints
-/// (M33 step 5; the owner's choice names Images and story and chat pictures, and portraits were never tried).
+/// Two holds since M33 step 5: one for story and chat makers (<c>withKinds</c>: a kind or a checkpoint) and one for
+/// portraits (a checkpoint; portraits keep to SDXL checkpoints, the owner's choice named Images and story and chat
+/// pictures). A pick in one never moves the other: a checkpoint picked for a portrait must not take story pictures off
+/// the picture model chosen for them. Before M33 one checkpoint held for every maker.
 /// </remarks>
 public sealed class MakerCheckpoint
 {
     private const string KindMark = "kind:";
-    private volatile string? _held;
+    private volatile string? _portrait;
+    private volatile string? _story;
 
-    /// <summary>The checkpoint held (a path inside the checkpoints folder, with forward slashes), or null: none picked or a kind picked.</summary>
-    public string? Held => _held is { } held && !held.StartsWith(KindMark, StringComparison.Ordinal) ? held : null;
+    /// <summary>The checkpoint held for portraits (a path inside the checkpoints folder, with forward slashes), or null.</summary>
+    public string? Held => _portrait;
 
-    /// <summary>The kind held, or null.</summary>
-    public PictureKind? HeldKind => _held is { } held && held.StartsWith(KindMark, StringComparison.Ordinal) ? PictureKinds.ById(held[KindMark.Length..]) : null;
+    /// <summary>What story and chat makers hold: a checkpoint (its path), or null when a kind or nothing is held.</summary>
+    public string? HeldForStories => _story is { } held && !held.StartsWith(KindMark, StringComparison.Ordinal) ? held : null;
+
+    /// <summary>The kind held for story and chat makers, or null.</summary>
+    public PictureKind? HeldKind => _story is { } held && held.StartsWith(KindMark, StringComparison.Ordinal) ? PictureKinds.ById(held[KindMark.Length..]) : null;
 
     /// <summary>
-    /// Holds the checkpoint picked in a maker. Picking what Settings › Pictures gives lets the hold go, so the maker
-    /// follows Settings again (a later change there then shows in the next maker).
+    /// Holds the checkpoint picked in a maker (a story or chat maker with <paramref name="withKinds"/>, else a portrait's).
+    /// Picking what Settings › Pictures gives that maker lets the hold go, so it follows Settings again.
     /// </summary>
     public void Hold(string checkpoint, IReadOnlyList<string> installed, ImageModelCatalog catalog,
-        IReadOnlyCollection<PictureModelKind>? ready = null, bool withKinds = false) =>
-        _held = DiffersFromSettings(checkpoint, installed, catalog, ready, withKinds) ? ImageModelCatalog.Normalise(checkpoint) : null;
+        IReadOnlyCollection<PictureModelKind>? ready = null, bool withKinds = false)
+    {
+        var held = DiffersFromSettings(checkpoint, installed, catalog, ready, withKinds) ? ImageModelCatalog.Normalise(checkpoint) : null;
+        if (withKinds) _story = held;
+        else _portrait = held;
+    }
 
     /// <summary>Holds a kind picked in a story or chat maker; picking the one Settings › Pictures chose lets the hold go.</summary>
     public void HoldKind(PictureKind kind, IReadOnlyList<string> installed, ImageModelCatalog catalog, IReadOnlyCollection<PictureModelKind> ready) =>
-        _held = Settings(installed, catalog, ready, withKinds: true).Kind == kind ? null : KindMark + kind.Id;
+        _story = Settings(installed, catalog, ready, withKinds: true).Kind == kind ? null : KindMark + kind.Id;
 
     /// <summary>
-    /// The checkpoint a maker starts on among those installed: the one held, else (none held, or its file gone) the
-    /// Settings › Pictures checkpoint as <see cref="ImageModelCatalog.ChosenAmong"/> picks it. A held checkpoint whose file
-    /// is gone stays held, so it is used again if the file comes back.
+    /// The checkpoint a portrait's maker starts on among those installed: the one held for portraits, else (none held, or
+    /// its file gone) the Settings › Pictures checkpoint as <see cref="ImageModelCatalog.ChosenAmong"/> picks it. A held
+    /// checkpoint whose file is gone stays held, so it is used again if the file comes back.
     /// </summary>
     public string? Among(IReadOnlyList<string> installed, ImageModelCatalog catalog) =>
-        Held is { } held && installed.FirstOrDefault(c => string.Equals(ImageModelCatalog.Normalise(c), held, StringComparison.OrdinalIgnoreCase)) is { } found
-            ? found
-            : catalog.ChosenAmong(installed);
+        Find(_portrait, installed) ?? catalog.ChosenAmong(installed);
 
     /// <summary>
-    /// What a maker draws with (M33 step 5), as <c>ImagesMemory.Pick</c> decides for Images: the kind held while its files
-    /// are ready; else the checkpoint held while installed; else what Settings › Pictures chose (its kind while ready, else
-    /// its checkpoint). Without <paramref name="withKinds"/> (portraits) no kind is ever given.
+    /// What a maker draws with (M33 step 5), as <c>ImagesMemory.Pick</c> decides for Images. A story or chat maker
+    /// (<paramref name="withKinds"/>): the kind it holds while its files are ready, else the checkpoint it holds while
+    /// installed, else what Settings › Pictures chose (its kind while ready, else its checkpoint). A portrait's: its own
+    /// held checkpoint, else Settings' checkpoint; never a kind.
     /// </summary>
     public (PictureKind? Kind, string? Checkpoint) Pick(IReadOnlyList<string> installed, ImageModelCatalog catalog,
         IReadOnlyCollection<PictureModelKind> ready, bool withKinds)
     {
-        if (withKinds && HeldKind is { } kind && ready.Contains(kind.Kind)) return (kind, null);
-        if (Held is { } held && installed.FirstOrDefault(c => string.Equals(ImageModelCatalog.Normalise(c), held, StringComparison.OrdinalIgnoreCase)) is { } found)
-            return (null, found);
-        return Settings(installed, catalog, ready, withKinds);
+        if (!withKinds) return (null, Among(installed, catalog));
+        if (HeldKind is { } kind && ready.Contains(kind.Kind)) return (kind, null);
+        if (Find(HeldForStories, installed) is { } found) return (null, found);
+        return Settings(installed, catalog, ready, withKinds: true);
     }
+
+    private static string? Find(string? held, IReadOnlyList<string> installed) =>
+        held is null ? null : installed.FirstOrDefault(c => string.Equals(ImageModelCatalog.Normalise(c), held, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>What Settings › Pictures gives a maker: its kind while ready (story and chat makers only), else its checkpoint.</summary>
     public static (PictureKind? Kind, string? Checkpoint) Settings(IReadOnlyList<string> installed, ImageModelCatalog catalog,
