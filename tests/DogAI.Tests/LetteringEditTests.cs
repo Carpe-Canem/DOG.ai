@@ -315,6 +315,21 @@ public sealed class LetteringEditTests
     }
 
     [Theory]
+    [InlineData("Components/Images/KeptPictures.razor")]
+    [InlineData("Components/Images/MessagePictures.razor")]
+    [InlineData("Pages/ImagesMake.razor")]
+    public void Each_host_draws_again_after_the_editors_save(string file)
+    {
+        // The editor calls OnSave as a plain Func, which does not draw its host again: without StateHasChanged the
+        // dialog stayed open after Save in Kept pictures (seen in the app, M34 step 3).
+        var text = Ui(file).Replace("\r\n", "\n");
+        var at = text.IndexOf("Task<string?> SaveLetteringAsync(", StringComparison.Ordinal);
+        Assert.True(at >= 0, file);
+        var body = text[at..text.IndexOf("\n    }\n", at, StringComparison.Ordinal)];
+        Assert.Contains("StateHasChanged();", body);
+    }
+
+    [Theory]
     [InlineData("Components/Stories/StoryThread.razor", "<img src=\"@src\" alt=\"Picture of this passage\" />")]
     [InlineData("Components/Chat/ChatThread.razor", "<img src=\"@src\" alt=\"Picture of this reply\" />")]
     [InlineData("Components/Images/MessagePictures.razor", "id=\"picture-large\"")]

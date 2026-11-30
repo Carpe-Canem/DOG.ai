@@ -44,7 +44,7 @@
                     @if (_writing is null)
                     {
                         <button class="btn primary" id="lettering-write" disabled="@(Busy || Chat.IsBusy)"
-                                title="@(Chat.IsBusy ? "Wait for the reply to finish." : "The chat model fills two bubbles from the passage")"
+                                title="@(Chat.IsBusy ? "Wait for the reply to finish." : $"The chat model fills two bubbles from the {What}")"
                                 @onclick="WriteAsync">Write the lines</button>
                     }
                     else
@@ -52,7 +52,7 @@
                         <button class="btn" id="lettering-write-stop" @onclick="() => _writing?.Cancel()">Stop</button>
                     }
                 </div>
-                <Hint id="lettering-write-help" Tip="DOG.ai fills empty bubbles first, then bubbles with lines the chat model wrote. Words you typed yourself stay as they are. When the passage has spoken lines, the model shortens them to fit. When it has none, the model writes new ones." About="Write the lines">It fills two bubbles at a time. Your own words stay.</Hint>
+                <Hint id="lettering-write-help" Tip="@($"DOG.ai fills empty bubbles first, then bubbles with lines the chat model wrote. Words you typed yourself stay as they are. When the {What} has spoken lines, the model shortens them to fit. When it has none, the model writes new ones.")" About="Write the lines">It fills two bubbles at a time. Your own words stay.</Hint>
             }
             else
             {
@@ -84,7 +84,7 @@
                         var p = _layer.Pieces[i];
                         <li>
                             <button class="lettering-piece @(index == _selected ? "on" : "")" data-piece="@index" data-shape="@p.Shape"
-                                    data-box="@FormattableString.Invariant($"{p.Box.X:0.####},{p.Box.Y:0.####},{p.Box.W:0.####},{p.Box.H:0.####}")" aria-pressed="@(index == _selected ? "true" : "false")"
+                                    data-box="@FormattableString.Invariant($"{p.Box.X:0.####},{p.Box.Y:0.####},{p.Box.W:0.####},{p.Box.H:0.####}")" data-tail="@(p.Tail is { } t ? FormattableString.Invariant($"{t.X:0.####},{t.Y:0.####}") : "")" aria-pressed="@(index == _selected ? "true" : "false")"
                                     @onclick="() => PickAsync(index)">
                                 <span class="lettering-piece-kind">@LetteringEdit.KindName(p.Kind)@(p.Speaker is null ? "" : " · " + p.Speaker)</span>
                                 <span class="lettering-piece-words">@(p.Words.Length == 0 ? "(empty)" : p.Words.ReplaceLineEndings(" "))</span>
@@ -118,7 +118,7 @@
                     @if (piece.From != WordsFrom.Owner && piece.Words.Length > 0)
                     {
                         <p class="small lettering-mark-line" id="lettering-mark">
-                            @(piece.From == WordsFrom.Shortened ? "The chat model shortened this line from the passage. Check it says what was meant." : "The chat model wrote this line. Check it fits the moment.")
+                            @(piece.From == WordsFrom.Shortened ? $"The chat model shortened this line from the {What}. Check it says what was meant." : "The chat model wrote this line. Check it fits the moment.")
                         </p>
                     }
                     @if (Fit(_selected) == "over")
@@ -211,6 +211,9 @@
     /// <summary>Why there is no Write the lines here, shown in its place.</summary>
     [Parameter] public string NoLinesWhy { get; set; } = "Type the words yourself here. **Write the lines** is on story and chat pictures.";
 
+    /// <summary>What the text the picture is of is called here: "passage" or "reply".</summary>
+    [Parameter] public string What { get; set; } = "passage";
+
     /// <summary>The mode whose default chat model writes the lines when none is loaded.</summary>
     [Parameter] public string ChatMode { get; set; } = "story";
 
@@ -230,7 +233,7 @@
     private string _typed = "";
     private string[] _overflow = [];
     private string? _status, _note, _error;
-    private bool _finding, _saving, _gone;
+    private bool _finding, _saving, _gone, _srcSent;
     private CancellationTokenSource? _writing;
     private string? _drawnJson;
     private int _drawnSelected = -2;
@@ -263,7 +266,10 @@
             _self ??= DotNetObjectReference.Create(this);
             _drawnJson = json;
             _drawnSelected = _selected;
-            var overflow = await _module.InvokeAsync<string[]>("edit", _canvas, Src, json, _selected, _self);
+            // The picture (a data: address of up to a few megabytes) crosses to the page once, not on every key.
+            var src = _srcSent ? null : Src;
+            var overflow = await _module.InvokeAsync<string[]>("edit", _canvas, src, json, _selected, _self);
+            _srcSent = true;
             if (!overflow.SequenceEqual(_overflow))
             {
                 _overflow = overflow;
@@ -482,18 +488,18 @@
             _layer = LetteringEdit.Fill(_layer, chosen, lines);
             Pick(chosen[0]);
             _note = (lines.Shortened
-                    ? "The chat model shortened the passage’s lines to fit. They’re marked, so check them."
-                    : "The passage has no spoken lines, so the chat model wrote new ones. They’re marked, so check them.")
-                + (filled < chosen.Count ? " The passage has only one spoken line, so one bubble stays as it was." : "")
+                    ? $"The chat model shortened the {What}’s lines to fit. They’re marked, so check them."
+                    : $"The {What} has no spoken lines, so the chat model wrote new ones. They’re marked, so check them.")
+                + (filled < chosen.Count ? $" The {What} has only one spoken line, so one bubble stays as it was." : "")
                 + (lines.Bubbles.Any(b => b.Cut) ? " One line was still too long, so DOG.ai cut it short." : "");
         }
         catch (OperationCanceledException)
         {
             _note = "Stopped. The bubbles are as they were.";
         }
-        catch (Exception e) when (e is InvalidOperationException or EngineException or JSException or System.Net.Http.HttpRequestException or System.IO.IOException)
+        catch (Exception e) when (e is InvalidOperationException or EngineException or ModelRefusedException or JSException or System.Net.Http.HttpRequestException or System.IO.IOException)
         {
-            _error = e is InvalidOperationException or EngineException ? e.Message : "The chat model stopped answering. Try again.";
+            _error = e is InvalidOperationException or EngineException or ModelRefusedException ? e.Message : "The chat model stopped answering. Try again.";
         }
         finally
         {

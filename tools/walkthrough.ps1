@@ -41,6 +41,9 @@
 #               @{ mouse = '120,400' }           a real mouse click at these page coordinates (CSS pixels): it hits what
 #                                                is on top there and moves the focus, unlike a script .click();
 #                                                or mouse = '<css selector>' to click the middle of that element
+#               @{ drag = '<css selector>'; from = '0.2,0.3'; to = '0.5,0.6' }  a real mouse drag through the browser
+#                                                control: pressed at 'from', moved in ten steps, released at 'to'
+#                                                (fractions of the element's box; 'to' may lie outside it, as -0.2,1.3)
 #               @{ hover = '0,0' }               move the browser control's pointer there without clicking
 #               @{ osclick = '<css selector>' }  the same, but through Windows: DOG.ai is brought to the front and the
 #                                                real cursor clicks there (or osclick = 'x,y' in page coordinates)
@@ -571,6 +574,26 @@ try {
             }
             Start-Sleep -Milliseconds 500
             "clicked at $x,$y"
+        }
+        if ($step.drag) {
+            # A real drag (M34): pressed, moved with the button held, released; trusted, so pointer capture and the
+            # page's own pointer handlers run as for a person's drag.
+            $sel = $step.drag | ConvertTo-Json
+            $r = Send 'Runtime.evaluate' @{ expression = "(() => { const e = document.querySelector($sel); if (!e) return ''; const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join(','); })()"; returnByValue = $true }
+            if (-not $r.result.value) { "DRAG TARGET NOT FOUND: $($step.drag)"; continue }
+            $bx, $by, $bw, $bh = ($r.result.value -split ',') | ForEach-Object { [double]$_ }
+            $fx, $fy = ($step.from -split ',') | ForEach-Object { [double]$_ }
+            $tx, $ty = ($step.to -split ',') | ForEach-Object { [double]$_ }
+            $x0 = $bx + $fx * $bw; $y0 = $by + $fy * $bh; $x1 = $bx + $tx * $bw; $y1 = $by + $ty * $bh
+            Send 'Input.dispatchMouseEvent' @{ type = 'mouseMoved'; x = $x0; y = $y0; button = 'none' } | Out-Null
+            Send 'Input.dispatchMouseEvent' @{ type = 'mousePressed'; x = $x0; y = $y0; button = 'left'; buttons = 1; clickCount = 1 } | Out-Null
+            for ($k = 1; $k -le 10; $k++) {
+                Send 'Input.dispatchMouseEvent' @{ type = 'mouseMoved'; x = $x0 + ($x1 - $x0) * $k / 10; y = $y0 + ($y1 - $y0) * $k / 10; button = 'left'; buttons = 1 } | Out-Null
+                Start-Sleep -Milliseconds 30
+            }
+            Send 'Input.dispatchMouseEvent' @{ type = 'mouseReleased'; x = $x1; y = $y1; button = 'left'; buttons = 0; clickCount = 1 } | Out-Null
+            Start-Sleep -Milliseconds 500
+            "dragged from $([int]$x0),$([int]$y0) to $([int]$x1),$([int]$y1)"
         }
         if ($step.hover) {
             # Moves the browser control's pointer to page coordinates without clicking (what is under it gets :hover).

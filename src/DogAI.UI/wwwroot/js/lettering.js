@@ -286,7 +286,10 @@ function contentRect(img) {
 
 function paintOver(canvas) {
     const o = overlays.get(canvas);
-    if (!o || !o.layer) return;
+    if (!o) return;
+    // A canvas Blazor took off the page (its layer went) stops watching its picture.
+    if (!canvas.isConnected) { forget(canvas); return; }
+    if (!o.layer) return;
     const img = canvas.previousElementSibling;
     if (!(img instanceof HTMLImageElement) || !img.complete || !img.naturalWidth || img.clientWidth === 0) { canvas.style.display = 'none'; return; }
     const parent = canvas.parentElement;
@@ -546,16 +549,18 @@ export async function edit(canvas, src, json, selected, dotnet) {
         });
     }
     e.dotnet = dotnet;
-    if (src !== e.src) {
+    // The newest layer and choice are kept before the picture is awaited, so a call that arrives meanwhile is never
+    // painted over by an older one. The picture comes once (src is null afterwards).
+    if (!e.drag) e.layer = JSON.parse(json);
+    const moved = e.selected !== selected;
+    e.selected = selected;
+    if (src && src !== e.src) {
         e.src = src;
         const img = new Image();
         img.src = src;
         await img.decode();
-        e.img = img;
+        if (e.src === src) e.img = img;
     }
-    if (!e.drag) e.layer = JSON.parse(json);
-    const moved = e.selected !== selected;
-    e.selected = selected;
     paintEditor(canvas);
     if (moved) canvas.closest('.modal')?.querySelector('.lettering-piece.on')?.scrollIntoView({ block: 'nearest' });
     return e.overflow;

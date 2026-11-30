@@ -293,6 +293,8 @@
         else _layers[id] = layer;
         foreach (var kept in Session.Tries.Where(t => t.KeptId == id)) TryLayers.Set(kept.Image, layer);
         _lettering = false;
+        // Called by the dialog as a plain Func, not through an event of this component: say that it is gone.
+        StateHasChanged();
         return null;
     }
 

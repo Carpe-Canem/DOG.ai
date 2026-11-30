@@ -47,7 +47,7 @@
 @if (LetteredMessage is { } lettered && Src(lettered) is { } letterSrc && Illustrations.Shown(lettered) is { } letterId && _sizes.TryGetValue(letterId, out var letterSize))
 {
     <LetteringEditor Src="@letterSrc" Width="@letterSize.W" Height="@letterSize.H" Layer="@_layers.GetValueOrDefault(letterId)"
-                     People="@LetteringPeople" Passage="@lettered.Content" ChatMode="@ChatMode" Note="@_carried"
+                     People="@LetteringPeople" Passage="@lettered.Content" What="@What" ChatMode="@ChatMode" Note="@_carried"
                      NoLinesWhy="Type the words yourself here. **Write the lines** needs a character in the chat to say them."
                      OnSave="layer => SaveLetteringAsync(letterId, layer)" OnClose="CloseLettering" />
 }
@@ -252,6 +252,8 @@
         if (layer.Pieces.Count == 0) _layers.Remove(pictureId);
         else _layers[pictureId] = layer;
         CloseLettering();
+        // Called by the dialog as a plain Func: this component draws again itself, and the thread draws the layer.
+        StateHasChanged();
         await OnLoaded.InvokeAsync();
         return null;
     }
