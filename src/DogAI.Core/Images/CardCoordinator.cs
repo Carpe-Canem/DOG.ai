@@ -701,7 +701,9 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
         if (before is not null && before.TotalBytes - VideoMemory.WindowsHolds + VideoMemory.CardSizeSlack < memory.LeastRoomBytes)
             throw new ImageEngineException($"{kind.Name} needs about {Gb(memory.LeastRoomBytes)} of graphics memory, and this PC’s graphics card has {Gb(before.TotalBytes)}.");
         // Another program that holds too much is said before anything of DOG.ai's is moved (the chat model keeps its place).
-        if (before is not null && before.AfterClearing().Card < memory.LeastRoomBytes)
+        // Not while a guest is on the card: what the document search or the speech model holds is not in the reading's
+        // sums, and its leaving may make the room; the check after clearing decides then.
+        if (before is not null && !_guests.Any(g => g.HoldsMemory) && before.AfterClearing().Card < memory.LeastRoomBytes)
             throw new ImageEngineException($"{kind.Name} needs about {Gb(memory.LeastRoomBytes)} of graphics memory, and only about {Gb(before.AfterClearing().Card)} would be free after DOG.ai made room. Another program is using the graphics card. Close it, then try again.");
 
         var gone = new List<string>();

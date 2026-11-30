@@ -63,8 +63,12 @@ public class PictureKindSmokeTests(ITestOutputHelper output)
             Assert.False(WebpInfo.Read(first.Images[0])!.Value.HasMetadata);
 
             clock.Restart();
+            var other = await server.DrawAsync(Kind.Request("A bakery window with a hand-painted sign that says \"FRESH BREAD\".", PictureShape.Wide, 5).ForKeeping());
+            output.WriteLine($"warm, a new prompt: {clock.Elapsed.TotalSeconds:0.0} s");
+            Assert.NotEqual(first.Images[0], other.Images[0]);
+            clock.Restart();
             var again = await server.DrawAsync(request);
-            output.WriteLine($"again, warm: {clock.Elapsed.TotalSeconds:0.0} s, {Sha(again.Images[0])}");
+            output.WriteLine($"again, warm, the first prompt: {clock.Elapsed.TotalSeconds:0.0} s, {Sha(again.Images[0])}");
             Assert.Equal(first.Images[0], again.Images[0]);
 
             // A fresh program, told a plan as DOG.ai tells it beside another program: the same picture.
@@ -131,9 +135,14 @@ public class PictureKindSmokeTests(ITestOutputHelper output)
             }
             var first = await card.DrawAsync(request);
             output.WriteLine($"first: {clock.Elapsed.TotalSeconds:0.0} s, plan {server.RunningPlan?.ToString() ?? "-3"}, {Sha(first.Images[0])}");
+            // A new prompt: the text encoder reads again (the same prompt is a cache hit in the engine).
             clock.Restart();
-            await card.DrawAsync(request with { Seed = 22 });
-            output.WriteLine($"second: {clock.Elapsed.TotalSeconds:0.0} s");
+            await card.DrawAsync(Kind.Request("A comic panel of a fox in a red scarf saying \"Mind the ice!\" in a speech bubble.", PictureShape.Tall, 22).ForKeeping());
+            output.WriteLine($"second (a new prompt): {clock.Elapsed.TotalSeconds:0.0} s, plan {server.RunningPlan?.ToString() ?? "-3"}");
+            clock.Restart();
+            var third = await card.DrawAsync(request);
+            output.WriteLine($"third (the first prompt again): {clock.Elapsed.TotalSeconds:0.0} s, same bytes as the first: {third.Images[0].SequenceEqual(first.Images[0])}");
+            Assert.Equal(first.Images[0], third.Images[0]);
             await server.StopAsync();
         }
         finally
@@ -186,8 +195,8 @@ public class PictureKindSmokeTests(ITestOutputHelper output)
             Assert.Equal(CardChoice.SetChatAside, card.LastDecision!.Choice);
             Assert.True(engine.IsResting);
             clock.Restart();
-            await card.DrawAsync(request with { Seed = 8 });
-            output.WriteLine($"second picture: {clock.Elapsed.TotalSeconds:0.0} s");
+            await card.DrawAsync(Kind.Request("A chalkboard menu that says \"SOUP OF THE DAY\" outside a cafe.", PictureShape.Tall, 8).ForKeeping());
+            output.WriteLine($"second picture (a new prompt): {clock.Elapsed.TotalSeconds:0.0} s");
 
             clock.Restart();
             Assert.False(string.IsNullOrWhiteSpace(await AskAsync()));

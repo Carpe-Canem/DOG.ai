@@ -551,6 +551,22 @@ public class PictureKindCardTests
         Assert.Empty(crowded.Images.Plans);
     }
 
+    /// <summary>
+    /// The early refusal cannot see what a guest holds (the reading has no sum for it), so while one is on the card the
+    /// guest is let go first and the card measured after decides.
+    /// </summary>
+    [Fact]
+    public async Task With_a_guest_on_the_card_the_refusal_waits_until_the_guest_has_left()
+    {
+        var rig = await new Rig(chatLoaded: false).ChosenAsync();
+        rig.Guest.Use();
+        rig.Card.Other = 10 * Gb;
+        var refused = await Assert.ThrowsAsync<ImageEngineException>(() => rig.Coordinator.DrawAsync(Picture));
+        Assert.Contains("after DOG.ai made room", refused.Message);
+        Assert.Contains("let-go", rig.Order());
+        Assert.Empty(rig.Images.Plans);
+    }
+
     [Fact]
     public async Task Too_little_ram_is_refused_in_words_and_a_smaller_plan_needs_more()
     {
