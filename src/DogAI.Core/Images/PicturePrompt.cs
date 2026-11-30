@@ -21,7 +21,8 @@ public sealed record PictureOrder(
     long Seed = -1,
     PictureRating? Rating = null,
     PictureSize Size = PictureSize.Small,
-    PicturePlace? TypedPlace = null);
+    PicturePlace? TypedPlace = null,
+    BubbleChoice Bubbles = BubbleChoice.Off);
 
 /// <summary>A picture ready to draw.</summary>
 /// <param name="Request">What goes to the picture engine.</param>
@@ -72,6 +73,9 @@ public static partial class PicturePrompt
         }
 
         var request = ImagePrompt.Compose(settings, subject, loras, seed: order.Seed, rating: order.Rating).At(order.Quality, order.Shape, order.Size);
+        // Leave room for bubbles (M34 step 4): the tag at the very end, where the trial drew it; off adds nothing.
+        if (settings.Style == PromptStyle.Tags && order.Bubbles != BubbleChoice.Off)
+            request = request with { Prompt = BubbleRoom.Set(request.Prompt, order.Bubbles) };
         return new PlannedPicture(request, subject, notes, place);
     }
 

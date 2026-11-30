@@ -1,0 +1,72 @@
+@* Save as a file… for a picture that may be lettered (M34 step 4): with no lettering it saves the picture's own WebP,
+   as before; with lettering it saves a PNG with the lettering baked in (lettering.js bake, the screen's own drawing),
+   and Save without lettering… saves the clean WebP. The baked copy is made in memory and goes straight to the file the
+   owner names; the kept picture never changes. The two ids are given whole (Id, CleanId), so each page names its own. *@
+@inject IDesktopShell Desktop
+@inject IJSRuntime JS
+
+<button class="btn" id="@Id" disabled="@(Disabled || _saving)" title="@LetteringSave.SaveTitle(Lettered)" @onclick="() => SaveAsync(Lettered)">@LetteringSave.SaveName</button>
+@if (Lettered)
+{
+    <button class="btn" id="@CleanId" disabled="@(Disabled || _saving)" title="@LetteringSave.CleanTitle" @onclick="() => SaveAsync(false)">@LetteringSave.CleanName</button>
+}
+
+@code {
+    /// <summary>The id of Save as a file… ("images-save").</summary>
+    [Parameter, EditorRequired] public string Id { get; set; } = "";
+
+    /// <summary>The id of Save without lettering… ("images-save-clean").</summary>
+    [Parameter, EditorRequired] public string CleanId { get; set; } = "";
+
+    /// <summary>The picture's own WebP bytes, read on the press.</summary>
+    [Parameter, EditorRequired] public Func<Task<byte[]?>> Picture { get; set; } = () => Task.FromResult<byte[]?>(null);
+
+    [Parameter] public long Seed { get; set; }
+
+    /// <summary>The picture's lettering, or null.</summary>
+    [Parameter] public Lettering? Layer { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>The file's name once it is written.</summary>
+    [Parameter] public EventCallback<string> OnSaved { get; set; }
+
+    /// <summary>What stopped it, in words.</summary>
+    [Parameter] public EventCallback<string> OnError { get; set; }
+
+    private bool _saving;
+
+    private bool Lettered => LetteringSave.Bakes(Layer);
+
+    private async Task SaveAsync(bool lettered)
+    {
+        _saving = true;
+        try
+        {
+            if (await Picture() is not { } webp) return;
+            string? saved;
+            if (lettered && Layer is { } layer)
+            {
+                var png = await LetteringBake.BakeAsync(JS, webp, layer, LetteringSave.PngType);
+                saved = await Desktop.SaveFileAsync(LetteringSave.LetteredFileName(Seed), LetteringSave.PngFilter, png);
+            }
+            else
+            {
+                saved = await Desktop.SaveFileAsync(LetteringSave.CleanFileName(Seed), LetteringSave.WebpFilter, webp);
+            }
+            if (saved is not null) await OnSaved.InvokeAsync(System.IO.Path.GetFileName(saved));
+        }
+        catch (JSException)
+        {
+            await OnError.InvokeAsync("The lettering couldn’t be added to the picture, so nothing was saved.");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            await OnError.InvokeAsync("The file couldn’t be saved: " + e.Message);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
+}

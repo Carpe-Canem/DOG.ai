@@ -623,7 +623,7 @@ public sealed class UpscaleTests : IDisposable
         Assert.Contains("<UpscaleBox", make, StringComparison.Ordinal);
         // Under the picture, between Use these settings and Save as a file… (the plan's order).
         Assert.True(make.IndexOf("id=\"images-use\"", StringComparison.Ordinal) < make.IndexOf("id=\"images-upscale\"", StringComparison.Ordinal));
-        Assert.True(make.IndexOf("id=\"images-upscale\"", StringComparison.Ordinal) < make.IndexOf("id=\"images-save\"", StringComparison.Ordinal));
+        Assert.True(make.IndexOf("id=\"images-upscale\"", StringComparison.Ordinal) < make.IndexOf("Id=\"images-save\"", StringComparison.Ordinal));
 
         var kept = Read("Components", "Images", "KeptPictures.razor");
         Assert.Contains("id=\"kept-upscale\"", kept, StringComparison.Ordinal);

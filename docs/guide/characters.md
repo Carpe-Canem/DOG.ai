@@ -1,5 +1,5 @@
 <!-- covers: characters, characters/new, characters/group/new, characters/personas -->
-<!-- sources: src/DogAI.UI/Pages/{Characters,CharacterEditor,GroupChat,Personas,LoreEditor}.razor, src/DogAI.UI/Components/Characters/**, src/DogAI.UI/Components/Images/{LooksBox,PictureMaker,MessagePictures}.razor, src/DogAI.Core/Characters/** -->
+<!-- sources: src/DogAI.UI/Pages/{Characters,CharacterEditor,GroupChat,Personas,LoreEditor}.razor, src/DogAI.UI/Components/Characters/**, src/DogAI.UI/Components/Images/{LooksBox,PictureMaker,MessagePictures,PictureSave}.razor, src/DogAI.Core/Characters/** -->
 # Characters and group chats
 
 **Characters** is for chatting with characters: people, creatures or anything else the model plays, each described on

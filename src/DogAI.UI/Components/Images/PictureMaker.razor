@@ -91,6 +91,18 @@
                     }
                 </select>
             </label>
+            @if (BubblesOffered)
+            {
+                <label class="inline-field">
+                    @BubbleRoom.Label
+                    <select class="field" id="maker-bubbles" @bind="_bubbles" disabled="@Busy" title="@ScreenNames.Plain(BubbleRoom.About)">
+                        @foreach (var b in Enum.GetValues<BubbleChoice>())
+                        {
+                            <option value="@b">@BubbleRoom.Name(b)</option>
+                        }
+                    </select>
+                </label>
+            }
         </div>
         <p class="small" id="maker-with"><Marked Text="@WithLine()" /></p>
         @if (_kind is { } wordsKind && Lines is { } lines)
@@ -451,6 +463,11 @@
     private PictureQuality _quality, _editQuality;
     private PictureShape _shape, _editShape;
     private PictureSize _size, _editSize;
+    // Leave room for bubbles (M34 step 4): memory only, for this maker; the next Draw and New idea use it.
+    private BubbleChoice _bubbles;
+
+    /// <summary>Leave room for bubbles: where pictures can be lettered (story, chat and General, never portraits), for a tag checkpoint.</summary>
+    private bool BubblesOffered => WithKinds && _checkpoint is not null && BubbleRoom.Offered(_settings, _kind);
 
     /// <summary>Said after the picture: it started Small in place of Normal, or Make larger chose ×1.25 (see <see cref="PictureLevels"/>).</summary>
     private string? _sizeNote;
@@ -650,7 +667,8 @@
                 await KindPlannedAsync(kind, scene, cts.Token);
                 return;
             }
-            var order = new PictureOrder(_settings!, PeopleLooks(), _styleLoras, _shape, PictureQuality.Standard, -1, _prefs.Rating, _size);
+            var order = new PictureOrder(_settings!, PeopleLooks(), _styleLoras, _shape, PictureQuality.Standard, -1, _prefs.Rating, _size,
+                Bubbles: BubblesOffered ? _bubbles : BubbleChoice.Off);
             var planned = PicturePrompt.Assemble(scene, order);
             if (_prefs.ShowPromptFirst)
             {

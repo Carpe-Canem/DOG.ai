@@ -11,6 +11,7 @@
 @inject NavigationManager Nav
 @inject AppearanceState Appearance
 @inject IPictureStore Pictures
+@inject ILetteringStore Letterings
 @inject IJSRuntime JS
 
 <SectionContent SectionName="title">
@@ -402,21 +403,40 @@ else
 
     /// <summary>
     /// The pictures shown on the branch, by picture id: WebP as kept for a web page; JPEG at 92 for a book (made in the page,
-    /// in memory), because WebP is new to EPUB and older e-readers do not show it.
+    /// in memory), because WebP is new to EPUB and older e-readers do not show it. A lettered picture (M34 step 4) has its
+    /// lettering baked in by the page's own drawing: PNG in a web page (not compressed a second time), JPEG in a book.
     /// </summary>
     private async Task<IReadOnlyDictionary<long, StoryExport.ExportPicture>> ExportPicturesAsync(bool jpeg)
     {
         var kept = await Illustrations.LoadAsync(Pictures, _path);
         var pictures = new Dictionary<long, StoryExport.ExportPicture>();
         if (kept.Count == 0) return pictures;
-        if (!jpeg)
+        IJSObjectReference? module = null;
+        try
         {
-            foreach (var (id, webp) in kept) pictures[id] = new StoryExport.ExportPicture(webp, "image/webp");
-            return pictures;
+            foreach (var (id, webp) in kept)
+            {
+                if (await Letterings.GetAsync(id) is { } layer && LetteringSave.Bakes(layer))
+                {
+                    pictures[id] = jpeg
+                        ? new StoryExport.ExportPicture(await LetteringBake.BakeAsync(JS, webp, layer, LetteringSave.JpegType, LetteringSave.EpubJpegQuality), "image/jpeg")
+                        : new StoryExport.ExportPicture(await LetteringBake.BakeAsync(JS, webp, layer, LetteringSave.PngType), "image/png");
+                }
+                else if (!jpeg)
+                {
+                    pictures[id] = new StoryExport.ExportPicture(webp, "image/webp");
+                }
+                else
+                {
+                    module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/DogAI.UI/js/pictures.js");
+                    pictures[id] = new StoryExport.ExportPicture(await module.InvokeAsync<byte[]>("toJpeg", "data:image/webp;base64," + Convert.ToBase64String(webp), LetteringSave.EpubJpegQuality), "image/jpeg");
+                }
+            }
         }
-        await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/DogAI.UI/js/pictures.js");
-        foreach (var (id, webp) in kept)
-            pictures[id] = new StoryExport.ExportPicture(await module.InvokeAsync<byte[]>("toJpeg", "data:image/webp;base64," + Convert.ToBase64String(webp), 0.92), "image/jpeg");
+        finally
+        {
+            if (module is not null) await module.DisposeAsync();
+        }
         return pictures;
     }
 

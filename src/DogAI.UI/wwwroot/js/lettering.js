@@ -264,6 +264,30 @@ export async function wordsThatFit(json, indices, size) {
     });
 }
 
+// ---- Baked in, for Save as a file… and the story exports ----
+
+// The picture with its lettering drawn into it, at the picture's own size, as new picture bytes ('image/png' or
+// 'image/jpeg' with a quality): the same drawLayer the page uses, so a saved file breaks the words into the same lines as
+// the screen. In memory only; the kept picture is never changed. The canvas writes no metadata.
+export async function bake(src, json, type, quality) {
+    await fonts();
+    const layer = JSON.parse(json);
+    const img = new Image();
+    img.src = src;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext('2d', { alpha: false });
+    ctx.drawImage(img, 0, 0);
+    ctx.setTransform(canvas.width / layer.w, 0, 0, canvas.height / layer.h, 0, 0);
+    drawLayer(ctx, layer);
+    const blob = await new Promise((resolve, reject) =>
+        canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The lettering couldn’t be added to the picture.'))), type, quality));
+    canvas.width = canvas.height = 0;
+    return new Uint8Array(await blob.arrayBuffer());
+}
+
 // ---- Over a picture shown on the page ----
 
 const overlays = new WeakMap();

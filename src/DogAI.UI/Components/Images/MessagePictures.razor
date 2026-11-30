@@ -20,6 +20,11 @@
             <button class="btn" id="picture-letter" title="Put speech bubbles, captions and sound effects over this picture" @onclick="() => LetterFromView(viewed)">Letter…</button>
             <AnimateButton Id="picture-animate" Picture="() => ImageOf(viewed)" From="@(What == "passage" ? VideoPanels.FromStory : VideoPanels.FromChat)"
                            Blocked="@(Chat.IsBusy ? "Wait for the reply to finish." : null)" />
+            @if (Illustrations.Shown(viewed) is { } savedId)
+            {
+                <PictureSave Id="picture-save" CleanId="picture-save-clean" Picture="() => ImageOf(viewed)" Seed="@_seeds.GetValueOrDefault(savedId)" Layer="@LayerOf(viewed)"
+                             OnSaved="FileSaved" OnError="error => { _saved = null; _problem = error; }" />
+            }
             @if (_confirmRemove)
             {
                 <button class="btn danger" id="picture-remove-yes" @onclick="() => RemoveAsync(viewed)">Yes, remove it</button>
@@ -31,6 +36,10 @@
             }
             <span class="small" id="picture-meta">@Meta(viewed)</span>
         </div>
+        @if (_saved is not null)
+        {
+            <p class="small" id="picture-saved" role="status">@_saved</p>
+        }
     </Modal>
 }
 
@@ -85,6 +94,8 @@
     // Each shown picture's lettering (M34), read with the picture, and its own size (the layer is made for it).
     private readonly Dictionary<long, Lettering> _layers = [];
     private readonly Dictionary<long, (int W, int H)> _sizes = [];
+    private readonly Dictionary<long, long> _seeds = [];
+    private string? _saved;
     private string? _carried;
     private long _shownConversation = -1;
     private bool _confirmRemove;
@@ -130,6 +141,12 @@
     /// <summary>The picture a message shows, read with its image for Animate… (only data: addresses are held here).</summary>
     private async Task<byte[]?> ImageOf(ChatMessage m) => Illustrations.Shown(m) is { } id ? await Pictures.ImageAsync(id) : null;
 
+    private void FileSaved(string name)
+    {
+        _problem = null;
+        _saved = "Saved as " + name + ".";
+    }
+
     private string Meta(ChatMessage m) => Illustrations.Shown(m) is { } id ? _meta.GetValueOrDefault(id) ?? "" : "";
 
     /// <summary>Opens the picture maker for a message.</summary>
@@ -143,6 +160,7 @@
     /// <summary>Opens a message's picture large.</summary>
     public void View(ChatMessage message)
     {
+        _saved = null;
         _viewingId = message.Id;
         StateHasChanged();
     }
@@ -205,6 +223,7 @@
             {
                 next[id] = "data:image/webp;base64," + Convert.ToBase64String(image);
                 _sizes[id] = (row.ImageWidth, row.ImageHeight);
+                _seeds[id] = row.Seed;
                 if (await Letterings.GetAsync(id) is { } layer) _layers[id] = layer;
                 else _layers.Remove(id);
                 _meta[id] = $"{row.ImageWidth}×{row.ImageHeight} · seed {row.Seed} · {PictureKinds.Of(row.Kind)?.Name ?? System.IO.Path.GetFileNameWithoutExtension(row.Checkpoint)}";
@@ -263,6 +282,7 @@
         _viewingId = null;
         _confirmRemove = false;
         _problem = null;
+        _saved = null;
     }
 
     /// <summary>Use in the picture maker: the picture is kept for the message now (the message already exists).</summary>

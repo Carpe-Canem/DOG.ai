@@ -141,7 +141,8 @@ else
                         @onclick="() => OpenUpscale(UpscaleSource.Of(shown), kept: false)">Upscale…</button>
                 <AnimateButton Id="images-animate" Picture="() => Task.FromResult<byte[]?>(shown.Image)" From="@VideoPanels.FromTry"
                                Blocked="@(Session.IsDrawing ? "A Draw is going on. Wait for it, or cancel it. Leaving Images stops it." : null)" />
-                <button class="btn" id="images-save" title="Save this picture as a WebP file" @onclick="() => SaveFileAsync(shown)">Save as a file…</button>
+                <PictureSave Id="images-save" CleanId="images-save-clean" Picture="() => Task.FromResult<byte[]?>(shown.Image)" Seed="@shown.Request.Seed" Layer="@TryLayers.Of(shown.Image)"
+                             OnSaved="FileSaved" OnError="error => _error = error" />
             </div>
         }
         @if (_error is { } error)
@@ -167,6 +168,25 @@ else
             @if (_kind is not null)
             {
                 <Hint id="images-prose" Class="images-prose"><Marked Text="@ImagesPanels.KindProse" /></Hint>
+            }
+            @if (BubbleRoom.Offered(_card, _kind))
+            {
+                <div class="images-box images-bubbles" id="images-bubbles">
+                    <span>@BubbleRoom.Label</span>
+                    <div class="images-bubbles-row">
+                        <div class="seg" role="group" aria-label="@BubbleRoom.Label">
+                            @foreach (var b in Enum.GetValues<BubbleChoice>())
+                            {
+                                var bubbles = b;
+                                var on = BubbleRoom.Of(Session.Prompt) == bubbles;
+                                <button type="button" id="@($"images-bubbles-{bubbles.ToString().ToLowerInvariant()}")" class="@(on ? "active" : "")" aria-pressed="@(on ? "true" : "false")"
+                                        title="@(BubbleRoom.Tag(bubbles) is { } tag ? $"Adds {tag} to the prompt" : "No bubble tag in the prompt")"
+                                        @onclick="() => Session.Type(BubbleRoom.Set(Session.Prompt, bubbles), Session.Negative)">@BubbleRoom.Name(bubbles)</button>
+                            }
+                        </div>
+                        <Hint Inline About="bubbles" Tip="@BubbleRoom.About" />
+                    </div>
+                </div>
             }
             <label class="images-box">
                 <span>Negative</span>
@@ -1201,18 +1221,10 @@ else
         return null;
     }
 
-    private async Task SaveFileAsync(ImagesTry shown)
+    private void FileSaved(string name)
     {
         _error = null;
-        try
-        {
-            var saved = await Desktop.SaveFileAsync($"picture-{shown.Request.Seed}.webp", "WebP picture (*.webp)|*.webp", shown.Image);
-            if (saved is not null) _note = "Saved as " + System.IO.Path.GetFileName(saved) + ".";
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            _error = "The file couldn’t be saved: " + e.Message;
-        }
+        _note = "Saved as " + name + ".";
     }
 
     private void PutSaved((string Prompt, string Negative) boxes)

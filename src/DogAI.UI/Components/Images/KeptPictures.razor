@@ -125,7 +125,8 @@
                     @onclick="() => UpscaleAsync(viewed)">Upscale…</button>
             <AnimateButton Id="kept-animate" Picture="() => Task.FromResult(viewed.Image)" From="@VideoPanels.FromKeptPicture"
                            Blocked="@(Drawing is not null ? "A Draw is going on in Make. Wait for it, or cancel it there. Leaving Images stops it." : _busy ? "Wait a moment." : null)" />
-            <button class="btn" id="kept-save" disabled="@_busy" title="Save this picture as a WebP file" @onclick="() => SaveAsync(viewed)">Save as a file…</button>
+            <PictureSave Id="kept-save" CleanId="kept-save-clean" Picture="() => Task.FromResult(viewed.Image)" Seed="@viewed.Seed" Layer="@_layers.GetValueOrDefault(viewed.Id)"
+                         Disabled="@_busy" OnSaved="FileSaved" OnError="error => _viewError = error" />
             @if (_confirmRemove)
             {
                 <button class="btn danger" id="kept-remove-yes" disabled="@_busy" @onclick="() => RemoveAsync(viewed)">Yes, remove it</button>
@@ -438,28 +439,10 @@
         }
     }
 
-    private async Task SaveAsync(Picture picture)
+    private void FileSaved(string name)
     {
-        if (picture.Image is not { } image) return;
-        _busy = true;
-        _viewError = null;
-        try
-        {
-            var saved = await Desktop.SaveFileAsync($"picture-{picture.Seed.ToString(CultureInfo.InvariantCulture)}.webp", "WebP picture (*.webp)|*.webp", image);
-            if (saved is not null)
-            {
-                Close();
-                _note = "Saved as " + System.IO.Path.GetFileName(saved) + ".";
-            }
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            _viewError = "The file couldn’t be saved: " + e.Message;
-        }
-        finally
-        {
-            _busy = false;
-        }
+        Close();
+        _note = "Saved as " + name + ".";
     }
 
     private async Task RemoveAsync(Picture picture)
