@@ -477,7 +477,7 @@
                 }
                 if (!ready)
                 {
-                    _error = "No chat model is loaded, and none is set as the default here. Choose one in " + ScreenNames.Name(ModelsPlaces.LibraryName) + ", or load one with the model button, then try again.";
+                    _error = Engine.State == EngineState.Failed ? ChatModelWords.AfterFailure(Engine.Error) : "No chat model is loaded, and none is set as the default here. Choose one in " + ScreenNames.Name(ModelsPlaces.LibraryName) + ", or load one with the model button, then try again.";
                     return;
                 }
             }

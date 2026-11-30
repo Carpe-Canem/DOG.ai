@@ -204,11 +204,13 @@
                 catch (ModelRefusedException e)
                 {
                     _error = e.Message;
+                    _status = null;
                     return;
                 }
                 if (!ready)
                 {
-                    _error = "No chat model is loaded, and none is set as the default for **General**. Choose one in " + ScreenNames.Name(ModelsPlaces.LibraryName) + ", or load one with the model button in **General**, then try again.";
+                    _error = Engine.State == EngineState.Failed ? ChatModelWords.AfterFailure(Engine.Error) : "No chat model is loaded, and none is set as the default for **General**. Choose one in " + ScreenNames.Name(ModelsPlaces.LibraryName) + ", or load one with the model button in **General**, then try again.";
+                    _status = null;
                     return;
                 }
             }
