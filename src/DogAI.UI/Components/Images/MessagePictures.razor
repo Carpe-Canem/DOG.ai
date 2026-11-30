@@ -33,7 +33,9 @@
 
 @if (Illustrating is { } message)
 {
+    var offered = Offered(message);
     <PictureMaker Title="@($"Picture for this {What}")" OwnerKind="@PictureOwners.Message" OwnerId="@message.Id" People="@PeopleWithLooks"
+                  WithKinds="true" Lines="@offered.Lines" LinesTooLong="@offered.TooLong"
                   Plan="(style, rating, ct) => Plan(message, style, rating, ct)"
                   DefaultShape="@DefaultShape" ChatMode="@ChatMode" Png="false" Intro="@Intro"
                   OnUse="used => KeepAsync(message, used)" OnClose="() => _illustratingId = null" />
@@ -80,6 +82,16 @@
     private string Intro => ChatPictures.MakerIntro(What, People.Count > 0);
 
     private IReadOnlyList<(string Name, Looks Looks)> PeopleWithLooks => People.Select(p => (p.Name, p.Looks)).ToList();
+
+    /// <summary>
+    /// The message's quoted lines offered in the maker's <b>Words in the picture</b> (M33 step 5), each with the speaker
+    /// the speech colours would give it (the owner can change it), and how many were too long to offer.
+    /// </summary>
+    private (IReadOnlyList<OfferedLine> Lines, int TooLong) Offered(ChatMessage message)
+    {
+        var lines = PictureProse.Lines(message.Content, People.Select(p => new DogAI.Core.Text.Person(p.Name, p.Pronoun)).ToList(), out var tooLong);
+        return (lines, tooLong);
+    }
 
     /// <summary>The picture a message shows, as a data: address; null when it has none or its row is gone.</summary>
     public string? Src(ChatMessage m) => Illustrations.Shown(m) is { } id ? _pictures.GetValueOrDefault(id) : null;
@@ -161,7 +173,7 @@
             if (await Pictures.GetAsync(id) is { Image: { } image } row)
             {
                 next[id] = "data:image/webp;base64," + Convert.ToBase64String(image);
-                _meta[id] = $"{row.ImageWidth}×{row.ImageHeight} · seed {row.Seed} · {System.IO.Path.GetFileNameWithoutExtension(row.Checkpoint)}";
+                _meta[id] = $"{row.ImageWidth}×{row.ImageHeight} · seed {row.Seed} · {PictureKinds.Of(row.Kind)?.Name ?? System.IO.Path.GetFileNameWithoutExtension(row.Checkpoint)}";
             }
             else
             {

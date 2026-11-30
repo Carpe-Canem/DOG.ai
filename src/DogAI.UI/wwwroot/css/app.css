@@ -1153,6 +1153,16 @@ div.math[data-math] { margin: .6em 0; text-align: center; }
 .maker-lora { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .maker-lora label.check { flex: 1; min-width: 0; }
 .maker-lora .field { flex: none; width: 90px; }
+/* Words in the picture (M33 step 5): a quoted line per row with who says it; a typed sound effect or title under them. */
+.maker-words { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: min(var(--r), 12px); background: var(--surface2); }
+.maker-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.maker-line label.check { flex: 1 1 240px; min-width: 0; }
+.maker-line-words { overflow-wrap: anywhere; }
+.maker-line .maker-line-speaker { flex: 0 1 180px; width: auto; min-width: 0; }
+.maker-typed { display: flex; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
+.maker-typed select { flex: 0 0 auto; width: auto; }
+.maker-typed input { flex: 1 1 200px; min-width: 0; }
+.maker-words p { margin: 0; }
 /* The maker can be taller than the window (picture, edit box, tries): keep it inside and let its body scroll. */
 .modal.picture-maker { max-height: calc(100vh - 48px); }
 .picture-maker .modal-body { min-height: 0; }

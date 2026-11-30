@@ -19,6 +19,9 @@ namespace DogAI.Core.Images;
 /// <param name="KeptId">The <see cref="Picture"/> row this is, when it is already kept.</param>
 /// <param name="Place">Where the picture is (its place and light words), kept with a story or chat picture so the next one
 /// can be told; null when not known (a kept picture taken back in, a prompt changed by hand that lost them).</param>
+/// <param name="Kind">The picture model kind it was drawn with (M33 step 5), or null for an SDXL checkpoint. For a kind,
+/// <paramref name="Checkpoint"/> is its model file's name, <paramref name="Settings"/> is never read, and <paramref name="Base"/>
+/// is the request as sent (the kind's own size for <paramref name="Shape"/>; no quality level, no hires fix).</param>
 public sealed record PictureTry(
     int Number,
     string Checkpoint,
@@ -34,20 +37,26 @@ public sealed record PictureTry(
     string? Moment,
     TagNotes Notes,
     long? KeptId = null,
-    PicturePlace? Place = null)
+    PicturePlace? Place = null,
+    PictureKind? Kind = null)
 {
     /// <summary>What was sent to the engine for this picture (WebP, the way kept pictures are drawn).</summary>
-    public ImageRequest Request => PictureTries.Levelled(Base, Quality, Shape, Size, Scale);
+    public ImageRequest Request => Kind is null ? PictureTries.Levelled(Base, Quality, Shape, Size, Scale) : Base.ForKeeping();
 
     /// <summary>Its level in words ("Standard", "Fine", "Made larger ×1.5").</summary>
     public string LevelTitle => PictureLevels.Title(Quality, Size, Scale);
+
+    /// <summary>What drew it, for the owner: the kind's name, or the checkpoint's file name.</summary>
+    public string ModelName => Kind?.Name ?? Path.GetFileNameWithoutExtension(Checkpoint);
 
     /// <summary>
     /// The row to keep for <paramref name="ownerKind"/> / <paramref name="ownerId"/>. Drawing it again from the row gives
     /// the same picture.
     /// </summary>
-    public Picture ToKeep(string ownerKind, long ownerId) =>
-        Picture.Of(ownerKind, ownerId, Checkpoint, Settings, Request, new ImageResult([Image], ImageFormat.Webp, Base.Seed));
+    public Picture ToKeep(string ownerKind, long ownerId) => Kind is { } kind
+        ? Picture.Of(ownerKind, ownerId, kind, kind.File(PictureFileRole.Model).FileName, kind.File(PictureFileRole.TextEncoder).FileName,
+            kind.File(PictureFileRole.Vae).FileName, Request, new ImageResult([Image], ImageFormat.Webp, Base.Seed))
+        : Picture.Of(ownerKind, ownerId, Checkpoint, Settings, Request, new ImageResult([Image], ImageFormat.Webp, Base.Seed));
 
     // Kept beside the picture's bytes, not in the record: a record's fields count when two tries are compared.
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<byte[], string> Addresses = new();
@@ -137,8 +146,35 @@ public sealed class PictureTries(IImageEngine engine)
 
     /// <summary>The same plan again with a new seed, at the try's own quality, shape and size.</summary>
     public Task<PictureTry> TryAgainAsync(string imageRoot, PictureTry like, IProgress<ImageProgress>? progress = null, CancellationToken ct = default) =>
-        DrawAsync(imageRoot, like.Checkpoint, like.Settings, like.Base with { Seed = -1 }, like.Quality, like.Shape, like.Size, like.Moment, like.Notes,
-            progress, ct, like.Scale, like.Place);
+        like.Kind is { } kind
+            ? DrawKindAsync(imageRoot, kind, like.Base with { Seed = -1 }, like.Shape, like.Moment, progress, ct, like.Place)
+            : DrawAsync(imageRoot, like.Checkpoint, like.Settings, like.Base with { Seed = -1 }, like.Quality, like.Shape, like.Size, like.Moment, like.Notes,
+                progress, ct, like.Scale, like.Place);
+
+    /// <summary>
+    /// Draws <paramref name="base"/> with a picture model kind (M33 step 5): at the kind's own size for
+    /// <paramref name="shape"/>, as kept pictures are drawn, with previews when the kind sends them. No quality level and no
+    /// hires fix: a kind takes neither. A seed below zero gets a new one; the try keeps the seed the engine used.
+    /// </summary>
+    public async Task<PictureTry> DrawKindAsync(string imageRoot, PictureKind kind, ImageRequest @base, PictureShape shape, string? moment,
+        IProgress<ImageProgress>? progress = null, CancellationToken ct = default, PicturePlace? place = null)
+    {
+        var (width, height) = kind.Size(shape);
+        @base = @base with { Width = width, Height = height };
+        if (kind.Problems(@base) is { Count: > 0 } problems) throw new InvalidOperationException(string.Join(" ", problems));
+        var request = @base.ForKeeping() with { Preview = progress is not null && kind.Previews, PreviewEvery = 4 };
+        var model = PictureKinds.ModelFor(imageRoot, kind);
+        if (engine.Model != model) await engine.LoadAsync(model, ct).ConfigureAwait(false);
+        var result = await engine.DrawAsync(request, progress, ct).ConfigureAwait(false);
+        var image = result.Images[0];
+        var pixels = WebpInfo.Read(image);
+        return Add(new PictureTry(NextNumber(), kind.File(PictureFileRole.Model).FileName, KindCard, @base with { Seed = result.Seed },
+            PictureQuality.Standard, shape, PictureSize.Normal, PictureLevels.FineScale, image, pixels?.Width ?? 0, pixels?.Height ?? 0, moment,
+            TagNotes.None, Place: place, Kind: kind));
+    }
+
+    /// <summary>The card a kind's try carries: never read (a kind's numbers are its own), there because a try has one.</summary>
+    private static CheckpointSettings KindCard { get; } = CheckpointSettings.ForFamily(ImageFamily.Sdxl);
 
     /// <summary>
     /// Make larger: the same picture (same seed, prompt and size) redrawn with a hires fix at <paramref name="scale"/>, so
@@ -147,6 +183,7 @@ public sealed class PictureTries(IImageEngine engine)
     /// </summary>
     public Task<PictureTry> MakeLargerAsync(string imageRoot, PictureTry from, double scale, IProgress<ImageProgress>? progress = null, CancellationToken ct = default)
     {
+        if (from.Kind is { } kind) throw new InvalidOperationException($"{kind.Name} doesn’t take the hires fix, so its pictures can’t be made larger.");
         if (!PictureLevels.CanMakeLarger(from.Quality)) throw new InvalidOperationException("This picture is already as large as **Make larger** goes.");
         return DrawAsync(imageRoot, from.Checkpoint, from.Settings, from.Base, PictureQuality.Fine, from.Shape, from.Size, from.Moment, from.Notes,
             progress, ct, scale, from.Place);
@@ -165,6 +202,10 @@ public sealed class PictureTries(IImageEngine engine)
     {
         prompt = string.Join(' ', prompt.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Trim();
         if (prompt.Length == 0) throw new InvalidOperationException("The prompt is empty.");
+        // A kind's picture (M33 step 5): the prompt, the shape and the seed. It takes no quality level, size or LoRAs.
+        if (from.Kind is { } kind)
+            return DrawKindAsync(imageRoot, kind, from.Base with { Prompt = prompt, Seed = (seed ?? SeedChoice.Keep).For(from.Base.Seed) }, shape,
+                prompt == from.Base.Prompt ? from.Moment : null, progress, ct, from.Place is { } kept && kept.StillIn(prompt) ? kept : null);
         var @base = from.Base with
         {
             Prompt = prompt,
@@ -185,6 +226,10 @@ public sealed class PictureTries(IImageEngine engine)
     /// </summary>
     public PictureTry Adopt(Picture kept, CheckpointSettings card)
     {
+        // A kind's kept picture (M33 step 5) comes back as its own request, its kind and its shape.
+        if (PictureKinds.Of(kept.Kind) is { } kind)
+            return Add(new PictureTry(NextNumber(), kept.Checkpoint, KindCard, kept.ToRequest(), PictureQuality.Standard, ShapeOf(kept.Width, kept.Height),
+                PictureSize.Normal, PictureLevels.FineScale, kept.Image ?? [], kept.ImageWidth, kept.ImageHeight, null, TagNotes.None, kept.Id, Kind: kind));
         var level = BaseOf(kept, card.Steps);
         var settings = card with { Vae = kept.Vae, Prediction = kept.Prediction };
         return Add(new PictureTry(NextNumber(), kept.Checkpoint, settings, level.Base, level.Quality, level.Shape, level.Size, level.Scale,

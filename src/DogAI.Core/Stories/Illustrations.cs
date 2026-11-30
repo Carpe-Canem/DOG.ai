@@ -6,7 +6,8 @@ namespace DogAI.Core.Stories;
 /// <summary>Someone who may be in a story picture: their name, their looks (used exactly as typed) and a few words on who they are.</summary>
 /// <param name="Setting">In a chat, their card's Scenario (filled in): the chat's setting, which has a block of its own
 /// (<see cref="ChatPictures.Setting"/>). Null in stories, whose setting is the World box.</param>
-public sealed record IllustrationPerson(string Name, Looks Looks, string? About, string? Setting = null)
+/// <param name="Pronoun">The pronoun their card uses (M33 step 5: <see cref="PictureProse.Lines"/> pins "she said" to them).</param>
+public sealed record IllustrationPerson(string Name, Looks Looks, string? About, string? Setting = null, DogAI.Core.Text.Pronoun Pronoun = DogAI.Core.Text.Pronoun.Unknown)
 {
     /// <summary>True when their looks come from their card, so the chat model must not describe them.</summary>
     public bool HasLooks => !string.IsNullOrWhiteSpace(Looks.Tags);
@@ -43,7 +44,8 @@ public static class Illustrations
             {
                 var card = cast[i].Character;
                 // Without the card's Scenario: a story's place is its World box (M18 step 3).
-                list.Add(new IllustrationPerson(name, Looks.Of(card), PictureWriter.About(card, withSetting: false) is { Length: > 0 } about ? about : null));
+                list.Add(new IllustrationPerson(name, Looks.Of(card), PictureWriter.About(card, withSetting: false) is { Length: > 0 } about ? about : null,
+                    Pronoun: people[i].Pronoun));
             }
             else
             {

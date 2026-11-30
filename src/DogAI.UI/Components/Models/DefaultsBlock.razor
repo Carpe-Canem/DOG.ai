@@ -73,7 +73,7 @@
             </select>
             @if (chosenKind is not null)
             {
-                <Hint Inline id="default-pictures-kind"><Marked Text="@PictureKindDownloads.NotYetUsed(chosenKind, _checkpoints.FirstOrDefault(c => SamePicture(c.RelativePath, Catalog.ChosenAmong(_checkpoints.Select(x => x.RelativePath).ToList())))?.Name, ImagesChoice.Follows(chosenKind, [.. _checkpoints.Select(c => c.RelativePath)], [.. _kinds.Select(k => k.Kind)], Catalog))" /></Hint>
+                <Hint Inline id="default-pictures-kind"><Marked Text="@PictureKindDownloads.WhereUsed(chosenKind, _checkpoints.FirstOrDefault(c => SamePicture(c.RelativePath, Catalog.ChosenAmong(_checkpoints.Select(x => x.RelativePath).ToList())))?.Name, ImagesChoice.Follows(chosenKind, [.. _checkpoints.Select(c => c.RelativePath)], [.. _kinds.Select(k => k.Kind)], Catalog))" /></Hint>
             }
         </label>
         <label class="wide-field">

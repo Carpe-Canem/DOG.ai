@@ -98,19 +98,19 @@ public static class PictureKindDownloads
     public const string GatedNote = "Requires your Hugging Face token. Accept its license on its Hugging Face page first, then add your token under **Connection**.";
 
     /// <summary>
-    /// The line under the Pictures choice while a kind is chosen (M33 step 3, the owner's yes to offering it before the
-    /// screens draw with it). Since step 4 <b>Images</b> draws with it; story and chat pictures draw with an SDXL
-    /// checkpoint until step 5.
+    /// The line under the Pictures choice while a kind is chosen (M33 step 3; since step 4 <b>Images</b> draws with it,
+    /// since step 5 story and chat pictures too). Portraits stay on an SDXL checkpoint (M33 step 5).
     /// </summary>
+    /// <param name="checkpoint">The SDXL checkpoint portraits draw with, or null when there is none.</param>
     /// <param name="imagesFollows">
     /// Whether Images draws with this kind now (<see cref="ImagesMemory.Follows"/>). A model picked in Images itself comes
     /// before Settings' choice, so when one is, the line says so and how to pick this one there.
     /// </param>
-    public static string NotYetUsed(PictureKind kind, string? checkpoint, bool imagesFollows = true) =>
+    public static string WhereUsed(PictureKind kind, string? checkpoint, bool imagesFollows = true) =>
         (imagesFollows
-            ? $"**Images** draws with {kind.Name}. "
-            : $"**Images** draws with the model picked there. Pick {kind.Name} in its **Model** group to draw with it. ") +
+            ? $"**Images** and story and chat pictures draw with {kind.Name}. "
+            : $"Story and chat pictures draw with {kind.Name}. **Images** draws with the model picked there. Pick {kind.Name} in its **Model** group to draw with it. ") +
         (checkpoint is null
-            ? "Story and chat pictures can’t yet, so they need an SDXL checkpoint."
-            : $"Story and chat pictures can’t yet, so they draw with {ScreenNames.Value(checkpoint)}.");
+            ? "Portraits need an SDXL checkpoint."
+            : $"Portraits draw with {ScreenNames.Value(checkpoint)}.");
 }

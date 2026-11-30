@@ -36,42 +36,106 @@
             <label class="inline-field maker-checkpoint">
                 Checkpoint
                 <select class="field" id="maker-checkpoint" @onchange="ChooseCheckpoint" disabled="@(Busy || _review is not null)"
-                        title="The next Draw or New idea uses this checkpoint until DOG.ai closes or is locked. Tries already made keep their own.">
+                        title="The next Draw or New idea uses this model until DOG.ai closes or is locked. Tries already made keep their own.">
+                    @if (_kind is null && _checkpoint is null)
+                    {
+                        <option value="" selected>Pick one…</option>
+                    }
                     @foreach (var c in _checkpoints)
                     {
-                        <option value="@c.RelativePath" selected="@(c.RelativePath == _checkpoint!.RelativePath)">@c.Name</option>
+                        <option value="@c.RelativePath" selected="@(_kind is null && c.RelativePath == _checkpoint?.RelativePath)">@c.Name</option>
                     }
-                </select>
-            </label>
-            <label class="inline-field">
-                Quality
-                <select class="field" id="maker-quality" @bind="_quality" disabled="@Busy">
-                    @foreach (var q in Enum.GetValues<PictureQuality>())
+                    @if (_kinds.Count > 0)
                     {
-                        <option value="@q">@PictureLevels.Title(q)</option>
+                        <optgroup label="Writes words">
+                            @foreach (var k in _kinds)
+                            {
+                                <option value="@PictureSettings.KindValue(k)" selected="@(_kind == k)">@k.Name</option>
+                            }
+                        </optgroup>
                     }
                 </select>
             </label>
-            <label class="inline-field">
-                Size
-                <select class="field" id="maker-size" @bind="_size" disabled="@Busy" title="@PictureLevels.Blurb(_size)">
-                    @foreach (var z in Enum.GetValues<PictureSize>())
-                    {
-                        <option value="@z">@PictureLevels.Title(z)</option>
-                    }
-                </select>
-            </label>
+            @if (_kind is null)
+            {
+                <label class="inline-field">
+                    Quality
+                    <select class="field" id="maker-quality" @bind="_quality" disabled="@Busy">
+                        @foreach (var q in Enum.GetValues<PictureQuality>())
+                        {
+                            <option value="@q">@PictureLevels.Title(q)</option>
+                        }
+                    </select>
+                </label>
+                <label class="inline-field">
+                    Size
+                    <select class="field" id="maker-size" @bind="_size" disabled="@Busy" title="@PictureLevels.Blurb(_size)">
+                        @foreach (var z in Enum.GetValues<PictureSize>())
+                        {
+                            <option value="@z">@PictureLevels.Title(z)</option>
+                        }
+                    </select>
+                </label>
+            }
             <label class="inline-field">
                 Shape
                 <select class="field" id="maker-shape" @bind="_shape" disabled="@Busy">
                     @foreach (var s in Enum.GetValues<PictureShape>())
                     {
-                        <option value="@s">@PictureLevels.Title(s, _size)</option>
+                        <option value="@s">@PictureLevels.Title(s, _kind is null ? _size : PictureSize.Normal)</option>
                     }
                 </select>
             </label>
         </div>
         <p class="small" id="maker-with"><Marked Text="@WithLine()" /></p>
+        @if (_kind is { } wordsKind && Lines is { } lines)
+        {
+            <div class="maker-words field-block" id="maker-words">
+                <span class="field-label">Words in the picture
+                    <Hint Inline About="words in the picture" Tip="@WordsTip(wordsKind)">Tick up to @PictureProse.MaxLines lines. Nothing ticked draws no words.</Hint>
+                </span>
+                @if (lines.Count == 0)
+                {
+                    <p class="small" id="maker-words-none">There’s no quoted line here of @PictureProse.MaxLineWords words or fewer.</p>
+                }
+                @for (var i = 0; i < _lines.Count; i++)
+                {
+                    var line = _lines[i];
+                    var n = i;
+                    <div class="maker-line" data-line="@n">
+                        <label class="check">
+                            <input type="checkbox" id="@($"maker-line-{n}")" checked="@line.On" disabled="@(Busy || (!line.On && TickedLines >= PictureProse.MaxLines))"
+                                   @onchange="e => line.On = e.Value is true" />
+                            <span class="maker-line-words">“@line.Words”</span>
+                        </label>
+                        <select class="field maker-line-speaker" aria-label="@($"Who says “{line.Words}”")" disabled="@Busy"
+                                @onchange="e => line.Speaker = e.Value?.ToString() is { Length: > 0 } who ? who : null">
+                            <option value="" selected="@(line.Speaker is null)">Not said who</option>
+                            @foreach (var p in People)
+                            {
+                                <option value="@p.Name" selected="@(line.Speaker == p.Name)">@p.Name</option>
+                            }
+                        </select>
+                    </div>
+                }
+                @if (LinesTooLong > 0)
+                {
+                    <p class="small" id="maker-words-long">@(LinesTooLong == 1 ? "One longer line isn’t offered" : $"{LinesTooLong} longer lines aren’t offered"). Lines over @PictureProse.MaxLineWords words often come out wrong.</p>
+                }
+                <div class="maker-typed">
+                    <select class="field" id="maker-typed-kind" aria-label="What the typed words are" disabled="@Busy" @bind="_typedKind">
+                        <option value="@WordsKind.Sound">Sound effect</option>
+                        <option value="@WordsKind.Title">Title</option>
+                    </select>
+                    <input class="field" id="maker-typed" maxlength="@PictureProse.MaxTypedLength" disabled="@Busy" placeholder="@(_typedKind == WordsKind.Title ? "Optional, like The Salt Road" : "Optional, like KRUNCH!")"
+                           @bind="_typed" @bind:event="oninput" />
+                </div>
+                @if (PictureProse.WordCount(_typed ?? "") > PictureProse.MaxLineWords)
+                {
+                    <Warn Id="maker-typed-long">Words over @PictureProse.MaxLineWords often come out wrong.</Warn>
+                }
+            </div>
+        }
 
         <div class="row">
             @if (Busy)
@@ -80,7 +144,7 @@
             }
             else
             {
-                <button class="btn @(_tries.All.Count == 0 ? "primary" : "")" id="maker-draw" disabled="@(Chat.IsBusy || _review is not null)"
+                <button class="btn @(_tries.All.Count == 0 ? "primary" : "")" id="maker-draw" disabled="@(Chat.IsBusy || _review is not null || (_kind is null && _checkpoint is null))"
                         title="The chat model plans a picture from what’s written about them, then DOG.ai draws it" @onclick="PlanAsync">
                     @(_tries.All.Count == 0 ? "Draw" : "New idea")
                 </button>
@@ -88,7 +152,7 @@
                 {
                     <button class="btn" id="maker-again" disabled="@(_review is not null || !Installed(like))" title="Draw the same prompt with a new seed, for another take side by side"
                             @onclick="() => TryAgainAsync(like)">Try again</button>
-                    @if (PictureLevels.CanMakeLarger(like.Quality))
+                    @if (like.Kind is null && PictureLevels.CanMakeLarger(like.Quality))
                     {
                         <button class="btn" id="maker-larger" disabled="@(_review is not null || !Installed(like))"
                                 title="Draw the same picture larger from its seed. The layout stays and the detail grows. Small things can change."
@@ -129,9 +193,12 @@
                 {
                     <p class="small" id="maker-place-note"><Marked Text="@(_placeNote)" /></p>
                 }
-                @NotesLine(review.Planned.Notes, "maker-notes")
+                @if (review.Kind is null)
+                {
+                    @NotesLine(review.Planned.Notes, "maker-notes")
+                }
                 <label class="field-block">
-                    <span class="field-label">Prompt <Hint Inline>The negative prompt and the numbers come from the checkpoint’s card.</Hint></span>
+                    <span class="field-label">Prompt <Hint Inline>@(review.Kind is { } rk ? $"The numbers are {rk.Name}’s own. The negative prompt holds the rating." : "The negative prompt and the numbers come from the checkpoint’s card.")</Hint></span>
                     <textarea class="field" id="maker-prompt" rows="4" @bind="_reviewPrompt"></textarea>
                 </label>
                 <p class="small maker-fact">Negative prompt: @review.Base.NegativePrompt</p>
@@ -157,8 +224,11 @@
             <details class="maker-details" id="maker-details">
                 <summary>How it was drawn</summary>
                 <p class="small maker-fact">@shown.Request.Prompt</p>
-                <p class="small maker-fact">Not wanted: @shown.Request.NegativePrompt</p>
-                @NotesLine(shown.Notes, "maker-shown-notes")
+                <p class="small maker-fact">Not wanted: @(shown.Request.NegativePrompt is { Length: > 0 } not ? not : "nothing")</p>
+                @if (shown.Kind is null)
+                {
+                    @NotesLine(shown.Notes, "maker-shown-notes")
+                }
             </details>
 
             @if (_editing && !Busy)
@@ -170,6 +240,8 @@
                         <textarea class="field" id="maker-edit-prompt" rows="4" @bind="_editPrompt"></textarea>
                     </label>
                     <div class="two">
+                        @if (shown.Kind is null)
+                        {
                         <label>
                             Quality
                             <select class="field" id="maker-edit-quality" @bind="_editQuality">
@@ -190,18 +262,19 @@
                             </select>
                             <Hint Inline><Marked Text="@(PictureLevels.Blurb(_editSize))" /></Hint>
                         </label>
+                        }
                         <label>
                             Shape
                             <select class="field" id="maker-edit-shape" @bind="_editShape">
                                 @foreach (var s in Enum.GetValues<PictureShape>())
                                 {
-                                    <option value="@s">@PictureLevels.Title(s, _editSize)</option>
+                                    <option value="@s">@PictureLevels.Title(s, shown.Kind is null ? _editSize : PictureSize.Normal)</option>
                                 }
                             </select>
                         </label>
                     </div>
                     <SeedRow Id="maker-seed" Original="@shown.Base.Seed" @bind-Value="_editSeed" />
-                    @if (_editLoras.Count > 0)
+                    @if (shown.Kind is null && _editLoras.Count > 0)
                     {
                         <div class="field-block">
                             <span class="field-label">LoRAs <Hint Inline>Trigger words stay in the prompt until you take them out.</Hint></span>
@@ -245,7 +318,7 @@
         {
             @Strip()
         }
-        <Hint About="tries" Tip="SDXL can get details wrong: hands, who holds what, one person’s features on another.">Only the try you use is kept.</Hint>
+        <Hint About="tries" Tip="@(_kind is null ? "SDXL can get details wrong: hands, who holds what, one person’s features on another." : "Picture models can get details wrong: hands, who holds what, a letter in a word.")">Only the try you use is kept.</Hint>
     }
 </Modal>
 
@@ -278,11 +351,60 @@
     /// <summary>True when <see cref="Used.Png"/> is wanted (portraits go to the cropper as PNG); false leaves it empty.</summary>
     [Parameter] public bool Png { get; set; } = true;
 
+    /// <summary>
+    /// Offer the picture model kinds that write words (M33 step 5): story and chat pictures only. Portraits keep to SDXL
+    /// checkpoints (the owner's choice names Images and story and chat pictures; portraits were never tried).
+    /// </summary>
+    [Parameter] public bool WithKinds { get; set; }
+
+    /// <summary>The quoted lines offered in <b>Words in the picture</b> while a kind is chosen (<see cref="PictureProse.Lines"/>); null shows no such part.</summary>
+    [Parameter] public IReadOnlyList<OfferedLine>? Lines { get; set; }
+
+    /// <summary>How many quoted lines were too long to offer.</summary>
+    [Parameter] public int LinesTooLong { get; set; }
+
     [Parameter] public EventCallback<Used> OnUse { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
 
     /// <summary>A plan shown before drawing: the scene and the order it was built from, so a changed place builds it again.</summary>
-    private sealed record Review(PlannedPicture Planned, string Moment, ImageRequest Base, PictureScene Scene, PictureOrder Order);
+    private sealed record Review(PlannedPicture Planned, string Moment, ImageRequest Base, PictureScene Scene, PictureOrder Order,
+        PictureKind? Kind = null, IReadOnlyList<WordsToShow>? Words = null);
+
+    /// <summary>A quoted line in <b>Words in the picture</b>: ticked or not, and who says it (the guess, which the owner can change).</summary>
+    private sealed class WordsLine(string words, string? speaker)
+    {
+        public string Words { get; } = words;
+        public string? Speaker { get; set; } = speaker;
+        public bool On { get; set; }
+    }
+
+    private List<WordsLine> _lines = [];
+    private string? _typed;
+    private WordsKind _typedKind = WordsKind.Sound;
+
+    /// <summary>The picture model kind the next Draw uses (M33 step 5), or null while a checkpoint does.</summary>
+    private PictureKind? _kind;
+
+    /// <summary>The kinds whose files are all ready (read once at open, off the page's thread), offered only where <see cref="WithKinds"/>.</summary>
+    private IReadOnlyList<PictureKind> _kinds = [];
+    private IReadOnlyList<PictureModelKind> _readyKinds = [];
+
+    /// <summary>The kind of the picture being drawn, for the status line's words.</summary>
+    private PictureKind? _drawingKind;
+
+    private int TickedLines => _lines.Count(l => l.On);
+
+    /// <summary>The words to show, as ticked and typed: lines first, then a sound effect or a title.</summary>
+    private IReadOnlyList<WordsToShow> WordsNow()
+    {
+        var words = _lines.Where(l => l.On).Take(PictureProse.MaxLines).Select(l => new WordsToShow(l.Words, WordsKind.Speech, l.Speaker)).ToList();
+        if (PictureProse.Clean(_typed ?? "") is { Length: > 0 } typed) words.Add(new WordsToShow(typed, _typedKind));
+        return words;
+    }
+
+    private static string WordsTip(PictureKind kind) =>
+        $"The quoted lines of this text, with who says each as far as DOG.ai can tell. {kind.Name} writes the words into the picture. " +
+        "Accented letters and unusual words can come out wrong, so look at the picture and use Try again.";
 
     /// <summary>A LoRA in the Edit and redraw box: used or not, and how strongly.</summary>
     private sealed class EditLora(string path, double strength)
@@ -349,8 +471,17 @@
         _files = await Task.Run(() => ImageLibrary.Scan(root));
         // Read once at open, on the page's thread (M27: never a list another thread changes).
         _checkpoints = _files.Where(f => f.Usable && f.Kind == ImageFileKind.Checkpoint).ToList();
-        // The checkpoint picked in a maker earlier in this run, else the Settings › Pictures one (also when the picked one's file is gone).
-        if (MakerChoice.Among(CheckpointPaths(), Catalog) is { } chosen) UseCheckpoint(_checkpoints.First(c => c.RelativePath == chosen));
+        // The kinds whose files are ready (M33 step 5; reading them hashes a VAE, so off the page's thread).
+        if (WithKinds)
+        {
+            _readyKinds = await Task.Run(() => PictureKindLibrary.Ready(root));
+            _kinds = [.. PictureKinds.All.Where(k => _readyKinds.Contains(k.Kind))];
+        }
+        _lines = [.. (Lines ?? []).Select(l => new WordsLine(l.Words, l.Speaker))];
+        // What a maker picked earlier in this run, else what Settings › Pictures chose (also when the picked one is gone).
+        var (kind, chosen) = MakerChoice.Pick(CheckpointPaths(), Catalog, _readyKinds, WithKinds);
+        if (kind is not null) _kind = kind;
+        else if (chosen is not null) UseCheckpoint(_checkpoints.First(c => c.RelativePath == chosen));
 
         // The picture chosen earlier in this editor, else the one kept for this owner: it can be redrawn from its seed.
         if (Pending is { } pending) _selected = _tries.Add(pending);
@@ -367,6 +498,7 @@
     /// <summary>The checkpoint the next Draw, New idea and the review's Draw use: its card, its style LoRAs, its line.</summary>
     private void UseCheckpoint(ImageFile file)
     {
+        _kind = null;
         _checkpoint = file;
         _settings = Catalog.CheckpointFor(file.RelativePath, file.Verdict);
         var styles = Catalog.StyleLorasFor(file.RelativePath);
@@ -382,20 +514,39 @@
     private void ChooseCheckpoint(ChangeEventArgs e)
     {
         if (Busy || _review is not null) return;
-        if (e.Value?.ToString() is not { Length: > 0 } value || _checkpoints.FirstOrDefault(c => c.RelativePath == value) is not { } file) return;
-        UseCheckpoint(file);
-        MakerChoice.Hold(file.RelativePath, CheckpointPaths(), Catalog);
+        if (e.Value?.ToString() is not { Length: > 0 } value) return;
+        if (PictureSettings.KindOf(value) is { } kind && _kinds.Contains(kind))
+        {
+            _kind = kind;
+            MakerChoice.HoldKind(kind, CheckpointPaths(), Catalog, _readyKinds);
+        }
+        else if (_checkpoints.FirstOrDefault(c => c.RelativePath == value) is { } file)
+        {
+            UseCheckpoint(file);
+            MakerChoice.Hold(file.RelativePath, CheckpointPaths(), Catalog, _readyKinds, WithKinds);
+        }
         _error = null;
     }
 
     /// <summary>The line under the header: the rating and the checkpoint's style LoRAs, and when the checkpoint is not Settings' one, that it is held only until DOG.ai closes.</summary>
     private string WithLine()
     {
-        var line = "Rating " + PictureRatings.Title(_prefs.Rating) +
-                   (_styleLoras.Count > 0 ? " · style LoRAs: " + string.Join(", ", _styleLoras.Select(l => ScreenNames.Value(Catalog.NameOf(l.Path)))) : "");
-        if (_checkpoint is { } c && MakerCheckpoint.DiffersFromSettings(c.RelativePath, CheckpointPaths(), Catalog)
-            && Catalog.ChosenAmong(CheckpointPaths()) is { } settings)
-            line += $" · Picked here until DOG.ai closes or is locked. **Settings › Pictures** keeps {ScreenNames.Value(Path.GetFileNameWithoutExtension(settings))}.";
+        var line = "Rating " + PictureRatings.Title(_prefs.Rating);
+        if (_kind is { } kind)
+        {
+            // M33 step 5: a kind takes no LoRAs, and one drawn at guidance 1 ignores a negative prompt.
+            if (!PictureRatings.KindHoldsByNegative(kind)) line += $" · {kind.Name} takes no negative prompt, so only the plan keeps to the rating.";
+            if (People.Any(p => p.Looks.Lora is not null)) line += " · Character LoRAs don’t apply. People are drawn from their Looks words alone.";
+        }
+        else if (_styleLoras.Count > 0)
+        {
+            line += " · style LoRAs: " + string.Join(", ", _styleLoras.Select(l => ScreenNames.Value(Catalog.NameOf(l.Path))));
+        }
+        var settings = MakerCheckpoint.Settings(CheckpointPaths(), Catalog, _readyKinds, WithKinds);
+        var differs = _kind is { } k ? settings.Kind != k : _checkpoint is { } c && MakerCheckpoint.DiffersFromSettings(c.RelativePath, CheckpointPaths(), Catalog, _readyKinds, WithKinds);
+        var settingsName = settings.Kind?.Name ?? (settings.Checkpoint is { } path ? Path.GetFileNameWithoutExtension(path) : null);
+        if (differs && settingsName is not null)
+            line += $" · Picked here until DOG.ai closes or is locked. **Settings › Pictures** keeps {ScreenNames.Value(settingsName)}.";
         return line;
     }
 
@@ -404,12 +555,13 @@
             is { } file ? Catalog.CheckpointFor(file.RelativePath, file.Verdict) : null;
 
     /// <summary>True when the checkpoint a try was drawn with is still installed, so it can be drawn again.</summary>
-    private bool Installed(PictureTry t) => CardOf(t.Checkpoint) is not null && _engine is not null;
+    private bool Installed(PictureTry t) => _engine is not null && (t.Kind is { } kind ? _readyKinds.Contains(kind.Kind) : CardOf(t.Checkpoint) is not null);
 
     private string? Missing() =>
         _engine is null ? "The picture engine isn’t installed. Install it in " + ScreenNames.Name(ModelsPlaces.EnginesName) + "."
         : _root is null ? "No models folder is set. Choose one in **Models**."
-        : _checkpoint is null || _settings is null ? "There’s no checkpoint to draw with. Download one in " + ScreenNames.Name(ModelsPlaces.GetPicturesName) + ", or put a .safetensors checkpoint in the checkpoints folder (" + ScreenNames.Name(ModelsPlaces.PicturesName) + " opens it)."
+        // With no checkpoint, a ready kind can still be picked in the list (DOG.ai never picks one by itself).
+        : _kind is null && _kinds.Count == 0 && (_checkpoint is null || _settings is null) ? "There’s no checkpoint to draw with. Download one in " + ScreenNames.Name(ModelsPlaces.GetPicturesName) + ", or put a .safetensors checkpoint in the checkpoints folder (" + ScreenNames.Name(ModelsPlaces.PicturesName) + " opens it)."
         : null;
 
     private void Refresh() => _ = InvokeAsync(StateHasChanged);
@@ -426,7 +578,8 @@
     /// <summary>The chat model plans a picture; it is drawn at once, or shown first when Settings asks for that.</summary>
     private async Task PlanAsync()
     {
-        if (_settings is null || _checkpoint is null) return;
+        var kind = _kind;
+        if (kind is null && (_settings is null || _checkpoint is null)) return;
         _error = null;
         _editing = false;
         using var cts = Begin();
@@ -460,11 +613,17 @@
             PictureScene scene;
             try
             {
-                scene = await Plan(_settings.Style, _prefs.Rating, cts.Token);
+                // A kind reads sentences: the planner fills the form as it does for a sentence checkpoint (the form is as it was).
+                scene = await Plan(kind is null ? _settings!.Style : PromptStyle.Sentences, _prefs.Rating, cts.Token);
             }
             finally
             {
                 _planning = false;
+            }
+            if (kind is not null)
+            {
+                await KindPlannedAsync(kind, scene, cts.Token);
+                return;
             }
             var order = new PictureOrder(_settings, PeopleLooks(), _styleLoras, _shape, PictureQuality.Standard, -1, _prefs.Rating, _size);
             var planned = PicturePrompt.Assemble(scene, order);
@@ -479,8 +638,8 @@
                 return;
             }
             // The plan job has ended: only now may the picture take the graphics card.
-            var size = await StartSizeAsync(_checkpoint.RelativePath, _settings, planned.Request, cts.Token);
-            await DrawAsync(() => _tries.DrawAsync(_root!, _checkpoint.RelativePath, _settings, planned.Request, _quality, _shape, size, scene.Moment, planned.Notes, Progress(), cts.Token,
+            var size = await StartSizeAsync(_checkpoint!.RelativePath, _settings!, planned.Request, cts.Token);
+            await DrawAsync(() => _tries.DrawAsync(_root!, _checkpoint.RelativePath, _settings!, planned.Request, _quality, _shape, size, scene.Moment, planned.Notes, Progress(), cts.Token,
                 place: planned.Place));
         }
         catch (OperationCanceledException)
@@ -498,9 +657,34 @@
         }
     }
 
+    /// <summary>
+    /// A kind's picture from the plan (M33 step 5): the prompt written out as prose by code (<see cref="PictureProse.Build"/>),
+    /// with the words ticked, the kind's own numbers and the negative prompt that holds the rating; shown first when Settings
+    /// asks for that, else drawn at the kind's own size (no Small, no start-size check: a kind fills the card anyway).
+    /// </summary>
+    private async Task KindPlannedAsync(PictureKind kind, PictureScene scene, CancellationToken ct)
+    {
+        var words = WordsNow();
+        var (prompt, place) = PictureProse.Build(scene, PeopleLooks(), words, Illustrations.MaxPeople);
+        var @base = kind.Request(prompt, _shape, -1, PictureRatings.KindNegative(kind, _prefs.Rating));
+        var planned = new PlannedPicture(@base, prompt, TagNotes.None, place);
+        if (_prefs.ShowPromptFirst)
+        {
+            _review = new Review(planned, scene.Moment, @base, scene, new PictureOrder(CheckpointSettings.ForFamily(ImageFamily.Sdxl), PeopleLooks(), Shape: _shape), kind, words);
+            _reviewPrompt = @base.Prompt;
+            _reviewPlace = string.Join(", ", place?.Place ?? []);
+            _reviewLight = string.Join(", ", place?.Light ?? []);
+            _placeNote = null;
+            _status = null;
+            return;
+        }
+        await DrawAsync(() => _tries.DrawKindAsync(_root!, kind, @base, _shape, scene.Moment, Progress(), ct, place), kind);
+    }
+
     private async Task DrawReviewedAsync()
     {
-        if (_review is not { } review || _settings is null || _checkpoint is null) return;
+        if (_review is not { } review) return;
+        if (review.Kind is null && (_settings is null || _checkpoint is null)) return;
         var prompt = string.Join(' ', (_reviewPrompt ?? "").Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Trim();
         if (prompt.Length == 0)
         {
@@ -516,8 +700,13 @@
         try
         {
             var @base = review.Base with { Prompt = prompt };
-            var size = await StartSizeAsync(_checkpoint.RelativePath, _settings, @base, cts.Token);
-            await DrawAsync(() => _tries.DrawAsync(_root!, _checkpoint.RelativePath, _settings, @base, _quality, _shape, size,
+            if (review.Kind is { } kind)
+            {
+                await DrawAsync(() => _tries.DrawKindAsync(_root!, kind, @base, _shape, changed ? null : review.Moment, Progress(), cts.Token, place), kind);
+                return;
+            }
+            var size = await StartSizeAsync(_checkpoint!.RelativePath, _settings!, @base, cts.Token);
+            await DrawAsync(() => _tries.DrawAsync(_root!, _checkpoint.RelativePath, _settings!, @base, _quality, _shape, size,
                 changed ? null : review.Moment, review.Planned.Notes, Progress(), cts.Token, place: place));
         }
         catch (OperationCanceledException)
@@ -543,6 +732,16 @@
         if (handEdited)
         {
             _placeNote = "You changed the prompt by hand, so DOG.ai didn’t put the place into it. Change the place in the prompt, or put the prompt back.";
+            return Task.CompletedTask;
+        }
+        if (review.Kind is { } kind)
+        {
+            // A kind's prompt is built again as prose with the place as typed.
+            var (prompt, place) = PictureProse.Build(review.Scene, review.Order.People ?? [], review.Words ?? [], Illustrations.MaxPeople, typed);
+            var @base = review.Base with { Prompt = prompt };
+            _review = review with { Planned = new PlannedPicture(@base, prompt, TagNotes.None, place), Base = @base };
+            _reviewPrompt = prompt;
+            _placeNote = null;
             return Task.CompletedTask;
         }
         var again = PicturePrompt.Assemble(review.Scene, review.Order with { TypedPlace = typed });
@@ -578,7 +777,7 @@
             var scale = await PictureLevels.LargerScaleAsync(from.Size,
                 s => FitsAsync(from.Checkpoint, from.Settings, PictureTries.Levelled(from.Base, PictureQuality.Fine, from.Shape, from.Size, s), cts.Token));
             _sizeNote = scale == PictureLevels.LargerFallbackScale ? PictureLevels.LargerFellBack : null;
-            await DrawAsync(() => _tries.MakeLargerAsync(_root!, from, scale, Progress(), cts.Token));
+            await DrawAsync(() => _tries.MakeLargerAsync(_root!, from, scale, Progress(), cts.Token), from.Kind);
         }
         catch (OperationCanceledException)
         {
@@ -601,8 +800,15 @@
             // chosen now, so a picture drawn or kept under another rating does not bring that rating's words back.
             // Quality and shape as chosen above (as before M18); the size stays the try's own, so a kept Normal picture
             // stays Normal and a picture made larger is made larger again by the same scale.
-            var again = PictureRatings.Reapply(like.Base, like.Settings, _prefs.Rating) with { Seed = -1 };
             _sizeNote = null;
+            if (like.Kind is { } kind)
+            {
+                // A kind's picture: the same prompt with a new seed, at the shape chosen above, held to the rating chosen now.
+                var next = like.Base with { Seed = -1, NegativePrompt = PictureRatings.KindNegative(kind, _prefs.Rating) };
+                await DrawAsync(() => _tries.DrawKindAsync(_root!, kind, next, _shape, like.Moment, Progress(), cts.Token, like.Place), kind);
+                return;
+            }
+            var again = PictureRatings.Reapply(like.Base, like.Settings, _prefs.Rating) with { Seed = -1 };
             await DrawAsync(() => _tries.DrawAsync(_root!, like.Checkpoint, like.Settings, again, _quality, _shape, like.Size, like.Moment, like.Notes,
                 Progress(), cts.Token, like.Scale, like.Place));
         }
@@ -635,7 +841,7 @@
         try
         {
             await DrawAsync(() => _tries.RedrawAsync(_root!, from, _editPrompt ?? "", _editQuality, _editShape, _editSize,
-                _editLoras.Where(l => l.On).Select(l => new LoraUse(l.Path, l.Strength)).ToList(), seed, Progress(), cts.Token));
+                _editLoras.Where(l => l.On).Select(l => new LoraUse(l.Path, l.Strength)).ToList(), seed, Progress(), cts.Token), from.Kind);
             if (_error is null) _editing = false;
         }
         finally
@@ -645,8 +851,9 @@
     }
 
     /// <summary>Draws through the engine (the graphics-card coordinator) and shows the result; failures and Cancel are said in words.</summary>
-    private async Task DrawAsync(Func<Task<PictureTry>> draw)
+    private async Task DrawAsync(Func<Task<PictureTry>> draw, PictureKind? kind = null)
     {
+        _drawingKind = kind;
         _status = Starting;
         _preview = null;
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -685,7 +892,7 @@
     private void Show(ImageProgress p)
     {
         if (!_drawing) return; // a late report, after the picture finished or was cancelled
-        _status = PictureWords.Of(p);
+        _status = PictureWords.Of(p, _drawingKind);
         if (p.Preview is { } preview) _preview = "data:image/png;base64," + Convert.ToBase64String(preview);
         StateHasChanged();
     }
@@ -736,8 +943,9 @@
         return OnClose.InvokeAsync();
     }
 
-    private static string Meta(PictureTry t) =>
-        $"{(t.KeptId is null ? $"Try {t.Number}" : "The picture in use")} · {PictureLevels.Title(t.Size)} · {t.LevelTitle} · {t.ImageWidth}×{t.ImageHeight} · seed {t.Base.Seed} · {Path.GetFileNameWithoutExtension(t.Checkpoint)}";
+    private static string Meta(PictureTry t) => t.Kind is null
+        ? $"{(t.KeptId is null ? $"Try {t.Number}" : "The picture in use")} · {PictureLevels.Title(t.Size)} · {t.LevelTitle} · {t.ImageWidth}×{t.ImageHeight} · seed {t.Base.Seed} · {t.ModelName}"
+        : $"{(t.KeptId is null ? $"Try {t.Number}" : "The picture in use")} · {t.ImageWidth}×{t.ImageHeight} · seed {t.Base.Seed} · {t.ModelName}";
 
     private RenderFragment Strip() => __builder =>
     {

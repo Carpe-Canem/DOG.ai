@@ -49,12 +49,12 @@ public static class ChatPictures
             // The Scenario has a block of its own, in full (M18 step 3): inside "about" it was cut off after a long description.
             var scenario = CharacterPrompt.Fill(card.Scenario, name, user).Trim();
             list.Add(new IllustrationPerson(name, Looks.Of(card), PictureWriter.About(card, withSetting: false) is { Length: > 0 } about ? about : null,
-                scenario.Length > 0 ? scenario : null));
+                scenario.Length > 0 ? scenario : null, DogAI.Core.Text.Pronouns.Guess(card.Description, card.Personality)));
         }
         if (persona?.Name.Trim() is { Length: > 0 } personaName && !list.Any(p => p.Name.Equals(personaName, StringComparison.OrdinalIgnoreCase)))
         {
             var about = persona.Description.Trim();
-            list.Add(new IllustrationPerson(personaName, Looks.Of(persona), about.Length > 0 ? about : null));
+            list.Add(new IllustrationPerson(personaName, Looks.Of(persona), about.Length > 0 ? about : null, Pronoun: DogAI.Core.Text.Pronouns.Guess(persona.Description)));
         }
         return list;
     }

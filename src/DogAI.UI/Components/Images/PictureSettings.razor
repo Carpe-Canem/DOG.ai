@@ -33,7 +33,7 @@
         </select>
         @if (Kind is { } kind)
         {
-            <Hint Inline id="pictures-kind-note"><Marked Text="@PictureKindDownloads.NotYetUsed(kind, _checkpoints.FirstOrDefault(c => c.RelativePath == _chosen)?.Name, ImagesChoice.Follows(kind, [.. _checkpoints.Select(c => c.RelativePath)], [.. _kinds.Select(k => k.Kind)], Catalog))" /></Hint>
+            <Hint Inline id="pictures-kind-note"><Marked Text="@PictureKindDownloads.WhereUsed(kind, _checkpoints.FirstOrDefault(c => c.RelativePath == _chosen)?.Name, ImagesChoice.Follows(kind, [.. _checkpoints.Select(c => c.RelativePath)], [.. _kinds.Select(k => k.Kind)], Catalog))" /></Hint>
         }
         else
         {

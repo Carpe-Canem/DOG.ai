@@ -243,13 +243,14 @@ public class ImagesKindTests
     }
 
     [Fact]
-    public void The_line_under_the_settings_choice_says_images_draws_with_it_and_story_pictures_cannot_yet()
+    public void The_line_under_the_settings_choice_says_images_and_story_pictures_draw_with_it_and_portraits_do_not()
     {
-        Assert.Equal("Images draws with Qwen-Image-2512. Story and chat pictures can’t yet, so they draw with nova_v6.",
-            ScreenNames.Plain(PictureKindDownloads.NotYetUsed(Qwen, "nova_v6")));
-        Assert.Contains("need an SDXL checkpoint", PictureKindDownloads.NotYetUsed(Qwen, null));
-        Assert.Equal("Images draws with the model picked there. Pick Qwen-Image-2512 in its Model group to draw with it. Story and chat pictures can’t yet, so they draw with nova_v6.",
-            ScreenNames.Plain(PictureKindDownloads.NotYetUsed(Qwen, "nova_v6", imagesFollows: false)));
+        // Since M33 step 5 story and chat pictures draw with the kind too; portraits stay on an SDXL checkpoint.
+        Assert.Equal("Images and story and chat pictures draw with Qwen-Image-2512. Portraits draw with nova_v6.",
+            ScreenNames.Plain(PictureKindDownloads.WhereUsed(Qwen, "nova_v6")));
+        Assert.Contains("Portraits need an SDXL checkpoint.", PictureKindDownloads.WhereUsed(Qwen, null));
+        Assert.Equal("Story and chat pictures draw with Qwen-Image-2512. Images draws with the model picked there. Pick Qwen-Image-2512 in its Model group to draw with it. Portraits draw with nova_v6.",
+            ScreenNames.Plain(PictureKindDownloads.WhereUsed(Qwen, "nova_v6", imagesFollows: false)));
     }
 
     /// <summary>The door says what it is closed for; a video's words are as they were, letter for letter.</summary>

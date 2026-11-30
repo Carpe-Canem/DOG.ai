@@ -103,6 +103,23 @@ public static class PictureRatings
         _ => "The picture must suit anyone: everyone is fully clothed, and nothing in it is suggestive or gory.",
     };
 
+    /// <summary>
+    /// The negative prompt that holds a picture model kind to <paramref name="rating"/> (M33 step 5): a kind takes no rating
+    /// words, so what lies above the level is asked against instead. Empty for Explicit, and for a kind drawn at guidance
+    /// 1 (Z-Image Turbo, FLUX.2 klein), where a negative prompt does nothing: only the planner's rating line holds those.
+    /// </summary>
+    public static string KindNegative(PictureKind kind, PictureRating rating) =>
+        !KindHoldsByNegative(kind) ? "" : rating switch
+        {
+            PictureRating.Sensitive => "nudity, nsfw, sexual content, exposed breasts, genitals, gore",
+            PictureRating.Questionable => "sexual intercourse, explicit sexual content, genitals",
+            PictureRating.Explicit => "",
+            _ => "nudity, nsfw, sexual content, suggestive pose, revealing clothing, underwear, cleavage, gore, blood",
+        };
+
+    /// <summary>True when a negative prompt can hold the rating for this kind: it is drawn with real guidance (above 1).</summary>
+    public static bool KindHoldsByNegative(PictureKind kind) => kind.Sampling.Guidance > 1.0;
+
     /// <summary>The words of the chosen rating, the negative prompt with the words above it added, without repeats.</summary>
     public static (string Words, string Negative) Apply(CheckpointSettings settings, PictureRating rating)
     {

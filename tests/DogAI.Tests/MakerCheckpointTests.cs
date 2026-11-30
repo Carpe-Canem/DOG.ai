@@ -106,8 +106,11 @@ public sealed class MakerCheckpointTests
     {
         var maker = Maker;
         Assert.Contains("id=\"maker-checkpoint\"", maker);
-        Assert.Contains("MakerChoice.Among(", maker);
+        // Since M33 step 5 the maker asks Pick (a kind in story and chat makers, else the checkpoint, as Among gives it).
+        Assert.Contains("MakerChoice.Pick(", maker);
         Assert.Contains("MakerChoice.Hold(", maker);
+        Assert.Contains("MakerChoice.HoldKind(", maker);
+        Assert.DoesNotContain("ChooseKindAsync", maker);
         Assert.DoesNotContain("ChooseAsync", maker);
         Assert.DoesNotContain("SetPreferencesAsync", maker);
         Assert.DoesNotContain("ImagesMemory", maker);
