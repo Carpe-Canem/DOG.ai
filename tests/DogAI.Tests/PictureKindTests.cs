@@ -578,6 +578,9 @@ public class PictureKindCardTests
         var refused = await Assert.ThrowsAsync<ImageEngineException>(() => crowded.Coordinator.DrawAsync(Picture));
         Assert.Contains("Another program is using the graphics card", refused.Message);
         Assert.Equal("", crowded.Order());
+        // Refused before the engine was asked: nothing is on the card, so the door is not held.
+        Assert.False(crowded.Door.IsClosed);
+        Assert.False(crowded.Coordinator.HoldsDoorForKind);
         Assert.True(crowded.Chat.IsLoaded);
         Assert.Empty(crowded.Images.Plans);
     }

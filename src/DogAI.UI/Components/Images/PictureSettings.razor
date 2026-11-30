@@ -5,6 +5,7 @@
 @using DogAI.Engine.Images
 @implements IDisposable
 @inject ImageModelCatalog Catalog
+@inject ImagesMemory ImagesChoice
 @inject ISettingsStore SettingsStore
 @inject ExtraTags Extra
 
@@ -32,7 +33,7 @@
         </select>
         @if (Kind is { } kind)
         {
-            <Hint Inline id="pictures-kind-note"><Marked Text="@PictureKindDownloads.NotYetUsed(kind, _checkpoints.FirstOrDefault(c => c.RelativePath == _chosen)?.Name)" /></Hint>
+            <Hint Inline id="pictures-kind-note"><Marked Text="@PictureKindDownloads.NotYetUsed(kind, _checkpoints.FirstOrDefault(c => c.RelativePath == _chosen)?.Name, ImagesChoice.Follows(kind, [.. _checkpoints.Select(c => c.RelativePath)], [.. _kinds.Select(k => k.Kind)], Catalog))" /></Hint>
         }
         else
         {

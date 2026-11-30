@@ -61,6 +61,18 @@ else if (!_ready)
 {
     <p class="note">Looking at the image models…</p>
 }
+else if (_engine is not null && _kind is null && _checkpoint is null && _kinds.Count > 0)
+{
+    @* No checkpoint, and a picture model that writes words is ready but not chosen anywhere (M33 step 4): the owner picks
+       it here; DOG.ai never picks one by itself. *@
+    <div class="notice images-pick-kind" id="images-pick-kind"><span><Marked Text="@ImagesPanels.PickKind" /></span>
+        @foreach (var k in _kinds)
+        {
+            var offered = k;
+            <button class="btn" id="@($"images-use-kind-{offered.Id}")" @onclick="() => PickKindAsync(offered)">@offered.Name</button>
+        }
+    </div>
+}
 else if (Missing() is { } missing)
 {
     <div class="notice" id="images-missing"><span><Marked Text="@missing" /></span>
@@ -714,6 +726,13 @@ else
             Session.Type(prompt, negative);
         }
         _note = null;
+    }
+
+    /// <summary>The owner picked a ready kind on the page that had nothing to draw with.</summary>
+    private async Task PickKindAsync(PictureKind kind)
+    {
+        await Memory.ChooseKindAsync(kind);
+        UseKind(kind);
     }
 
     private async Task ResetSamplingAsync()

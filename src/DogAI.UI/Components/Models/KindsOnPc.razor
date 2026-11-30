@@ -10,6 +10,7 @@
 @inject CardCoordinator Card
 @inject IDesktopShell Desktop
 @inject ImageModelCatalog Catalog
+@inject ImagesMemory ImagesChoice
 
 <section class="group" id="kinds-here">
     <h3 class="group-title">Picture models that write words</h3>
@@ -164,6 +165,7 @@
             _error = await Task.Run(() => PictureKindLibrary.DeleteSet(root, doomed.Kind));
             // A deleted set is no longer chosen: downloading it again must not make it the default by itself.
             if (_error is null && Catalog.ChosenKind?.Kind == doomed.Kind.Kind) await Catalog.ChooseAsync(Catalog.Chosen);
+            if (_error is null) await ImagesChoice.ForgetKindAsync(doomed.Kind);
         }
         finally
         {

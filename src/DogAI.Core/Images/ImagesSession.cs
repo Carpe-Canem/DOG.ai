@@ -511,6 +511,9 @@ public static class ImagesPanels
     /// <summary>The rest of the LoRAs' line, behind its ⓘ (M28 step 4).</summary>
     public const string LorasMore = "DOG.ai draws with each LoRA in use at the strength beside it. It never adds trigger words by itself. Press a trigger word to put it into the prompt, and press it again to take it out.";
 
+    /// <summary>The line on Images when it has no checkpoint and a picture model that writes words is ready but not chosen (M33 step 4).</summary>
+    public const string PickKind = "There’s no checkpoint here. Pick a picture model that writes words to draw with:";
+
     /// <summary>The prompt box's placeholder while a picture model kind is picked (M33 step 4).</summary>
     public const string KindPlaceholder = "What to draw, in sentences, e.g. A bakery window with a sign that says \"FRESH BREAD\"";
 

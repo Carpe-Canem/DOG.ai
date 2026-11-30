@@ -741,6 +741,7 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
     private async Task<ImageResult> DrawFillingCardAsync(PictureKind kind, ImageRequest request, IProgress<ImageProgress>? progress, CancellationToken ct)
     {
         Interlocked.Increment(ref _pictures);
+        var reached = false;
         try
         {
             _door.Close(kind.Name);
@@ -754,6 +755,7 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
                 // A guest that was on its way onto the card is let in first, so the card is measured with it there.
                 await _door.EmptyAsync(ct).ConfigureAwait(false);
                 var plan = await ClearForKindAsync(kind, model, progress, ct).ConfigureAwait(false);
+                reached = true;
                 return await _images.DrawPlannedAsync(request, plan, progress, ct).ConfigureAwait(false);
             }
             finally
@@ -764,7 +766,9 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
         finally
         {
             Interlocked.Decrement(ref _pictures);
-            HoldOrOpen(kind);
+            // A picture refused before the engine was asked left nothing on the card: the door opens at once.
+            if (reached) HoldOrOpen(kind);
+            else _door.Open(kind.Name);
             Changed?.Invoke();
         }
     }

@@ -102,7 +102,15 @@ public static class PictureKindDownloads
     /// screens draw with it). Since step 4 <b>Images</b> draws with it; story and chat pictures draw with an SDXL
     /// checkpoint until step 5.
     /// </summary>
-    public static string NotYetUsed(PictureKind kind, string? checkpoint) => checkpoint is null
-        ? $"**Images** draws with {kind.Name}. Story and chat pictures can’t yet, so they need an SDXL checkpoint."
-        : $"**Images** draws with {kind.Name}. Story and chat pictures can’t yet, so they draw with {ScreenNames.Value(checkpoint)}.";
+    /// <param name="imagesFollows">
+    /// Whether Images draws with this kind now (<see cref="ImagesMemory.Follows"/>). A model picked in Images itself comes
+    /// before Settings' choice, so when one is, the line says so and how to pick this one there.
+    /// </param>
+    public static string NotYetUsed(PictureKind kind, string? checkpoint, bool imagesFollows = true) =>
+        (imagesFollows
+            ? $"**Images** draws with {kind.Name}. "
+            : $"**Images** draws with the model picked there. Pick {kind.Name} in its **Model** group to draw with it. ") +
+        (checkpoint is null
+            ? "Story and chat pictures can’t yet, so they need an SDXL checkpoint."
+            : $"Story and chat pictures can’t yet, so they draw with {ScreenNames.Value(checkpoint)}.");
 }

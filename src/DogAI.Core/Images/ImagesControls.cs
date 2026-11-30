@@ -318,6 +318,21 @@ public sealed class ImagesMemory(IDocumentStore? documents = null)
         return catalog.ChosenAmong(installed) is { } checkpoint ? (null, checkpoint) : (null, null);
     }
 
+    /// <summary>True when the Images section draws with <paramref name="kind"/> now (<see cref="Pick"/>): what Settings' line says.</summary>
+    public bool Follows(PictureKind kind, IReadOnlyList<string> installed, IReadOnlyCollection<PictureModelKind> ready, ImageModelCatalog catalog) =>
+        Pick(installed, ready, catalog).Kind == kind;
+
+    /// <summary>
+    /// Forgets the kind picked here when its set is deleted (M33 step 4, as Settings does since step 3): getting it again
+    /// later does not make Images draw with it by itself.
+    /// </summary>
+    public async Task ForgetKindAsync(PictureKind kind, CancellationToken ct = default)
+    {
+        if (_doc.Kind != kind.Id) return;
+        _doc.Kind = null;
+        await PersistAsync(ct);
+    }
+
     /// <summary>
     /// A kind's controls (M33 step 4): its sampling as the owner left it here, else its own; its size for the shape last
     /// picked for a kind (its own sizes only); the seed and the count shared with the checkpoints. LoRAs and the hires fix

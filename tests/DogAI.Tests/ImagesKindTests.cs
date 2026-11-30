@@ -172,6 +172,18 @@ public class ImagesKindTests
         await reread.LoadAsync();
         Assert.Equal("qwen-image", reread.Kind);
         Assert.Null(catalog.ChosenKind == Qwen ? "Settings changed" : null);
+
+        // What Settings' line says: Images follows Settings' kind only when nothing is picked in Images that comes first.
+        Assert.True(reread.Follows(Qwen, installed, ready, catalog));
+        await reread.ChooseAsync("a.safetensors");
+        Assert.False(reread.Follows(PictureKinds.ZImageTurbo, installed, ready, catalog));
+        // A deleted set is forgotten here too (as in Settings): getting it again does not make Images draw with it.
+        await reread.ChooseKindAsync(Qwen);
+        await reread.ForgetKindAsync(PictureKinds.ZImageTurbo);
+        Assert.Equal("qwen-image", reread.Kind);
+        await reread.ForgetKindAsync(Qwen);
+        Assert.Null(reread.Kind);
+        Assert.Equal((null, "a.safetensors"), reread.Pick(installed, ready, catalog));
     }
 
     /// <summary>
@@ -236,6 +248,8 @@ public class ImagesKindTests
         Assert.Equal("Images draws with Qwen-Image-2512. Story and chat pictures can’t yet, so they draw with nova_v6.",
             ScreenNames.Plain(PictureKindDownloads.NotYetUsed(Qwen, "nova_v6")));
         Assert.Contains("need an SDXL checkpoint", PictureKindDownloads.NotYetUsed(Qwen, null));
+        Assert.Equal("Images draws with the model picked there. Pick Qwen-Image-2512 in its Model group to draw with it. Story and chat pictures can’t yet, so they draw with nova_v6.",
+            ScreenNames.Plain(PictureKindDownloads.NotYetUsed(Qwen, "nova_v6", imagesFollows: false)));
     }
 
     /// <summary>The door says what it is closed for; a video's words are as they were, letter for letter.</summary>
