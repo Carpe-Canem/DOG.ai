@@ -95,7 +95,7 @@
             {
                 <label class="inline-field">
                     @BubbleRoom.Label
-                    <select class="field" id="maker-bubbles" @bind="_bubbles" disabled="@Busy" title="@ScreenNames.Plain(BubbleRoom.About)">
+                    <select class="field" id="maker-bubbles" @bind="_bubbles" disabled="@(Busy || _review is not null)" title="@ScreenNames.Plain(BubbleRoom.About)">
                         @foreach (var b in Enum.GetValues<BubbleChoice>())
                         {
                             <option value="@b">@BubbleRoom.Name(b)</option>

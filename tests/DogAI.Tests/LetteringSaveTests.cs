@@ -99,6 +99,14 @@ public class LetteringSaveTests
     }
 
     [Fact]
+    public void The_two_tags_are_tags_the_tag_list_keeps()
+    {
+        // Check my tags offers no change to what the row put in.
+        foreach (var choice in new[] { BubbleChoice.Speech, BubbleChoice.Thought })
+            Assert.Empty(TagCheck.Offers(BubbleRoom.Set("", choice), PromptBox.Prompt, TagList.Bundled, new HashSet<string>()));
+    }
+
+    [Fact]
     public void It_is_offered_only_for_a_checkpoint_trained_on_tags()
     {
         Assert.True(BubbleRoom.Offered(Illustrious, null));
@@ -149,5 +157,7 @@ public class LetteringSaveTests
         Assert.Contains("BubblesOffered => WithKinds && _checkpoint is not null && BubbleRoom.Offered(_settings, _kind)", maker);
         Assert.Contains("Bubbles: BubblesOffered ? _bubbles : BubbleChoice.Off", maker);
         Assert.Contains("private BubbleChoice _bubbles;", maker);
+        // A review's prompt was built with the choice of its plan: the list waits, as the checkpoint list does.
+        Assert.Contains("id=\"maker-bubbles\" @bind=\"_bubbles\" disabled=\"@(Busy || _review is not null)\"", maker);
     }
 }

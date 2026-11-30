@@ -180,7 +180,7 @@ else
                                 var bubbles = b;
                                 var on = BubbleRoom.Of(Session.Prompt) == bubbles;
                                 <button type="button" id="@($"images-bubbles-{bubbles.ToString().ToLowerInvariant()}")" class="@(on ? "active" : "")" aria-pressed="@(on ? "true" : "false")"
-                                        title="@(BubbleRoom.Tag(bubbles) is { } tag ? $"Adds {tag} to the prompt" : "No bubble tag in the prompt")"
+                                        title="@(BubbleRoom.Tag(bubbles) is { } tag ? $"Put {tag} at the end of the prompt" : "Take the bubble tags out of the prompt")"
                                         @onclick="() => Session.Type(BubbleRoom.Set(Session.Prompt, bubbles), Session.Negative)">@BubbleRoom.Name(bubbles)</button>
                             }
                         </div>
