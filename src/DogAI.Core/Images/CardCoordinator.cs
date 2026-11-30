@@ -595,10 +595,13 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
     }
 
     /// <summary>Why "Unload everything" must wait, in words for the owner, or null when it may run.</summary>
-    public string? BusyReason =>
-        _chat.IsBusy ? "A reply is being written. Unload when it has finished."
-        : IsMakingVideo ? "A video is being made. Unload when it has finished."
-        : IsBusy ? "A picture is being drawn. Unload when it has finished."
+    public string? BusyReason => BusyWith is { } what ? what + " Unload when it has finished." : null;
+
+    /// <summary>What a model is doing on the card now, as a sentence ("A reply is being written."), or null when nothing is.</summary>
+    public string? BusyWith =>
+        _chat.IsBusy ? "A reply is being written."
+        : IsMakingVideo ? "A video is being made."
+        : IsBusy ? "A picture is being drawn."
         : null;
 
     /// <summary>

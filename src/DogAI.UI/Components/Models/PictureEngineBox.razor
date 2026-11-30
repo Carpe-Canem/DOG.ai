@@ -75,7 +75,7 @@
     {
         <div class="notice @(_bad ? "bad" : "ok")"><span><Marked Text="@_message" /></span></div>
     }
-    @if (ImageUpdater.IsInstalled && !_installing)
+    @if (!_installing && ImageUpdater.InstalledBytes > 0)
     {
         <EngineRemove Id="picture-engine-remove" Name="picture engine" Folder="@Paths.ImageEngineDirectory" Bytes="@ImageUpdater.InstalledBytes"
                       After="Pictures and videos can’t be made until you install it again. Your models and kept pictures stay." Why="@RemoveBlocked" OnRemove="RemoveAsync" />

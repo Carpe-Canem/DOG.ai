@@ -73,7 +73,7 @@
     {
         <div class="notice @(_bad ? "bad" : "ok")"><span><Marked Text="@_message" /></span></div>
     }
-    @if (VoiceUpdater.IsInstalled && !_installing)
+    @if (!_installing && VoiceUpdater.InstalledBytes > 0)
     {
         <EngineRemove Id="voice-engine-remove" Name="voice engine" Folder="@Paths.VoiceEngineDirectory" Bytes="@VoiceUpdater.InstalledBytes"
                       After="Chatterbox and the voices you made can’t speak until you install it again. Another voice reads instead. Your models and the voices you made stay." Why="@(Blocked ? "Another engine is being installed. Remove it when that has finished." : null)" OnRemove="RemoveAsync" />

@@ -639,8 +639,17 @@
         if (job.UseCase == ImageDownloads.UseCase) _ = InvokeAsync(ScanAsync);
     }
 
+    /// <summary>The part the folder was last read for: another part reads it again (a file may have gone meanwhile).</summary>
+    private string? _scannedPart;
+
+    protected override void OnParametersSet()
+    {
+        if (_scannedPart is not null && _scannedPart != Part && !_drawing) _ = ScanAsync();
+    }
+
     private async Task ScanAsync()
     {
+        _scannedPart = Part;
         var settings = await SettingsStore.LoadAsync();
         _root = settings.ImageFolder();
         var root = _root;

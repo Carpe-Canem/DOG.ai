@@ -10,6 +10,7 @@
 @inject CardCoordinator Card
 @inject ModelBenchmark Bench
 @inject EmbeddingServer SearchModel
+@inject LlamaServerLocator Locator
 
 @* Models › Engines: the chat engine (llama.cpp) and, under it, the picture engine (stable-diffusion.cpp) and the voice
    engine (a pinned llama.cpp for voices, M30 step 3), each with its own check and install. Only one install runs at a
@@ -25,10 +26,11 @@
         }
         <div class="kv"><span>Graphics driver</span><span>@(Ctx.Hardware.DriverCuda is { } cuda ? $"NVIDIA, supports CUDA {cuda}" : "No NVIDIA driver found")</span></div>
     </div>
-    @if (Updater.IsInstalled && _installing is null)
+    @* Shown while anything of DOG.ai's copy is left, so a removal that stopped half way can be finished. *@
+    @if (_installing is null && Updater.InstalledBytes > 0)
     {
         <EngineRemove Id="chat-engine-remove" Name="chat engine" Folder="@Paths.EngineDirectory" Bytes="@Updater.InstalledBytes"
-                      After="Chat models and document search can’t run until you install it again. Your models and the picture and voice engines stay." Why="@RemoveBlocked" OnRemove="RemoveChatAsync" />
+                      After="@ChatAfter" Why="@RemoveBlocked" OnRemove="RemoveChatAsync" />
     }
 </section>
 
@@ -211,11 +213,17 @@
 
     private bool _removing;
 
+    /// <summary>What happens after the chat engine is removed: another copy on this PC takes over, or chats stop.</summary>
+    private string ChatAfter => (Locator.FindBesidesOwn() is not null
+        ? "DOG.ai then uses the other copy of llama.cpp on this PC (from winget). "
+        : "Chat models and document search can’t run until you install it again. ")
+        + "Your models and the picture and voice engines stay.";
+
     /// <summary>Why DOG.ai's copy of llama.cpp may not be removed now, in words, or null.</summary>
     private string? RemoveBlocked =>
         _pictureInstalling || _voiceInstalling ? "Another engine is being installed. Remove it when that has finished."
         : Bench.IsRunning ? "A benchmark is running. Remove it when that has finished."
-        : Card.BusyReason is { } busy ? DogAI.Core.Text.ScreenNames.Plain(busy)
+        : Card.BusyWith is { } busy ? busy + " Remove it when it has finished."
         : null;
 
     /// <summary>
@@ -242,6 +250,8 @@
         {
             _removing = false;
         }
+        // Measured again: the model left the card, and the Models list's line under Engines names the copy in use.
+        await Ctx.RefreshAsync();
     }
 
     private void Say(string text, bool bad = false)

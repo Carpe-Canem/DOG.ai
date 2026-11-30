@@ -322,7 +322,11 @@ else
     /// Measured again (Measure again, a load, a changed setting): the disk is read again too, so a model deleted outside
     /// DOG.ai stops counting as installed (Recommended's mark, the count beside On this PC).
     /// </summary>
-    private void OnContext() => InvokeAsync(ScanAsync);
+    private void OnContext() => InvokeAsync(async () =>
+    {
+        StateHasChanged();
+        await ScanAsync();
+    });
 
     /// <summary>The tab the installed files were last read for: a tab change reads them again.</summary>
     private string? _scannedFor;

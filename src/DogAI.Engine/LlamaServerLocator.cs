@@ -14,6 +14,22 @@ public sealed class LlamaServerLocator(AppPaths paths)
 
     public string? Find() => Candidates().FirstOrDefault(File.Exists);
 
+    /// <summary>
+    /// The copy DOG.ai would use if its own were gone (winget's or one on PATH, never in a portable install), or null:
+    /// what Models › Engines says before DOG.ai's own copy is removed.
+    /// </summary>
+    public string? FindBesidesOwn()
+    {
+        var own = Path.GetFullPath(Path.Combine(paths.EngineDirectory, FileName));
+        return Candidates().Where(c => !string.Equals(SafeFull(c), own, StringComparison.OrdinalIgnoreCase)).FirstOrDefault(File.Exists);
+    }
+
+    private static string SafeFull(string path)
+    {
+        try { return Path.GetFullPath(path); }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException) { return path; }
+    }
+
     /// <summary>What to tell the user when <see cref="Find"/> comes back empty.</summary>
     public string MissingMessage => MissingText(paths.IsPortable);
 
