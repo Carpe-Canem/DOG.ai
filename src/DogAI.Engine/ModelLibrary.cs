@@ -26,14 +26,15 @@ public static partial class ModelLibrary
     /// <remarks>
     /// The video models folder (<c>&lt;folder&gt;\video</c> of every folder looked in) is skipped: the video model's text
     /// encoder is a .gguf, and its header even counts as a document search model's (<see cref="GgufInfo.IsEmbedding"/>), so
-    /// it would be offered as a chat model and could be picked for document search (M20 step 3). Skipped for every folder
+    /// it would be offered as a chat model and could be picked for document search (M20 step 3). The voice folder and the
+    /// image folder are skipped too (M30, M33). Skipped for every folder
     /// looked in, also when one of them holds another (an extra folder above the models folder).
     /// </remarks>
     public static IReadOnlyList<ModelFile> ScanAll(IEnumerable<string?> directories)
     {
         var found = new Dictionary<string, ModelFile>(StringComparer.OrdinalIgnoreCase);
         var roots = directories.Where(d => !string.IsNullOrWhiteSpace(d)).Select(d => d!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var skipped = roots.Select(VideoFolderOf).Concat(roots.Select(VoiceFolderOf)).OfType<string>().ToList();
+        var skipped = roots.Select(VideoFolderOf).Concat(roots.Select(VoiceFolderOf)).Concat(roots.Select(ImageFolderOf)).OfType<string>().ToList();
         foreach (var directory in roots)
         {
             if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory)) continue;
@@ -76,6 +77,23 @@ public static partial class ModelLibrary
         try
         {
             return System.IO.Path.Combine(System.IO.Path.GetFullPath(directory), "voice") + System.IO.Path.DirectorySeparatorChar;
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The image models folder inside a models folder (M33 step 2): a picture model kind besides SDXL keeps its files
+    /// there (<c>image\qwen-image</c>), and Qwen-Image's text encoder is a real Qwen2.5-VL chat model's GGUF, so it would
+    /// be offered as one. Nothing in the image folder is ever a chat model.
+    /// </summary>
+    private static string? ImageFolderOf(string directory)
+    {
+        try
+        {
+            return System.IO.Path.Combine(System.IO.Path.GetFullPath(directory), DogAI.Core.Images.ImageFolders.Name) + System.IO.Path.DirectorySeparatorChar;
         }
         catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
         {

@@ -14,6 +14,11 @@ public enum ImagePrediction
 /// <param name="CheckpointPath">Full path of a .safetensors checkpoint.</param>
 /// <param name="LoraFolder">The folder LoRAs are read from; <see cref="LoraUse.Path"/> is relative to it.</param>
 /// <param name="VaePath">A separate VAE file, or null for the one inside the checkpoint.</param>
+/// <param name="Kind">
+/// The kind of model (M33). For any kind but <see cref="PictureModelKind.Sdxl"/>, <paramref name="CheckpointPath"/> is the
+/// diffusion model, <paramref name="VaePath"/> the kind's own VAE and <paramref name="TextEncoderPath"/> its text encoder
+/// (<see cref="PictureKinds.ModelFor(string, PictureKind)"/>).
+/// </param>
 /// <param name="UpscalerFolder">
 /// The folder upscaler files are read from (<see cref="ImageEnlarge.Upscaler"/> names one at its top level), or null.
 /// The engine is pointed at it only while every file in it is one DOG.ai lets it open.
@@ -23,7 +28,9 @@ public sealed record ImageModel(
     string? LoraFolder = null,
     string? VaePath = null,
     ImagePrediction Prediction = ImagePrediction.Auto,
-    string? UpscalerFolder = null);
+    string? UpscalerFolder = null,
+    PictureModelKind Kind = PictureModelKind.Sdxl,
+    string? TextEncoderPath = null);
 
 /// <summary>A LoRA used for one picture.</summary>
 /// <param name="Path">The file, relative to <see cref="ImageModel.LoraFolder"/> (for example "style/ink.safetensors").</param>
@@ -52,6 +59,10 @@ public enum ImageFormat
 /// <param name="Count">Pictures drawn one after another from <see cref="Seed"/> (the engine adds one per picture).</param>
 /// <param name="Preview">Send small in-progress pictures through <see cref="ImageProgress.Preview"/>.</param>
 /// <param name="PreviewEvery">A preview every this many steps.</param>
+/// <param name="FlowShift">
+/// Sent as <c>sample_params.flow_shift</c> for a kind that takes one (Qwen-Image: 3); null, as for every SDXL picture,
+/// sends nothing, so SDXL's request is as it was before M33.
+/// </param>
 public sealed record ImageRequest(
     string Prompt,
     string NegativePrompt = "",
@@ -69,7 +80,8 @@ public sealed record ImageRequest(
     int? Quality = null,
     int Count = 1,
     bool Preview = false,
-    int PreviewEvery = 3)
+    int PreviewEvery = 3,
+    double? FlowShift = null)
 {
     public const int MinSide = 256;
     public const int MaxSide = 4096;
@@ -111,6 +123,7 @@ public sealed record ImageRequest(
         }
         if (Steps is < 1 or > MaxSteps) problems.Add($"Steps must be between 1 and {MaxSteps}.");
         if (Guidance is < 0 or > 30 || double.IsNaN(Guidance)) problems.Add("Guidance must be between 0 and 30.");
+        if (FlowShift is { } shift && (shift is <= 0 or > 20 || double.IsNaN(shift))) problems.Add("Flow shift must be above 0 and at most 20.");
         if (ClipSkip is < 1 or > 12) problems.Add("Clip skip must be between 1 and 12.");
         if (Quality is < 0 or > 100) problems.Add("Quality must be between 0 and 100.");
         if (Count is < 1 or > MaxCount) problems.Add($"Between 1 and {MaxCount} pictures can be drawn at once.");

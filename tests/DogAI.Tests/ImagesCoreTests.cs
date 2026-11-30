@@ -798,7 +798,8 @@ public sealed class ImagesCoreTests : IDisposable
             await using (var reader = await command.ExecuteReaderAsync())
                 while (await reader.ReadAsync()) columns.Add(reader.GetString(0));
             Assert.Equal(["Preview", "Image"], columns.TakeLast(2));
-            Assert.Equal(24, columns.Count);
+            // 24 until M33, which added the kind, the text encoder and the flow shift before the preview.
+            Assert.Equal(27, columns.Count);
             command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE name IN ('IX_Pictures_OwnerKind_OwnerId', 'Pictures_message_ad', 'Pictures_character_ad', 'Pictures_persona_ad', 'Pictures')";
             Assert.Equal(5L, await command.ExecuteScalarAsync());
             command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE name LIKE 'Pictures_new%'";

@@ -115,6 +115,9 @@ public sealed partial class DogDbContext(DbContextOptions<DogDbContext> options)
             e.Property(p => p.Image).IsRequired();
             e.Property(p => p.Checkpoint).HasMaxLength(400);
             e.Property(p => p.Vae).HasMaxLength(400);
+            e.Property(p => p.TextEncoder).HasMaxLength(400);
+            // The kind of picture model, by name (M33): every row from before reads Sdxl.
+            e.Property(p => p.Kind).HasConversion<string>().HasMaxLength(40);
             e.Property(p => p.Sampler).HasMaxLength(40);
             e.Property(p => p.Scheduler).HasMaxLength(40);
             e.Property(p => p.Loras).HasConversion(Json<List<LoraUse>>(), JsonComparer<List<LoraUse>>());

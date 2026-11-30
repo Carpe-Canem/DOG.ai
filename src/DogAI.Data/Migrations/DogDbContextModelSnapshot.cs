@@ -574,6 +574,9 @@ namespace DogAI.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<double?>("FlowShift")
+                        .HasColumnType("REAL");
+
                     b.Property<double>("Guidance")
                         .HasColumnType("REAL");
 
@@ -595,6 +598,11 @@ namespace DogAI.Data.Migrations
 
                     b.Property<int>("ImageWidth")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Loras")
                         .IsRequired()
@@ -636,6 +644,10 @@ namespace DogAI.Data.Migrations
 
                     b.Property<int>("Steps")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("TextEncoder")
+                        .HasMaxLength(400)
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Vae")
                         .HasMaxLength(400)

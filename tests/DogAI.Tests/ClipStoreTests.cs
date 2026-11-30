@@ -988,15 +988,12 @@ public sealed class ClipStoreTests : IDisposable
         // The build before M20 kept pictures; one is in the old database.
         var old = KeptPictureTests.Webp(832, 1216);
         long picture = 0;
-        await using (var services = Open(paths, null))
-        {
-            // Through the store of today on the old tables: the Pictures table did not change in M20.
-            picture = (await services.GetRequiredService<IPictureStore>().AddAsync(new Picture
-            {
-                OwnerKind = PictureOwners.Images, Image = old, ImageWidth = 832, ImageHeight = 1216, Checkpoint = "nova.safetensors",
-                Prompt = "1girl", Width = 832, Height = 1216, Seed = 5, Steps = 28, Sampler = "euler", Guidance = 5.5,
-            })).Id;
-        }
+        // As that build wrote it (the Pictures table as it was from M16 to M32; M33 rebuilt it).
+        picture = (long)Run(paths, null,
+            "INSERT INTO Pictures (OwnerKind, OwnerId, ImageWidth, ImageHeight, ImageBytes, Checkpoint, Vae, Prediction, Prompt, NegativePrompt, " +
+            "Width, Height, Seed, Steps, Sampler, Scheduler, Guidance, ClipSkip, Loras, Hires, CreatedAt, Preview, Image) VALUES " +
+            "('images', 0, 832, 1216, $bytes, 'nova.safetensors', NULL, 0, '1girl', '', 832, 1216, 5, 28, 'euler', NULL, 5.5, NULL, '[]', NULL, " +
+            "'2026-11-16 10:00:00', NULL, $image); SELECT last_insert_rowid();", ("$bytes", old.Length), ("$image", old))!;
         SqliteConnection.ClearAllPools();
 
         await Use(paths, null, async s =>

@@ -38,6 +38,9 @@ public sealed class ImageServer : IImageEngine, IDisposable
     private SdApi? _api;
     private ImageModel? _runningModel;
 
+    /// <summary>The card plan the running program was started with (M33); null for the reserve alone or SDXL.</summary>
+    private double? _runningPlan;
+
     /// <summary>The upscalers folder the running program was started with, or null when it was not given one.</summary>
     private string? _upscalers;
     private CancellationTokenSource? _drawCancel;
@@ -149,7 +152,21 @@ public sealed class ImageServer : IImageEngine, IDisposable
         Changed?.Invoke();
     }
 
-    public async Task<ImageResult> DrawAsync(ImageRequest request, IProgress<ImageProgress>? progress = null, CancellationToken ct = default)
+    public Task<ImageResult> DrawAsync(ImageRequest request, IProgress<ImageProgress>? progress = null, CancellationToken ct = default) =>
+        DrawCoreAsync(request, planned: false, plan: null, progress, ct);
+
+    /// <summary>
+    /// Draws with the engine told how much of the card it may use (M33). A program already running with this model
+    /// and a plan at least as large is kept (starting it again costs a minute); one with a larger plan than the card now
+    /// has is started again with this one, or it would overfill the card.
+    /// </summary>
+    public Task<ImageResult> DrawPlannedAsync(ImageRequest request, double? cardPlanGiB, IProgress<ImageProgress>? progress = null, CancellationToken ct = default) =>
+        DrawCoreAsync(request, planned: true, plan: cardPlanGiB, progress, ct);
+
+    /// <summary>The plan the running program was started with (null: the kind's reserve alone, or SDXL). For tests and the log.</summary>
+    public double? RunningPlan => _runningPlan;
+
+    private async Task<ImageResult> DrawCoreAsync(ImageRequest request, bool planned, double? plan, IProgress<ImageProgress>? progress, CancellationToken ct)
     {
         if (request.Problems() is { Count: > 0 } problems) throw new ImageEngineException(string.Join(" ", problems));
 
@@ -165,8 +182,9 @@ public sealed class ImageServer : IImageEngine, IDisposable
             try
             {
                 var model = Model ?? throw new ImageEngineException("No picture model is loaded. Choose a checkpoint first.");
+                if (PictureKinds.Of(model.Kind)?.Problems(request) is { Count: > 0 } refused) throw new ImageEngineException(string.Join(" ", refused));
                 if (LoraProblem(model.LoraFolder, request.Loras) is { } lora) throw new ImageEngineException(lora);
-                api = await EnsureStartedLockedAsync(model, cancel.Token).ConfigureAwait(false);
+                api = await EnsureStartedLockedAsync(model, cancel.Token, planned, plan).ConfigureAwait(false);
             }
             finally
             {
@@ -242,6 +260,11 @@ public sealed class ImageServer : IImageEngine, IDisposable
 
     private static void Check(ImageModel model)
     {
+        if (PictureKinds.Of(model.Kind) is { } kind)
+        {
+            CheckKind(kind, model);
+            return;
+        }
         if (!File.Exists(model.CheckpointPath))
             throw new ImageEngineException($"The checkpoint file wasn’t found: {model.CheckpointPath}");
         if (!model.CheckpointPath.EndsWith(".safetensors", StringComparison.OrdinalIgnoreCase))
@@ -252,6 +275,26 @@ public sealed class ImageServer : IImageEngine, IDisposable
             throw new ImageEngineException("Only .safetensors VAE files can be used.");
         if (model.LoraFolder is { } folder && !Directory.Exists(folder))
             throw new ImageEngineException($"The LoRA folder wasn’t found: {folder}");
+    }
+
+    /// <summary>
+    /// The files of a kind besides SDXL (M33): each one there, and of an extension DOG.ai lets the engine open for its role.
+    /// </summary>
+    private static void CheckKind(PictureKind kind, ImageModel model)
+    {
+        foreach (var (role, path) in new[]
+                 {
+                     (PictureFileRole.Model, (string?)model.CheckpointPath),
+                     (PictureFileRole.TextEncoder, model.TextEncoderPath),
+                     (PictureFileRole.Vae, model.VaePath),
+                 })
+        {
+            var file = kind.File(role);
+            if (path is null || !File.Exists(path))
+                throw new ImageEngineException($"{kind.Name} is missing a file: {path ?? file.FileName}");
+            if (!file.Extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase))
+                throw new ImageEngineException($"{kind.Name} can’t use {Path.GetFileName(path)}: this part must be a {string.Join(" or ", file.Extensions)} file.");
+        }
     }
 
     /// <summary>
@@ -279,8 +322,9 @@ public sealed class ImageServer : IImageEngine, IDisposable
     }
 
     /// <summary>The program's start arguments for <paramref name="model"/>. Public for tests.</summary>
-    public static IReadOnlyList<string> Arguments(ImageModel model, int port, string blankPage)
+    public static IReadOnlyList<string> Arguments(ImageModel model, int port, string blankPage, double? plan = null)
     {
+        if (PictureKinds.Of(model.Kind) is { } kind) return KindArguments(kind, model, port, blankPage, plan);
         var args = new List<string>
         {
             "--listen-ip", "127.0.0.1", "--listen-port", port.ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -296,6 +340,37 @@ public sealed class ImageServer : IImageEngine, IDisposable
         if (model.Prediction == ImagePrediction.V) args.AddRange(["--prediction", "v"]);
         // The engine opens every file at the top of this folder, so it is named only when DOG.ai allows all of them.
         if (model.UpscalerFolder is { } upscalers) args.AddRange(["--hires-upscalers-dir", upscalers]);
+        return args;
+    }
+
+    /// <summary>
+    /// The start arguments for a kind besides SDXL (M33), in the order the M33 trial started the engine: the same
+    /// listening, page, time-to-live and metadata switches as SDXL's, its files with the switches its table entry
+    /// names, in the entry's order, then the entry's own
+    /// switches, and last how much of the card it may use (Qwen-Image: <c>--max-vram -3</c>, the reserve alone, or the
+    /// plan DOG.ai worked out from what is free). No LoRA folder: the kinds so far take none. The upscalers folder only
+    /// for a kind that takes Enlarge only.
+    /// </summary>
+    private static IReadOnlyList<string> KindArguments(PictureKind kind, ImageModel model, int port, string blankPage, double? plan)
+    {
+        var args = new List<string>
+        {
+            "--listen-ip", "127.0.0.1", "--listen-port", port.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "--serve-html-path", blankPage, "--completed-ttl-seconds", "60", "--disable-image-metadata",
+        };
+        foreach (var file in kind.Files)
+        {
+            var path = file.Role switch
+            {
+                PictureFileRole.Model => model.CheckpointPath,
+                PictureFileRole.TextEncoder => model.TextEncoderPath,
+                _ => model.VaePath,
+            } ?? throw new ImageEngineException($"{kind.Name} is missing a file: {file.FileName}");
+            args.AddRange([file.Switch, path]);
+        }
+        if (kind.Takes.Enlarge && model.UpscalerFolder is { } upscalers) args.AddRange(["--hires-upscalers-dir", upscalers]);
+        args.AddRange(kind.Switches);
+        if (kind.Memory.PlanSwitch is { } planSwitch) args.AddRange([planSwitch, kind.Memory.PlanText(plan)]);
         return args;
     }
 
@@ -349,12 +424,14 @@ public sealed class ImageServer : IImageEngine, IDisposable
         }
     }
 
-    private async Task<SdApi> EnsureStartedLockedAsync(ImageModel model, CancellationToken ct)
+    private async Task<SdApi> EnsureStartedLockedAsync(ImageModel model, CancellationToken ct, bool planned = false, double? plan = null)
     {
         // The upscalers folder is handed over only while every file at its top is one the engine may open. A program
         // that was given it is stopped as soon as that is no longer so (a .pth dropped in), and starts again without.
         var upscalers = ImageLibrary.UpscalerFolderProblem(model.UpscalerFolder) is null ? model.UpscalerFolder : null;
-        if (_api is { } ready && _process is { HasExited: false } && _runningModel == model && (_upscalers is null || upscalers is not null)) return ready;
+        if (_api is { } ready && _process is { HasExited: false } && _runningModel == model && (_upscalers is null || upscalers is not null) &&
+            !(planned && Tighter(plan, _runningPlan))) return ready;
+        if (!planned) plan = null;
         StopProcess();
         Check(model);
         IsStarting = true;
@@ -371,7 +448,7 @@ public sealed class ImageServer : IImageEngine, IDisposable
                 RedirectStandardError = true,
                 WorkingDirectory = Path.GetDirectoryName(exe)!,
             };
-            foreach (var arg in Arguments(model with { UpscalerFolder = upscalers }, port, BlankPage()))
+            foreach (var arg in Arguments(model with { UpscalerFolder = upscalers }, port, BlankPage(), plan))
                 start.ArgumentList.Add(arg);
             EngineEnvironment.Clean(start);
 
@@ -401,6 +478,7 @@ public sealed class ImageServer : IImageEngine, IDisposable
             _api = api;
             Port = port;
             _runningModel = model;
+            _runningPlan = plan;
             _upscalers = upscalers;
             _lastUse = DateTime.UtcNow;
             Error = null;
@@ -429,6 +507,13 @@ public sealed class ImageServer : IImageEngine, IDisposable
             Changed?.Invoke();
         }
     }
+
+    /// <summary>
+    /// True when a plan (null: the reserve alone, the whole card) leaves the engine less of the card than the running
+    /// program's by more than half a gigabyte. Public for tests.
+    /// </summary>
+    public static bool Tighter(double? plan, double? running) =>
+        (plan ?? double.PositiveInfinity) < (running ?? double.PositiveInfinity) - 0.5;
 
     /// <summary>A blank page for the engine to serve at its root in place of its own web page.</summary>
     private string BlankPage() => BlankPageIn(_paths);
@@ -476,6 +561,7 @@ public sealed class ImageServer : IImageEngine, IDisposable
         _api = null;
         Port = null;
         _runningModel = null;
+        _runningPlan = null;
         _upscalers = null;
         if (process is null) return;
         try

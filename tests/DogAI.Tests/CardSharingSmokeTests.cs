@@ -19,7 +19,7 @@ namespace DogAI.Tests;
 /// </summary>
 public class CardSharingSmokeTests(ITestOutputHelper output)
 {
-    private sealed class NoRecords : IModelRecordStore
+    internal sealed class NoRecords : IModelRecordStore
     {
         public Task<IReadOnlyList<ModelRecord>> AllAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<ModelRecord>>([]);
         public Task<ModelRecord?> FindAsync(string path, CancellationToken ct = default) => Task.FromResult<ModelRecord?>(null);

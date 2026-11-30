@@ -26,6 +26,7 @@ public sealed class CardMeter(HardwareProbe probe, EngineManager chat, ImageServ
             voiceBytes += await probe.VramOfProcessAsync(v, ct).ConfigureAwait(false);
             voiceRam += HardwareProbe.RamOfProcess(v);
         }
-        return new CardMemory(gpu.TotalBytes, gpu.FreeBytes, pictureBytes, chatBytes, HardwareProbe.FreeRam(), voiceBytes, voiceRam);
+        var pictureRam = pictures.ProcessId is int q ? HardwareProbe.RamOfProcess(q) : 0;
+        return new CardMemory(gpu.TotalBytes, gpu.FreeBytes, pictureBytes, chatBytes, HardwareProbe.FreeRam(), voiceBytes, voiceRam, pictureRam);
     }
 }

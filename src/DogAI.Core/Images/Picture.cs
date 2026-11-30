@@ -203,6 +203,16 @@ public sealed class Picture
 
     public ImagePrediction Prediction { get; set; }
 
+    /// <summary>
+    /// The kind of picture model it was drawn with (M33). For any kind but <see cref="PictureModelKind.Sdxl"/>,
+    /// <see cref="Checkpoint"/> is the diffusion model and <see cref="Vae"/> and <see cref="TextEncoder"/> the kind's
+    /// other files, each a path inside the kind's own folder (<see cref="PictureKind.Folder"/>).
+    /// </summary>
+    public PictureModelKind Kind { get; set; }
+
+    /// <summary>The text encoder, as its path inside the kind's folder; null for SDXL, whose checkpoint holds its own.</summary>
+    public string? TextEncoder { get; set; }
+
     public string Prompt { get; set; } = "";
     public string NegativePrompt { get; set; } = "";
 
@@ -216,6 +226,9 @@ public sealed class Picture
     public string? Scheduler { get; set; }
     public double Guidance { get; set; }
     public int? ClipSkip { get; set; }
+
+    /// <summary>The flow shift it was drawn with (Qwen-Image: 3); null for SDXL, which sends none.</summary>
+    public double? FlowShift { get; set; }
 
     /// <summary>Each LoRA as its path inside the loras folder, with its strength.</summary>
     public List<LoraUse> Loras { get; set; } = [];
@@ -263,17 +276,33 @@ public sealed class Picture
             Scheduler = request.Scheduler,
             Guidance = request.Guidance,
             ClipSkip = request.ClipSkip,
+            FlowShift = request.FlowShift,
             Loras = [.. (request.Loras ?? []).Select(l => l with { Path = ImageModelCatalog.Normalise(l.Path) })],
             Hires = request.Hires,
         };
     }
 
+    /// <summary>
+    /// A picture drawn with a kind besides SDXL (M33): <paramref name="model"/>, <paramref name="textEncoder"/> and
+    /// <paramref name="vae"/> are the kind's files as paths inside its folder.
+    /// </summary>
+    public static Picture Of(string ownerKind, long ownerId, PictureKind kind, string model, string textEncoder, string vae,
+        ImageRequest request, ImageResult result, int index = 0)
+    {
+        var picture = Of(ownerKind, ownerId, model, vae, ImagePrediction.Auto, request, result, index);
+        picture.Kind = kind.Kind;
+        picture.TextEncoder = ImageModelCatalog.Normalise(textEncoder);
+        return picture;
+    }
+
     /// <summary>The request that draws this picture again: same seed and settings, kept the same way.</summary>
     public ImageRequest ToRequest() => new ImageRequest(Prompt, NegativePrompt, Width, Height, Seed, Steps, Sampler, Scheduler, Guidance,
-        ClipSkip, Loras, Hires).ForKeeping();
+        ClipSkip, Loras, Hires, FlowShift: FlowShift).ForKeeping();
 
     /// <summary>The model to load to draw it again. <paramref name="imageRoot"/> is the image models folder as it is now.</summary>
-    public ImageModel ModelIn(string imageRoot) => ImageFolders.ModelFor(imageRoot, Checkpoint, Vae, Prediction);
+    public ImageModel ModelIn(string imageRoot) => PictureKinds.Of(Kind) is { } kind
+        ? PictureKinds.ModelFor(imageRoot, kind, Checkpoint, TextEncoder ?? "", Vae ?? "")
+        : ImageFolders.ModelFor(imageRoot, Checkpoint, Vae, Prediction);
 
     /// <summary>What stops this picture from being kept, in plain words, or nothing.</summary>
     public IReadOnlyList<string> Problems()
@@ -291,6 +320,14 @@ public sealed class Picture
             problems.Add("The checkpoint must be named by its path inside the checkpoints folder.");
         if (Vae is not null && !ImageRequest.IsSafeRelativePath(Vae))
             problems.Add("The VAE must be named by its path inside the vae folder.");
+        if (PictureKinds.Of(Kind) is { } kind)
+        {
+            if (TextEncoder is null || !ImageRequest.IsSafeRelativePath(TextEncoder))
+                problems.Add($"The text encoder must be named by its path inside {kind.Name}’s folder.");
+            if (Vae is null) problems.Add($"{kind.Name}’s VAE isn’t named.");
+            problems.AddRange(kind.Problems(ToRequest()));
+        }
+        else if (TextEncoder is not null) problems.Add("An SDXL picture has no separate text encoder.");
         if (Seed < 0) problems.Add("The picture’s seed isn’t known.");
         problems.AddRange(ToRequest().Problems());
         return problems;

@@ -171,6 +171,10 @@ public static class ImageFileRecognizer
                 $"Upscaler (ESRGAN kind{(by is { } n ? $", enlarges ×{n}" : "")}). **Upscale** in **Images** uses it from the top of the upscalers folder.", Enlarges: by);
         }
 
+        // Qwen-Image's VAE (M33) has the shape of Wan 2.1's: conv1, conv2, a 3-D decoder taking 16 channels. It is never an
+        // SDXL VAE; DOG.ai uses it only as one of Qwen-Image's files, in that kind's own folder.
+        if (PictureKinds.SafetensorsProblem(PictureKinds.QwenImage.File(PictureFileRole.Vae), header) is null)
+            return Unusable($"A 16-channel VAE of the Qwen-Image or Wan 2.1 kind, not an SDXL one. DOG.ai uses it only as one of {PictureKinds.QwenImage.Name}’s files.");
         if (keys.Any(k => k.StartsWith("double_blocks.", StringComparison.Ordinal))) return Unusable("A Flux model. DOG.ai draws with SDXL checkpoints only for now.");
         if (keys.Any(k => k.StartsWith("down_blocks.", StringComparison.Ordinal) || k.StartsWith("text_model.", StringComparison.Ordinal)))
             return Unusable("This is one part of a model in the diffusers layout. DOG.ai requires single-file SDXL checkpoints.");

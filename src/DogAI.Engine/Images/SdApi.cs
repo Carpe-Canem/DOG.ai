@@ -107,6 +107,8 @@ public sealed class SdApi(HttpClient http, int port)
             ["guidance"] = guidance,
         };
         if (request.Scheduler is { Length: > 0 } scheduler) sample["scheduler"] = scheduler;
+        // Only a kind that takes one (M33: Qwen-Image); an SDXL request has none, so its body is as it was.
+        if (request.FlowShift is { } shift) sample["flow_shift"] = shift;
 
         var body = new JsonObject
         {

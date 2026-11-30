@@ -170,6 +170,15 @@ internal sealed class FakeImageEngine : IImageEngine
         return Task.FromResult(new ImageEnlarged(KeptPictureTests.Webp(size.Width * 4, size.Height * 4, 200), size.Width * 4, size.Height * 4, 4));
     }
 
+    /// <summary>The card plans pictures were drawn with through <see cref="DrawPlannedAsync"/> (M33), in order.</summary>
+    public List<double?> Plans { get; } = [];
+
+    public Task<ImageResult> DrawPlannedAsync(ImageRequest request, double? cardPlanGiB, IProgress<ImageProgress>? progress = null, CancellationToken ct = default)
+    {
+        Plans.Add(cardPlanGiB);
+        return DrawAsync(request, progress, ct);
+    }
+
     public async Task<ImageResult> DrawAsync(ImageRequest request, IProgress<ImageProgress>? progress = null, CancellationToken ct = default)
     {
         if (Model is null) throw new ImageEngineException("No picture model is loaded.");

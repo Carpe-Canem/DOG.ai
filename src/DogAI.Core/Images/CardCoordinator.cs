@@ -8,8 +8,12 @@ namespace DogAI.Core.Images;
 /// <param name="FreeRamBytes">The PC's own free memory (RAM), or null when it was not measured. Only a video made by a plan asks for it.</param>
 /// <param name="VoiceBytes">What the voice servers on the card hold (Chatterbox and the cloned voices; 0 when none runs). M31.</param>
 /// <param name="VoiceRamBytes">The system memory the voice servers hold (their working sets): it comes back when they stop. M31.</param>
+/// <param name="PictureRamBytes">
+/// The system memory the picture engine holds (its working set): what a picture model that is already in it needs no
+/// more of. M33 step 2, for the kinds with a RAM line (<see cref="PictureKindMemory.LeastFreeRamBytes"/>).
+/// </param>
 public sealed record CardMemory(long TotalBytes, long FreeBytes, long PictureBytes = 0, long ChatBytes = 0, long? FreeRamBytes = null,
-    long VoiceBytes = 0, long VoiceRamBytes = 0)
+    long VoiceBytes = 0, long VoiceRamBytes = 0, long PictureRamBytes = 0)
 {
     /// <summary>
     /// What will be free on the card, and the PC's free memory, once DOG.ai's own models have left the card for a clip,
@@ -612,6 +616,11 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
         // Checked before anything is moved: a request that cannot be drawn must not cost the chat model its place.
         if (request.Problems() is { Count: > 0 } problems) throw new ImageEngineException(string.Join(" ", problems));
         if (_images.Model is null) throw new ImageEngineException(NoModel);
+        if (PictureKinds.Of(_images.Model.Kind) is { } kind)
+        {
+            if (kind.Problems(request) is { Count: > 0 } refused) throw new ImageEngineException(string.Join(" ", refused));
+            if (kind.Memory.FillsCard) return await DrawFillingCardAsync(kind, request, progress, ct).ConfigureAwait(false);
+        }
 
         Interlocked.Increment(ref _pictures);
         Changed?.Invoke();
@@ -638,6 +647,144 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
             Changed?.Invoke();
         }
     }
+
+    /// <summary>
+    /// A picture of a kind that fills the card (M33: Qwen-Image; it failed beside a loaded chat model and beside
+    /// another program holding 5 GB). It goes the way a clip does, not the way an SDXL picture does: the door is closed
+    /// so no guest comes onto the card meanwhile, and under one turn the chat model is set aside (a reply being written
+    /// is waited for), every guest leaves (one in use after what it is doing), and the card is measured. The engine is
+    /// then told how much of it it may use: its own measure does not see what other programs hold
+    /// (<see cref="PictureKindMemory.PlanFor"/>). Too little of the card, or of the PC's memory, is refused in words
+    /// before the engine is asked.
+    /// </summary>
+    private async Task<ImageResult> DrawFillingCardAsync(PictureKind kind, ImageRequest request, IProgress<ImageProgress>? progress, CancellationToken ct)
+    {
+        Interlocked.Increment(ref _pictures);
+        try
+        {
+            _door.Close();
+            Changed?.Invoke();
+            await SetAsidePageLoadAsync().ConfigureAwait(false);
+            if (_turn.CurrentCount == 0) progress?.Report(new ImageProgress(Waiting, null, null));
+            await _turn.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                var model = _images.Model ?? throw new ImageEngineException(NoModel);
+                // A guest that was on its way onto the card is let in first, so the card is measured with it there.
+                await _door.EmptyAsync(ct).ConfigureAwait(false);
+                var plan = await ClearForKindAsync(kind, model, progress, ct).ConfigureAwait(false);
+                return await _images.DrawPlannedAsync(request, plan, progress, ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                _turn.Release();
+            }
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _pictures);
+            _door.Open();
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// Takes everything of DOG.ai's off the card for a picture of a kind that fills it, then works out the engine's plan
+    /// (null: the reserve alone). Called while holding a turn. The picture engine itself stays when it already runs this
+    /// kind's model: what it holds counts as room, and starting it again costs about a minute.
+    /// </summary>
+    private async Task<double?> ClearForKindAsync(PictureKind kind, ImageModel model, IProgress<ImageProgress>? progress, CancellationToken ct)
+    {
+        var stopped = Interlocked.Exchange(ref _stoppedLoad, 0) == 1;
+        var before = await _meter.ReadAsync(ct).ConfigureAwait(false);
+        var memory = kind.Memory;
+        if (before is not null && before.TotalBytes - VideoMemory.WindowsHolds + VideoMemory.CardSizeSlack < memory.LeastRoomBytes)
+            throw new ImageEngineException($"{kind.Name} needs about {Gb(memory.LeastRoomBytes)} of graphics memory, and this PC’s graphics card has {Gb(before.TotalBytes)}.");
+        // Another program that holds too much is said before anything of DOG.ai's is moved (the chat model keeps its place).
+        if (before is not null && before.AfterClearing().Card < memory.LeastRoomBytes)
+            throw new ImageEngineException($"{kind.Name} needs about {Gb(memory.LeastRoomBytes)} of graphics memory, and only about {Gb(before.AfterClearing().Card)} would be free after DOG.ai made room. Another program is using the graphics card. Close it, then try again.");
+
+        var gone = new List<string>();
+        var stayed = new List<string>();
+        if (_chat.IsLoaded || _guests.Any(g => g.HoldsMemory)) progress?.Report(new ImageProgress(MakingRoom, null, null));
+        var waited = false;
+        while (_chat.IsLoaded)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (await _chat.RestAsync().ConfigureAwait(false))
+            {
+                Interlocked.Exchange(ref _restedBytes, before?.ChatBytes ?? 0);
+                Interlocked.Exchange(ref _restedForVideo, 0);
+                gone.Add($"{ChatName} ({Gb(before?.ChatBytes ?? -1)}) was set aside");
+                break;
+            }
+            // A reply is being written. It is never cut off; the picture waits for it.
+            if (!waited) progress?.Report(new ImageProgress(Waiting, null, null));
+            waited = true;
+            await Task.Delay(PollInterval, ct).ConfigureAwait(false);
+        }
+        if (waited) progress?.Report(new ImageProgress(MakingRoom, null, null));
+        foreach (var guest in _guests)
+        {
+            if (!guest.HoldsMemory) continue;
+            // An idle guest goes at once; one in use finishes what it is doing, then carries on on the processor (the door is closed).
+            var working = guest.IsBusy;
+            if (await guest.StepOffAsync(ct).ConfigureAwait(false))
+                gone.Add(working ? $"{guest.Name} left the card and carries on on the processor" : $"{guest.Name} was let go");
+            else stayed.Add(guest.Name);
+        }
+
+        // What a program held is given back a moment after it ends: look again a few times before believing a full card.
+        var now = gone.Count == 0 ? before : await _meter.ReadAsync(ct).ConfigureAwait(false);
+        for (var look = 0; look < 10 && gone.Count > 0 && now is not null && Room(now) < memory.WholeCardFreeBytes; look++)
+        {
+            await Task.Delay(PollInterval, ct).ConfigureAwait(false);
+            now = await _meter.ReadAsync(ct).ConfigureAwait(false);
+        }
+
+        var setAside = _chat.IsResting && (stopped || gone.Count > 0 && gone[0].StartsWith(ChatName, StringComparison.Ordinal));
+        LastDecision = new CardDecision(setAside ? CardChoice.SetChatAside : CardChoice.NothingLoaded, memory.LeastRoomBytes, now?.FreeBytes ?? -1);
+        var moved = gone.Count == 0 ? "nothing else of DOG.ai’s was on the card" : CardCleared.List(gone);
+        if (now is null)
+        {
+            Noted?.Invoke($"{kind.Name} fills the card; {moved}. The card could not be measured, so the engine measures it itself.");
+            return null;
+        }
+        var room = Room(now);
+        if (!memory.RoomEnough(room))
+        {
+            Noted?.Invoke($"{kind.Name} needs about {Gb(memory.LeastRoomBytes)} of the card; {moved}, and only {Gb(room)} is free, so the picture was not drawn.");
+            var why = stayed.Count > 0
+                ? $" {char.ToUpperInvariant(stayed[0][0])}{CardCleared.List(stayed)[1..]} {(stayed.Count == 1 ? "is" : "are")} being used and {(stayed.Count == 1 ? "stays" : "stay")} in graphics memory. Try again when {(stayed.Count == 1 ? "it’s" : "they’re")} done."
+                : " Another program is using the graphics card. Close it, then try again.";
+            throw new ImageEngineException($"{kind.Name} needs about {Gb(memory.LeastRoomBytes)} of graphics memory, and only {Gb(room)} is free after DOG.ai made room.{why}");
+        }
+        var plan = memory.PlanFor(room);
+        // The RAM line is for loading the model: a program that already holds it needs no more (what it holds counts).
+        if (now.FreeRamBytes is { } freeRam)
+        {
+            var ram = freeRam + (RunsKind(model) ? now.PictureRamBytes : 0);
+            var wants = memory.RamNeedFor(plan);
+            if (ram < wants)
+            {
+                Noted?.Invoke($"{kind.Name} needs about {Gb(wants)} of RAM free {(plan is { } p ? $"with a plan of {memory.PlanText(p)} GB" : "with the whole card")}; {moved}, and only {Gb(ram)} is free, so the picture was not drawn.");
+                throw new ImageEngineException(plan is null
+                    ? $"{kind.Name} needs about {Gb(wants)} of free memory (RAM), and only {Gb(ram)} is free. Close other programs, then try again."
+                    : $"Another program is using {Gb(now.TotalBytes - room)} of the graphics card. Beside it, {kind.Name} needs about {Gb(wants)} of free memory (RAM), and only {Gb(ram)} is free. Close that program or others, then try again.");
+            }
+        }
+        Noted?.Invoke(plan is { } given
+            ? $"{kind.Name} fills the card; {moved}. Only {Gb(room)} is free (something else holds part of the card), so the picture engine was told to plan with {memory.PlanText(given)} GB."
+            : $"{kind.Name} fills the card; {moved}. {Gb(room)} is free.");
+        return plan;
+
+        // What the card has for the picture: what is free, and what the picture engine holds when it already runs this
+        // kind's model (choosing the model starts its program; its weights are read with the first picture).
+        long Room(CardMemory m) => m.FreeBytes + (RunsKind(model) ? m.PictureBytes : 0);
+    }
+
+    /// <summary>True when the picture engine is running with this model now (its memory then counts as room).</summary>
+    private bool RunsKind(ImageModel model) => _images.IsRunning && _images.Model == model;
 
     /// <summary>
     /// Makes a video. A clip takes the whole card, so under one turn everything else leaves it first: the chat model
@@ -831,6 +978,8 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
     public async Task<bool?> FitsBesideChatAsync(ImageModel model, ImageRequest request, CancellationToken ct = default)
     {
         if (!_chat.IsLoaded) return null;
+        // A kind that fills the card never draws beside a chat model (M33).
+        if (PictureKinds.Of(model.Kind) is { Memory.FillsCard: true }) return false;
         var now = await _meter.ReadAsync(ct).ConfigureAwait(false);
         return PictureMemory.FitsBeside(now, NeedOf(model, request));
     }

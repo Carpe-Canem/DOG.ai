@@ -46,6 +46,15 @@ public interface IImageEngine
     Task<ImageResult> DrawAsync(ImageRequest request, IProgress<ImageProgress>? progress = null, CancellationToken ct = default);
 
     /// <summary>
+    /// The same, for a kind that fills the card (M33: Qwen-Image), with the engine told how much of the card it may
+    /// use: <paramref name="cardPlanGiB"/> in GiB, or null for the kind's own reserve (<c>--max-vram -3</c>). The
+    /// engine's own measure does not see what other programs hold. An engine that knows no plans draws as
+    /// <see cref="DrawAsync(ImageRequest, IProgress{ImageProgress}?, CancellationToken)"/> does.
+    /// </summary>
+    Task<ImageResult> DrawPlannedAsync(ImageRequest request, double? cardPlanGiB, IProgress<ImageProgress>? progress = null, CancellationToken ct = default) =>
+        DrawAsync(request, progress, ct);
+
+    /// <summary>
     /// Enlarges a picture with an upscaler file. It needs the engine running (so a checkpoint chosen) but draws nothing.
     /// Cancelling <paramref name="ct"/> stops waiting; the engine finishes the enlargement by itself within seconds.
     /// </summary>
