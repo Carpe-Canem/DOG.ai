@@ -121,9 +121,13 @@
                             @(piece.From == WordsFrom.Shortened ? "The chat model shortened this line from the passage. Check it says what was meant." : "The chat model wrote this line. Check it fits the moment.")
                         </p>
                     }
-                    @if (Overflows(_selected))
+                    @if (Fit(_selected) == "over")
                     {
                         <Warn id="lettering-overflow">The words don’t fit in this bubble. Make it larger, or shorten them.</Warn>
+                    }
+                    else if (Fit(_selected) == "small")
+                    {
+                        <Warn id="lettering-small">The words only fit at a size that’s hard to read. Make the bubble larger, or shorten them.</Warn>
                     }
                     @if (piece.Shape == LetteringShape.Found)
                     {
@@ -224,7 +228,7 @@
     private Lettering _layer = Lettering.Empty(1, 1);
     private int _selected = -1;
     private string _typed = "";
-    private bool[] _overflow = [];
+    private string[] _overflow = [];
     private string? _status, _note, _error;
     private bool _finding, _saving, _gone;
     private CancellationTokenSource? _writing;
@@ -234,7 +238,7 @@
     private bool Busy => _finding || _writing is not null;
     private bool Full => _layer.Pieces.Count >= Lettering.MaxPieces;
     private LetteringPiece? Selected => _selected >= 0 && _selected < _layer.Pieces.Count ? _layer.Pieces[_selected] : null;
-    private bool Overflows(int i) => i >= 0 && i < _overflow.Length && _overflow[i];
+    private string Fit(int i) => i >= 0 && i < _overflow.Length ? _overflow[i] : "";
 
     /// <summary>The names a bubble may give: the people, and a name a piece already has.</summary>
     private IReadOnlyList<string> Speakers =>
@@ -259,7 +263,7 @@
             _self ??= DotNetObjectReference.Create(this);
             _drawnJson = json;
             _drawnSelected = _selected;
-            var overflow = await _module.InvokeAsync<bool[]>("edit", _canvas, Src, json, _selected, _self);
+            var overflow = await _module.InvokeAsync<string[]>("edit", _canvas, Src, json, _selected, _self);
             if (!overflow.SequenceEqual(_overflow))
             {
                 _overflow = overflow;

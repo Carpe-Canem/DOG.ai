@@ -204,10 +204,10 @@ function drawOutline(ctx, layer, piece) {
 }
 
 function drawWords(ctx, layer, piece) {
-    if (!piece.words) return false;
+    if (!piece.words) return '';
     const W = layer.w, H = layer.h;
     const box = { x: piece.text.x * W, y: piece.text.y * H, w: piece.text.w * W, h: piece.text.h * H };
-    if (box.w < 2 || box.h < 2) return true;
+    if (box.w < 2 || box.h < 2) return 'over';
     const m = fit(ctx, layer, piece, box);
     ctx.save();
     ctx.font = fontOf(piece.font, m.px);
@@ -226,11 +226,13 @@ function drawWords(ctx, layer, piece) {
         m.lines.forEach((l, i) => ctx.fillText(l, cx, top + i * m.lh));
     }
     ctx.restore();
-    return m.overflow;
+    // 'over': the words don't fit even at the smallest size; 'small': they fit only below the size words are read at.
+    if (m.overflow) return 'over';
+    return !piece.font.size && layer.readable && m.px < layer.readable * layer.h - 0.5 ? 'small' : '';
 }
 
-// Draws the whole layer on a context whose transform maps the picture's own pixels; returns, per piece, whether its words
-// don't fit.
+// Draws the whole layer on a context whose transform maps the picture's own pixels; returns, per piece, how its words fit
+// ('', 'small' or 'over').
 function drawLayer(ctx, layer) {
     for (const piece of layer.pieces) drawOutline(ctx, layer, piece);
     return layer.pieces.map(piece => drawWords(ctx, layer, piece));
@@ -552,8 +554,10 @@ export async function edit(canvas, src, json, selected, dotnet) {
         e.img = img;
     }
     if (!e.drag) e.layer = JSON.parse(json);
+    const moved = e.selected !== selected;
     e.selected = selected;
     paintEditor(canvas);
+    if (moved) canvas.closest('.modal')?.querySelector('.lettering-piece.on')?.scrollIntoView({ block: 'nearest' });
     return e.overflow;
 }
 

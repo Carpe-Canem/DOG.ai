@@ -237,15 +237,21 @@ public static class LetteringEdit
     }
 
     /// <summary>
+    /// The most words a bubble is asked for, however large it is: a bubble is read at a glance, and the line form was
+    /// trialled at 8 and 10 words (M34 step 1). A larger bubble gets larger letters, not more words.
+    /// </summary>
+    public const int MostWords = 12;
+
+    /// <summary>
     /// The one word limit for an ask (the line form takes one): the smallest of the bubbles' room at
-    /// <see cref="ReadableSize"/>, at most <see cref="LetteringWriter.MaxLimit"/>; null when a bubble holds fewer than
+    /// <see cref="ReadableSize"/>, at most <see cref="MostWords"/>; null when a bubble holds fewer than
     /// <see cref="LetteringWriter.MinLimit"/> words.
     /// </summary>
     public static int? Limit(IReadOnlyList<int> wordsThatFit)
     {
         if (wordsThatFit.Count == 0) return null;
         var least = wordsThatFit.Min();
-        return least < LetteringWriter.MinLimit ? null : Math.Min(least, LetteringWriter.MaxLimit);
+        return least < LetteringWriter.MinLimit ? null : Math.Min(least, MostWords);
     }
 
     /// <summary>
@@ -290,6 +296,7 @@ public static class LetteringEdit
         w = layer.Width,
         h = layer.Height,
         smallest = SmallestFit,
+        readable = ReadableSize,
         largest = LargestFit,
         pieces = layer.Pieces.Select(p => new
         {

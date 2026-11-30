@@ -187,7 +187,8 @@ public sealed class LetteringEditTests
     public void The_word_limit_is_the_smallest_room_within_the_forms_bounds()
     {
         Assert.Equal(7, LetteringEdit.Limit([12, 7]));
-        Assert.Equal(LetteringWriter.MaxLimit, LetteringEdit.Limit([80]));
+        Assert.Equal(LetteringEdit.MostWords, LetteringEdit.Limit([80]));
+        Assert.InRange(LetteringEdit.MostWords, LetteringWriter.MinLimit, LetteringWriter.MaxLimit);
         Assert.Null(LetteringEdit.Limit([12, 1]));
         Assert.Null(LetteringEdit.Limit([]));
     }
