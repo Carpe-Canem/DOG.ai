@@ -158,7 +158,7 @@ public sealed record Lettering(int Width, int Height, IReadOnlyList<LetteringPie
     /// <summary>What is wrong with the layer for a picture, in words, or null when it can be kept.</summary>
     public string? Problem()
     {
-        if (Width < 1 || Height < 1 || Width > MaxSide || Height > MaxSide) return "The lettering's picture size isn’t one a picture can have.";
+        if (Width < 1 || Height < 1 || Width > MaxSide || Height > MaxSide) return "The lettering’s picture size isn’t one a picture can have.";
         if (Pieces is null) return "The lettering has no list of pieces.";
         if (Pieces.Count > MaxPieces) return $"A picture can have at most {MaxPieces} pieces of lettering.";
         foreach (var piece in Pieces)
@@ -180,17 +180,17 @@ public sealed record Lettering(int Width, int Height, IReadOnlyList<LetteringPie
         if (p.Font.Face != LetteringFace.ComicNeue && (p.Font.Bold || p.Font.Italic))
             return "Only Comic Neue comes in bold and italics.";
         if (p.Font.Size is { } size && (!Finite(size) || size < MinFontSize || size > MaxFontSize))
-            return "A piece of lettering's size is out of bounds.";
-        if (p.Words is null || p.Words != CleanWords(p.Words)) return "A piece of lettering's words aren’t cleaned.";
-        if (p.Speaker is not null && p.Speaker != CleanSpeaker(p.Speaker)) return "A piece of lettering's speaker isn’t cleaned.";
+            return "A piece of lettering’s size is out of bounds.";
+        if (p.Words is null || p.Words != CleanWords(p.Words)) return "A piece of lettering’s words aren’t cleaned.";
+        if (p.Speaker is not null && p.Speaker != CleanSpeaker(p.Speaker)) return "A piece of lettering’s speaker isn’t cleaned.";
         if (p.Shape == LetteringShape.Found)
         {
             if (p.Inside is not { Outline: { } outline, TextBox: { } text }) return "A found bubble is missing its inside.";
-            if (outline.Count < 3 || outline.Count > MaxOutline) return "A found bubble's outline has too few or too many points.";
-            if (outline.Any(q => !Fraction(q.X) || !Fraction(q.Y))) return "A found bubble's outline isn’t inside the picture.";
+            if (outline.Count < 3 || outline.Count > MaxOutline) return "A found bubble’s outline has too few or too many points.";
+            if (outline.Any(q => !Fraction(q.X) || !Fraction(q.Y))) return "A found bubble’s outline isn’t inside the picture.";
             if (!Fraction(text.X) || !Fraction(text.Y) || !Finite(text.W) || !Finite(text.H) || text.W <= 0 || text.H <= 0
                 || text.Right > 1 + 1e-9 || text.Bottom > 1 + 1e-9)
-                return "A found bubble's place for words isn’t inside the picture.";
+                return "A found bubble’s place for words isn’t inside the picture.";
         }
         else if (p.Inside is not null) return "Only a found bubble has an inside of its own.";
         return null;
