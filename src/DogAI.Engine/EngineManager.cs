@@ -90,7 +90,24 @@ public sealed class EngineManager : IChatEngine, DogAI.Core.Images.IChatModelSlo
     public string? PictureInputProblem { get; private set; }
 
     /// <summary>Process id of the running engine, for measuring its graphics memory.</summary>
-    public int? ProcessId => _process is { } p && !p.HasExited ? p.Id : null;
+    public int? ProcessId
+    {
+        get
+        {
+            // The exit handler disposes a process that ended on its own, on another thread (M34 step 5: the engine
+            // ending while Write the lines reloaded it put .NET's "No process is associated with this object." on
+            // screen). A process disposed meanwhile is no process.
+            if (_process is not { } p) return null;
+            try
+            {
+                return p.HasExited ? null : p.Id;
+            }
+            catch (InvalidOperationException)
+            {
+                return null;
+            }
+        }
+    }
 
     /// <summary>Generation speed of the most recent reply, in tokens per second.</summary>
     public double LastTokensPerSecond { get; private set; }

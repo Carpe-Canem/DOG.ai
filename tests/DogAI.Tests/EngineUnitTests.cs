@@ -162,3 +162,21 @@ public class LoopbackGuardTests
         }
     }
 }
+
+public class EngineProcessIdTests
+{
+    // M34 step 5: the engine ending while Write the lines waited for it showed .NET's own words on screen ("No process
+    // is associated with this object."). The engine's exit handler disposes the process on another thread while a
+    // reader (ModelLauncher's budget, through ProcessId) is between HasExited and Id. A disposed process reads as none.
+    [Fact]
+    public void An_engine_process_disposed_on_another_thread_reads_as_no_process()
+    {
+        using var http = new LoopbackHttp();
+        using var engine = new EngineManager(http, new LlamaServerLocator(new DogAI.Core.AppPaths(Path.GetTempPath())));
+        var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", "/c exit 0") { UseShellExecute = false, CreateNoWindow = true })!;
+        process.WaitForExit();
+        process.Dispose();
+        typeof(EngineManager).GetField("_process", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(engine, process);
+        Assert.Null(engine.ProcessId);
+    }
+}

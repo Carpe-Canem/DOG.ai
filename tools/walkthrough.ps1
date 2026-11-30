@@ -43,7 +43,8 @@
 #                                                or mouse = '<css selector>' to click the middle of that element
 #               @{ drag = '<css selector>'; from = '0.2,0.3'; to = '0.5,0.6' }  a real mouse drag through the browser
 #                                                control: pressed at 'from', moved in ten steps, released at 'to'
-#                                                (fractions of the element's box; 'to' may lie outside it, as -0.2,1.3)
+#                                                (fractions of the element's box; 'to' may lie outside it, as -0.2,1.3);
+#                                                touch = 1 makes it a one-finger drag (touch events)
 #               @{ hover = '0,0' }               move the browser control's pointer there without clicking
 #               @{ osclick = '<css selector>' }  the same, but through Windows: DOG.ai is brought to the front and the
 #                                                real cursor clicks there (or osclick = 'x,y' in page coordinates)
@@ -585,6 +586,21 @@ try {
             $fx, $fy = ($step.from -split ',') | ForEach-Object { [double]$_ }
             $tx, $ty = ($step.to -split ',') | ForEach-Object { [double]$_ }
             $x0 = $bx + $fx * $bw; $y0 = $by + $fy * $bh; $x1 = $bx + $tx * $bw; $y1 = $by + $ty * $bh
+            if ($step.touch) {
+                # The same drag with one finger (M34 step 5): touch events, which the page sees as pointer events of
+                # type "touch" (a canvas without touch-action: none would scroll instead and get pointercancel).
+                Send 'Emulation.setTouchEmulationEnabled' @{ enabled = $true; maxTouchPoints = 5 } | Out-Null
+                Send 'Input.dispatchTouchEvent' @{ type = 'touchStart'; touchPoints = @(@{ x = $x0; y = $y0; id = 1 }) } | Out-Null
+                for ($k = 1; $k -le 10; $k++) {
+                    Send 'Input.dispatchTouchEvent' @{ type = 'touchMove'; touchPoints = @(@{ x = $x0 + ($x1 - $x0) * $k / 10; y = $y0 + ($y1 - $y0) * $k / 10; id = 1 }) } | Out-Null
+                    Start-Sleep -Milliseconds 30
+                }
+                Send 'Input.dispatchTouchEvent' @{ type = 'touchEnd'; touchPoints = @() } | Out-Null
+                Send 'Emulation.setTouchEmulationEnabled' @{ enabled = $false } | Out-Null
+                Start-Sleep -Milliseconds 500
+                "touch-dragged from $([int]$x0),$([int]$y0) to $([int]$x1),$([int]$y1)"
+                continue
+            }
             Send 'Input.dispatchMouseEvent' @{ type = 'mouseMoved'; x = $x0; y = $y0; button = 'none' } | Out-Null
             Send 'Input.dispatchMouseEvent' @{ type = 'mousePressed'; x = $x0; y = $y0; button = 'left'; buttons = 1; clickCount = 1 } | Out-Null
             for ($k = 1; $k -le 10; $k++) {
