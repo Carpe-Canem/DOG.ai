@@ -362,6 +362,37 @@ public sealed class PictureKindStoreTests : IDisposable
         });
     }
 
+    /// <summary>
+    /// Every kind of the table (M33 step 3: the four optional ones too) is kept with its kind, text encoder and flow shift
+    /// (none for the optional ones), and draws again with the same request and the same model.
+    /// </summary>
+    [Fact]
+    public async Task A_picture_of_every_kind_is_kept_and_draws_again_with_the_same_request_and_files()
+    {
+        var paths = Install("every");
+        await Use(paths, null, async s =>
+        {
+            var store = s.GetRequiredService<IPictureStore>();
+            var seed = 0;
+            foreach (var kind in PictureKinds.All)
+            {
+                seed++;
+                var request = kind.Request($"A sign that says \"{Marker}\".", PictureShape.Tall, 40 + seed).ForKeeping();
+                var picture = Picture.Of(PictureOwners.Images, PictureOwners.ImagesOwner, kind,
+                    kind.File(PictureFileRole.Model).FileName, kind.File(PictureFileRole.TextEncoder).FileName, kind.File(PictureFileRole.Vae).FileName,
+                    request, Result(seed));
+                Assert.Empty(picture.Problems());
+                var back = (await store.GetAsync((await store.AddAsync(picture)).Id))!;
+                Assert.Equal(kind.Kind, back.Kind);
+                Assert.Equal(kind.File(PictureFileRole.TextEncoder).FileName, back.TextEncoder);
+                Assert.Equal(kind.Sampling.FlowShift, back.FlowShift);
+                Assert.Equal(SdApi.Body(picture.ToRequest(), picture.Seed).ToJsonString(), SdApi.Body(back.ToRequest(), back.Seed).ToJsonString());
+                Assert.Equal(PictureKinds.ModelFor(@"D:\m\image", kind), back.ModelIn(@"D:\m\image"));
+            }
+            Assert.Equal(PictureKinds.All.Count, (await store.ListAsync(PictureOwners.Images, PictureOwners.ImagesOwner)).Count);
+        });
+    }
+
     [Fact]
     public void A_picture_of_the_kind_is_refused_without_its_files_or_with_what_the_kind_does_not_take()
     {

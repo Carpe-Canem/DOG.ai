@@ -26,7 +26,7 @@ public class PictureKindModelsTests
         Assert.Same(PictureKinds.QwenImage, PictureKinds.Default);
         Assert.Same(PictureKinds.QwenImage, PictureKinds.All[0]);
         Assert.False(PictureKinds.Default.Optional);
-        Assert.Equal(["z-image-turbo", "qwen-image-2.1", "flux2-klein-4b", "flux2-klein-9b"], PictureKinds.Optionals.Select(k => k.Id));
+        Assert.Equal(["z-image-turbo", "qwen-image-2-1", "flux2-klein-4b", "flux2-klein-9b"], PictureKinds.Optionals.Select(k => k.Id));
         Assert.Equal(PictureKinds.All.Count, PictureKinds.All.Select(k => k.Kind).Distinct().Count());
         Assert.Equal(PictureKinds.All.Count, PictureKinds.All.Select(k => k.Folder.ToLowerInvariant()).Distinct().Count());
         // A kind's folder is never one of the SDXL folders, the tags folder or another kind's.
@@ -44,6 +44,8 @@ public class PictureKindModelsTests
                 Assert.False(string.IsNullOrWhiteSpace(f.Licence));
             });
             Assert.Same(kind, PictureKinds.ById(kind.Id));
+            // The id is in element ids and selectors (#kind-<id>-download): letters, digits and dashes only.
+            Assert.Matches("^[a-z0-9-]+$", kind.Id);
             Assert.Same(kind, PictureKinds.Of(kind.Kind));
             Assert.False(kind.Takes.Loras || kind.Takes.Hires || kind.Takes.ClipSkip);
             Assert.True(kind.Memory.FillsCard);
@@ -51,7 +53,7 @@ public class PictureKindModelsTests
         }
         // Only klein 9B's model is gated; the research and non-commercial licences are said beside the button.
         Assert.Equal(["flux2-klein-9b"], PictureKinds.All.Where(k => k.Gated).Select(k => k.Id));
-        Assert.Equal(["qwen-image-2.1", "flux2-klein-9b"], PictureKinds.All.Where(k => k.LicenceWarning is not null).Select(k => k.Id));
+        Assert.Equal(["qwen-image-2-1", "flux2-klein-9b"], PictureKinds.All.Where(k => k.LicenceWarning is not null).Select(k => k.Id));
         Assert.Contains("research or evaluation only", PictureKinds.QwenImage21.LicenceWarning);
         // The trial's counts, as they were: klein was not counted.
         Assert.Contains("20 of 20", PictureKinds.QwenImage.Counts);
@@ -64,7 +66,7 @@ public class PictureKindModelsTests
     /// <summary>Each optional kind's start switches, whole: SDXL's common ones, its three files with their switches, the reserve last.</summary>
     [Theory]
     [InlineData("z-image-turbo", "z_image_turbo-Q8_0.gguf", "Qwen3-4B-Instruct-2507-Q8_0.gguf", "ae.safetensors")]
-    [InlineData("qwen-image-2.1", "qwen_image_2.1-Q8_0.gguf", "Qwen3VL-8B-Instruct-Q8_0.gguf", "qwen_image_2.1_vae_bf16.safetensors")]
+    [InlineData("qwen-image-2-1", "qwen_image_2.1-Q8_0.gguf", "Qwen3VL-8B-Instruct-Q8_0.gguf", "qwen_image_2.1_vae_bf16.safetensors")]
     [InlineData("flux2-klein-4b", "flux-2-klein-4b-Q8_0.gguf", "Qwen3-4B-Q8_0.gguf", "flux2-vae.safetensors")]
     [InlineData("flux2-klein-9b", "flux-2-klein-9b.safetensors", "Qwen3-8B-Q8_0.gguf", "flux2-vae.safetensors")]
     public void Each_optional_kinds_start_switches_are_pinned(string id, string model, string encoder, string vae)
@@ -88,7 +90,7 @@ public class PictureKindModelsTests
     /// <summary>Each optional kind's request body, whole: its page's steps and guidance, no flow shift, no negative words, no LoRAs.</summary>
     [Theory]
     [InlineData("z-image-turbo", 8, "1")]
-    [InlineData("qwen-image-2.1", 20, "6")]
+    [InlineData("qwen-image-2-1", 20, "6")]
     [InlineData("flux2-klein-4b", 4, "1")]
     [InlineData("flux2-klein-9b", 4, "1")]
     public void Each_optional_kinds_request_body_is_pinned(string id, int steps, string guidance)
@@ -270,6 +272,10 @@ public class PictureKindModelsTests
     {
         var kind = PictureKinds.Flux2Klein9B;
         var all = kind.Files.Select(f => f.Role).ToList();
+        // Its VAE comes from the Apache 2.0 klein 4B repository (Comfy-Org's klein 9B one is non-commercial as a whole).
+        Assert.Equal("Comfy-Org/Flux-2-Klein-4B", kind.File(PictureFileRole.Vae).Repo);
+        Assert.Equal((PictureKinds.Flux2Klein4B.File(PictureFileRole.Vae).RepoPath, PictureKinds.Flux2Klein4B.File(PictureFileRole.Vae).Sha256),
+            (kind.File(PictureFileRole.Vae).RepoPath, kind.File(PictureFileRole.Vae).Sha256));
         var masked = Listings(kind, sha: f => f.Gated ? new string('*', 64) : f.Sha256);
         var job = PictureKindDownloadJobs.Build(@"D:\m\image", kind, all, masked);
         Assert.Equal(kind.File(PictureFileRole.Model).Sha256, job.Parts[0].Sha256);

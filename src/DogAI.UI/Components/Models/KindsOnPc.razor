@@ -162,6 +162,8 @@
             if (Card.IsRunning && Card.Model?.Kind == doomed.Kind.Kind) await Card.ReleaseAsync();
             var root = _root;
             _error = await Task.Run(() => PictureKindLibrary.DeleteSet(root, doomed.Kind));
+            // A deleted set is no longer chosen: downloading it again must not make it the default by itself.
+            if (_error is null && Catalog.ChosenKind?.Kind == doomed.Kind.Kind) await Catalog.ChooseAsync(Catalog.Chosen);
         }
         finally
         {

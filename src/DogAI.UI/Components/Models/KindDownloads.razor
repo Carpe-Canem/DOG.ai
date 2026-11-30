@@ -71,7 +71,7 @@
                 }
                 @if (kind.Gated)
                 {
-                    <Hint id="@($"kind-{kind.Id}-gated")"><Marked Text="@PictureKindDownloads.GatedNote" /></Hint>
+                    <Hint id="@($"kind-{kind.Id}-gated")" About="putting the file in yourself" Tip="@PictureKindDownloads.ByHand(kind, _root)"><Marked Text="@PictureKindDownloads.GatedNote" /></Hint>
                 }
                 <div class="small video-fit @(fit == "no" ? "bad-text" : "")" id="kind-@(kind.Id)-fit"><Marked Text="@FitLine(kind)" /></div>
             </div>

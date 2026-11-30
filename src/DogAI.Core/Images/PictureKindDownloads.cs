@@ -87,6 +87,13 @@ public static class PictureKindDownloads
             ? $"Download the missing {(n == 1 ? "file" : $"{n} files")}"
             : "Download";
 
+    /// <summary>
+    /// Behind the gated line's ⓘ: the model file can also be put in by hand (the owner has klein 9B's). The row then
+    /// offers the other files ("Download the missing 2 files") and the file is checked like a downloaded one.
+    /// </summary>
+    public static string ByHand(PictureKind kind, string? imageRoot) =>
+        $"You can also put {kind.Files.First(f => f.Gated).FileName} into {(imageRoot is null ? "the " + kind.Folder + " folder of the image models folder" : Path.Combine(imageRoot, kind.Folder))} yourself. DOG.ai checks it against the file it was tried with, and offers the other files.";
+
     /// <summary>The line under a gated set (FLUX.2 klein 9B).</summary>
     public const string GatedNote = "Requires your Hugging Face token. Accept its license on its Hugging Face page first, then add your token under **Connection**.";
 

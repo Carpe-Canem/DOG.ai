@@ -327,7 +327,7 @@ public static class PictureKinds
     /// </summary>
     public static PictureKind QwenImage21 { get; } = new(
         PictureModelKind.QwenImage21,
-        "qwen-image-2.1",
+        "qwen-image-2-1",
         "Qwen Image 2.1",
         "qwen-image-2.1",
         [
@@ -381,7 +381,7 @@ public static class PictureKinds
         Previews: true,
         Blurb: "Small and fast. Its makers say written words may come out wrong.",
         Optional: true,
-        Tried: "Not counted in DOG.ai’s trial. In a short look on this PC (2 seconds a picture), its titles came out right and its speech bubbles had misspellings.");
+        Tried: "Not counted in DOG.ai’s trial. On this PC it draws a picture in about 2 seconds.");
 
     /// <summary>
     /// FLUX.2 klein 9B in bf16 (the official single file, gated on Hugging Face) with the Qwen3 8B encoder its page names
@@ -404,7 +404,9 @@ public static class PictureKinds
                 "0cfbf745760f07a76ddeb358dd025a27f2e11d1ca9c9a4169a373d52990fe86e",
                 "unsloth/Qwen3-8B-GGUF", "Qwen3-8B-Q8_0.gguf", "Apache 2.0",
                 "--llm", [".gguf"], new PictureFileSign(Architecture: "qwen3", EmbeddingLength: 4096)),
-            Flux2Vae("Comfy-Org/Flux-2-Klein-9B"),
+            // The same VAE file as klein 4B's, taken from the klein 4B repository: Comfy-Org's klein 9B repository is
+            // under the FLUX Non-Commercial License as a whole, its 4B one under Apache 2.0 (read 2026-11-30).
+            Flux2Vae("Comfy-Org/Flux-2-Klein-4B"),
         ],
         [],
         new PictureKindSampling(Steps: 4, Sampler: "euler", Scheduler: null, Guidance: 1.0, FlowShift: null, Negative: ""),
@@ -414,13 +416,13 @@ public static class PictureKinds
         Previews: true,
         Blurb: "The larger klein. Its makers say written words may come out wrong.",
         Optional: true,
-        Tried: "Not counted in DOG.ai’s trial. In a short look on this PC (4 seconds a picture), most of its titles and speech bubbles came out right.",
+        Tried: "Not counted in DOG.ai’s trial. On this PC it draws a picture in about 4 seconds.",
         LicenceWarning: "Its license allows non-commercial use only.");
 
     /// <summary>The SHA-256 of FLUX.2 klein 9B's official file, read from the owner's own copy: the gated listing hides it (M33 step 3).</summary>
     private const string Klein9BSha = "0975d6b77b5f510b99547d6724a208e36527df654e8f6134f59ece3f9f30da58";
 
-    /// <summary>The FLUX.2 VAE (Apache 2.0), the same file in both klein repositories of Comfy-Org.</summary>
+    /// <summary>The FLUX.2 VAE (Apache 2.0), from Comfy-Org's klein 4B repository (the same file is in its 9B one).</summary>
     private static PictureKindFile Flux2Vae(string repo) => new(PictureFileRole.Vae, "flux2-vae.safetensors", 336_211_292,
         "868fe7b343cc8f3a19dbcfcafbc3d5f888802be3f89bd81b65b3621a066ce8f3",
         repo, "split_files/vae/flux2-vae.safetensors", "Apache 2.0",
