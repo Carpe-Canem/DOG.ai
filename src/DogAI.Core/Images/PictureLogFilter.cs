@@ -56,6 +56,8 @@ public sealed partial class PictureLogFilter(Func<DateTime>? clock = null)
     public bool Allows(string? line)
     {
         if (string.IsNullOrWhiteSpace(line)) return false;
+        // The engine's line for a LoRA of the other kind names the file by its full path (M35): never logged.
+        if (line.Contains("no matching model weights", StringComparison.OrdinalIgnoreCase)) return false;
         lock (_lock)
         {
             if (!_anySent) return true;

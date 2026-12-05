@@ -25,6 +25,14 @@ public enum PictureModelKind
 
     /// <summary>FLUX.2 klein 9B: an optional download (M33 step 3; FLUX Non-Commercial, gated on Hugging Face).</summary>
     Flux2Klein9B,
+
+    /// <summary>
+    /// An Anima checkpoint (M35): a diffusion model in the checkpoints folder, drawn with the two shared files of
+    /// <see cref="AnimaFiles"/>. **It has no entry in <see cref="PictureKinds"/> on purpose**: to the request, the card
+    /// coordinator and every "is a kind chosen?" question it is a checkpoint like an SDXL one. Only the engine's start
+    /// list, the files it needs and its memory count differ.
+    /// </summary>
+    Anima,
 }
 
 /// <summary>What one of a kind's files is for.</summary>

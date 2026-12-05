@@ -1126,7 +1126,16 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
 
     /// <summary>What a picture is expected to need at its peak with a model: the one estimate the coordinator decides by.</summary>
     public long NeedOf(ImageModel model, ImageRequest request) =>
-        PictureMemory.Need(_fileSize(model.CheckpointPath), LoraBytes(model, request), request);
+        PictureMemory.Need(ModelBytes(model), LoraBytes(model, request), request);
+
+    /// <summary>
+    /// The size the memory count takes for the model: an SDXL checkpoint's one file (as before M35), an Anima
+    /// checkpoint's three files together (M35 step 1: SDXL's rule with their sum is on the safe side at every size).
+    /// </summary>
+    private long ModelBytes(ImageModel model) => model.Kind != PictureModelKind.Anima
+        ? _fileSize(model.CheckpointPath)
+        : AnimaFiles.ModelBytes(_fileSize(model.CheckpointPath),
+            model.TextEncoderPath is { } encoder ? _fileSize(encoder) : 0, model.VaePath is { } vae ? _fileSize(vae) : 0);
 
     /// <summary>
     /// Enlarges a picture with an upscaler file. It takes its turn on the card like a picture, but needs so little

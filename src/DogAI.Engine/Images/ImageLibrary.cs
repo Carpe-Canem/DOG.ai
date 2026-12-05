@@ -16,7 +16,11 @@ public sealed record ImageFile(string Folder, string RelativePath, string FullPa
     /// Usable from where it is: the right kind in the right folder. An upscaler must also sit at the top of its folder
     /// (the picture engine does not look inside its subfolders).
     /// </summary>
-    public bool Usable => Misplaced is null &&
+    /// <remarks>
+    /// An Anima checkpoint or Anima LoRA is not usable until M35 step 3 turns <see cref="AnimaFiles.OnScreens"/> on: every
+    /// picker lists the usable files, and no screen is wired for Anima yet. It is listed under Other files meanwhile.
+    /// </remarks>
+    public bool Usable => Misplaced is null && !AnimaFiles.HeldBack(Verdict) &&
         (Kind is ImageFileKind.Checkpoint or ImageFileKind.Lora or ImageFileKind.Vae || (Kind == ImageFileKind.Upscaler && !RelativePath.Contains('/')));
 }
 

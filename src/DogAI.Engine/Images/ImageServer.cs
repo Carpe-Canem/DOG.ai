@@ -184,6 +184,7 @@ public sealed class ImageServer : IImageEngine, IDisposable
                 var model = Model ?? throw new ImageEngineException("No picture model is loaded. Choose a checkpoint first.");
                 if (PictureKinds.Of(model.Kind)?.Problems(request) is { Count: > 0 } refused) throw new ImageEngineException(string.Join(" ", refused));
                 if (LoraProblem(model.LoraFolder, request.Loras) is { } lora) throw new ImageEngineException(lora);
+                if (LoraKindProblem(model, request.Loras) is { } otherKind) throw new ImageEngineException(otherKind);
                 api = await EnsureStartedLockedAsync(model, cancel.Token, planned, plan).ConfigureAwait(false);
             }
             finally
@@ -269,6 +270,27 @@ public sealed class ImageServer : IImageEngine, IDisposable
             throw new ImageEngineException($"The checkpoint file wasn’t found: {model.CheckpointPath}");
         if (!model.CheckpointPath.EndsWith(".safetensors", StringComparison.OrdinalIgnoreCase))
             throw new ImageEngineException("Only .safetensors checkpoints can be used. Older .ckpt files can carry program code, so DOG.ai doesn’t open them.");
+        // M35: the engine is started one way for an SDXL checkpoint and another for an Anima one, and started the wrong
+        // way it fails in its own words or draws nothing. The file's header has the last word (read once per size and date).
+        var isAnima = LoraKinds.IsAnima(ImageLibrary.Recognise(new FileInfo(model.CheckpointPath)));
+        if (isAnima != (model.Kind == PictureModelKind.Anima))
+            throw new ImageEngineException(isAnima
+                ? "This file is an Anima checkpoint, not an SDXL one. Pick the checkpoint again."
+                : "DOG.ai couldn’t read this file as an Anima checkpoint. Pick the checkpoint again.");
+        if (model.Kind == PictureModelKind.Anima)
+        {
+            foreach (var (file, path) in new[] { (AnimaFiles.TextEncoder, model.TextEncoderPath), (AnimaFiles.Vae, model.VaePath) })
+            {
+                var what = file.Role == PictureFileRole.TextEncoder ? "text encoder" : "VAE";
+                if (path is null || !File.Exists(path))
+                    throw new ImageEngineException($"Anima checkpoints need two shared files, and the {what} ({file.FileName}) isn’t on this PC yet.");
+                if (!path.EndsWith(".safetensors", StringComparison.OrdinalIgnoreCase))
+                    throw new ImageEngineException($"Only a .safetensors file can be used as Anima’s {what}.");
+            }
+            if (model.LoraFolder is { } animaLoras && !Directory.Exists(animaLoras))
+                throw new ImageEngineException($"The LoRA folder wasn’t found: {animaLoras}");
+            return;
+        }
         if (model.VaePath is { } vae && !File.Exists(vae))
             throw new ImageEngineException($"The VAE file wasn’t found: {vae}");
         if (model.VaePath is { } v && !v.EndsWith(".safetensors", StringComparison.OrdinalIgnoreCase))
@@ -321,10 +343,33 @@ public sealed class ImageServer : IImageEngine, IDisposable
         return null;
     }
 
+    /// <summary>
+    /// Why these LoRAs cannot be drawn with this model, in words, or null (M35). A LoRA made for the other kind of
+    /// checkpoint (an SDXL LoRA with an Anima checkpoint, or the other way round) makes the engine fail the whole picture,
+    /// and its message holds the file's full path. So such a request never leaves: this is the last check, whatever the
+    /// screen that built the list did. Each LoRA's kind is its own header's word (read once per size and date). The
+    /// words name the LoRA as DOG.ai remembers it, never a full path. Public for tests.
+    /// </summary>
+    public static string? LoraKindProblem(ImageModel model, IReadOnlyList<LoraUse>? loras)
+    {
+        if (model.LoraFolder is not { } folder || PictureKinds.Of(model.Kind) is not null) return null;
+        foreach (var lora in loras ?? [])
+        {
+            var file = new FileInfo(Path.Combine(folder, lora.Path.Replace('/', Path.DirectorySeparatorChar)));
+            if (!file.Exists) continue;
+            var facts = ImageLibrary.Recognise(file).Lora;
+            if (LoraKinds.Fits(facts, model.Kind)) continue;
+            var name = Path.GetFileNameWithoutExtension(file.Name);
+            return $"The LoRA \"{name}\" {LoraKinds.OtherKind(facts)}, so it can’t be drawn with this checkpoint.";
+        }
+        return null;
+    }
+
     /// <summary>The program's start arguments for <paramref name="model"/>. Public for tests.</summary>
     public static IReadOnlyList<string> Arguments(ImageModel model, int port, string blankPage, double? plan = null)
     {
         if (PictureKinds.Of(model.Kind) is { } kind) return KindArguments(kind, model, port, blankPage, plan);
+        if (model.Kind == PictureModelKind.Anima) return AnimaArguments(model, port, blankPage);
         var args = new List<string>
         {
             "--listen-ip", "127.0.0.1", "--listen-port", port.ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -339,6 +384,28 @@ public sealed class ImageServer : IImageEngine, IDisposable
         if (model.VaePath is { } vae) args.AddRange(["--vae", vae]);
         if (model.Prediction == ImagePrediction.V) args.AddRange(["--prediction", "v"]);
         // The engine opens every file at the top of this folder, so it is named only when DOG.ai allows all of them.
+        if (model.UpscalerFolder is { } upscalers) args.AddRange(["--hires-upscalers-dir", upscalers]);
+        return args;
+    }
+
+    /// <summary>
+    /// The start arguments for an Anima checkpoint (M35), as M35 step 1 started the engine for every picture it counted:
+    /// the same listening, page, time-to-live and metadata switches as SDXL's, then the diffusion model, the text encoder
+    /// and the VAE, the LoRA folder, and the upscalers folder by SDXL's rule. **No <c>--max-vram</c>, no flow shift, no
+    /// scheduler and no prediction switch**: the engine's own defaults for the family are right, and an Anima picture
+    /// shares the card as an SDXL one does.
+    /// </summary>
+    private static IReadOnlyList<string> AnimaArguments(ImageModel model, int port, string blankPage)
+    {
+        var args = new List<string>
+        {
+            "--listen-ip", "127.0.0.1", "--listen-port", port.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "--serve-html-path", blankPage, "--completed-ttl-seconds", "60", "--disable-image-metadata",
+            "--diffusion-model", model.CheckpointPath,
+            "--llm", model.TextEncoderPath ?? throw new ImageEngineException($"Anima checkpoints need two shared files, and the text encoder ({AnimaFiles.TextEncoder.FileName}) isn’t on this PC yet."),
+            "--vae", model.VaePath ?? throw new ImageEngineException($"Anima checkpoints need two shared files, and the VAE ({AnimaFiles.Vae.FileName}) isn’t on this PC yet."),
+        };
+        if (model.LoraFolder is { } loras) args.AddRange(["--lora-model-dir", loras]);
         if (model.UpscalerFolder is { } upscalers) args.AddRange(["--hires-upscalers-dir", upscalers]);
         return args;
     }

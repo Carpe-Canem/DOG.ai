@@ -6,7 +6,7 @@
     <label>
         Family
         <select class="field" name="family" @onchange="FamilyChanged">
-            @foreach (var f in Enum.GetValues<ImageFamily>())
+            @foreach (var f in FamilyNames.Offered(Draft.Family))
             {
                 <option value="@f" selected="@(f == Draft.Family)">@FamilyNames.Title(f)</option>
             }

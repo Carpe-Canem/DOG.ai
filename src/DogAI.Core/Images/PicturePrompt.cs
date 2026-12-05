@@ -50,7 +50,12 @@ public static partial class PicturePrompt
     /// <summary>True for "1girl", "1boy" and "1other": tags that say what a person is, which code counts and writes itself.</summary>
     public static bool IsCountTag(string tag) => CountTag().IsMatch(TagList.Normalise(tag));
 
-    public static PlannedPicture Assemble(PictureScene scene, PictureOrder order, TagList? tags = null)
+    /// <param name="namedGroups">
+    /// Only for an Anima card with two or more people (M35): each person's group starts with their name ("Mara is a
+    /// girl: …") in place of "A girl: …". The form DOG.ai writes is the one without names; this is the form M35 step 2's
+    /// check drew beside it.
+    /// </param>
+    public static PlannedPicture Assemble(PictureScene scene, PictureOrder order, TagList? tags = null, bool namedGroups = false)
     {
         var settings = order.Settings;
         var known = order.People ?? [];
@@ -59,7 +64,7 @@ public static partial class PicturePrompt
             .ToList();
 
         var (subject, notes, place) = settings.Style == PromptStyle.Tags
-            ? InTags(scene, people, tags ?? TagList.Current, order.TypedPlace)
+            ? InTags(scene, people, tags ?? TagList.Current, order.TypedPlace, grouped: settings.Family == ImageFamily.Anima, namedGroups)
             : InSentences(scene, people, order.TypedPlace);
 
         // The checkpoint's style LoRAs, then each person's own; a LoRA named twice is used once, at the person's strength.
@@ -80,9 +85,15 @@ public static partial class PicturePrompt
     }
 
     private static (string, TagNotes, PicturePlace?) InTags(PictureScene scene, List<(ScenePerson Scene, PersonLooks? Own)> people, TagList list,
-        PicturePlace? typed)
+        PicturePlace? typed, bool grouped = false, bool namedGroups = false)
     {
         var limit = people.Count >= 3 ? Many : Few;
+        var kinds = new List<string>();
+        // M35: an Anima checkpoint reads sentences as well as tags, and in one flat list it cannot tell whose tags are
+        // whose (hair and ears wander between two people). So with two or more people each person's tags are a group of
+        // their own. One person, and every other family, stay the flat list they were.
+        var groups = grouped && people.Count >= 2;
+        var everyone = new HashSet<string>(StringComparer.Ordinal);
         var notes = TagNotes.None;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var counts = new Dictionary<string, int> { ["girl"] = 0, ["boy"] = 0, ["other"] = 0 };
@@ -101,6 +112,9 @@ public static partial class PicturePrompt
 
         foreach (var (person, own) in people)
         {
+            // In the flat list a tag stands once, whoever it belongs to. A group is one person's own: it holds every tag
+            // of theirs, also one somebody else has ("short hair" on two people; seen while the check's jobs were written).
+            if (groups) seen = new HashSet<string>(StringComparer.Ordinal);
             var mine = new List<string>();
             var kind = person.Kind;
             if (own is { Looks.Tags.Length: > 0 })
@@ -125,19 +139,25 @@ public static partial class PicturePrompt
             {
                 mine.AddRange(Checked(person.Looks.Where(t => !IsCountTag(t)), limit.Looks));
             }
-            counts[counts.ContainsKey(kind) ? kind : "other"]++;
+            kind = counts.ContainsKey(kind) ? kind : "other";
+            counts[kind]++;
+            kinds.Add(kind);
             mine.AddRange(Checked(person.Clothing, limit.Clothing));
             mine.AddRange(Checked(person.Expression, limit.Expression));
             mine.AddRange(Checked(person.Pose, limit.Pose));
             perPerson.Add(mine);
+            everyone.UnionWith(seen);
         }
+        // The place and light never repeat a tag anyone's group holds, as in the flat list.
+        if (groups) seen = everyone;
 
         var pieces = new List<string>();
         foreach (var kind in new[] { "girl", "boy", "other" })
             if (counts[kind] > 0) pieces.Add(counts[kind] == 1 ? $"1{kind}" : $"{Math.Min(counts[kind], 6)}{kind}s");
         if (people.Count == 1) pieces.Add("solo");
         if (people.Count == 0) pieces.Add("no humans");
-        foreach (var mine in perPerson) pieces.AddRange(mine);
+        var countPieces = pieces.Count;
+        if (!groups) foreach (var mine in perPerson) pieces.AddRange(mine);
         PicturePlace? place;
         if (typed is not null)
         {
@@ -158,6 +178,10 @@ public static partial class PicturePrompt
         }
         // Framing comes from a closed list; anything else the model wrote there is dropped without a second look.
         pieces.AddRange(scene.FramingForPrompt());
+        if (groups)
+            return (PeopleGroups.Compose(pieces.Take(countPieces).ToList(),
+                people.Select((p, i) => new PersonGroup(kinds[i], p.Scene.Name, perPerson[i])).ToList(),
+                pieces.Skip(countPieces).ToList(), namedGroups), notes, place);
         return (string.Join(", ", pieces), notes, place);
     }
 
@@ -247,5 +271,71 @@ public static partial class PicturePrompt
         }
         if (place is not null) pieces.AddRange(place.Place.Concat(place.Light));
         return (string.Join(", ", pieces.Distinct(StringComparer.OrdinalIgnoreCase)), TagNotes.None, place);
+    }
+}
+
+/// <summary>One person of a grouped prompt (M35).</summary>
+/// <param name="Kind">"girl", "boy" or "other", as the count tags count them.</param>
+/// <param name="Name">Their name: written only in the named form, cleaned first.</param>
+/// <param name="Tags">Their looks, clothing, expression and pose, as they would stand in the flat list.</param>
+public sealed record PersonGroup(string Kind, string Name, IReadOnlyList<string> Tags);
+
+/// <summary>
+/// Two or more people written for an Anima checkpoint (M35): the count tags, then each person's tags as a group of
+/// their own, then the place, light and framing: "1girl, 1boy. A girl: elf, long hair, …. A boy: short hair, …. forest,
+/// sunlight, upper body". The one place this form is written: <see cref="PicturePrompt"/> calls it, and so did the
+/// tool that drew M35 step 2's check, so the form counted is the form shipped. Change it only with such a count
+/// (20 pictures a case, read blind).
+/// </summary>
+public static class PeopleGroups
+{
+    /// <summary>A name in the named form is at most this long.</summary>
+    public const int MaxNameLength = 30;
+
+    private static readonly string[] Ordinals = ["first", "second", "third", "fourth", "fifth", "sixth"];
+
+    /// <param name="counts">The count tags ("1girl", "1boy").</param>
+    /// <param name="people">Everyone in the picture, in the scene's order. Someone without tags is counted and gets no group.</param>
+    /// <param name="rest">Place, light and framing.</param>
+    /// <param name="named">"Mara is a girl: …" in place of "A girl: …".</param>
+    public static string Compose(IReadOnlyList<string> counts, IReadOnlyList<PersonGroup> people, IReadOnlyList<string> rest, bool named = false)
+    {
+        var ofKind = people.GroupBy(p => Noun(p.Kind)).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+        var met = new Dictionary<string, int>(StringComparer.Ordinal);
+        var parts = new List<string>();
+        if (counts.Count > 0) parts.Add(string.Join(", ", counts));
+        foreach (var person in people)
+        {
+            var noun = Noun(person.Kind);
+            var nth = met[noun] = met.GetValueOrDefault(noun) + 1;
+            if (person.Tags.Count == 0) continue;
+            var label = named && CleanName(person.Name) is { } name ? $"{name} is a {noun}"
+                : ofKind[noun] == 1 ? $"A {noun}"
+                : $"The {Ordinals[Math.Min(nth, Ordinals.Length) - 1]} {noun}";
+            parts.Add($"{label}: {string.Join(", ", person.Tags)}");
+        }
+        var text = string.Join(". ", parts) + ".";
+        return rest.Count > 0 ? $"{text} {string.Join(", ", rest)}" : text;
+    }
+
+    /// <summary>What a person is called in a group. A kind that is neither a girl nor a boy is "a character".</summary>
+    public static string Noun(string kind) => kind switch { "girl" => "girl", "boy" => "boy", _ => "character" };
+
+    /// <summary>
+    /// A name fit for a prompt: letters, digits and single spaces only, at most <see cref="MaxNameLength"/> characters.
+    /// Null when nothing is left. A card's name is text from outside, and the engine reads brackets, colons and angle
+    /// brackets in a prompt as its own syntax.
+    /// </summary>
+    public static string? CleanName(string? name)
+    {
+        var kept = new System.Text.StringBuilder();
+        foreach (var c in name ?? "")
+        {
+            if (char.IsLetterOrDigit(c)) kept.Append(c);
+            else if (char.IsWhiteSpace(c) && kept.Length > 0 && kept[^1] != ' ') kept.Append(' ');
+        }
+        var text = kept.ToString().Trim();
+        if (text.Length > MaxNameLength) text = text[..MaxNameLength].Trim();
+        return text.Length == 0 ? null : text;
     }
 }

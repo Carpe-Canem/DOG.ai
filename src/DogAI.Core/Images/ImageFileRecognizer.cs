@@ -7,7 +7,12 @@ namespace DogAI.Core.Images;
 /// The header of a .safetensors file: every tensor's name and shape, and the free-text metadata the maker wrote. The file
 /// starts with 8 bytes giving the header's length, then the header as JSON; the weights follow and are never read here.
 /// </summary>
-public sealed record SafetensorsHeader(IReadOnlyDictionary<string, long[]> Tensors, IReadOnlyDictionary<string, string> Metadata)
+/// <param name="Types">
+/// The tensor types the header names ("F16", "BF16", "I8"…), each once (M35: a repacked Anima file is told by them). Null
+/// for a header put together without them.
+/// </param>
+public sealed record SafetensorsHeader(IReadOnlyDictionary<string, long[]> Tensors, IReadOnlyDictionary<string, string> Metadata,
+    IReadOnlySet<string>? Types = null)
 {
     /// <summary>Headers above this are refused. A 6.9 GB SDXL checkpoint's header is 1.4 MB.</summary>
     public const long MaxHeaderBytes = 64L << 20;
@@ -34,6 +39,7 @@ public sealed record SafetensorsHeader(IReadOnlyDictionary<string, long[]> Tenso
             if (doc.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException("This isn’t a safetensors file.");
             var tensors = new Dictionary<string, long[]>(StringComparer.Ordinal);
             var metadata = new Dictionary<string, string>(StringComparer.Ordinal);
+            var types = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var entry in doc.RootElement.EnumerateObject())
             {
                 if (entry.Name == "__metadata__")
@@ -47,8 +53,11 @@ public sealed record SafetensorsHeader(IReadOnlyDictionary<string, long[]> Tenso
                     ? s.EnumerateArray().Select(d => d.TryGetInt64(out var n) ? n : -1).ToArray()
                     : [];
                 tensors[entry.Name] = shape;
+                if (entry.Value.ValueKind == JsonValueKind.Object && entry.Value.TryGetProperty("dtype", out var t) && t.ValueKind == JsonValueKind.String &&
+                    t.GetString() is { Length: > 0 and <= 16 } type)
+                    types.Add(type);
             }
-            return new SafetensorsHeader(tensors, metadata);
+            return new SafetensorsHeader(tensors, metadata, types);
         }
     }
 }
@@ -56,10 +65,10 @@ public sealed record SafetensorsHeader(IReadOnlyDictionary<string, long[]> Tenso
 /// <summary>What an image model file is, as far as DOG.ai can use it.</summary>
 public enum ImageFileKind
 {
-    /// <summary>An SDXL checkpoint: DOG.ai can draw with it.</summary>
+    /// <summary>A checkpoint DOG.ai can draw with: an SDXL one, or (M35) an Anima one (<see cref="ImageFamily.Anima"/>).</summary>
     Checkpoint,
 
-    /// <summary>An SDXL LoRA.</summary>
+    /// <summary>A LoRA: an SDXL one, or (M35) one made for Anima (<see cref="LoraFacts.MadeFor"/>).</summary>
     Lora,
 
     /// <summary>A separate VAE.</summary>
@@ -78,14 +87,16 @@ public enum ImageFileKind
 /// <summary>What a LoRA's own metadata says about it.</summary>
 /// <param name="Triggers">Words found in every one of its training pictures, so probably what calls it up.</param>
 /// <param name="CommonTags">The most frequent other training tags.</param>
-/// <param name="MadeFor">The family it was trained on, when its metadata or name says.</param>
+/// <param name="MadeFor">The family it was trained on, when its metadata or name says. <see cref="ImageFamily.Anima"/> only
+/// when its tensors say so (<see cref="AnimaFiles.IsLora"/>): that one decides which checkpoints it may be drawn with (<see cref="LoraKinds"/>).</param>
 /// <param name="LyCoris">A LyCORIS kind (LoHa, LoKr) rather than a plain LoRA.</param>
 public sealed record LoraFacts(IReadOnlyList<string> Triggers, IReadOnlyList<string> CommonTags, ImageFamily? MadeFor, bool LyCoris);
 
 /// <summary>What DOG.ai made of one file. <see cref="Note"/> says it in plain words.</summary>
 /// <param name="Enlarges">For an upscaler: how many times larger it makes a picture, when its header says.</param>
+/// <param name="Anima">For an Anima checkpoint: the variant its file name points to (its card's starting numbers).</param>
 public sealed record ImageFileVerdict(ImageFileKind Kind, string Note, ImageFamily? Family = null, bool VPrediction = false, LoraFacts? Lora = null,
-    int? Enlarges = null);
+    int? Enlarges = null, AnimaVariant? Anima = null);
 
 /// <summary>
 /// Tells SDXL checkpoints, SDXL LoRAs, VAEs and upscalers apart by the tensor names in a file's header, and guesses the
@@ -113,6 +124,9 @@ public static class ImageFileRecognizer
         var meta = header.Metadata;
         var names = NameSources(fileName, meta);
 
+        // Anima (M35) first: two of its three layouts start "model.diffusion_model." like an SDXL checkpoint's tensors.
+        if (AnimaFiles.Checkpoint(header, fileName) is { } anima) return anima;
+
         if (keys.Any(k => k.StartsWith("model.diffusion_model.", StringComparison.Ordinal)))
         {
             if (keys.Any(k => k.Contains("double_blocks", StringComparison.Ordinal))) return Unusable("A Flux checkpoint. DOG.ai draws with SDXL checkpoints only for now.");
@@ -134,6 +148,14 @@ public static class ImageFileRecognizer
 
         if (keys.Any(IsLoraKey))
         {
+            if (AnimaFiles.IsLora(header))
+            {
+                // Told by its tensors alone. Its training tags (kohya's form) feed the chips as an SDXL LoRA's do; ComfyUI's form has none.
+                if (keys.Any(k => k.Contains(".hada_", StringComparison.Ordinal) || k.Contains(".lokr_", StringComparison.Ordinal)))
+                    return Unusable("An Anima LyCORIS (LoHa or LoKr). DOG.ai hasn’t drawn with this kind yet.");
+                return new ImageFileVerdict(ImageFileKind.Lora, AnimaFiles.OnScreens ? "Anima LoRA" : AnimaFiles.NotYet(ImageFileKind.Lora),
+                    ImageFamily.Anima, Lora: new LoraFacts(Triggers(meta), CommonTags(meta), ImageFamily.Anima, false));
+            }
             if (keys.Any(k => k.Contains("double_blocks", StringComparison.Ordinal) || k.Contains("single_blocks", StringComparison.Ordinal) ||
                               k.Contains("single_transformer_blocks", StringComparison.Ordinal)))
                 return Unusable("A Flux LoRA. DOG.ai uses SDXL LoRAs only for now.");
@@ -174,7 +196,9 @@ public static class ImageFileRecognizer
         // Qwen-Image's VAE (M33) has the shape of Wan 2.1's: conv1, conv2, a 3-D decoder taking 16 channels. It is never an
         // SDXL VAE; DOG.ai uses it only as one of Qwen-Image's files, in that kind's own folder.
         if (PictureKinds.SafetensorsProblem(PictureKinds.QwenImage.File(PictureFileRole.Vae), header) is null)
-            return Unusable($"A 16-channel VAE of the Qwen-Image or Wan 2.1 kind, not an SDXL one. DOG.ai uses it only as one of {PictureKinds.QwenImage.Name}’s files.");
+            return Unusable($"A 16-channel VAE of the Qwen-Image or Wan 2.1 kind, not an SDXL one. DOG.ai uses it only as one of {PictureKinds.QwenImage.Name}’s files, or as Anima’s VAE in the anima folder.");
+        if (AnimaFiles.IsTextEncoder(header))
+            return Unusable("Anima’s text encoder (Qwen3 0.6B), not a checkpoint. It belongs in the anima folder of the image models folder, beside Anima’s VAE.");
         if (keys.Any(k => k.StartsWith("double_blocks.", StringComparison.Ordinal))) return Unusable("A Flux model. DOG.ai draws with SDXL checkpoints only for now.");
         if (keys.Any(k => k.StartsWith("down_blocks.", StringComparison.Ordinal) || k.StartsWith("text_model.", StringComparison.Ordinal)))
             return Unusable("This is one part of a model in the diffusers layout. DOG.ai requires single-file SDXL checkpoints.");

@@ -682,6 +682,17 @@ public sealed class SdApi(HttpClient http, int port)
         }
     }
 
+    /// <summary>
+    /// A failed job's reason as it may be shown. One of the engine's messages holds a file's full path: a LoRA that
+    /// was not made for the checkpoint's kind ("LoRA '&lt;full path&gt;' has no matching model weights", M35 step 1). That
+    /// text is never passed on; the reason is said in DOG.ai's own words. DOG.ai refuses such a request before it is
+    /// sent (<see cref="ImageServer.LoraKindProblem"/>), so this is the second net.
+    /// </summary>
+    public static string? JobError(string? error) =>
+        error is not null && error.Contains("no matching model weights", StringComparison.OrdinalIgnoreCase)
+            ? "A LoRA in use wasn’t made for this kind of checkpoint."
+            : error;
+
     internal static SdJob ParseJob(JsonObject node)
     {
         var status = Text(node["status"]) ?? "unknown";
@@ -722,7 +733,7 @@ public sealed class SdApi(HttpClient http, int port)
             JsonValue s => Text(s),
             _ => null,
         };
-        return new SdJob(status, progress, previewStep, previewPass, preview, images, error);
+        return new SdJob(status, progress, previewStep, previewPass, preview, images, JobError(error));
     }
 
     private static byte[]? Decode(string b64)

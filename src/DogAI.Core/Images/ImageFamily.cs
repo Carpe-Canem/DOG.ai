@@ -1,6 +1,10 @@
 namespace DogAI.Core.Images;
 
-/// <summary>The SDXL families DOG.ai knows. Every SDXL checkpoint has the same shape, so the family is told by name.</summary>
+/// <summary>
+/// The checkpoint families DOG.ai knows. Every SDXL checkpoint has the same shape, so an SDXL family is told by name.
+/// <see cref="Anima"/> (M35) is no SDXL family: it is told by the file's own tensors, never by a name or a card.
+/// Saved by name on a settings card: new families go last.
+/// </summary>
 public enum ImageFamily
 {
     /// <summary>Plain SDXL or a family DOG.ai does not recognise: prompts in sentences.</summary>
@@ -8,6 +12,25 @@ public enum ImageFamily
     Illustrious,
     NoobAI,
     Pony,
+
+    /// <summary>
+    /// Anima (M35): a diffusion model alone, drawn with two shared files (<see cref="AnimaFiles"/>). Tags as for
+    /// Illustrious; its own quality, negative and rating words; two or more people written grouped.
+    /// </summary>
+    Anima,
+}
+
+/// <summary>Which Anima checkpoint a file is, guessed from its name's whole words (M35). It only picks the card's starting numbers.</summary>
+public enum AnimaVariant
+{
+    /// <summary>Base and anything not named otherwise: 30 steps at guidance 4.5, with score words.</summary>
+    Base,
+
+    /// <summary>"aesthetic" in the name: Base's numbers without score words (its makers' page).</summary>
+    Aesthetic,
+
+    /// <summary>"turbo" in the name: 10 steps at guidance 1.</summary>
+    Turbo,
 }
 
 /// <summary>How a checkpoint wants its prompt written.</summary>
@@ -115,11 +138,29 @@ public sealed record CheckpointSettings(
             "score_9, score_8_up, score_7_up, score_6_up, score_5_up, score_4_up", "",
             "",
             "euler_a", null, 25, 7, 2, vPrediction ? ImagePrediction.V : ImagePrediction.Auto),
+        ImageFamily.Anima => ForAnima(AnimaVariant.Base),
         _ => new(ImageFamily.Sdxl, PromptStyle.Sentences,
             "", "high quality, detailed",
             "lowres, blurry, worst quality, low quality, watermark, text, signature",
             "dpm++2m", "karras", 30, 7, null, vPrediction ? ImagePrediction.V : ImagePrediction.Auto),
     };
+
+    /// <summary>The words Anima's page asks for, with its score words: Base, Turbo and every checkpoint not named otherwise.</summary>
+    public const string AnimaQuality = "masterpiece, best quality, score_7";
+    public const string AnimaNegative = "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration";
+
+    /// <summary>
+    /// The starting settings of an Anima checkpoint (M35). These are the cards M35 step 1's counted pictures were drawn
+    /// with (docs/PLAN.md): the words from Anima's own page (Aesthetic without score words); Euler, 30 steps at guidance
+    /// 4.5, chosen by eye (21 to 40 steps show the same picture with Euler, so a Draft previews Standard; guidance 4, 4.5
+    /// and 5 are the same picture); Turbo 10 steps at guidance 1 (8, 10 and 12 the same picture). No scheduler is named
+    /// and no clip skip is sent: the engine's own defaults for the family are right, and clip skip does nothing to it.
+    /// Its rating words are <see cref="RatingWords.ForFamily"/>'s.
+    /// </summary>
+    public static CheckpointSettings ForAnima(AnimaVariant variant) => new(ImageFamily.Anima, PromptStyle.Tags,
+        variant == AnimaVariant.Aesthetic ? "masterpiece, best quality" : AnimaQuality, "",
+        variant == AnimaVariant.Aesthetic ? "worst quality, low quality, artist name, blurry, jpeg artifacts, chromatic aberration" : AnimaNegative,
+        "euler", null, variant == AnimaVariant.Turbo ? 10 : 30, variant == AnimaVariant.Turbo ? 1 : 4.5, null, ImagePrediction.Auto);
 
     /// <summary>What is wrong with these settings in plain words, or nothing.</summary>
     public IReadOnlyList<string> Problems()
@@ -148,6 +189,16 @@ public static class FamilyNames
         ImageFamily.Illustrious => "Illustrious",
         ImageFamily.NoobAI => "NoobAI",
         ImageFamily.Pony => "Pony",
+        ImageFamily.Anima => "Anima",
         _ => "SDXL",
     };
+
+    /// <summary>
+    /// The families a checkpoint's card may be set to. Anima is never a choice: whether a file is an Anima checkpoint
+    /// is its header's word (<see cref="AnimaFiles"/>), so an SDXL card is offered SDXL's families and an Anima
+    /// checkpoint's card only its own.
+    /// </summary>
+    public static IReadOnlyList<ImageFamily> Offered(ImageFamily current) => current == ImageFamily.Anima
+        ? [ImageFamily.Anima]
+        : [.. Enum.GetValues<ImageFamily>().Where(f => f != ImageFamily.Anima)];
 }

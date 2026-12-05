@@ -40,6 +40,15 @@ public static class ImageFolders
         vae is not null ? Path.Combine(root, Vae, vae.Replace('/', Path.DirectorySeparatorChar)) : null,
         prediction,
         Path.Combine(root, Upscalers));
+
+    /// <summary>
+    /// The model for a checkpoint of either kind (M35), by what its file is: an Anima checkpoint with Anima's shared
+    /// files (<see cref="AnimaFiles.ModelFor(string, string)"/>; the card's VAE and prediction are SDXL's and mean nothing
+    /// to it), any other as an SDXL checkpoint with its card. <paramref name="verdict"/> is the file's own header read:
+    /// never decide this from the card, whose family the owner can change.
+    /// </summary>
+    public static ImageModel ModelFor(string root, string checkpoint, ImageFileVerdict verdict, CheckpointSettings settings) =>
+        LoraKinds.IsAnima(verdict) ? AnimaFiles.ModelFor(root, checkpoint) : ModelFor(root, checkpoint, settings);
 }
 
 /// <summary>What is saved: settings the owner changed, by file, and the checkpoint chosen to draw with.</summary>
@@ -138,10 +147,18 @@ public sealed class ImageModelCatalog(IDocumentStore? documents = null)
         Changed?.Invoke();
     }
 
-    /// <summary>The saved card, or the family's defaults when the owner has not changed it.</summary>
-    public CheckpointSettings CheckpointFor(string checkpoint, ImageFileVerdict verdict) =>
-        _doc.Checkpoints.TryGetValue(Normalise(checkpoint), out var saved) ? saved
+    /// <summary>
+    /// The saved card, or the family's defaults when the owner has not changed it. Whether a file is an Anima checkpoint
+    /// is its header's word (M35): a card saved as the other kind (the file was replaced under the same name, or the
+    /// family was changed by hand) is not used, because its words and numbers are for the other kind of model.
+    /// </summary>
+    public CheckpointSettings CheckpointFor(string checkpoint, ImageFileVerdict verdict)
+    {
+        var anima = LoraKinds.IsAnima(verdict);
+        if (_doc.Checkpoints.TryGetValue(Normalise(checkpoint), out var saved) && (saved.Family == ImageFamily.Anima) == anima) return saved;
+        return anima ? CheckpointSettings.ForAnima(verdict.Anima ?? AnimaVariant.Base)
             : CheckpointSettings.ForFamily(verdict.Family ?? ImageFamily.Sdxl, verdict.VPrediction);
+    }
 
     public bool IsChanged(string checkpoint) => _doc.Checkpoints.ContainsKey(Normalise(checkpoint));
 
@@ -318,6 +335,23 @@ public sealed class ImageModelCatalog(IDocumentStore? documents = null)
     /// <summary>The checkpoint to draw with among those installed: the chosen one, else the first.</summary>
     public string? ChosenAmong(IReadOnlyList<string> installed) =>
         installed.FirstOrDefault(c => string.Equals(Normalise(c), _doc.Chosen, StringComparison.OrdinalIgnoreCase)) ?? installed.FirstOrDefault();
+
+    /// <summary>
+    /// The checkpoint to draw with where Anima checkpoints are installed too (M35, the owner's default 6). The chosen
+    /// one when it is installed (an Anima one only while Anima's shared files are here). Otherwise **Pick automatically
+    /// stays on SDXL checkpoints**: the first of them, so dropping an Anima file in changes nothing until the owner picks
+    /// it (a file named "anima…" would sort before "illustrious…"). Only with no SDXL checkpoint on this PC is it the
+    /// first Anima checkpoint, and never while the shared files are missing.
+    /// </summary>
+    /// <param name="isAnima">Whether an installed checkpoint is an Anima one, by its file's header.</param>
+    /// <param name="sharedReady">Whether Anima's two shared files are on this PC (<see cref="AnimaLook.Ready"/>).</param>
+    public string? ChosenAmong(IReadOnlyList<string> installed, Func<string, bool> isAnima, bool sharedReady)
+    {
+        var usable = installed.Where(c => sharedReady || !isAnima(c)).ToList();
+        return usable.FirstOrDefault(c => string.Equals(Normalise(c), _doc.Chosen, StringComparison.OrdinalIgnoreCase))
+            ?? usable.FirstOrDefault(c => !isAnima(c))
+            ?? usable.FirstOrDefault();
+    }
 
     /// <summary>Paths inside a folder are kept with forward slashes, so the same file always has the same name.</summary>
     public static string Normalise(string relative) => relative.Replace('\\', '/');

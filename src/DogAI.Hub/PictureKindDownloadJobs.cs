@@ -24,12 +24,28 @@ public static class PictureKindDownloadJobs
     {
         var wanted = kind.Files.Where(f => roles.Contains(f.Role)).ToList();
         if (wanted.Count == 0) throw new DownloadRefusedException($"{kind.Name} is already on this PC.");
+        return new DownloadJob
+        {
+            Repo = wanted[0].Repo,
+            Title = TitleOf(kind),
+            UseCase = PictureKindDownloads.UseCase,
+            Folder = Path.Combine(imageRoot, kind.Folder),
+            Parts = PartsFor(wanted, kind.Name, listings),
+        };
+    }
+
+    /// <summary>
+    /// The parts for pinned files, each compared with its repository's listing first (M35: Anima's shared files are
+    /// pinned and fetched the same way). <paramref name="name"/> is what the refusal calls the download.
+    /// </summary>
+    public static List<DownloadPart> PartsFor(IReadOnlyList<PictureKindFile> wanted, string name, IReadOnlyDictionary<string, IReadOnlyList<RemoteFile>> listings)
+    {
         var parts = new List<DownloadPart>();
         foreach (var file in wanted)
         {
             var listed = listings.TryGetValue(file.Repo, out var files) ? files.FirstOrDefault(f => f.Path.Equals(file.RepoPath, StringComparison.Ordinal)) : null;
             if (listed is null)
-                throw new DownloadRefusedException($"{file.FileName} is no longer on Hugging Face ({file.Repo}), so {kind.Name} can’t be downloaded.");
+                throw new DownloadRefusedException($"{file.FileName} is no longer on Hugging Face ({file.Repo}), so {name} can’t be downloaded.");
             var sha = listed.Sha256?.Replace("sha256:", "", StringComparison.OrdinalIgnoreCase);
             var hidden = file.Gated && (sha is null || sha.Trim('*').Length == 0);
             if (listed.Size != file.Bytes || !hidden && !string.Equals(sha, file.Sha256, StringComparison.OrdinalIgnoreCase))
@@ -42,14 +58,7 @@ public static class PictureKindDownloadJobs
                 Sha256 = file.Sha256,
             });
         }
-        return new DownloadJob
-        {
-            Repo = wanted[0].Repo,
-            Title = TitleOf(kind),
-            UseCase = PictureKindDownloads.UseCase,
-            Folder = Path.Combine(imageRoot, kind.Folder),
-            Parts = parts,
-        };
+        return parts;
     }
 
     /// <summary>The repositories whose file lists <see cref="Build"/> needs for these files.</summary>

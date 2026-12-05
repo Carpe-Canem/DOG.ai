@@ -40,6 +40,8 @@ public sealed record RatingWords(string General = "", string Sensitive = "", str
         ImageFamily.Illustrious => new("general", "sensitive", "questionable, nsfw", "explicit, nsfw"),
         ImageFamily.NoobAI => new("safe", "sensitive", "nsfw", "explicit, nsfw"),
         ImageFamily.Pony => new("rating_safe", "", "rating_questionable", "rating_explicit"),
+        // Anima's page names four safety tags (M35; General was looked at in step 1, the levels above it were not).
+        ImageFamily.Anima => new("safe", "sensitive", "nsfw", "explicit"),
         _ => None,
     };
 
@@ -118,6 +120,14 @@ public static class PictureRatings
 
     /// <summary>True when a negative prompt can hold the rating for this kind: it is drawn with real guidance (above 1).</summary>
     public static bool KindHoldsByNegative(PictureKind kind) => kind.Sampling.Guidance > 1.0;
+
+    /// <summary>
+    /// True when a checkpoint's negative words can hold its pictures to a rating: it is drawn with real guidance (above
+    /// 1). At guidance 1 (an Anima Turbo checkpoint, or any card set up for a turbo LoRA) negative words do nothing, so
+    /// only the chosen level's own word and the plan hold the rating (M35 step 1: 2 of 10 bath pictures at General showed
+    /// too much on Turbo). The maker says so where this is false.
+    /// </summary>
+    public static bool HoldsByNegative(CheckpointSettings card) => card.Guidance > 1.0;
 
     /// <summary>The words of the chosen rating, the negative prompt with the words above it added, without repeats.</summary>
     public static (string Words, string Negative) Apply(CheckpointSettings settings, PictureRating rating)
