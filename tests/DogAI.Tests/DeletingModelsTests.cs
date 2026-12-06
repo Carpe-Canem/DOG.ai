@@ -79,6 +79,37 @@ public sealed class DeletingModelsTests : IDisposable
         Assert.True(DownloadManager.StillThere(job));
     }
 
+    /// <summary>
+    /// M35 step 3: Anima's downloads need nothing new here. The shared files' job (the text encoder alone when the VAE was
+    /// copied) and a pinned checkpoint's job are judged by their folder and files like any other, so after Delete… the
+    /// downloads list says "Deleted since it was downloaded".
+    /// </summary>
+    [Fact]
+    public void Animas_finished_downloads_count_only_while_their_files_are_there()
+    {
+        var image = Path.Combine(_dir, "image");
+        var encoder = AnimaFiles.TextEncoder;
+        var shared = AnimaDownloadJobs.Build(image, [PictureFileRole.TextEncoder], new Dictionary<string, IReadOnlyList<DogAI.Core.Models.RemoteFile>>
+        {
+            [encoder.Repo] = [new(encoder.RepoPath, encoder.Bytes, encoder.Sha256)],
+        });
+        var turbo = ImageDownloads.Anima[0];
+        var checkpoint = ImageDownloadJobs.Build(image, turbo, [new(turbo.File, turbo.Bytes, turbo.Sha256)]);
+        foreach (var job in new[] { shared, checkpoint })
+        {
+            job.Status = DownloadStatus.Done;
+            Assert.False(DownloadManager.StillThere(job));
+            var file = Path.Combine(job.Folder, job.Parts[0].FileName);
+            Directory.CreateDirectory(job.Folder);
+            File.WriteAllBytes(file, [1]);
+            Assert.True(DownloadManager.StillThere(job));
+            File.Delete(file);
+            Assert.False(DownloadManager.StillThere(job));
+        }
+        Assert.Equal(Path.Combine(image, AnimaFiles.Folder), shared.Folder);
+        Assert.Equal(Path.Combine(image, ImageFolders.Checkpoints), checkpoint.Folder);
+    }
+
     [Fact]
     public void An_unfinished_download_is_never_installed()
     {
