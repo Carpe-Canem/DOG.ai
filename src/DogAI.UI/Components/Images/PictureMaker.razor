@@ -593,9 +593,11 @@
                     : $" · {kind.Name} ignores negative prompts, so only the plan keeps the picture to this rating.";
             if (People.Any(p => p.Looks.Lora is not null)) line += " · Character LoRAs aren’t used with this model. People are drawn from their Looks alone.";
         }
-        else if (_styleLoras.Count > 0)
+        else
         {
-            line += " · style LoRAs: " + string.Join(", ", _styleLoras.Select(l => ScreenNames.Value(Catalog.NameOf(l.Path))));
+            // M35 step 4: a card at guidance 1 (Anima Turbo, or one set up for a turbo LoRA) cannot hold a rating by its negative words.
+            if (_settings is { } card && PictureRatings.SaysGuidanceOne(card, _prefs.Rating)) line += " · " + PictureRatings.GuidanceOneLine;
+            if (_styleLoras.Count > 0) line += " · style LoRAs: " + string.Join(", ", _styleLoras.Select(l => ScreenNames.Value(Catalog.NameOf(l.Path))));
         }
         if (_kind is null)
         {

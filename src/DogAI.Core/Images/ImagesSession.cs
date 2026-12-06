@@ -515,6 +515,12 @@ public static class ImagesPanels
     /// <summary>The rest of the LoRAs' line, behind its ⓘ (M28 step 4).</summary>
     public const string LorasMore = "DOG.ai draws with each LoRA in use at the strength beside it. It never adds trigger words by itself. Press a trigger word to put it into the prompt, and press it again to take it out.";
 
+    /// <summary>
+    /// The line in the LoRAs fold when LoRAs are on this PC but none can be drawn with the checkpoint in use (M35 step 4:
+    /// a LoRA is drawn only with its own kind of checkpoint), in place of a finder with nothing in it.
+    /// </summary>
+    public static string NoLorasFit(bool anima) => $"None of your LoRAs was made for {(anima ? "Anima" : "SDXL")} checkpoints.";
+
     /// <summary>The line on Images when it has no checkpoint and a picture model that writes words is ready but not chosen (M33 step 4).</summary>
     public const string PickKind = "There’s no checkpoint here. Pick a picture model that writes words to draw with:";
 

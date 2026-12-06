@@ -124,7 +124,23 @@ public static class AnimaWords
     public static readonly string DraftSame = $"At {PictureLevels.DraftFloor} steps or fewer, {ScreenNames.Name("Draft")} draws the same picture as {ScreenNames.Name("Standard")}.";
 
     /// <summary>The line under an Anima card's rating words.</summary>
-    public const string RatingSource = "Anima’s own rating words, from its makers’ page.";
+    /// <summary>
+    /// Under a person's Looks LoRA that was made for the other kind of checkpoint than the one Settings › Pictures draws
+    /// with (M35 step 4). A warning, always visible: the LoRA stays chosen (it is the saved card's), and every picture
+    /// drawn with the other kind of checkpoint leaves it out.
+    /// </summary>
+    public static string LooksLoraOther(LoraFacts? lora) => LoraKinds.IsAnima(lora)
+        ? "This LoRA was made for Anima checkpoints. A picture drawn with an SDXL checkpoint leaves it out."
+        : "This LoRA was made for SDXL checkpoints. A picture drawn with an Anima checkpoint leaves it out.";
+
+    /// <summary>
+    /// Under the Looks box's finder while it holds back LoRAs of the other kind (M35 step 4): which kind it lists, and
+    /// what decides that.
+    /// </summary>
+    public static string LooksLorasListed(bool anima) =>
+        $"This list has the LoRAs for {(anima ? "Anima" : "SDXL")} checkpoints, the kind chosen in **Settings › Pictures**.";
+
+    public const string RatingSource ="Anima’s own rating words, from its makers’ page.";
 
     /// <summary>What an Anima card says in place of the fields it has no use for.</summary>
     public const string CardShared = "An Anima checkpoint draws with Anima’s own text encoder and VAE, so it has no VAE, clip skip or prediction to set.";

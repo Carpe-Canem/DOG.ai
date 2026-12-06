@@ -78,11 +78,20 @@
                            @onchange="StrengthChanged" />
                     <Hint Inline Tip="@($"That strength is set in {ModelsPlaces.LorasName}.")" About="the strength">Leave empty for the LoRA’s own.</Hint>
                 </label>
+                @if (OtherKind(chosen) is { } other)
+                {
+                    @* M35 step 4: it stays chosen (the saved card's), and pictures drawn with the other kind of checkpoint leave it out. *@
+                    <Warn id="looks-lora-other">@AnimaWords.LooksLoraOther(other.Facts)</Warn>
+                }
             }
             @if (_loraFiles.Count > 0)
             {
-                <LoraFinderBox Id="looks-lora" Loras="@_loraFiles" InUse="@LoraInUse" Family="@_family"
+                <LoraFinderBox Id="looks-lora" Loras="@_loraFiles" InUse="@LoraInUse" Family="@_family" Checkpoint="@_checkpoint"
                                PickTitle="@(Value.Lora is null ? "Use it in every picture of " + Them : "Use this one instead")" OnPick="e => Set(Value with { Lora = e.Path, LoraStrength = null })" />
+                @if (_heldBack > 0)
+                {
+                    <Hint id="looks-lora-kind"><Marked Text="@AnimaWords.LooksLorasListed(_anima)" /></Hint>
+                }
             }
         </div>
     }
@@ -113,6 +122,21 @@
     private IReadOnlyList<LoraFile> _loraFiles = [];
     private HashSet<string> _loraPaths = new(StringComparer.OrdinalIgnoreCase);
     private ImageFamily? _family;
+
+    /// <summary>
+    /// What the checkpoint chosen in Settings › Pictures is, by its file's header (M35 step 4): the finder lists only
+    /// LoRAs made for its kind, as every other finder does. Null with no checkpoint: every LoRA is listed.
+    /// </summary>
+    private ImageFileVerdict? _checkpoint;
+    private bool _anima;
+
+    /// <summary>How many LoRA files the finder holds back as made for the other kind of checkpoint.</summary>
+    private int _heldBack;
+
+    /// <summary>The chosen LoRA's file when it was made for the other kind of checkpoint than Settings' one; null when it fits, is not found, or no checkpoint is here.</summary>
+    private LoraFile? OtherKind(string chosen) =>
+        _checkpoint is { } checkpoint && _loraFiles.FirstOrDefault(f => f.Path.Equals(ImageModelCatalog.Normalise(chosen), StringComparison.OrdinalIgnoreCase)) is { } file
+        && !LoraKinds.Fits(file.Facts, checkpoint) ? file : null;
 
     /// <summary>The LoRA chosen, as the finder's list holds it (so it is not listed again).</summary>
     private IReadOnlyCollection<string> LoraInUse => Value.Lora is { } l ? [ImageModelCatalog.Normalise(l)] : [];
@@ -151,6 +175,9 @@
             var card = Catalog.CheckpointFor(chosen.RelativePath, chosen.Verdict);
             _style = card.Style;
             _family = card.Family;
+            _checkpoint = chosen.Verdict;
+            _anima = LoraKinds.IsAnima(chosen.Verdict);
+            _heldBack = _loraFiles.Count(f => !LoraKinds.Fits(f.Facts, chosen.Verdict));
         }
         if (ModelDefaults.For(settings, "characters") is { } model && File.Exists(model))
             _blindDefault = await Task.Run(() => ModelProjector.Find(model) is null ? Path.GetFileNameWithoutExtension(model) : null);

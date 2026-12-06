@@ -309,7 +309,8 @@ public sealed class ImagesCoreTests : IDisposable
 
         // The document's fields are the controls and nothing else: there is nowhere a prompt could be, and no seed (M28).
         var saved = (await documents.LoadAsync<JsonObject>(ImagesMemory.Key))!;
-        Assert.Equal(["Checkpoint", "Count", "Height", "Hires", "HiresOn", "Kind", "KindSampling", "KindShape", "Loras", "Sampling", "SizeChosen", "Width"], saved.Select(p => p.Key).Order());
+        // "AnimaLoras" since M35 step 4: an Anima checkpoint's own list of LoRAs in use.
+        Assert.Equal(["AnimaLoras", "Checkpoint", "Count", "Height", "Hires", "HiresOn", "Kind", "KindSampling", "KindShape", "Loras", "Sampling", "SizeChosen", "Width"], saved.Select(p => p.Key).Order());
         Assert.DoesNotContain("rompt", saved.ToJsonString(), StringComparison.OrdinalIgnoreCase);
 
         var before = saved.ToJsonString();

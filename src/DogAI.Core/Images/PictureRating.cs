@@ -129,6 +129,15 @@ public static class PictureRatings
     /// </summary>
     public static bool HoldsByNegative(CheckpointSettings card) => card.Guidance > 1.0;
 
+    /// <summary>
+    /// The piece of the maker's line for a checkpoint whose card cannot hold a rating by its negative words (M35 step 4),
+    /// said for every rating but Explicit, which has no level above it to keep out.
+    /// </summary>
+    public const string GuidanceOneLine = "This checkpoint draws at guidance 1 and ignores negative words, so only the plan keeps the picture to this rating.";
+
+    /// <summary>True when the maker says <see cref="GuidanceOneLine"/> for this card at this rating.</summary>
+    public static bool SaysGuidanceOne(CheckpointSettings card, PictureRating rating) => rating != PictureRating.Explicit && !HoldsByNegative(card);
+
     /// <summary>The words of the chosen rating, the negative prompt with the words above it added, without repeats.</summary>
     public static (string Words, string Negative) Apply(CheckpointSettings settings, PictureRating rating)
     {

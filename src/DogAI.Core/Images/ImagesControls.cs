@@ -402,11 +402,16 @@ public sealed class ImagesMemory(IDocumentStore? documents = null)
     /// <summary>
     /// The controls for a checkpoint: each one as the owner left it, else as <see cref="ImagesControls.StartFor"/>
     /// gives it from the checkpoint's card. The sampling numbers and the VAE are remembered per checkpoint (a card
-    /// differs from checkpoint to checkpoint); size, LoRAs, seed, hires fix and the count are shared. The seed is held
+    /// differs from checkpoint to checkpoint); the LoRAs in use per kind of checkpoint (M35 step 4: SDXL's and Anima's);
+    /// size, seed, hires fix and the count are shared. The seed is held
     /// only while DOG.ai runs (M28): at every start it is new.
     /// </summary>
     /// <param name="start">Settings › Pictures, "Start pictures at": the size until the owner picks another one here.</param>
-    public ImagesControls For(string checkpoint, CheckpointSettings card, PictureSize startSize)
+    /// <param name="anima">
+    /// True for an Anima checkpoint, by its file's header (M35 step 4): the LoRAs in use are kept per kind of checkpoint,
+    /// since a LoRA is drawn only with its own kind. Picking a checkpoint of the other kind never undoes this one's list.
+    /// </param>
+    public ImagesControls For(string checkpoint, CheckpointSettings card, PictureSize startSize, bool anima = false)
     {
         var start = ImagesControls.StartFor(card, startSize);
         var sampling = _doc.Sampling.TryGetValue(ImageModelCatalog.Normalise(checkpoint), out var saved) ? saved : start.Sampling;
@@ -414,7 +419,7 @@ public sealed class ImagesMemory(IDocumentStore? documents = null)
             sampling,
             _doc.Width ?? start.Width,
             _doc.Height ?? start.Height,
-            [.. _doc.Loras ?? []],
+            [.. (anima ? _doc.AnimaLoras : _doc.Loras) ?? []],
             _seed,
             _doc.HiresOn,
             _doc.Hires ?? PictureLevels.FineHires(sampling.Steps),
@@ -431,7 +436,8 @@ public sealed class ImagesMemory(IDocumentStore? documents = null)
     /// </summary>
     /// <param name="startSize">As for <see cref="For"/>. A size equal to where the section starts is not remembered, so
     /// saving another control never fixes the size: it goes on following Settings until the owner picks another.</param>
-    public async Task SaveAsync(string checkpoint, CheckpointSettings card, ImagesControls controls, PictureSize startSize, CancellationToken ct = default)
+    /// <param name="anima">As for <see cref="For"/>: which kind of checkpoint's LoRAs in use these are. The other kind's list is left as it is.</param>
+    public async Task SaveAsync(string checkpoint, CheckpointSettings card, ImagesControls controls, PictureSize startSize, CancellationToken ct = default, bool anima = false)
     {
         if (!ImageRequest.IsSafeRelativePath(checkpoint))
             throw new InvalidOperationException("The checkpoint must be named by its path inside the checkpoints folder.");
@@ -439,7 +445,7 @@ public sealed class ImagesMemory(IDocumentStore? documents = null)
 
         var name = ImageModelCatalog.Normalise(checkpoint);
         // Hires numbers nobody set go on following the step count, also when this very save changes the steps.
-        var following = _doc.Hires is null && controls.Hires == For(checkpoint, card, startSize).Hires;
+        var following = _doc.Hires is null && controls.Hires == For(checkpoint, card, startSize, anima).Hires;
         var sampling = controls.Sampling with
         {
             Scheduler = string.IsNullOrWhiteSpace(controls.Sampling.Scheduler) ? null : controls.Sampling.Scheduler,
@@ -453,7 +459,9 @@ public sealed class ImagesMemory(IDocumentStore? documents = null)
         _doc.Width = chosen ? controls.Width : null;
         _doc.Height = chosen ? controls.Height : null;
         _doc.SizeChosen = true;
-        _doc.Loras = controls.Loras.Count == 0 ? null : [.. controls.Loras.Select(l => l with { Path = ImageModelCatalog.Normalise(l.Path) })];
+        List<LoraUse>? loras = controls.Loras.Count == 0 ? null : [.. controls.Loras.Select(l => l with { Path = ImageModelCatalog.Normalise(l.Path) })];
+        if (anima) _doc.AnimaLoras = loras;
+        else _doc.Loras = loras;
         _seed = controls.Seed;
         _doc.HiresOn = controls.HiresOn;
         _doc.Hires = following || controls.Hires == PictureLevels.FineHires(sampling.Steps) ? null : controls.Hires;
@@ -491,12 +499,19 @@ public sealed class ImagesMemory(IDocumentStore? documents = null)
         // decision, 2026-11-15): the section starts at Settings' size until a size is picked here.
         if (doc.SizeChosen && Side(doc.Width) && Side(doc.Height)) (clean.Width, clean.Height) = (doc.Width, doc.Height);
         clean.SizeChosen = doc.SizeChosen;
-        var loras = (doc.Loras ?? [])
-            .Where(l => l is not null && ImageRequest.IsSafeRelativePath(l.Path) && l.Strength is >= -5 and <= 5)
-            .Select(l => l with { Path = ImageModelCatalog.Normalise(l.Path) })
-            .DistinctBy(l => l.Path, StringComparer.OrdinalIgnoreCase)
-            .Take(ImagesControls.MaxLoras).ToList();
-        clean.Loras = loras.Count == 0 ? null : loras;
+        static List<LoraUse>? Uses(List<LoraUse>? saved)
+        {
+            var loras = (saved ?? [])
+                .Where(l => l is not null && ImageRequest.IsSafeRelativePath(l.Path) && l.Strength is >= -5 and <= 5)
+                .Select(l => l with { Path = ImageModelCatalog.Normalise(l.Path) })
+                .DistinctBy(l => l.Path, StringComparer.OrdinalIgnoreCase)
+                .Take(ImagesControls.MaxLoras).ToList();
+            return loras.Count == 0 ? null : loras;
+        }
+        clean.Loras = Uses(doc.Loras);
+        // M35 step 4: an Anima checkpoint's own list, by the same rule. What a LoRA's file is cannot be read here, so a
+        // list from before the step may hold a LoRA of the other kind: the page shows it as left out and never sends it.
+        clean.AnimaLoras = Uses(doc.AnimaLoras);
         // A seed written before M28 is not read: every start begins on New seed (the owner's decision, 2026-11-21).
         clean.Count = doc.Count is >= 1 and <= ImageRequest.MaxCount ? doc.Count : null;
         // A hires fix the request would refuse at the remembered size is dropped, and with it the switch.
@@ -535,7 +550,16 @@ public sealed class ImagesMemory(IDocumentStore? documents = null)
         /// whose size is then not used.
         /// </summary>
         public bool SizeChosen { get; set; }
+
+        /// <summary>The LoRAs in use with SDXL checkpoints (every checkpoint's, before M35).</summary>
         public List<LoraUse>? Loras { get; set; }
+
+        /// <summary>
+        /// The LoRAs in use with Anima checkpoints (M35 step 4): a list of their own, because a LoRA is drawn only with
+        /// its own kind of checkpoint, so picking an Anima checkpoint never undoes an SDXL setup. Absent in a document
+        /// from before, which reads as none.
+        /// </summary>
+        public List<LoraUse>? AnimaLoras { get; set; }
 
         // No seed since M28: a seed is held only while DOG.ai runs (ImagesMemory._seed). One in a document from
         // before is an unknown field now, left out when it is read and gone at the next save.

@@ -372,7 +372,12 @@ else
                     }
                 </div>
             }
-            @if (_loraFiles.Count > 0)
+            @if (_loraFiles.Count > 0 && FittingLoras == 0)
+            {
+                @* M35 step 4: LoRAs are here, but none for this kind of checkpoint. An empty finder would say nothing. *@
+                <Hint id="images-loras-none-fit">@ImagesPanels.NoLorasFit(IsAnima)</Hint>
+            }
+            else if (_loraFiles.Count > 0)
             {
                 <LoraFinderBox Id="images-finder" Loras="@_loraFiles" InUse="@LoraPaths(controls)" Family="@card.Family" Checkpoint="@_checkpoint?.Verdict" OnPick="e => UseLoraAsync(e)" />
             }
@@ -644,7 +649,7 @@ else
         _kind = null;
         _checkpoint = checkpoint;
         _card = Catalog.CheckpointFor(checkpoint.RelativePath, checkpoint.Verdict);
-        _controls = Memory.For(checkpoint.RelativePath, _card, Catalog.Preferences.Size);
+        _controls = Memory.For(checkpoint.RelativePath, _card, Catalog.Preferences.Size, IsAnima);
         _seed = _controls.Seed is null ? SeedChoice.New : SeedChoice.Keep;
         var card = _card;
         if (start) Session.Start(() => Saved.StartingBoxes(card));
@@ -738,9 +743,9 @@ else
         if (_checkpoint is null || _card is null || next.Problems().Count > 0) return;
         try
         {
-            await Memory.SaveAsync(_checkpoint.RelativePath, _card, next, Catalog.Preferences.Size);
+            await Memory.SaveAsync(_checkpoint.RelativePath, _card, next, Catalog.Preferences.Size, anima: IsAnima);
             // As remembered: hires numbers nobody set follow a changed step count at once, not only after a restart.
-            _controls = Memory.For(_checkpoint.RelativePath, _card, Catalog.Preferences.Size);
+            _controls = Memory.For(_checkpoint.RelativePath, _card, Catalog.Preferences.Size, IsAnima);
         }
         catch (InvalidOperationException e)
         {
@@ -790,7 +795,7 @@ else
         }
         if (_checkpoint is null || _card is null) return;
         await Memory.ResetSamplingAsync(_checkpoint.RelativePath);
-        _controls = Memory.For(_checkpoint.RelativePath, _card, Catalog.Preferences.Size);
+        _controls = Memory.For(_checkpoint.RelativePath, _card, Catalog.Preferences.Size, IsAnima);
     }
 
     // ── LoRAs ──
@@ -809,7 +814,14 @@ else
     {
         _loraFiles = [.. Files(ImageFileKind.Lora).Select(f => new LoraFile(ImageModelCatalog.Normalise(f.RelativePath), f.Verdict.Lora))];
         _loraByPath = _loraFiles.ToDictionary(f => f.Path, StringComparer.OrdinalIgnoreCase);
+        _animaLoras = _loraFiles.Count(f => LoraKinds.IsAnima(f.Facts));
     }
+
+    /// <summary>How many of the LoRA files were made for Anima checkpoints (M35), counted once with the folder.</summary>
+    private int _animaLoras;
+
+    /// <summary>How many LoRA files can be drawn with the checkpoint in use: those of its own kind.</summary>
+    private int FittingLoras => IsAnima ? _animaLoras : _loraFiles.Count - _animaLoras;
 
     /// <summary>
     /// The LoRAs in use, in the order they are used (the order they go into the request, which nothing here changes).
