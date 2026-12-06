@@ -347,6 +347,15 @@ img.avatar { object-fit: cover; padding: 0; }
 .label-like { display: grid; gap: 4px; font-weight: var(--field-weight); font-size: var(--field-size); color: var(--field-colour); }
 .voice-pick { display: flex; gap: 6px; align-items: center; min-width: 0; font-weight: 400; font-size: var(--fs); }
 .voice-pick select { flex: 1; min-width: 0; }
+/* A voice's own speed (M36 step 3): under a voice list and on each of Your voices. */
+.voice-speed { display: grid; gap: 4px; margin-top: 8px; min-width: 0; font-weight: 400; }
+.voice-speed-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.voice-speed-set { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.voice-speed-set input[type=range] { flex: 1 1 160px; min-width: 0; max-width: 360px; accent-color: var(--accent); }
+.voice-speed .hint { margin: 0; }
+.voice-speeds-list { display: grid; gap: 6px; font-weight: 400; }
+.voice-speeds-item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.voice-speeds-name { min-width: 0; overflow-wrap: anywhere; }
 .editor .small, .form-grid .small { font-weight: 400; margin-top: 0; }
 .field-block { display: grid; gap: 4px; }
 .field-label { font-weight: var(--field-weight); font-size: var(--field-size); color: var(--field-colour); }

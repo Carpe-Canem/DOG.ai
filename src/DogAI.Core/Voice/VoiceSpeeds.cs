@@ -33,6 +33,15 @@ public sealed class VoiceSpeeds(IDocumentStore? documents = null)
     /// <summary>Raised after a speed is set, put back or removed, and after loading. May come from a background thread.</summary>
     public event Action? Changed;
 
+    /// <summary>
+    /// Raised when Settings › Voice's <b>Speed</b> was just saved, with its new value (M36 step 3), so a row that follows
+    /// the general speed on the same page shows the new value. The settings store raises nothing itself.
+    /// </summary>
+    public event Action<double>? GeneralChanged;
+
+    /// <summary>Says that the general speed is now <paramref name="speed"/> (called after it is saved).</summary>
+    public void TellGeneral(double speed) => GeneralChanged?.Invoke(speed);
+
     /// <summary>Reads the document (a missing one is no entries). Called at start; any change loads first by itself.</summary>
     public async Task LoadAsync(CancellationToken ct = default)
     {

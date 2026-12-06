@@ -38,6 +38,7 @@ public static class SettingsCatalog
         new(Chats, Chat.ChatOptions.StoryAnchor, Chat.ChatOptions.StorySwitch, "thinking reasoning story passage slow level limit budget short long answer now"),
         new(Voice, "set-voice", "Default voice", "voice text to speech tts kokoro piper supertonic chatterbox speak"),
         new(Voice, "set-voice-speed", "Speaking speed", "voice speed rate fast slow"),
+        new(Voice, "set-voice-speeds", "Voices with their own speed", "voice speed rate fast slow own each per voice list general"),
         new(Voice, "set-speakers", "Speakers", "audio output headphones sound device"),
         new(Voice, "set-microphone", "Microphone", "audio input mic recording device"),
         new(Voice, "set-auto-read", "Read replies aloud", "read aloud automatically speak replies"),

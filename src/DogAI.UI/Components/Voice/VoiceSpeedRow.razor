@@ -1,0 +1,87 @@
+@* A voice's own speed (M36 step 3): under a voice list while a voice is chosen, and on each of Your voices. Saved at
+   once in VoiceSpeeds (the plan's default 7): an editor's Save, Cancel and Discard never touch it. With no speed of its
+   own the voice follows Settings › Voice's Speed, shown as the voice will speak it (a card voice held to its range).
+   Hosts give it @key on the voice, so the slider is made anew for another voice and its range. *@
+@implements IDisposable
+@inject VoiceSpeeds Speeds
+@inject ISettingsStore SettingsStore
+
+<div class="voice-speed" id="@Id" data-voice="@Voice.ToString()" data-own="@(Own is { } own ? own.ToString("0.0#", Inv) : "")">
+    <div class="voice-speed-head">
+        <span class="field-label">@VoiceSpeedWords.RowLabel</span>
+        <span class="small speed-value" id="@($"{Id}-value")">@(Own is { } o ? VoiceSpeedWords.Times(o) : VoiceSpeedWords.Following(Shown))</span>
+    </div>
+    <div class="voice-speed-set">
+        <input type="range" min="@Range.Min.ToString(Inv)" max="@Range.Max.ToString(Inv)" step="0.05" value="@Shown.ToString(Inv)"
+               aria-label="@VoiceSpeedWords.RowLabel" @onchange="SetAsync" />
+        @if (Own is not null)
+        {
+            <button type="button" class="btn" id="@($"{Id}-general")" @onclick="BackAsync">@VoiceSpeedWords.BackLabel</button>
+        }
+    </div>
+    @if (Voice.Kind == VoiceKind.Supertonic && SupertonicLine)
+    {
+        <Hint id="@($"{Id}-supertonic")" Tip="@SupertonicVoices.SpeedMore"><Marked Text="@(SupertonicVoices.SpeedNote)" /></Hint>
+    }
+    @if (Note)
+    {
+        <Hint id="@($"{Id}-note")">@VoiceSpeedWords.Everywhere</Hint>
+    }
+</div>
+
+@code {
+    private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+
+    /// <summary>The voice whose speed this is.</summary>
+    [Parameter, EditorRequired] public VoiceId Voice { get; set; } = null!;
+
+    /// <summary>The row's element id; its parts are "-value", "-general", "-note".</summary>
+    [Parameter] public string Id { get; set; } = "voice-own-speed";
+
+    /// <summary>The general speed, when the host knows it as it changes (Settings › Voice); else it is read once.</summary>
+    [Parameter] public double? General { get; set; }
+
+    /// <summary>Whether to say Supertonic's limit under the row (Settings › Voice says it under <b>Speed</b> already).</summary>
+    [Parameter] public bool SupertonicLine { get; set; } = true;
+
+    /// <summary>Whether to say that the speed is the voice's, used wherever it speaks.</summary>
+    [Parameter] public bool Note { get; set; } = true;
+
+    private double _general = 1;
+
+    private double? Own => Speeds.Own(Voice);
+
+    private (double Min, double Max) Range => VoiceSpeeds.RangeOf(Voice.Kind);
+
+    /// <summary>The speed the voice speaks at: its own, else the general speed held to its range and the 0.05 grid.</summary>
+    private double Shown => Own ?? VoiceSpeeds.Held(Voice.Kind, General ?? _general) ?? 1;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Speeds.Changed += Refresh;
+        Speeds.GeneralChanged += OnGeneral;
+        if (General is null) _general = (await SettingsStore.LoadAsync()).VoiceSpeed;
+    }
+
+    private void OnGeneral(double speed) => _ = InvokeAsync(() =>
+    {
+        _general = speed;
+        StateHasChanged();
+    });
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task SetAsync(ChangeEventArgs e)
+    {
+        if (!double.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Float, Inv, out var speed)) return;
+        await Speeds.SetAsync(Voice, speed);
+    }
+
+    private Task BackAsync() => Speeds.SetAsync(Voice, null);
+
+    public void Dispose()
+    {
+        Speeds.Changed -= Refresh;
+        Speeds.GeneralChanged -= OnGeneral;
+    }
+}

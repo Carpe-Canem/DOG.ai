@@ -1,9 +1,11 @@
 @* Picks a voice (Windows voices and downloaded ones) with a button to hear it. "Default voice" saves null. A voice on
-   the graphics card (Chatterbox, M30 step 3) says so in the list, and in a line under it while it is chosen. *@
+   the graphics card (Chatterbox, M30 step 3) says so in the list, and in a line under it while it is chosen. A voice
+   with a speed of its own says it in the list, and the chosen voice's speed is under it (M36 step 3). *@
 @implements IDisposable
 @inject ISpeechSynthesizer Voices
 @inject ReadAloud Reader
 @inject IClonedVoiceStore Clones
+@inject VoiceSpeeds Speeds
 
 <span class="voice-pick">
     <select class="field" aria-label="@Label" value="@(Value ?? "")" @onchange="OnChange">
@@ -15,7 +17,7 @@
             <optgroup label="@group.Key">
                 @foreach (var v in group)
                 {
-                    <option value="@v.Id.ToString()" selected="@(v.Id.ToString() == Value)">@(v.Card is { } card ? $"{v.Label} · {card}" : v.Label)</option>
+                    <option value="@v.Id.ToString()" selected="@(v.Id.ToString() == Value)">@VoiceSpeedWords.Option(v, Speeds.Own(v.Id))</option>
                 }
             </optgroup>
         }
@@ -30,6 +32,12 @@
 {
     <Hint Class="voice-card-mark" Tip="This voice stays loaded beside the chat model while voices are in use, and gives its memory back after ten minutes unused. A picture or a video can send it off the card for a while.">@mark. When the card has no room, another voice reads meanwhile.</Hint>
 }
+@if (Chosen is { } chosen)
+{
+    @* M36 step 3: the chosen voice's own speed, saved at once (never with the page's Save). "Default voice" has none:
+       it follows whichever voice the default is. *@
+    <VoiceSpeedRow @key="chosen.Id.ToString()" Voice="@chosen.Id" General="@General" SupertonicLine="@(General is null)" />
+}
 @if (Reader.Key == TryKey && Reader.Notice is { } notice)
 {
     <Hint Class="voice-standin"><Marked Text="@(notice)" /></Hint>
@@ -41,6 +49,12 @@
     [Parameter] public EventCallback<string?> ValueChanged { get; set; }
     [Parameter] public string Label { get; set; } = "Voice";
     [Parameter] public string DefaultLabel { get; set; } = "Default voice";
+
+    /// <summary>
+    /// The general speed as it changes, where the page shows it too (Settings › Voice, which also says Supertonic's limit
+    /// under it, so the row does not); else the row reads it.
+    /// </summary>
+    [Parameter] public double? General { get; set; }
 
     /// <summary>What the Listen button says, in the voice picked.</summary>
     [Parameter] public string Sample { get; set; } = "Hello! This is how I sound when I read replies aloud.";
@@ -55,6 +69,8 @@
         Reader.Changed += Refresh;
         // A voice made, renamed or deleted in Settings › Voice › Your voices shows here at once (M30 step 4).
         Clones.Changed += OnClonesChanged;
+        // A speed set here or in Settings › Voice shows in the list at once ("Heart · 1.2×").
+        Speeds.Changed += Refresh;
         await LoadAsync();
     }
 
@@ -102,5 +118,6 @@
     {
         Reader.Changed -= Refresh;
         Clones.Changed -= OnClonesChanged;
+        Speeds.Changed -= Refresh;
     }
 }

@@ -7,6 +7,7 @@
 @inject ISpeechRecognizer Recognizer
 @inject ISpeechSynthesizer Synth
 @inject IClonedVoiceStore Clones
+@inject VoiceSpeeds Speeds
 
 @if (_s is { } s)
 {
@@ -14,25 +15,47 @@
         <div class="two">
             <div class="label-like" id="set-voice">
                 Default voice <Hint Inline>for General chats, and characters and stories without their own</Hint>
-                <VoicePicker Value="@s.Voice" ValueChanged="v => SaveAsync(s with { Voice = v })" DefaultLabel="Pick one automatically" />
+                <VoicePicker Value="@s.Voice" ValueChanged="v => SaveAsync(s with { Voice = v })" DefaultLabel="Pick one automatically" General="@s.VoiceSpeed" />
             </div>
             <label id="set-voice-speed">
                 <span>Speed <span class="small speed-value">@s.VoiceSpeed.ToString("0.0#")×</span></span>
                 <input type="range" min="0.5" max="2" step="0.05" value="@s.VoiceSpeed.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                        @onchange="e => SaveAsync(s with { VoiceSpeed = Parse(e.Value, 1) })" aria-label="Speaking speed" />
+                <Hint id="voice-speed-general">@VoiceSpeedWords.GeneralLine</Hint>
                 @if (_supertonic)
                 {
                     <Hint id="voice-speed-supertonic" Tip="@SupertonicVoices.SpeedMore"><Marked Text="@(SupertonicVoices.SpeedNote)" /></Hint>
                 }
-                @if (_onCard)
+                @if (_onCard || _cloned)
                 {
-                    <Hint id="voice-speed-card"><Marked Text="@(CardVoices.SpeedNote)" /></Hint>
-                }
-                @if (_cloned)
-                {
-                    <Hint id="voice-speed-cloned"><Marked Text="@(CardVoices.ClonedSpeedNote)" /></Hint>
+                    <Hint id="voice-speed-range" Tip="@CardVoices.RangeMore(_onCard, _cloned)"><Marked Text="@(CardVoices.RangeNote(_onCard, _cloned))" /></Hint>
                 }
             </label>
+        </div>
+        <div class="label-like voice-speeds" id="set-voice-speeds">
+            @VoiceSpeedWords.ListTitle
+            @if (!_speedsListed)
+            {
+                @* Nothing until the voices are read, so "None yet" never flashes before the list. *@
+            }
+            else if (_ownSpeeds.Count == 0)
+            {
+                <p class="small" id="voice-speeds-none">@VoiceSpeedWords.ListNone</p>
+            }
+            else
+            {
+                <div class="voice-speeds-list" id="voice-speeds-list">
+                    @foreach (var item in _ownSpeeds)
+                    {
+                        var it = item;
+                        <div class="voice-speeds-item" data-voice="@it.Id.ToString()" data-here="@(it.Here ? "yes" : "no")">
+                            <span class="voice-speeds-name">@it.Name</span>
+                            <span class="small speed-value">@VoiceSpeedWords.Times(it.Speed)</span>
+                            <button type="button" class="btn" data-act="general" @onclick="() => Speeds.SetAsync(it.Id, null)">@VoiceSpeedWords.BackLabel</button>
+                        </div>
+                    }
+                </div>
+            }
         </div>
         <div class="two">
             <label id="set-speakers">
@@ -113,6 +136,10 @@
 
     private AppSettings? _s;
     private bool _supertonic, _onCard, _cloned;
+    private IReadOnlyList<VoiceOption> _voiceList = [];
+    private IReadOnlyDictionary<long, string> _clonedNames = new Dictionary<long, string>();
+    private IReadOnlyList<VoiceSpeedWords.Listed> _ownSpeeds = [];
+    private bool _speedsListed;
     private IReadOnlyList<string> _speakers = [];
     private IReadOnlyList<string> _microphones = [];
     private string? _speechModel;
@@ -128,6 +155,7 @@
         await ReadSpeedNotesAsync();
         // The first voice made in Your voices, on this same page, brings its note at once (M30 step 5).
         Clones.Changed += OnClonesChanged;
+        Speeds.Changed += OnSpeedsChanged;
         (_speakers, _microphones) = await Task.Run(() => (Devices.Speakers(), Devices.Microphones()));
         _speechModel = await Recognizer.ModelPathAsync() is { } path ? Path.GetFileName(path) : null;
     }
@@ -136,14 +164,31 @@
     {
         // Supertonic speaks no faster than 1.4 (M30 step 2): said beside the speed only when one of its voices is here.
         var voices = await Synth.VoicesAsync();
+        _voiceList = voices;
+        _clonedNames = (await Clones.ListAsync()).ToDictionary(v => v.Id, v => v.Name);
+        ListSpeeds();
         _supertonic = voices.Any(v => v.Id.Kind == VoiceKind.Supertonic);
-        // Chatterbox and cloned voices take no speed at all (M30 steps 3 and 4: the engine refuses one).
+        // Chatterbox and cloned voices go from 0.9× to 1.25× (M36: DOG.ai changes their pace itself).
         _onCard = voices.Any(v => v.Id.Kind == VoiceKind.Chatterbox);
         _cloned = voices.Any(v => v.Id.Kind == VoiceKind.Cloned);
     }
 
+    private void ListSpeeds()
+    {
+        _ownSpeeds = VoiceSpeedWords.List(Speeds.All, _voiceList, _clonedNames);
+        _speedsListed = true;
+    }
+
+    private void OnSpeedsChanged() => _ = InvokeAsync(() =>
+    {
+        // Before the voices are read the names would all say "not on this PC": the first read lists them.
+        if (_speedsListed) ListSpeeds();
+        StateHasChanged();
+    });
+
     private void OnClonesChanged() => _ = InvokeAsync(async () =>
     {
+        Synth.Refresh();
         await ReadSpeedNotesAsync();
         StateHasChanged();
     });
@@ -158,7 +203,10 @@
             SpeechLanguage = changed.SpeechLanguage, HandsFreeSensitivity = Math.Clamp(changed.HandsFreeSensitivity, 0, 2),
         };
         await SettingsStore.SaveAsync(changed);
+        var speedMoved = _s is null || _s.VoiceSpeed != changed.VoiceSpeed;
         _s = changed;
+        // Rows that follow the general speed on this page (Your voices, the default voice's) show the new value.
+        if (speedMoved) Speeds.TellGeneral(changed.VoiceSpeed);
     }
 
     private async Task TryListeningAsync()
@@ -199,6 +247,7 @@
         Dict.Changed -= Refresh;
         Dict.Heard -= OnHeard;
         Clones.Changed -= OnClonesChanged;
+        Speeds.Changed -= OnSpeedsChanged;
         if (Dict.IsOn) Dict.Stop();
     }
 }

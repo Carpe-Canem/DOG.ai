@@ -48,6 +48,7 @@ Models that do not think are not affected.
 **Default voice**, **Speaking speed**, **Speakers**, **Microphone**, **Read replies aloud**, **Language you speak**,
 **Hands-free listening** and **Speech recognition** are explained on the [Voice](voice.md#settings--voice) page.
 **Your voices** holds the voices you made from a clip of someone speaking (Qwen3-TTS, on the graphics card).
+**Voices with their own speed** lists every voice you gave a speed of its own, each with **Use the general speed**.
 
 ### Pictures
 

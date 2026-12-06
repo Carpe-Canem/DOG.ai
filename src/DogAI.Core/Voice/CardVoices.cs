@@ -101,11 +101,23 @@ public static class CardVoices
     public static double PaceFor(double speed) =>
         double.IsFinite(speed) ? Math.Clamp(Math.Round(speed * 20, MidpointRounding.AwayFromZero) / 20, PaceMin, PaceMax) : 1;
 
-    /// <summary>The line under Settings › Voice's speed while a card voice is on this PC.</summary>
-    public const string SpeedNote = "Chatterbox speaks at its own pace, so the speed doesn’t change it.";
+    /// <summary>
+    /// The line under Settings › Voice's <b>Speed</b> while Chatterbox, Qwen3-TTS or both are on this PC (M36 step 3; it
+    /// replaced M30's "speaks at its own pace" lines, untrue since step 2): their range.
+    /// </summary>
+    public static string RangeNote(bool chatterbox, bool cloned) =>
+        $"{RangeWho(chatterbox, cloned)} {(chatterbox && !cloned ? "goes" : "go")} from {VoiceSpeedWords.Times(PaceMin)} to {VoiceSpeedWords.Times(PaceMax)}.";
 
-    /// <summary>The same while Qwen3-TTS is on this PC (M30 step 4: the engine refuses a speed for it too).</summary>
-    public const string ClonedSpeedNote = "Cloned voices speak at their own pace, so the speed doesn’t change them.";
+    /// <summary>What happens to a general speed outside that range (the ⓘ of <see cref="RangeNote"/>).</summary>
+    public static string RangeMore(bool chatterbox, bool cloned) =>
+        $"At a slower or faster setting, {(chatterbox && !cloned ? "Chatterbox stays" : "they stay")} at {VoiceSpeedWords.Times(PaceMin)} or {VoiceSpeedWords.Times(PaceMax)}.";
+
+    private static string RangeWho(bool chatterbox, bool cloned) => (chatterbox, cloned) switch
+    {
+        (true, true) => "Chatterbox and cloned voices",
+        (true, false) => "Chatterbox",
+        _ => "Cloned voices",
+    };
 }
 
 /// <summary>

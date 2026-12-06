@@ -38,6 +38,8 @@
                             <div class="model-name">@v.Name</div>
                         }
                         <div class="model-meta">Made from a clip of @ClonedVoices.Length(v.Seconds) · @v.CreatedAt.ToLocalTime().ToString("d MMM yyyy") · @CardVoices.Mark(VoiceKind.Cloned)</div>
+                        @* M36 step 3: each voice's own speed, saved at once. *@
+                        <VoiceSpeedRow @key="v.Id" Voice="@VoiceId.Cloned(v.Id)" Id="@($"cloned-speed-{v.Id}")" Note="false" />
                         @if (Reader.Key == key && Reader.Notice is { } notice)
                         {
                             <Hint Class="voice-standin"><Marked Text="@(notice)" /></Hint>
