@@ -242,6 +242,27 @@ public sealed class VoiceSpeedTests : IDisposable
         Assert.DoesNotContain("not a voice", speeds.All.Keys);
     }
 
+    [Fact]
+    public async Task A_speed_written_as_text_is_left_out_and_every_other_voice_keeps_its_speed()
+    {
+        // Found by step 4's review: read as numbers, one value of another kind made the whole document unreadable, and
+        // the next change wrote over every other voice's speed.
+        var docs = new MemoryDocumentStore();
+        await docs.SaveAsync(VoiceSpeeds.Key, System.Text.Json.Nodes.JsonNode.Parse(
+            """{"Speeds":{"kokoro:a/af_heart":"1.2","cloned:3":1.1,"windows:Zira":null,"piper:en_US-amy":[1]}}""")!.AsObject());
+        var speeds = new VoiceSpeeds(docs);
+        await speeds.SetAsync(new VoiceId(VoiceKind.Windows, "Zira"), 1.5);
+
+        Assert.Equal(1.1, speeds.Own(VoiceId.Cloned(3)));
+        Assert.Null(speeds.Own(new VoiceId(VoiceKind.Kokoro, "a", "af_heart")));
+        Assert.Equal(2, speeds.All.Count);
+        // And what was written back holds the cloned voice's speed.
+        var again = new VoiceSpeeds(docs);
+        await again.LoadAsync();
+        Assert.Equal(1.1, again.Own(VoiceId.Cloned(3)));
+        Assert.Equal(1.5, again.Own(new VoiceId(VoiceKind.Windows, "Zira")));
+    }
+
     // ---- The voice box: the voice that speaks, at its own speed ----
 
     /// <summary>A card voice that answers every piece with one second of a made-up voice, and remembers the clip it gave.</summary>

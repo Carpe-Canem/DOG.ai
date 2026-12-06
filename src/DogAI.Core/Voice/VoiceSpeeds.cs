@@ -59,7 +59,9 @@ public sealed class VoiceSpeeds(IDocumentStore? documents = null)
 
     private async Task LoadLockedAsync(CancellationToken ct)
     {
-        var doc = documents is null ? null : await documents.LoadAsync<VoiceSpeedsDocument>(Key, ct).ConfigureAwait(false);
+        // Read with each speed as a JSON value (M36 step 4, after the review): read as numbers, one value of another kind
+        // made the whole document unreadable, and the next change then wrote over every other voice's speed.
+        var doc = documents is null ? null : await documents.LoadAsync<VoiceSpeedsRead>(Key, ct).ConfigureAwait(false);
         _speeds = Clean(doc?.Speeds);
         _loaded = true;
     }
@@ -129,17 +131,24 @@ public sealed class VoiceSpeeds(IDocumentStore? documents = null)
     }
 
     /// <summary>Keeps only entries whose key is a voice id (written the way DOG.ai writes it) and whose speed is a number, held to its kind's range.</summary>
-    private static ImmutableDictionary<string, double> Clean(Dictionary<string, double>? speeds)
+    private static ImmutableDictionary<string, double> Clean(Dictionary<string, System.Text.Json.JsonElement>? speeds)
     {
         var map = ImmutableDictionary.CreateBuilder<string, double>(StringComparer.Ordinal);
-        foreach (var (key, value) in speeds ?? [])
+        foreach (var (key, element) in speeds ?? [])
         {
             if (map.Count >= MaxEntries) break;
+            if (element.ValueKind != System.Text.Json.JsonValueKind.Number || !element.TryGetDouble(out var value)) continue;
             if (VoiceId.Parse(key) is not { } voice || Held(voice.Kind, value) is not { } held) continue;
             map[voice.ToString()] = held;
         }
         return map.ToImmutable();
     }
+}
+
+/// <summary>The stored form read back, each speed as it was written (a value that is no number is left out by itself).</summary>
+public sealed class VoiceSpeedsRead
+{
+    public Dictionary<string, System.Text.Json.JsonElement>? Speeds { get; set; }
 }
 
 /// <summary>The stored form of <see cref="VoiceSpeeds"/>.</summary>

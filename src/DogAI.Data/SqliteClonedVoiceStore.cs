@@ -67,9 +67,11 @@ public sealed class SqliteClonedVoiceStore(IDbContextFactory<DogDbContext> facto
             await db.ClonedVoices.Where(v => v.Id == id).ExecuteDeleteAsync(ct);
         // Its own speed goes with it (M36). Ids are never used again, so a stale entry could reach no other voice: a
         // failed write leaves the voice deleted and the entry behind, never a delete that throws after the row is gone.
+        // Not cancelled once the row is gone (step 4, after the review): a cancel here skipped Changed, and the voice
+        // box kept the deleted voice's clip.
         if (speeds is not null)
-            try { await speeds.RemoveAsync(VoiceId.Cloned(id), ct); }
-            catch (Exception e) when (e is not OperationCanceledException and not OutOfMemoryException) { }
+            try { await speeds.RemoveAsync(VoiceId.Cloned(id), CancellationToken.None); }
+            catch (Exception e) when (e is not OutOfMemoryException) { }
         Changed?.Invoke();
     }
 }
