@@ -42,7 +42,7 @@
 - **M36 step 1, a speed for every voice: the trial (2026-12-06). Done; no app code.** The numbers are in "M36 › Step 1: results".
   - *What it found:* no llama.cpp build, the pinned one or that day's newest, lets Chatterbox or Qwen3-TTS take a speed. Of the ways that change a finished piece's pace, DOG.ai's own pitch-synchronous way (Sonic's idea, written here, no library) and SoundTouch.Net with its speech settings came through the measured screen; the owner heard them as about the same in 7 blind pairs of 7 at 1.5×, so the one without a library goes on. NWaves pads every piece with silence and its vocoder is too slow; DOG.ai's own WSOLA made Whisper slip at 0.5 and 2.
   - *Decided by the owner (2026-12-06):* the measured part is a screen and the ears decide (after seeing every miss); **Chatterbox and cloned voices get a speed from 0.9× to 1.25×**, chosen on 36 of the full round's 112 clips (no speed had reached 5 of 7; Chatterbox at 1.25 was not heard); the extras (Supertonic past 1.4, Kokoro's ends) and way 4 dropped untried; the cloned voices of the trial are bria and am_michael (M30's made-up clips: the plan's "LibriVox reader" was wrong).
-  - *Left unchecked:* 76 clips of the full round; read-aloud kept up with only with the engines alone and simulated playback (the app with a chat model writing is step 4); nothing about the voices that take a speed natively. Downloads: NWaves 0.9.6 and SoundTouch.Net 2.3.2 into `D:\dogai-b-data\m36\packages` (with the owner's yes; neither is used). The owner's `D:\DOG.ai` read only. Scratch: `D:\dogai-b-data\m36`.
+  - *Left unchecked:* 76 clips of the full round; read-aloud kept up with only with the engines alone and simulated playback (the app with a chat model writing is step 4); nothing about the voices that take a speed natively. Downloads: NWaves 0.9.6 and SoundTouch.Net 2.3.2 into `D:\dogai-b-data\m36\packages` (with the owner's yes; neither is used). The owner's `D:\DOG.ai` read only (1,585 files, 244,617,209,191 bytes at the end; its newest file is from before this step began, the owner's own additions since M35). No engine left running. Scratch: `D:\dogai-b-data\m36`.
 - **M35 is finished (2026-12-06).** An Anima checkpoint dropped into the checkpoints folder is recognised by its header and draws everywhere an Illustrious checkpoint does. Step 5 recorded that SDXL checkpoints and the five picture model kinds send the engines what M34's build sent, found nothing unkept on disk, and drew M34's kept pictures again byte for byte ("M35 › Step 5: results"). **For the owner from M35:** (1) **two real downloads were never run and wait for a yes**: Anima's text encoder (1.19 GB) and a recommended Anima checkpoint through **Get models › Pictures** (the screens were checked with files that were already complete, which transfer nothing). (2) **DOG.ai's count of what an Anima picture needs is on the safe side**, so a picture at **Fine** sets a 9B chat model aside where it probably fits (step 4 at Small made larger; step 5 at Normal: counted 16.1 GB against 14.3 GB free). The cost is a chat model that loads again at the next message. Lowering the count needs measurements beside a chat model and the owner's yes. (3) **An empty folder `D:\rec` is left over** from a step 5 script that started without its settings (it only read `D:\DOG.ai\Models`, which is unchanged; removing a top-level folder on D: is refused to me): delete it by hand. (4) The larger 2.9B variant, a repacked Anima file and a real GGUF Anima file were never dropped into a folder (their sentences under **Other files** are pinned by tests on made-up headers). Still waiting on the owner: **Enlarge only, which the installed picture engine cannot do for any picture** (M33 step 4 below), bringing the guide up to date (the list below; decision 4 of M28: made only when the owner asks), the M30 checks only the owner can make (below), the spot-check of M33's counted pictures, two questions from M33 step 6 (below): whether the lighter picture models should get RAM lines of their own, and the rating at Sensitive and Questionable.
 - **M35 step 1, Anima checkpoints: the trial (2026-12-05). Done; no app code. Anima passes: it is built as planned, with two or more people written grouped.** The numbers are in "M35 › Step 1: results", the plan for the rest in "M35 › Steps 2 to 5, planned in detail".
   - *What it found:* Anima draws on the installed picture engine as it is, with DOG.ai's own switches and the request DOG.ai sends for an SDXL checkpoint (hires fix, LoRAs, previews and cancel included; no memory plan, no closed door). All three official variants tried (Base v1.0, Aesthetic v1.1, Turbo v1.2) and the owner's community checkpoint are recognised and drew every picture asked; the same seed gives the same bytes; a Normal picture takes 10.9 s (Turbo 2.4 s; today's Illustrious checkpoint 6.1 s) and about 2.5 GiB less of the card than Illustrious, so it shares the card with a chat model more easily.
@@ -1547,7 +1547,7 @@ The criteria were written before the first piece was stretched (`D:\dogai-b-data
 
 | way | what it is | ms per 10 s of sound | measured screen |
 |---|---|---|---|
-| **own-pitch** | DOG.ai's own, Sonic's idea written here: the voice's period found where it is (mean difference over one period, on a copy at 4 kHz, refined), then two periods blended into one to speed up, or a blended period added to slow down, the rest copied | **0.8 to 4.0** | **kept**: no click, every length exact, pitch per voice within 1.5% (2× Chatterbox 1.48%), one Whisper slip ("Lena" heard "Lina", bria, 0.9 and 1.1) |
+| **own-pitch** | DOG.ai's own, Sonic's idea written here: the voice's period found where it is (mean difference over one period, on a copy at 4 kHz, refined), then two periods blended into one to speed up, or a blended period added to slow down, the rest copied | **0.8 to 4.0** | **kept**: no click, every length exact, pitch per voice within 1.5% (2× Chatterbox 1.48%), one Whisper slip ("Lena" heard "Lina", bria, 0.9 and 1.1); one pause too long inside the range (Chatterbox, 1.25: 327 ms where 322 were allowed) |
 | own-wsola | DOG.ai's own WSOLA (32 ms frames, 16 ms hop, the most alike place within 12 ms) | 3.5 to 17.9 | dropped: Whisper slips at 0.5 and 2 ("tire" for "tighter"; at 0.5 a sentence heard twice) |
 | soundtouch-speech | SoundTouch.Net 2.3.2 with SoundTouch's own advice for speech (sequence 40, seek 15, overlap 8 ms) | 17.6 to 78.6 | **kept**; too slow at 0.5 (78.6, bar 50); ends some pieces on a sample of 0.018 (the bar's 0.01) |
 | soundtouch | the same with its defaults | 17.5 to 59.6 | dropped (the same library; too slow at 0.5) |
@@ -1558,8 +1558,9 @@ The criteria were written before the first piece was stretched (`D:\dogai-b-data
 - **The blind pairs at 1.5×** (own-pitch against soundtouch-speech, seven passages, Chatterbox or a cloned voice, A and B shuffled): **"about the same" in 7 of 7.** With no preference the criteria take the way without a dependency: own-pitch. So no library is bundled and `THIRD-PARTY-NOTICES.txt` does not change.
 - **The full round of own-pitch** (112 clips: 7 speeds × 14 passages and 14 untouched controls, shuffled): **the owner stopped at 36 answers** (2026-12-06). Natural, of those heard: Chatterbox 0.5 1/3, 0.75 0/1, 0.9 3/4, untouched 3/4, 1.1 1/1, 1.25 none heard, 1.5 0/3, 2 0/2; the cloned voices 0.5 2/3, 0.75 1/1, 0.9 2/2, untouched 2/2, 1.1 1/1, 1.25 2/2, 1.5 2/3, 2 1/4. **No speed reached the bar's 5 of 7.** Asked for the verdict on that, **the owner chose to offer 0.9× to 1.25×** for Chatterbox and cloned voices (Chatterbox at 1.25 was never heard in the round).
 - **Kept up with** (`SpeedTrial read`: the engines alone, warm, playback simulated as read-aloud does it, the next piece made while one plays; a 12-piece story, Chatterbox narrating, bria and am_michael speaking; own-pitch; 1×, 1.1, 1.25, 1.5 and 2 alternating, three times each): **no gap between pieces in any of the 15 runs**; the first sound 0.50 to 0.55 s after the start (warm servers; the first sentence has 16 words); the change of pace at most 4.6 ms a piece. The next piece was ready ahead of time by at least 2.15 s at 1×, 1.35 s at 1.25 and 0.38 s at 2 (a cloned voice makes a piece in about half its playing time at 1×, Chatterbox in under a third). The app with a chat model writing beside them is step 4's check.
+- **Left unchecked:** 0.95, 1.05, 1.15 and 1.2 were never made, though the range is offered in steps of 0.05; **Chatterbox at 1.25 was never heard** (told to the owner, who kept the range, 2026-12-06); the timing story alternated voices, so a cloned piece was always made while a Chatterbox piece played: a reading all in one cloned voice, the tightest case, was not timed.
 - **Not done (the owner, 2026-12-06):** the two extras (Supertonic past its 1.4; Kokoro's own 0.5 and 2 against the change of pace) and way 4 (a clone from a sped-up clip) were dropped, not run. The full round's other 76 clips were not heard.
-- **Scratch** (`D:\dogai-b-data\m36`, kept): `criteria.md`; `tools\SpeedTrial` (`make <voice> <root>`, `stretch <root> <way|all>`, `hear`, `measure`, `baseline`, `read <root> <way> <speed> <tag>`, `natives`, `clonepace`; `Stretch.cs` holds every way, `own-pitch` is `Stretch.PitchSync`), `tools\summary.py <root> written|proposed`, `cut.py`, `make_judge.py`, `judge_server.py`, `score_full.py`; `run\orig` the untouched pieces, `run\s\<way>\<speed>` the changed ones, `run\*.tsv` the measures, `judge1` (pairs) and `judge2` (full round) with their keys and answers; `packages` (NuGet, both libraries and DOG.ai's own dependencies). `models\voice` holds hard links of Kokoro and Supertonic (for the dropped extras).
+- **Scratch** (`D:\dogai-b-data\m36`, kept): `criteria.md`; `tools\SpeedTrial` (`make <voice> <root>`, `stretch <root> <way|all>`, `hear`, `measure`, `baseline`, `read <root> <way> <speed> <tag>`, `natives`, `clonepace`; `Stretch.cs` holds every way, `own-pitch` is `Stretch.PitchSync`), `tools\summary.py <root> written|proposed`, `cut.py`, `make_judge.py`, `judge_server.py`, `score_full.py`; `run\orig` the untouched pieces, `run\s\<way>\<speed>` the changed ones, `run\*.tsv` the measures, `judge1` (pairs) and `judge2` (full round) with their keys and answers; `packages` (NuGet, both libraries and DOG.ai's own dependencies). `models` (the hard links for the dropped extras) was emptied.
 
 ### Steps 2 to 4, planned in detail (2026-12-06)
 
@@ -1567,7 +1568,83 @@ The criteria were written before the first piece was stretched (`D:\dogai-b-data
 
 **Step 2: Core, storage and engine** (no screen). Fable 5.2, high.
 
-- **`VoicePace`** (Core/Voice): `Change(float[] samples, int rate, double speed)` is `Stretch.PitchSync` from the trial, ported as it was heard (period search 65 to 400 Hz by the mean difference over one period on a copy at about 4 kHz, refined at full rate; two periods blended into one to speed up, a blended period added to slow down; the remainder copied; output length round(n / speed)). At exactly 1 it returns the same array. A piece too short for two of the longest periods is passed on untouched. No dependency. **Changed only with a new listening round.**
+- **`VoicePace`** (Core/Voice): `Change(float[] samples, int rate, double speed)` is `Stretch.PitchSync` from the trial, ported as it was heard, below verbatim (the scratch folder has been lost before). The period is searched from 65 to 400 Hz by the mean difference over one period, first on every sixth sample at 24 kHz (`rate / 4000`; no filter), then refined sample by sample within one step; two periods are blended into one to speed up and a blended period is added to slow down, the rest copied; the output is cut to round(n / speed). At exactly 1 it returns the same array. **New, not heard:** a piece too short for the search (under about 4 × `rate / 65` samples) is passed on untouched (the heard code pads it with silence and still changes it). No dependency. **Changed only with a new listening round.**
+
+  ```csharp
+      // Pitch-synchronous overlap-add, Sonic's idea written here: find the voice's period where we are, then to
+      // speed up blend two periods into one (and copy what the ratio leaves), to slow down add a blended period.
+      public static float[] PitchSync(float[] x, double speed, int rate)
+      {
+          var minP = rate / 400; var maxP = rate / 65;
+          var pad = new float[x.Length + 4 * maxP];
+          Array.Copy(x, pad, x.Length);
+          var outLen = (int)Math.Round(x.Length / speed);
+          var y = new List<float>(outLen + 4 * maxP);
+          var pos = 0;
+          double copyLeft = 0;
+          var prevPeriod = 0;
+          while (y.Count < outLen && pos + 2 * maxP < pad.Length)
+          {
+              if (copyLeft >= 1)
+              {
+                  var c = (int)Math.Min(copyLeft, pad.Length - pos);
+                  for (var i = 0; i < c; i++) y.Add(pad[pos + i]);
+                  pos += c; copyLeft -= c;
+                  continue;
+              }
+              var t = Period(pad, pos, minP, maxP, rate, ref prevPeriod);
+              if (speed > 1)
+              {
+                  var nw = speed >= 2 ? (int)Math.Round(t / (speed - 1)) : t;
+                  nw = Math.Max(1, nw);
+                  for (var j = 0; j < nw; j++) { var f = (float)j / nw; y.Add(pad[pos + j] * (1 - f) + pad[pos + t + j] * f); }
+                  pos += t + nw;
+                  copyLeft += speed < 2 ? t * (2 - speed) / (speed - 1) : 0;
+              }
+              else
+              {
+                  var nw = speed < 0.5 ? (int)Math.Round(t * speed / (1 - speed)) : t;
+                  nw = Math.Max(1, nw);
+                  for (var j = 0; j < t; j++) y.Add(pad[pos + j]);
+                  for (var j = 0; j < nw; j++) { var f = (float)j / nw; y.Add(pad[pos + t + j] * (1 - f) + pad[pos + j] * f); }
+                  pos += nw;
+                  copyLeft += speed >= 0.5 ? t * (2 * speed - 1) / (1 - speed) : 0;
+              }
+          }
+          var r = new float[outLen];
+          for (var i = 0; i < outLen && i < y.Count; i++) r[i] = y[i];
+          return r;
+      }
+  
+      // The period by the average magnitude difference, on a copy brought down to about 4 kHz, then refined.
+      static int Period(float[] x, int pos, int minP, int maxP, int rate, ref int prev)
+      {
+          var skip = Math.Max(1, rate / 4000);
+          int Coarse()
+          {
+              var best = minP; var bestD = double.MaxValue;
+              for (var p = minP / skip; p <= maxP / skip; p++)
+              {
+                  double d = 0;
+                  for (var i = 0; i < p; i++) d += Math.Abs(x[pos + i * skip] - x[pos + (i + p) * skip]);
+                  d /= p; // as Sonic: the mean difference over one period
+                  if (d < bestD) { bestD = d; best = p * skip; }
+              }
+              return best;
+          }
+          var guess = Coarse();
+          var b = guess; var bd = double.MaxValue;
+          for (var p = Math.Max(minP, guess - skip); p <= Math.Min(maxP, guess + skip); p++)
+          {
+              double d = 0;
+              for (var i = 0; i < p; i++) d += Math.Abs(x[pos + i] - x[pos + i + p]);
+              d /= p;
+              if (d < bd) { bd = d; b = p; }
+          }
+          prev = b;
+          return b;
+      }
+  ```
 - **`CardVoices.PaceRange`** (0.9 to 1.25) and `CardVoices.PaceFor(speed)` (held at the ends); the words for the range line beside Supertonic's (`SupertonicVoices.SpeedMore`), written in step 3.
 - **`VoiceSpeeds`** (Core/Voice, singleton): the document `voice-speeds` (a voice's `VoiceId` text to its speed, 0.5 to 2 in steps of 0.05; a voice at the general speed has no entry), `For(VoiceId voice, float general)`, `SetAsync(voice, speed)` (null: back to the general speed), `RemoveAsync(voice)`, `Changed`. The one class everything asks. Saved at once (default 7).
 - **Worked out for the voice that speaks:** `ReadAloud` still passes the general speed; `VoiceBox.SynthesizeAsync` asks `VoiceSpeeds.For` with the voice it actually uses (after `ResolveAsync`, and for a stand-in in `StandInVoiceAsync` with the stand-in's own id), so a stand-in speaks at its own speed and nothing is changed twice. In `OnCardAsync` the piece the speech server hands back goes through `VoicePace.Change(..., CardVoices.PaceFor(speed))` before it is returned; **`SpeechServer.cs` does not change** (`CardVoiceTests` still finds no `"speed"`; `RequestBody`, `ClonedRequestBody` and both `Arguments` pinned byte for byte as they are). Supertonic's table and cap unchanged.
