@@ -139,7 +139,11 @@ public sealed record LoraFile(string Path, LoraFacts? Facts);
 /// <param name="OwnName">The owner's name for it, or null.</param>
 /// <param name="Group">The owner's group, else its folder's (<see cref="LoraNotes.FolderGroup"/>), else null.</param>
 /// <param name="Words">Its trigger words as shown (the card's, else the file's cleaned by <see cref="LoraChips"/>): searched too.</param>
-public sealed record LoraEntry(string Path, string? OwnName, string? Group, bool Starred, DateTime? DrawnAt, IReadOnlyList<string> Words)
+/// <param name="MadeFor">
+/// What the LoRA was made for, as its row says it ("Anima", "Pony", "SDXL"): set only by Models' list of LoRAs (M35 step
+/// 3), which is then found by it too. The pickers leave it null: they list one kind of LoRA already.
+/// </param>
+public sealed record LoraEntry(string Path, string? OwnName, string? Group, bool Starred, DateTime? DrawnAt, IReadOnlyList<string> Words, string? MadeFor = null)
 {
     /// <summary>The file's name without folder and extension.</summary>
     public string FileName => LoraNotes.FileName(Path);
@@ -285,7 +289,7 @@ public static class LoraFinder
     private static bool Matches(LoraEntry lora, IReadOnlyList<string> words)
     {
         if (words.Count == 0) return true;
-        var all = Starts(string.Join(' ', [lora.FileName, lora.OwnName, lora.Group, .. lora.Words]));
+        var all = Starts(string.Join(' ', [lora.FileName, lora.OwnName, lora.Group, lora.MadeFor, .. lora.Words]));
         return words.All(w => all.Any(s => s.StartsWith(w, StringComparison.Ordinal)));
     }
 

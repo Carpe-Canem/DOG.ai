@@ -1,0 +1,331 @@
+@* Anima's two shared files (M35 step 3): the text encoder and the VAE every Anima checkpoint draws with, in their own
+   folder inside the image models folder. One piece for both places: in Get models › Pictures it downloads them (one
+   pinned job; the VAE is copied from Qwen-Image-2512's folder instead when the same file is already there), and on
+   On this PC › Pictures (Here) it lists them and deletes them. Deleting is refused while a picture is drawn or the files
+   are being downloaded, and lets the picture engine go first when it holds an Anima checkpoint. Looking reads file
+   headers and, once per file, the VAE's checksum: off the page's thread. *@
+@using DogAI.Core.Images
+@using DogAI.Engine.Images
+@implements IDisposable
+@inject DownloadManager Downloads
+@inject OnlineGate Gate
+@inject HuggingFaceClient Hf
+@inject ISettingsStore SettingsStore
+@inject CardCoordinator Card
+@inject IDesktopShell Desktop
+@inject ModelsContext Ctx
+
+@if (Here)
+{
+    @if (_look is not null && (Checkpoints > 0 || _look.State != "none"))
+    {
+        <section class="group" id="anima-here">
+            <h3 class="group-title">Anima’s shared files</h3>
+            <div class="models">
+                <div class="model kind-here" id="anima-shared-here" data-state="@_look.State">
+                    <div class="li-text">
+                        <div class="model-name">@AnimaWords.SharedTitle</div>
+                        <p class="model-meta" id="anima-here-state">@AnimaWords.StateLine(_look)</p>
+                        @if (!_look.Ready && _look.State != "arriving")
+                        {
+                            <p class="model-meta" id="anima-here-get">Get them in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.GetPictures)">@ModelsPlaces.GetPicturesName</a>.</p>
+                        }
+                        <ul class="video-files" id="anima-here-files">
+                            @foreach (var f in _look.Files)
+                            {
+                                var file = f;
+                                <li data-role="@KindDownloads.RoleId(file.Role)" data-status="@file.State.ToString().ToLowerInvariant()">
+                                    <span class="video-file-name"><b>@PictureKindDownloads.TitleOf(file.Role)</b> · @Path.GetFileName(file.FullPath)@(file.Size > 0 ? " · " + Sizes.Gb(file.Size) : "") · @Word(file)</span>
+                                    <span class="video-file-meta">@AnimaWords.AboutOf(file.Role)</span>
+                                    @if (file.State == PictureKindFileState.Wrong || file.Unusual)
+                                    {
+                                        <span class="small @(file.State == PictureKindFileState.Wrong ? "bad-text" : "")" role="@(file.State == PictureKindFileState.Wrong ? "alert" : null)"><Marked Text="@file.Note" /></span>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                    <div class="actions">
+                        @if (AnyThere)
+                        {
+                            <button class="btn danger" id="anima-here-delete" disabled="@(DeleteBlocked is not null || _busy)" @onclick="() => _confirm = true">Delete…</button>
+                        }
+                        <button class="btn" id="anima-here-folder" disabled="@(_root is null)" @onclick="OpenFolder">Open folder</button>
+                    </div>
+                    @if (AnyThere && DeleteBlocked is not null)
+                    {
+                        <p class="small" id="anima-here-delete-why">@DeleteBlocked</p>
+                    }
+                </div>
+            </div>
+        </section>
+    }
+}
+else
+{
+    <div class="model kind-set" id="anima-shared" data-state="@(_look?.State ?? "reading")">
+        <div class="li-text">
+            <div class="model-name">@AnimaWords.SharedTitle</div>
+            <div class="model-meta">@AnimaWords.SharedBlurb</div>
+            @if (_look is not null)
+            {
+                <div class="model-meta" id="anima-shared-size">@AnimaWords.SizeLine(_look, _vaeToCopy)</div>
+            }
+            @if (Job is not null && DownloadProgress.Why(Job) is { } why)
+            {
+                <div class="notice @(Job.Status == DownloadStatus.Failed ? "bad" : "")" id="anima-shared-why" role="@(Job.Status == DownloadStatus.Failed ? "alert" : null)"><span><Marked Text="@why" /></span></div>
+            }
+        </div>
+        <div class="actions">
+            @if (Job is not null)
+            {
+                <DownloadProgress Job="Job" Id="anima-shared-again" />
+            }
+            else if (_look?.Ready == true)
+            {
+                <span class="chip" id="anima-shared-installed">Installed</span>
+            }
+            else
+            {
+                <button class="btn primary" id="anima-shared-download" disabled="@(DownloadOff is not null)" title="@DownloadOff" @onclick="DownloadAsync">
+                    @(_starting ? "Starting…" : _look is null ? "Download" : AnimaWords.DownloadLabel(_look, _vaeToCopy))
+                </button>
+            }
+        </div>
+        <ul class="video-files" id="anima-shared-files">
+            @foreach (var f in AnimaFiles.Shared)
+            {
+                var found = _look?.Files.FirstOrDefault(x => x.Role == f.Role);
+                <li data-role="@KindDownloads.RoleId(f.Role)" data-status="@(found?.State.ToString().ToLowerInvariant() ?? "reading")">
+                    <span class="video-file-name"><b>@PictureKindDownloads.TitleOf(f.Role)</b> · @f.FileName</span>
+                    <span class="video-file-meta">@Sizes.Gb(f.Bytes) · Hugging Face @f.Repo · @f.Licence@(found is null ? "" : " · " + PictureKindDownloads.StatusWord(found.State))</span>
+                </li>
+            }
+        </ul>
+        @if (_look?.Wrong is { Count: > 0 })
+        {
+            <div class="notice bad" id="anima-shared-wrong"><span><Marked Text="@AnimaWords.WrongLine(_look)" /> Delete it in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Pictures)">@ModelsPlaces.PicturesName</a>, then download again.</span></div>
+        }
+        @if (_note is not null)
+        {
+            <p class="small" id="anima-shared-note" role="status">@_note</p>
+        }
+    </div>
+}
+
+@if (_error is not null)
+{
+    <div class="notice bad" id="anima-shared-error" role="alert"><span><Marked Text="@(_error)" /></span></div>
+}
+
+@if (_confirm && _look is not null)
+{
+    <Modal Title="Delete Anima’s shared files?" OnClose="() => _confirm = false">
+        <div id="anima-delete-confirm">
+            <p>This permanently deletes Anima’s text encoder and VAE (@Sizes.Gb(_look.Files.Sum(f => f.Size))) from <b>@AnimaLibrary.FolderOf(_root ?? "")</b>. @AnimaWords.DeleteAbout(Checkpoints)</p>
+            <div class="row end">
+                <button class="btn" id="anima-delete-no" @onclick="() => _confirm = false">Keep them</button>
+                <button class="btn danger" id="anima-delete-yes" @onclick="DeleteAsync">Delete</button>
+            </div>
+        </div>
+    </Modal>
+}
+
+@code {
+    /// <summary>On this PC › Pictures: list and delete. Otherwise Get models › Pictures: download.</summary>
+    [Parameter] public bool Here { get; set; }
+
+    /// <summary>How many Anima checkpoints are in the checkpoints folder (On this PC): the row shows for them even with no shared file here.</summary>
+    [Parameter] public int Checkpoints { get; set; }
+
+    /// <summary>The shared files arrived, were copied or were deleted: the host reads its lists again.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private string? _root, _error, _note, _shown;
+    private AnimaLook? _look;
+    private bool _vaeToCopy, _starting, _busy, _confirm;
+
+    private DownloadJob? Job => AnimaDownloadJobs.Unfinished(Downloads.Jobs);
+
+    private bool AnyThere => _look?.Files.Any(f => f.State is PictureKindFileState.Ready or PictureKindFileState.Wrong) == true;
+
+    /// <summary>Why the Download button is off, or null: a wrong file is deleted first; a download needs the connection, a copy does not.</summary>
+    private string? DownloadOff =>
+        _starting || _look is null ? ""
+        : _look.Wrong.Count > 0 ? "Delete the file that isn’t the right one first"
+        : !Gate.IsOnline && !(_vaeToCopy && _look.ToGet is [PictureFileRole.Vae]) ? "Go online to download"
+        : null;
+
+    /// <summary>Why the files may not be deleted now, in words, or null.</summary>
+    private string? DeleteBlocked =>
+        Card.IsBusy ? AnimaWords.DeleteWhileDrawing
+        : Job is not null ? AnimaWords.DeleteWhileDownloading
+        : null;
+
+    private static string Word(PictureKindFileFound f) => f.State switch
+    {
+        PictureKindFileState.Ready => "Installed",
+        PictureKindFileState.Arriving => "Downloading",
+        PictureKindFileState.Wrong => "Not the right file",
+        _ => "Missing",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        Downloads.Changed += OnDownloadsChanged;
+        Downloads.Completed += OnCompleted;
+        Gate.Changed += Refresh;
+        Card.Changed += Refresh;
+        Ctx.Changed += OnContext;
+        await ScanAsync();
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    /// <summary>Measured again (Measure again in the side panel): the folder is read again too, for files deleted outside DOG.ai.</summary>
+    private void OnContext() => InvokeAsync(ScanAsync);
+
+    private string Now() => string.Join(",", AnimaDownloadJobs.Arriving(Downloads.Jobs)) + (Job is null ? "" : "+");
+
+    private void OnDownloadsChanged()
+    {
+        // Progress redraws the bar; a file starting or arriving changes the list below it.
+        if (Now() != _shown) _ = InvokeAsync(ScanAsync);
+        else Refresh();
+    }
+
+    private void OnCompleted(DownloadJob job)
+    {
+        if (job.UseCase != AnimaFiles.UseCase) return;
+        _ = InvokeAsync(async () =>
+        {
+            await ScanAsync();
+            await ChangedAsync();
+        });
+    }
+
+    /// <summary>Reads the folder again (Look again on the page above calls it too).</summary>
+    public async Task ScanAsync()
+    {
+        _root = (await SettingsStore.LoadAsync()).ImageFolder();
+        var root = _root;
+        _shown = Now();
+        var arriving = AnimaDownloadJobs.Arriving(Downloads.Jobs);
+        (_look, _vaeToCopy) = await Task.Run(() =>
+        {
+            var look = AnimaLibrary.Look(root, arriving);
+            // The same VAE, byte for byte, in Qwen-Image-2512's folder: copied instead of downloaded.
+            var copy = root is not null && look.ToGet.Contains(PictureFileRole.Vae)
+                       && PictureKindLibrary.Look(root, PictureKinds.QwenImage).Files.Any(f => f.Role == PictureFileRole.Vae && f.State == PictureKindFileState.Ready);
+            return (look, copy);
+        });
+        StateHasChanged();
+    }
+
+    private async Task ChangedAsync()
+    {
+        await OnChanged.InvokeAsync();
+        await Ctx.RefreshPicturesAsync();
+    }
+
+    private async Task DownloadAsync()
+    {
+        _error = _note = null;
+        if (_root is null || _look is null)
+        {
+            _error = "No models folder is set.";
+            return;
+        }
+        if (_look.Wrong.Count > 0)
+        {
+            _error = AnimaWords.WrongLine(_look) + " Delete it in " + ScreenNames.Name(ModelsPlaces.PicturesName) + " first.";
+            return;
+        }
+        _starting = true;
+        try
+        {
+            var root = _root;
+            var roles = _look.ToGet.ToList();
+            if (_vaeToCopy && roles.Contains(PictureFileRole.Vae))
+            {
+                if (await Task.Run(() => AnimaLibrary.CopyVae(root))) roles.Remove(PictureFileRole.Vae);
+                else _note = AnimaWords.CopyFailed;
+            }
+            if (roles.Count == 0)
+            {
+                _note = AnimaWords.Copied;
+                await ScanAsync();
+                await ChangedAsync();
+                return;
+            }
+            var listings = new Dictionary<string, IReadOnlyList<RemoteFile>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var repo in AnimaDownloadJobs.ReposFor(roles)) listings[repo] = await Hf.FilesAsync(repo);
+            var job = AnimaDownloadJobs.Build(root, roles, listings);
+            // A finished or failed download of the files is cleared from the list, so they can be fetched again.
+            foreach (var old in Downloads.Jobs.Where(j => j.UseCase == AnimaFiles.UseCase && j.Status is DownloadStatus.Done or DownloadStatus.Failed).ToList())
+                await Downloads.RemoveAsync(old.Id);
+            AnimaLibrary.Ensure(root);
+            await Downloads.EnqueueAsync(job);
+            await ScanAsync();
+        }
+        catch (Exception e) when (e is DownloadRefusedException or HubException or HttpRequestException or OfflineException or IOException or UnauthorizedAccessException)
+        {
+            _error = e is HttpRequestException ? "Couldn’t reach Hugging Face: " + e.Message : e.Message;
+            await ScanAsync();
+        }
+        finally
+        {
+            _starting = false;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_root is null) return;
+        _confirm = false;
+        _error = _note = null;
+        if (DeleteBlocked is { } why)
+        {
+            _error = why;
+            return;
+        }
+        _busy = true;
+        try
+        {
+            // The picture engine holds the two files open while it runs an Anima checkpoint: it is let go first.
+            if (Card.IsRunning && Card.Model?.Kind == PictureModelKind.Anima) await Card.ReleaseAsync();
+            var root = _root;
+            _error = await Task.Run(() => AnimaLibrary.Delete(root));
+        }
+        finally
+        {
+            _busy = false;
+        }
+        await ScanAsync();
+        await ChangedAsync();
+    }
+
+    private void OpenFolder()
+    {
+        if (_root is null) return;
+        _error = null;
+        try
+        {
+            AnimaLibrary.Ensure(_root);
+            Desktop.OpenFolder(AnimaLibrary.FolderOf(_root));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _error = "Couldn’t create the folder: " + e.Message;
+        }
+    }
+
+    public void Dispose()
+    {
+        Downloads.Changed -= OnDownloadsChanged;
+        Downloads.Completed -= OnCompleted;
+        Gate.Changed -= Refresh;
+        Card.Changed -= Refresh;
+        Ctx.Changed -= OnContext;
+    }
+}

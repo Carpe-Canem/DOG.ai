@@ -151,6 +151,13 @@ public static class ImageLibrary
         }
     }
 
+    /// <summary>A GGUF file's tensors, or null when its header cannot be read (the file is then only said to be a GGUF file).</summary>
+    private static IReadOnlyDictionary<string, long[]>? GgufTensors(Stream stream)
+    {
+        try { return GgufReader.TensorShapes(stream); }
+        catch (Exception e) when (e is InvalidDataException or EndOfStreamException or NotSupportedException or OverflowException or ArgumentException) { return null; }
+    }
+
     /// <summary>What the file is. Never throws: a file that cannot be read is said to be unusable, with why.</summary>
     public static ImageFileVerdict Recognise(FileInfo file)
     {
@@ -162,7 +169,10 @@ public static class ImageLibrary
         try
         {
             using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.SequentialScan);
-            verdict = ImageFileRecognizer.Classify(SafetensorsHeader.Read(stream), file.Name);
+            // A .gguf is never drawn with from this folder (M35 step 3): only its list of tensors is read, to say what it is.
+            verdict = ImageFileRecognizer.IsGguf(file.Name)
+                ? ImageFileRecognizer.Gguf(GgufTensors(stream))
+                : ImageFileRecognizer.Classify(SafetensorsHeader.Read(stream), file.Name);
         }
         catch (Exception e) when (e is InvalidDataException or EndOfStreamException)
         {

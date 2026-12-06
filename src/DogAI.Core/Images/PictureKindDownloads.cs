@@ -111,6 +111,6 @@ public static class PictureKindDownloads
             ? $"**Images**, story pictures and chat pictures use {kind.Name}. "
             : $"Story pictures and chat pictures use {kind.Name}. **Images** uses the model picked there. To use {kind.Name} there too, pick it in the **Model** group. ") +
         (checkpoint is null
-            ? "Portraits need an SDXL checkpoint."
+            ? "Portraits need an SDXL or Anima checkpoint."
             : $"Portraits use {ScreenNames.Value(checkpoint)}.");
 }

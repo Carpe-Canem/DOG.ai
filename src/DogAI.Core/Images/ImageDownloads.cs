@@ -5,8 +5,13 @@ namespace DogAI.Core.Images;
 /// <paramref name="Folder"/> (a subfolder of the image models folder). The saved name says the family where the original
 /// does not, so the file is recognised.
 /// </summary>
+/// <param name="Sha256">
+/// A pin (M35 step 3): the file's SHA-256 as it was when DOG.ai was made. With one, the download is refused unless the
+/// repository still lists that very file (size and checksum), and what arrives is checked against it. Null: the
+/// checksum the repository publishes at the time is trusted, as before.
+/// </param>
 public sealed record ImageDownload(string Folder, string Repo, string File, string SaveAs, string Title, string Blurb, long Bytes, string Licence,
-    bool Recommended = false);
+    bool Recommended = false, string? Sha256 = null);
 
 /// <summary>
 /// The image models DOG.ai recommends. Checked on Hugging Face on 2026-11-14 (file names, sizes, licences; none is gated).
@@ -38,4 +43,22 @@ public static class ImageDownloads
         new(ImageFolders.Upscalers, "Comfy-Org/Real-ESRGAN_repackaged", "RealESRGAN_x4plus.safetensors", "RealESRGAN_x4plus.safetensors",
             "Real-ESRGAN x4plus", "An upscaler: **Images › Upscale** makes a picture four times larger with it.", 66_857_836, "BSD 3-Clause"),
     ];
+
+    /// <summary>
+    /// The Anima checkpoints DOG.ai recommends (M35 step 3), pinned: each is the very file M35 step 1 drew and counted
+    /// with (size and SHA-256 checked against the Hugging Face listing on 2026-12-06; the repository is not gated).
+    /// Turbo first: its makers suggest starting with it. Each draws with Anima's two shared files (<see cref="AnimaFiles"/>).
+    /// </summary>
+    public static IReadOnlyList<ImageDownload> Anima { get; } =
+    [
+        new(ImageFolders.Checkpoints, AnimaFiles.TextEncoder.Repo, "split_files/diffusion_models/anima-turbo-v1.2.safetensors", "anima-turbo-v1.2.safetensors",
+            "Anima Turbo 1.2", "Draws in 10 steps, so a picture takes a few seconds. Its makers suggest starting with it.", 4_182_230_656,
+            AnimaWords.LicenceName, Recommended: true, Sha256: "61399914175858db09b03f329a93193277a8e682077695b5ee006c12fb22be21"),
+        new(ImageFolders.Checkpoints, AnimaFiles.TextEncoder.Repo, "split_files/diffusion_models/anima-aesthetic-v1.1.safetensors", "anima-aesthetic-v1.1.safetensors",
+            "Anima Aesthetic 1.1", "Draws in 30 steps. It had the best counts of the official checkpoints in DOG.ai’s trial.", 4_182_230_656,
+            AnimaWords.LicenceName, Sha256: "3c1868387a3a1ff504bbb87c33678321965ead381fcf87afbd0264daa600c082"),
+    ];
+
+    /// <summary>Every download offered, SDXL's and Anima's.</summary>
+    public static IEnumerable<ImageDownload> Everything => All.Concat(Anima);
 }

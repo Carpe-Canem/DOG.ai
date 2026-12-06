@@ -11,7 +11,14 @@
                 <option value="@f" selected="@(f == Draft.Family)">@FamilyNames.Title(f)</option>
             }
         </select>
-        <Hint Inline>Changing it fills in that family’s starting settings below.</Hint>
+        @if (Anima)
+        {
+            <Hint Inline id="card-anima-family">DOG.ai tells an Anima checkpoint by the file itself, so its family can’t be changed.</Hint>
+        }
+        else
+        {
+            <Hint Inline>Changing it fills in that family’s starting settings below.</Hint>
+        }
     </label>
     <label>
         Prompt style
@@ -45,7 +52,7 @@
                 </label>
             }
         </div>
-        <Hint Inline><Marked Text="@(RatingSource(Draft.Family))" /></Hint>
+        <Hint Inline><Marked Text="@(Anima ? AnimaWords.RatingSource : RatingSource(Draft.Family))" /></Hint>
     </div>
     <label>
         Sampler
@@ -74,14 +81,29 @@
         <input class="field" type="number" name="steps" min="@CheckpointSettings.MinSteps" max="@CheckpointSettings.MaxSteps" value="@Draft.Steps"
                @onchange="e => { if (int.TryParse(Text(e), out var n)) Set(Draft with { Steps = n }); }" />
         <Hint Inline>More steps take longer. 25 to 30 is usual.</Hint>
+        @if (Draft.Steps <= PictureLevels.DraftFloor)
+        {
+            @* Draft never goes under 16 steps, so on such a card it is the Standard picture (M35). *@
+            <Hint Inline id="card-draft-same"><Marked Text="@AnimaWords.DraftSame" /></Hint>
+        }
     </label>
     <label>
         Guidance
         <input class="field" type="number" name="guidance" step="0.5" min="0" max="30" value="@Draft.Guidance.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                @onchange="e => { if (double.TryParse(Text(e), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var g)) Set(Draft with { Guidance = g }); }" />
         <Hint Inline>How closely the picture follows the prompt.</Hint>
+        @if (Draft.Guidance <= 1)
+        {
+            @* M35 step 1: guidance 1 without a turbo checkpoint or a turbo LoRA is a gray blur. *@
+            <Hint Inline id="card-guidance-one" Tip="@AnimaWords.GuidanceOneMore" About="guidance 1">@AnimaWords.GuidanceOne</Hint>
+        }
     </label>
-    <label>
+    @if (Anima)
+    {
+        @* An Anima checkpoint draws with Anima's own text encoder and VAE: these three mean nothing to it and are never sent. *@
+        <Hint Class="wide-field" id="card-anima-shared">@AnimaWords.CardShared</Hint>
+    }
+    <label hidden="@Anima">
         Clip skip
         <select class="field" name="clip-skip" @onchange="e => Set(Draft with { ClipSkip = int.TryParse(Text(e), out var n) ? n : null })">
             <option value="" selected="@(Draft.ClipSkip is null)">Engine default</option>
@@ -93,7 +115,7 @@
         </select>
         <Hint Inline>2 for most anime-style checkpoints.</Hint>
     </label>
-    <label>
+    <label hidden="@Anima">
         Prediction
         <select class="field" name="prediction" @onchange="e => Set(Draft with { Prediction = Enum.Parse<ImagePrediction>(Text(e)) })">
             <option value="@ImagePrediction.Auto" selected="@(Draft.Prediction == ImagePrediction.Auto)">Normal</option>
@@ -101,7 +123,7 @@
         </select>
         <Hint Inline>@(VPrediction ? "The file says it’s v-prediction." : "Almost every checkpoint is normal. Only some NoobAI versions are v-prediction.")</Hint>
     </label>
-    <label class="wide-field">
+    <label class="wide-field" hidden="@Anima">
         VAE
         <select class="field" name="vae" @onchange="e => Set(Draft with { Vae = Text(e) is { Length: > 0 } v ? v : null })">
             <option value="" selected="@(Draft.Vae is null)">The checkpoint’s own</option>
@@ -123,6 +145,12 @@
     [Parameter] public EventCallback<CheckpointSettings> DraftChanged { get; set; }
     [Parameter] public IReadOnlyList<string> Vaes { get; set; } = [];
     [Parameter] public bool VPrediction { get; set; }
+
+    /// <summary>
+    /// The file is an Anima checkpoint (M35), by its own header: its family cannot be changed, and the three settings
+    /// that mean nothing to it (clip skip, prediction, VAE) stay on the page, hidden, so every id exists.
+    /// </summary>
+    [Parameter] public bool Anima { get; set; }
 
     private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? "";
 

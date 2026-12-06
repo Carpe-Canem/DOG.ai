@@ -39,7 +39,7 @@
 <div class="pictures-part" data-part="@ModelsPlaces.Checkpoints" hidden="@(Part != ModelsPlaces.Checkpoints)">
 <section class="group">
     <h3 class="group-title">Checkpoints</h3>
-    <Hint Class="note" About="checkpoints" Tip="DOG.ai fills in its settings for the families it recognizes (Illustrious, NoobAI, Pony, SDXL).">A checkpoint is the model that draws.</Hint>
+    <Hint Class="note" About="checkpoints" Tip="DOG.ai fills in its settings for the families it recognizes (Illustrious, NoobAI, Pony, SDXL, Anima).">A checkpoint is the model that draws.</Hint>
     @if (_scanned && Checkpoints.Count == 0)
     {
         <div class="notice" id="no-checkpoint"><span>No checkpoint yet. Download one in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.GetPictures)">Get models › Pictures</a>, or put a .safetensors checkpoint in the checkpoints folder (<b>Open folder</b>, then <b>Look again</b>).</span></div>
@@ -58,6 +58,11 @@
                     {
                         <div class="model-meta">Style LoRAs: @string.Join(", ", styles.Select(Catalog.NameOf))</div>
                     }
+                    @if (WaitingLine(c) is { } waiting)
+                    {
+                        @* An Anima checkpoint without Anima's shared files (M35): here, and not offered where checkpoints are picked. *@
+                        <Warn Class="anima-missing" data-missing="@c.RelativePath">@waiting@if (AnimaWords.WaitingCanGet(_choices.Anima)) {<text> Get them in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.GetPictures)">@ModelsPlaces.GetPicturesName</a>.</text>}</Warn>
+                    }
                 </div>
                 <div class="actions">
                     @if (c.RelativePath != _chosen && _choices.Find(c.RelativePath) is not null)
@@ -70,7 +75,7 @@
                 @if (_open == c.FullPath && _draft is { } d)
                 {
                     <div class="settings-card">
-                        <CheckpointCard Draft="d" DraftChanged="v => _draft = v" Vaes="Vaes" VPrediction="c.Verdict.VPrediction" />
+                        <CheckpointCard Draft="d" DraftChanged="v => _draft = v" Vaes="Vaes" VPrediction="c.Verdict.VPrediction" Anima="@LoraKinds.IsAnima(c.Verdict)" />
                         @if (Loras.Count > 0 || Catalog.StyleLorasFor(c.RelativePath).Count > 0)
                         {
                             var styleList = Catalog.StyleLorasFor(c.RelativePath);
@@ -110,7 +115,10 @@
     </div>
 </section>
 
-<KindsOnPc />
+@* Anima's two shared files (M35 step 3): shown once an Anima checkpoint or one of the files is here. *@
+<AnimaShared Here="true" Checkpoints="@Checkpoints.Count(c => LoraKinds.IsAnima(c.Verdict))" OnChanged="ScanAsync" @ref="_animaShared" />
+
+<KindsOnPc @ref="_kindsHere" />
 
 @if (_choices.Offered.Count > 0)
 {
@@ -392,7 +400,7 @@
         </p>
         <div class="row">
             <button class="btn" id="open-image-folder" disabled="@(_root is null)" @onclick="OpenFolder">Open folder</button>
-            <button class="btn" id="image-look-again" @onclick="ScanAsync">Look again</button>
+            <button class="btn" id="image-look-again" @onclick="LookAgainAsync">Look again</button>
         </div>
     </section>
 </div>
@@ -479,10 +487,31 @@
     /// <summary>The checkpoint the test picture draws with, among those that can draw now.</summary>
     private ImageFile? ChosenFile => _choices.Find(_chosen);
 
-    /// <summary>Models' list of LoRAs: found by the finder's rule, in the order chosen here.</summary>
+    /// <summary>
+    /// Models' list of LoRAs: found by the finder's rule, in the order chosen here. Here a LoRA is also found by what it
+    /// was made for, as its row says it ("anima" lists the Anima LoRAs; M35 step 3).
+    /// </summary>
     private IReadOnlyList<LoraShelfRow> ShelfRows() =>
-        LoraFinder.Shelf(_loraFiles.Select(f => new LoraShelfRow(_shelf.Entry(Catalog, f.Path, f.Facts),
+        LoraFinder.Shelf(_loraFiles.Select(f => new LoraShelfRow(_shelf.Entry(Catalog, f.Path, f.Facts) with { MadeFor = MadeFor(f.Facts) },
             _loraByPath[f.Path].SizeBytes, _written.GetValueOrDefault(f.Path))), _shelfTyped, _sort);
+
+    /// <summary>What a LoRA was made for, as its row's line names it.</summary>
+    private static string MadeFor(LoraFacts? facts) => facts?.MadeFor is { } made ? FamilyNames.Title(made) : "SDXL";
+
+    /// <summary>What an Anima checkpoint that cannot draw yet is waiting for, or null for a checkpoint that can draw.</summary>
+    private string? WaitingLine(ImageFile checkpoint) =>
+        _choices.Waiting.Any(w => ReferenceEquals(w, checkpoint)) ? AnimaWords.Waiting(_choices.Anima) : null;
+
+    private AnimaShared? _animaShared;
+    private KindsOnPc? _kindsHere;
+
+    /// <summary>Look again: the folder, Anima's shared files and the picture models that write words are all read again.</summary>
+    private async Task LookAgainAsync()
+    {
+        await ScanAsync();
+        if (_animaShared is not null) await _animaShared.ScanAsync();
+        if (_kindsHere is not null) await _kindsHere.ScanAsync();
+    }
 
     /// <summary>A row's one line: its group, the family it was made for, size, strength and trigger words.</summary>
     private string RowMeta(ImageFile l, LoraEntry entry, LoraSettings settings)
@@ -497,7 +526,7 @@
         var (words, hidden) = ShownWords(l, settings);
         var parts = new List<string>();
         if (entry.Group is { } group) parts.Add(group);
-        parts.Add(l.Verdict.Lora?.MadeFor is { } made ? $"made for {FamilyNames.Title(made)}" : "SDXL");
+        parts.Add(l.Verdict.Lora?.MadeFor is not null ? $"made for {MadeFor(l.Verdict.Lora)}" : "SDXL");
         parts.Add(Sizes.Gb(l.SizeBytes));
         parts.Add($"strength {settings.Strength.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}");
         parts.Add(words.Count > 0 ? "trigger words: " + string.Join(", ", words) : "no trigger words");

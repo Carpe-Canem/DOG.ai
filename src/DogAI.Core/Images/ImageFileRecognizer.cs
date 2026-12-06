@@ -111,12 +111,28 @@ public static class ImageFileRecognizer
     public const string RefusedNote =
         "DOG.ai doesn’t open old .ckpt-style files, because they can carry program code that runs when the file is opened. Look for a .safetensors version of this one.";
 
-    /// <summary>True for files the image models folder lists at all: .safetensors, and the refused old formats (shown as refused).</summary>
+    /// <summary>
+    /// True for files the image models folder lists at all: .safetensors, the refused old formats (shown as refused),
+    /// and since M35 step 3 .gguf (never drawn with from this folder: listed under Other files with why, <see cref="Gguf"/>).
+    /// </summary>
     public static bool IsModelFile(string fileName)
     {
         var ext = Path.GetExtension(fileName);
-        return ext.Equals(".safetensors", StringComparison.OrdinalIgnoreCase) || RefusedExtensions.Contains(ext);
+        return ext.Equals(".safetensors", StringComparison.OrdinalIgnoreCase) || IsGguf(fileName) || RefusedExtensions.Contains(ext);
     }
+
+    public static bool IsGguf(string fileName) => Path.GetExtension(fileName).Equals(".gguf", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// What a .gguf file in the image models folder is: never something DOG.ai draws with from there (the owner,
+    /// 2026-12-06: safetensors only). An Anima model in that form is told by the same tensor as a safetensors one
+    /// (<paramref name="tensors"/>: the file's tensor names with their shapes, in either order of sides); null when the
+    /// list could not be read.
+    /// </summary>
+    public static ImageFileVerdict Gguf(IReadOnlyDictionary<string, long[]>? tensors) =>
+        tensors is not null && AnimaFiles.HasSign(tensors)
+            ? Unusable("An Anima checkpoint as a GGUF file. DOG.ai draws with Anima checkpoints as .safetensors files only. Look for the .safetensors version.")
+            : Unusable("A GGUF file. DOG.ai draws with .safetensors files from this folder, so it leaves this one alone.");
 
     public static ImageFileVerdict Classify(SafetensorsHeader header, string fileName)
     {

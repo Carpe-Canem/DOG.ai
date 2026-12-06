@@ -1,5 +1,5 @@
 @* Models › Get models › Pictures: the recommended image models, downloaded from Hugging Face into the image models
-   folder. What is on this PC, and its settings, is On this PC › Pictures (ImagesTab). Opening this only reads file
+   folder: SDXL's, then Anima's (its shared files and two pinned checkpoints, M35 step 3). What is on this PC, and its settings, is On this PC › Pictures (ImagesTab). Opening this only reads file
    headers: it never starts the picture engine. *@
 @using DogAI.Engine.Images
 @implements IDisposable
@@ -23,35 +23,22 @@
     <div class="models" id="picture-downloads">
         @foreach (var item in ImageDownloads.All)
         {
-            var d = item;
-            var installed = Installed(d);
-            <div class="model has-fit" data-download="@d.SaveAs">
-                <div class="li-text">
-                    <div class="model-name">@d.Title@if (d.Recommended) {<span class="rec">Best pick</span>}</div>
-                    <div class="model-meta"><Marked Text="@d.Blurb" /></div>
-                    <div class="model-meta">@KindTitle(d.Folder) · @Sizes.Gb(d.Bytes) · @d.Licence · @d.Repo</div>
-                </div>
-                <div class="actions">
-                    @if (JobFor(d) is { } job && job.Status != DownloadStatus.Done)
-                    {
-                        <div class="progress" title="@DownloadButton.StatusText(job)">
-                            <div class="meter"><i style="width:@((job.Fraction * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></i></div>
-                            <span>@DownloadButton.StatusText(job)</span>
-                        </div>
-                    }
-                    else if (installed)
-                    {
-                        <span class="chip">Installed</span>
-                    }
-                    else
-                    {
-                        <button class="btn @(d.Recommended ? "primary" : "")" disabled="@(!Gate.IsOnline || _starting.Contains(d.SaveAs))"
-                                title="@(Gate.IsOnline ? "" : "Go online to download")" @onclick="() => DownloadAsync(d)">
-                            @(_starting.Contains(d.SaveAs) ? "Starting…" : "Download")
-                        </button>
-                    }
-                </div>
-            </div>
+            @Row(item)
+        }
+    </div>
+</section>
+
+@* Anima (M35 step 3): its two shared files, downloaded once, and the two checkpoints DOG.ai recommends, each pinned to
+   the file it was tried with. The licence is said in a line of its own, never behind an ⓘ. *@
+<section class="group" id="anima-downloads">
+    <h3 class="group-title">Anima checkpoints</h3>
+    <Hint Class="note" About="Anima checkpoints" Tip="@AnimaWords.More">@AnimaWords.About</Hint>
+    <Warn id="anima-license">@AnimaWords.Licence</Warn>
+    <div class="models" id="anima-download-list">
+        <AnimaShared OnChanged="ScanAsync" />
+        @foreach (var item in ImageDownloads.Anima)
+        {
+            @Row(item)
         }
     </div>
 </section>
@@ -70,6 +57,39 @@
     private string? _root, _error;
     private IReadOnlyList<ImageFile> _files = [];
     private readonly HashSet<string> _starting = new(StringComparer.OrdinalIgnoreCase);
+
+    private RenderFragment Row(ImageDownload d) => __builder =>
+    {
+        var installed = Installed(d);
+        <div class="model has-fit" data-download="@d.SaveAs">
+            <div class="li-text">
+                <div class="model-name">@d.Title@if (d.Recommended) {<span class="rec">Best pick</span>}</div>
+                <div class="model-meta"><Marked Text="@d.Blurb" /></div>
+                <div class="model-meta">@KindTitle(d.Folder) · @Sizes.Gb(d.Bytes) · @d.Licence · @d.Repo</div>
+                @if (JobFor(d) is { } stopped && stopped.Status != DownloadStatus.Done && DownloadProgress.Why(stopped) is { } why)
+                {
+                    <div class="notice @(stopped.Status == DownloadStatus.Failed ? "bad" : "")" role="@(stopped.Status == DownloadStatus.Failed ? "alert" : null)"><span><Marked Text="@why" /></span></div>
+                }
+            </div>
+            <div class="actions">
+                @if (JobFor(d) is { } job && job.Status != DownloadStatus.Done)
+                {
+                    <DownloadProgress Job="job" />
+                }
+                else if (installed)
+                {
+                    <span class="chip">Installed</span>
+                }
+                else
+                {
+                    <button class="btn @(d.Recommended ? "primary" : "")" disabled="@(!Gate.IsOnline || _starting.Contains(d.SaveAs))"
+                            title="@(Gate.IsOnline ? "" : "Go online to download")" @onclick="() => DownloadAsync(d)">
+                        @(_starting.Contains(d.SaveAs) ? "Starting…" : "Download")
+                    </button>
+                }
+            </div>
+        </div>
+    };
 
     protected override async Task OnInitializedAsync()
     {
@@ -127,30 +147,14 @@
         _starting.Add(d.SaveAs);
         try
         {
-            var files = await Hf.FilesAsync(d.Repo);
-            if (files.FirstOrDefault(f => f.Path.Equals(d.File, StringComparison.Ordinal)) is not { } file)
-            {
-                _error = $"{d.Title} is no longer on Hugging Face in the expected form.";
-                return;
-            }
+            // A pinned download (the Anima checkpoints) is refused unless Hugging Face still lists the file DOG.ai was tried with.
+            var job = ImageDownloadJobs.Build(_root, d, await Hf.FilesAsync(d.Repo));
+            // A failed earlier try of the same file is cleared from the list, so it can be fetched again.
+            foreach (var old in Downloads.Jobs.Where(j => j.UseCase == ImageDownloads.UseCase && j.Status == DownloadStatus.Failed
+                         && j.Repo.Equals(d.Repo, StringComparison.OrdinalIgnoreCase) && j.Parts[0].FileName.Equals(d.SaveAs, StringComparison.OrdinalIgnoreCase)).ToList())
+                await Downloads.RemoveAsync(old.Id);
             ImageLibrary.Ensure(_root);
-            await Downloads.EnqueueAsync(new DownloadJob
-            {
-                Repo = d.Repo,
-                Title = d.Title,
-                UseCase = ImageDownloads.UseCase,
-                Folder = Path.Combine(_root, d.Folder),
-                Parts =
-                [
-                    new DownloadPart
-                    {
-                        Url = HuggingFaceClient.ResolveUrl(d.Repo, file.Path),
-                        FileName = d.SaveAs,
-                        Size = file.Size,
-                        Sha256 = file.Sha256,
-                    },
-                ],
-            });
+            await Downloads.EnqueueAsync(job);
         }
         catch (Exception e) when (e is DownloadRefusedException or HubException or HttpRequestException or OfflineException or IOException or UnauthorizedAccessException)
         {

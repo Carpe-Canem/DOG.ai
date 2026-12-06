@@ -56,6 +56,10 @@ public static class AnimaFiles
     public const int Blocks = 28;
     public const int LargerBlocks = 40;
 
+    /// <summary>True when a list of tensors (a GGUF file's: names with shapes, sides in either order) holds Anima's sign.</summary>
+    public static bool HasSign(IReadOnlyDictionary<string, long[]> tensors) =>
+        Prefixes.Any(p => tensors.TryGetValue(p + SignTensor, out var shape) && (shape.SequenceEqual(SignShape) || shape.Reverse().SequenceEqual(SignShape)));
+
     /// <summary>
     /// Anima's sign in a header, or null. The sign is one tensor, the adapter's token table
     /// (<c>llm_adapter.embed.weight</c>, 32,128 by 1,024), under one of the three prefixes files come with. Plain

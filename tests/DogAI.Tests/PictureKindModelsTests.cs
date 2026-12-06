@@ -373,7 +373,7 @@ public class PictureKindModelsTests
         // Since M33 step 5 Images and story and chat pictures draw with the kind; portraits with the checkpoint (ImagesKindTests has the words).
         Assert.Equal("Images, story pictures and chat pictures use Qwen-Image-2512. Portraits use nova_v6.",
             ScreenNames.Plain(PictureKindDownloads.WhereUsed(PictureKinds.QwenImage, "nova_v6")));
-        Assert.Contains("Portraits need an SDXL checkpoint.", PictureKindDownloads.WhereUsed(PictureKinds.QwenImage, null));
+        Assert.Contains("Portraits need an SDXL or Anima checkpoint.", PictureKindDownloads.WhereUsed(PictureKinds.QwenImage, null));
     }
 
     private sealed class MemoryDocuments : IDocumentStore
