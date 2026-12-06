@@ -13,7 +13,7 @@ namespace DogAI.Tests;
 /// through the voice box with their own speeds, the pieces changed after the engine. Run only with the M30 smoke tests'
 /// variables: DOGAI_VOICE_SERVER (the voice engine's llama-server.exe), DOGAI_TEST_CHATTERBOX_DIR,
 /// DOGAI_TEST_QWEN_DIR and DOGAI_TEST_CLONE_CLIP; with DOGAI_TEST_VOICE_DIR (a models folder with a Whisper model)
-/// Whisper must hear the words: at most one word of a piece may slip (the trial's measure had one slip, "Lena" heard
+/// Whisper must hear the words: at most one word of the run's 64 may slip (the trial's measure had one slip, "Lena" heard
 /// "Lina"; here Chatterbox at 0.9 is heard "quid" for "quick" every time, the untouched piece "quick"), and every slip
 /// is printed. DOGAI_TEST_SPEED_OUT (a folder) keeps each piece, untouched and changed, as a WAV to listen to.
 /// Run the class alone (two voice servers and Whisper share the card).
@@ -135,11 +135,12 @@ public sealed class VoiceSpeedSmokeTests(ITestOutputHelper output) : IDisposable
                         // Checked against the sentence's own words, not against what Whisper heard in the untouched piece.
                         var slipped = words.Where(w => !heard.Contains(w)).ToList();
                         foreach (var word in slipped) output.WriteLine($"  slipped: \"{word}\"");
-                        if (slipped.Count > 1) misses.Add($"{voice.Describe()} at {speed}: {string.Join(", ", slipped)} not heard in \"{heard}\"");
+                        misses.AddRange(slipped.Select(w => $"{voice.Describe()} at {speed}: \"{w}\" not heard in \"{heard}\""));
                     }
                     if (ears is null) output.WriteLine(line);
                 }
-            Assert.True(misses.Count == 0, string.Join(" | ", misses));
+            // One slip in the whole run, as seen: more is a change of what the engines or the change of pace give.
+            Assert.True(misses.Count <= 1, string.Join(" | ", misses));
         }
         finally
         {

@@ -36,7 +36,7 @@ public interface ISpeechSynthesizer
     /// </summary>
     Task WarmUpAsync(VoiceId voice, CancellationToken ct = default) => Task.CompletedTask;
 
-    /// <param name="speed">1 is normal; 0.5 to 2.</param>
+    /// <param name="speed">The general speed (Settings › Voice's <b>Speed</b>): 1 is normal, 0.5 to 2. A voice with a speed of its own (<see cref="VoiceSpeeds"/>) speaks at that instead (M36).</param>
     Task<AudioClip> SynthesizeAsync(string text, VoiceId voice, float speed, CancellationToken ct = default);
 }
 
