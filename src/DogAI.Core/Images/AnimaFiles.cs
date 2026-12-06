@@ -25,28 +25,6 @@ public static class AnimaFiles
     public const string UseCase = "anima-files";
 
     /// <summary>
-    /// False until M35 step 3: Anima checkpoints and Anima LoRAs are recognised, but no screen offers them yet (the
-    /// pickers list every usable checkpoint and LoRA, and the screens that draw are wired for Anima in steps 3 and 4).
-    /// Until then such a file is listed under Other files with <see cref="NotYet"/>'s words. Turning it on is not
-    /// enough by itself: first every place that picks or draws must ask the file's header, or an Anima file takes an
-    /// SDXL path (the engine then refuses in words, <c>ImageServer.Check</c>): each caller of
-    /// <c>ImageModelCatalog.ChosenAmong(installed)</c> takes the overload that knows Anima; models are built with
-    /// <c>ImageFolders.ModelFor(root, checkpoint, verdict, settings)</c> and rows with <c>Picture.Of(…, verdict, …)</c>
-    /// (<c>ImagesTry.ToKeep</c>, <c>PictureTries</c>, the test picture, Upscale); LoRA lists go through
-    /// <see cref="LoraKinds.Fitting{T}"/>; <c>BesidePictures</c> counts the three files.
-    /// </summary>
-    public static bool OnScreens => false;
-
-    /// <summary>True for a recognised Anima checkpoint or Anima LoRA while no screen offers them (<see cref="OnScreens"/>).</summary>
-    public static bool HeldBack(ImageFileVerdict verdict) =>
-        !OnScreens && verdict is { Kind: ImageFileKind.Checkpoint or ImageFileKind.Lora, Family: ImageFamily.Anima };
-
-    /// <summary>The words beside a held-back file.</summary>
-    public static string NotYet(ImageFileKind kind) => kind == ImageFileKind.Lora
-        ? "An Anima LoRA. DOG.ai can’t draw with Anima LoRAs yet."
-        : "An Anima checkpoint. DOG.ai can’t draw with Anima checkpoints yet.";
-
-    /// <summary>
     /// The Qwen3 0.6B Base text encoder as Anima's makers publish it (Hugging Face, circlestone-labs/Anima; its size and
     /// SHA-256 checked against the downloaded file in M35 step 1). Told by its embedding table: 151,936 tokens, 1,024 wide.
     /// </summary>
@@ -119,9 +97,7 @@ public static class AnimaFiles
         if (sign.Blocks != Blocks)
             return new ImageFileVerdict(ImageFileKind.Unusable, "An Anima model of a size DOG.ai doesn’t know. DOG.ai hasn’t drawn with this kind yet.");
         var variant = VariantOf(fileName);
-        var note = OnScreens
-            ? "Anima checkpoint" + variant switch { AnimaVariant.Turbo => ", Turbo", AnimaVariant.Aesthetic => ", Aesthetic", _ => "" }
-            : NotYet(ImageFileKind.Checkpoint);
+        var note = "Anima checkpoint" + variant switch { AnimaVariant.Turbo => ", Turbo", AnimaVariant.Aesthetic => ", Aesthetic", _ => "" };
         return new ImageFileVerdict(ImageFileKind.Checkpoint, note, ImageFamily.Anima, Anima: variant);
     }
 

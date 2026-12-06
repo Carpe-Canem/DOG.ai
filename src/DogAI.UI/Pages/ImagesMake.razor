@@ -268,7 +268,8 @@ else
             }
             else
             {
-            <label class="field-block">
+            @* An Anima checkpoint (M35) is drawn with Anima's own VAE: an SDXL VAE means nothing to it. *@
+            <label class="field-block" hidden="@IsAnima">
                 <span class="field-label">VAE</span>
                 <select class="field" id="images-vae" @onchange="e => SetAsync(controls with { Sampling = controls.Sampling with { Vae = Text(e) is { Length: > 0 } v ? v : null } })">
                     <option value="" selected="@(controls.Sampling.Vae is null)">The checkpoint’s own</option>
@@ -337,6 +338,11 @@ else
                                             @onclick="() => StrengthAsync(controls, row, row.OwnStrength)">@ImagesPanels.OwnStrength(row.OwnStrength)</button>
                                 }
                             </div>
+                            @if (row.OtherKind)
+                            {
+                                @* M35: a LoRA made for the other kind of checkpoint is never sent (the engine fails the whole picture for one). *@
+                                <Warn Class="images-lora-other" data-other="@row.Path">@LoraKinds.LeftOutLine(1, "This LoRA", row.Facts)</Warn>
+                            }
                             @if (row.Mark is not null)
                             {
                                 <Warn Class="images-lora-mark" data-mark="@row.Path"><span class="chip lora-mark">@row.Mark.Short</span> @row.Mark.About</Warn>
@@ -368,7 +374,7 @@ else
             }
             @if (_loraFiles.Count > 0)
             {
-                <LoraFinderBox Id="images-finder" Loras="@_loraFiles" InUse="@LoraPaths(controls)" Family="@card.Family" OnPick="e => UseLoraAsync(e)" />
+                <LoraFinderBox Id="images-finder" Loras="@_loraFiles" InUse="@LoraPaths(controls)" Family="@card.Family" Checkpoint="@_checkpoint?.Verdict" OnPick="e => UseLoraAsync(e)" />
             }
             <Hint id="images-loras-about" About="LoRAs" Tip="@ImagesPanels.LorasMore"><Marked Text="@(ImagesPanels.LorasAbout)" /></Hint>
         </Fold>
@@ -547,8 +553,12 @@ else
     private ImagesTry? _lettering;
     private string? _root, _engine, _error, _note;
     private IReadOnlyList<ImageFile> _files = [];
-    private List<ImageFile> _checkpoints = [];
+    private IReadOnlyList<ImageFile> _checkpoints = [];
+    private CheckpointChoices _choices = CheckpointChoices.None;
     private ImageFile? _checkpoint;
+
+    /// <summary>True while the checkpoint drawn with is an Anima one (M35), by its file's header.</summary>
+    private bool IsAnima => _kind is null && _checkpoint is { } c && LoraKinds.IsAnima(c.Verdict);
     private CheckpointSettings? _card;
 
     /// <summary>The picture model kinds whose files are all ready (M33 step 4), read once with the folder.</summary>
@@ -597,17 +607,18 @@ else
         {
             // The trigger chips leave out what the tag list in use leaves out: follow a full list added in this folder.
             await ExtraTagList.FollowAsync(root);
-            _files = await Task.Run(() => ImageLibrary.Scan(root));
-            _checkpoints = Files(ImageFileKind.Checkpoint).ToList();
+            // The checkpoints offered (M35: an Anima one only while Anima's shared files are here; that look hashes a VAE once).
+            (_files, _choices) = await Task.Run(() => CheckpointChoices.Read(root));
+            _checkpoints = _choices.Offered;
             ReadLoras();
             // Hashes a pinned VAE once per size and date: never on the page's thread.
             var ready = await Task.Run(() => PictureKindLibrary.Ready(root));
             _kinds = [.. PictureKinds.All.Where(k => ready.Contains(k.Kind))];
-            var paths = _checkpoints.Select(c => c.RelativePath).ToList();
-            var (kind, checkpoint) = Memory.Pick(paths, ready, Catalog);
+            var paths = _choices.Paths;
+            var (kind, checkpoint) = Memory.Pick(paths, ready, Catalog, _choices.IsAnima);
             // A checkpoint's card is read even while a kind draws, so switching back has its controls ready (its starting
             // words go into the boxes only when it is the one drawn with).
-            if ((checkpoint ?? Memory.CheckpointAmong(paths, Catalog)) is { } first) Use(_checkpoints.First(c => c.RelativePath == first), start: kind is null);
+            if ((checkpoint ?? Memory.CheckpointAmong(paths, Catalog, _choices.IsAnima)) is { } first) Use(_checkpoints.First(c => c.RelativePath == first), start: kind is null);
             if (kind is not null) UseKind(kind);
         }
         _ready = true;
@@ -785,7 +796,9 @@ else
     // ── LoRAs ──
 
     /// <summary>A LoRA in use, as its row shows it. <see cref="Own"/> is the owner's own name for it; <see cref="OwnStrength"/> its card's strength.</summary>
-    private sealed record LoraRow(string Path, string Name, string? Own, bool Starred, double Strength, double OwnStrength, bool Missing, LoraFacts? Facts, LoraFamilyMark? Mark);
+    /// <param name="OtherKind">Made for the other kind of checkpoint than the one drawn with (M35): shown, never sent.</param>
+    private sealed record LoraRow(string Path, string Name, string? Own, bool Starred, double Strength, double OwnStrength, bool Missing, LoraFacts? Facts, LoraFamilyMark? Mark,
+        bool OtherKind = false);
 
     /// <summary>Every usable LoRA file, as the finder is handed them: the same list until the folder is read again.</summary>
     private IReadOnlyList<LoraFile> _loraFiles = [];
@@ -810,7 +823,7 @@ else
             var name = note.Name ?? LoraNotes.FileName(use.Path);
             if (_loraByPath.TryGetValue(use.Path, out var file))
                 yield return new LoraRow(use.Path, name, note.Name, note.Starred, use.Strength, Catalog.LoraFor(file.Path, file.Facts).Strength, false, file.Facts,
-                    LoraFamilyMark.For(file.Facts, _card?.Family));
+                    LoraFamilyMark.For(file.Facts, _card?.Family), _checkpoint is { } drawn && !LoraKinds.Fits(file.Facts, drawn.Verdict));
             else
                 yield return new LoraRow(use.Path, name, note.Name, note.Starred, use.Strength, use.Strength, true, null, null);
         }
@@ -945,17 +958,21 @@ else
         _starting = true;
         _error = null;
         _note = null;
-        var request = ImagesDraw.Request(Session.Prompt, Session.Negative, controls);
-        var model = ImagesDraw.Model(_root, _checkpoint.RelativePath, _card, controls);
-        var (checkpoint, vae, prediction, root) = (_checkpoint.RelativePath, controls.Sampling.Vae, _card.Prediction, _root);
+        // M35: what the checkpoint's file is decides the model and the row kept; LoRAs made for the other kind are left out.
+        var anima = LoraKinds.IsAnima(_checkpoint.Verdict);
+        var (fitting, leftOut) = ImagesDraw.Fitting(controls, _checkpoint.Verdict, path => _loraByPath.GetValueOrDefault(path)?.Facts);
+        var request = ImagesDraw.Request(Session.Prompt, Session.Negative, fitting);
+        var model = ImagesDraw.Model(_root, _checkpoint.RelativePath, _checkpoint.Verdict, _card, controls);
+        var (checkpoint, vae, prediction, root) = (_checkpoint.RelativePath, anima ? null : controls.Sampling.Vae, _card.Prediction, _root);
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var chatWasIn = Engine.IsLoaded;
         var drawn = 0;
         try
         {
             ImageLibrary.Ensure(root);
-            drawn = await Task.Run(() => Session.DrawAsync(Card, model, checkpoint, vae, prediction, request));
-            _note = (drawn == 1 ? $"Drawn in {clock.Elapsed.TotalSeconds:0.0} seconds." : $"{drawn} pictures drawn in {clock.Elapsed.TotalSeconds:0} seconds.") + Afterwards(chatWasIn);
+            drawn = await Task.Run(() => Session.DrawAsync(Card, model, checkpoint, vae, prediction, request, kind: anima ? PictureModelKind.Anima : PictureModelKind.Sdxl));
+            _note = (drawn == 1 ? $"Drawn in {clock.Elapsed.TotalSeconds:0.0} seconds." : $"{drawn} pictures drawn in {clock.Elapsed.TotalSeconds:0} seconds.") + Afterwards(chatWasIn)
+                + (leftOut.Count == 0 ? "" : " " + LoraKinds.LeftOutLine(leftOut.Count, leftOut.Count == 1 ? ScreenNames.Value(Catalog.NameOf(leftOut[0].Path)) : null, _loraByPath.GetValueOrDefault(leftOut[0].Path)?.Facts));
             // "Used lately" (M25): best effort, so a settings write that fails never turns a good Draw into an error.
             if (drawn > 0) try { await Catalog.DrewWithAsync(request, DateTime.UtcNow); } catch (Exception e) when (e is not OutOfMemoryException) { }
         }
@@ -1205,7 +1222,10 @@ else
             _offer = likeKind.Seed >= 0 ? (likeKind.Seed, Session.Selected?.Number) : null;
             return null;
         }
-        if (_checkpoints.FirstOrDefault(c => string.Equals(ImageModelCatalog.Normalise(c.RelativePath), ImageModelCatalog.Normalise(picture.Checkpoint), StringComparison.OrdinalIgnoreCase)) is not { } checkpoint)
+        // An Anima checkpoint that is here while Anima's shared files are not (M35): said as it is, with where to get them.
+        if (_choices.Anima is { Ready: false } look && _choices.Waiting.Any(c => string.Equals(ImageModelCatalog.Normalise(c.RelativePath), ImageModelCatalog.Normalise(picture.Checkpoint), StringComparison.OrdinalIgnoreCase)))
+            return $"{AnimaFiles.Missing(look)} Get them in {ScreenNames.Name(ModelsPlaces.GetPicturesName)}.";
+        if (_choices.Find(picture.Checkpoint) is not { } checkpoint)
             return $"This picture’s checkpoint ({ImagesPanels.CheckpointName(picture.Checkpoint)}) isn’t in the checkpoints folder anymore, so its settings can’t be used.";
         if (checkpoint.RelativePath != _checkpoint?.RelativePath || _controls is null || _kind is not null)
         {

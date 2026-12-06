@@ -38,6 +38,14 @@ public sealed record UpscaleSource(string Checkpoint, string? Vae, ImagePredicti
         : null;
 
     /// <summary>
+    /// The picture's own model, what a redraw loads: an Anima picture's checkpoint with Anima's shared files (M35), any
+    /// other as an SDXL checkpoint with the picture's VAE and prediction.
+    /// </summary>
+    public ImageModel ModelIn(string imageRoot) => Kind == PictureModelKind.Anima
+        ? AnimaFiles.ModelFor(imageRoot, ImageModelCatalog.Normalise(Checkpoint))
+        : ImageFolders.ModelFor(imageRoot, ImageModelCatalog.Normalise(Checkpoint), Vae, Prediction);
+
+    /// <summary>
     /// Why a kind's picture cannot be upscaled, in words, or null for an SDXL picture. Redraw larger is a hires fix,
     /// which no kind takes; Enlarge only needs a route the installed engine does not have (M33 step 4).
     /// </summary>

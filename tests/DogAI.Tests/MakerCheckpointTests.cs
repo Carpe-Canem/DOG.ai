@@ -117,7 +117,8 @@ public sealed class MakerCheckpointTests
         // Off while a picture is planned or drawn, and while a plan built from the other card waits in the review.
         Assert.Contains("disabled=\"@(Busy || _review is not null)\"", maker);
         // Try again, Make larger and Edit and redraw keep each try's own checkpoint.
-        Assert.Contains("_tries.DrawAsync(_root!, like.Checkpoint, like.Settings", maker);
+        // (and, since M35 step 3, its own kind: an Anima try is drawn again as Anima).
+        Assert.Contains("_tries.DrawAsync(_root!, like.Checkpoint, like.Anima, like.Settings", maker);
     }
 
     [Fact]

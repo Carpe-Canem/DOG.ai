@@ -110,14 +110,15 @@ public sealed class ModelsContext
     private async Task ReadPicturesAsync(AppSettings saved)
     {
         ImageFile? checkpoint = null;
+        var choices = CheckpointChoices.None;
         if (pictureEngine.Find() is not null)
         {
             var root = saved.ImageFolder();
-            var checkpoints = (await Task.Run(() => ImageLibrary.Scan(root))).Where(f => f.Usable && f.Kind == ImageFileKind.Checkpoint).ToList();
-            var chosen = catalog.ChosenAmong(checkpoints.Select(c => c.RelativePath).ToList());
-            checkpoint = checkpoints.FirstOrDefault(c => c.RelativePath == chosen);
+            // M35: an Anima checkpoint counts only while its shared files are here, and takes its three files of the card.
+            (_, choices) = await Task.Run(() => CheckpointChoices.Read(root));
+            checkpoint = choices.Find(choices.Chosen(catalog));
         }
-        PictureNeed = checkpoint is null ? null : BesidePictures.PictureNeed(checkpoint.SizeBytes);
+        PictureNeed = checkpoint is null ? null : BesidePictures.PictureNeed(choices.ModelBytes(checkpoint));
         PictureCheckpoint = checkpoint?.Name;
     }
 

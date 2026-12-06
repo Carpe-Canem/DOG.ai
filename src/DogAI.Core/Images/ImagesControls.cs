@@ -182,9 +182,26 @@ public static class ImagesDraw
         Picture.Of(PictureOwners.Images, PictureOwners.ImagesOwner, kind, kind.File(PictureFileRole.Model).FileName,
             kind.File(PictureFileRole.TextEncoder).FileName, kind.File(PictureFileRole.Vae).FileName, request, result, index);
 
-    /// <summary>The model to load: the checkpoint with the VAE chosen in the controls and the prediction its card says.</summary>
-    public static ImageModel Model(string imageRoot, string checkpoint, CheckpointSettings card, ImagesControls controls) =>
-        ImageFolders.ModelFor(imageRoot, ImageModelCatalog.Normalise(checkpoint), controls.Sampling.Vae, card.Prediction);
+    /// <summary>
+    /// The model to load, by what the checkpoint's file is (<paramref name="verdict"/>: its header read, never its card):
+    /// an SDXL checkpoint with the VAE chosen in the controls and the prediction its card says; an Anima checkpoint (M35)
+    /// with Anima's two shared files, whatever the controls' VAE says (it is an SDXL VAE and means nothing to it).
+    /// </summary>
+    public static ImageModel Model(string imageRoot, string checkpoint, ImageFileVerdict verdict, CheckpointSettings card, ImagesControls controls) =>
+        LoraKinds.IsAnima(verdict)
+            ? AnimaFiles.ModelFor(imageRoot, ImageModelCatalog.Normalise(checkpoint))
+            : ImageFolders.ModelFor(imageRoot, ImageModelCatalog.Normalise(checkpoint), controls.Sampling.Vae, card.Prediction);
+
+    /// <summary>
+    /// The controls as a checkpoint of this kind draws them (M35): the LoRAs made for the other kind of checkpoint are
+    /// left out (the engine fails the whole picture for one), and how many were. <paramref name="facts"/> gives what a
+    /// LoRA's file says, by its path inside the loras folder; null for a file that is not there.
+    /// </summary>
+    public static (ImagesControls Controls, IReadOnlyList<LoraUse> LeftOut) Fitting(ImagesControls controls, ImageFileVerdict verdict, Func<string, LoraFacts?> facts)
+    {
+        var left = controls.Loras.Where(l => facts(l.Path) is { } known && !LoraKinds.Fits(known, verdict)).ToList();
+        return left.Count == 0 ? (controls, []) : (controls with { Loras = [.. controls.Loras.Except(left)] }, left);
+    }
 
     /// <summary>
     /// A drawn picture as a row to keep in the Images section. <paramref name="request"/> is the request that drew
@@ -272,9 +289,11 @@ public sealed class ImagesMemory(IDocumentStore? documents = null)
     public string? Checkpoint => _doc.Checkpoint;
 
     /// <summary>The checkpoint to draw with among those installed: the one picked here, else the Pictures default, else the first.</summary>
-    public string? CheckpointAmong(IReadOnlyList<string> installed, ImageModelCatalog catalog) =>
+    /// <param name="installed">The checkpoints Images offers (<c>CheckpointChoices.Paths</c>: an Anima one only while Anima's shared files are here).</param>
+    /// <param name="isAnima">Which of them are Anima checkpoints, by their files' headers (M35); null when none is.</param>
+    public string? CheckpointAmong(IReadOnlyList<string> installed, ImageModelCatalog catalog, Func<string, bool>? isAnima = null) =>
         installed.FirstOrDefault(c => string.Equals(ImageModelCatalog.Normalise(c), _doc.Checkpoint, StringComparison.OrdinalIgnoreCase))
-        ?? catalog.ChosenAmong(installed);
+        ?? catalog.ChosenAmong(installed, isAnima ?? (_ => false), sharedReady: true);
 
     /// <summary>Picks the Images section's checkpoint; null follows the Pictures default again. Ends a kind picked here (M33 step 4).</summary>
     public async Task ChooseAsync(string? checkpoint, CancellationToken ct = default)
@@ -309,18 +328,20 @@ public sealed class ImagesMemory(IDocumentStore? documents = null)
     /// </summary>
     /// <param name="installed">The usable checkpoints, by their paths inside the checkpoints folder.</param>
     /// <param name="ready">The kinds whose files are all ready (<c>PictureKindLibrary.Ready</c>).</param>
-    public (PictureKind? Kind, string? Checkpoint) Pick(IReadOnlyList<string> installed, IReadOnlyCollection<PictureModelKind> ready, ImageModelCatalog catalog)
+    public (PictureKind? Kind, string? Checkpoint) Pick(IReadOnlyList<string> installed, IReadOnlyCollection<PictureModelKind> ready, ImageModelCatalog catalog,
+        Func<string, bool>? isAnima = null)
     {
         if (PictureKinds.ById(_doc.Kind) is { } own && ready.Contains(own.Kind)) return (own, null);
         if (installed.FirstOrDefault(c => string.Equals(ImageModelCatalog.Normalise(c), _doc.Checkpoint, StringComparison.OrdinalIgnoreCase)) is { } mine)
             return (null, mine);
         if (catalog.ChosenKindAmong(ready) is { } settings) return (settings, null);
-        return catalog.ChosenAmong(installed) is { } checkpoint ? (null, checkpoint) : (null, null);
+        return catalog.ChosenAmong(installed, isAnima ?? (_ => false), sharedReady: true) is { } checkpoint ? (null, checkpoint) : (null, null);
     }
 
     /// <summary>True when the Images section draws with <paramref name="kind"/> now (<see cref="Pick"/>): what Settings' line says.</summary>
-    public bool Follows(PictureKind kind, IReadOnlyList<string> installed, IReadOnlyCollection<PictureModelKind> ready, ImageModelCatalog catalog) =>
-        Pick(installed, ready, catalog).Kind == kind;
+    public bool Follows(PictureKind kind, IReadOnlyList<string> installed, IReadOnlyCollection<PictureModelKind> ready, ImageModelCatalog catalog,
+        Func<string, bool>? isAnima = null) =>
+        Pick(installed, ready, catalog, isAnima).Kind == kind;
 
     /// <summary>
     /// Forgets the kind picked here when its set is deleted (M33 step 4, as Settings does since step 3): getting it again

@@ -60,7 +60,7 @@
                     }
                 </div>
                 <div class="actions">
-                    @if (c.RelativePath != _chosen)
+                    @if (c.RelativePath != _chosen && _choices.Find(c.RelativePath) is not null)
                     {
                         <button class="btn" disabled="@_drawing" @onclick="() => ChooseAsync(c.RelativePath)">Draw with this</button>
                     }
@@ -89,7 +89,7 @@
                                 }
                                 @if (_loraFiles.Count > 0)
                                 {
-                                    <LoraFinderBox Id="style-finder" Loras="@_loraFiles" InUse="@styleList" Family="@settings.Family" PickTitle="Use it in every picture drawn with this checkpoint"
+                                    <LoraFinderBox Id="style-finder" Loras="@_loraFiles" InUse="@styleList" Family="@settings.Family" Checkpoint="@c.Verdict" PickTitle="Use it in every picture drawn with this checkpoint"
                                                    OnPick="e => SetStyleLoraAsync(c, e.Path, true)" />
                                 }
                             </div>
@@ -112,14 +112,14 @@
 
 <KindsOnPc />
 
-@if (Checkpoints.Count > 0)
+@if (_choices.Offered.Count > 0)
 {
     <Fold Id="pictures-test" IconName="images" Title="Test picture" Summary="A check that drawing works, with a fixed subject" OpenByDefault="false">
         <div class="form-grid draw-with">
             <label>
                 Draw with
                 <select class="field" id="draw-with" @onchange="ChooseAsync" disabled="@_drawing">
-                    @foreach (var c in Checkpoints)
+                    @foreach (var c in _choices.Offered)
                     {
                         <option value="@c.RelativePath" selected="@(c.RelativePath == _chosen)">@c.Name</option>
                     }
@@ -165,7 +165,7 @@
                     }
                     @if (_loraFiles.Count > 0)
                     {
-                        <LoraFinderBox Id="test-lora" Loras="@_loraFiles" InUse="@TestInUse" Family="@ChosenFamily"
+                        <LoraFinderBox Id="test-lora" Loras="@_loraFiles" InUse="@TestInUse" Family="@ChosenFamily" Checkpoint="@ChosenFile?.Verdict"
                                        PickTitle="@(_testLora.Length > 0 ? "Use this one instead" : "Use it for the test picture")" OnPick="e => _testLora = e.Path" />
                     }
                 </div>
@@ -422,6 +422,9 @@
     private string? _root, _chosen, _open, _cardError, _error, _engine;
     private string _testLora = "";
     private IReadOnlyList<ImageFile> _files = [];
+
+    /// <summary>The checkpoints that can draw now (M35: an Anima one only while Anima's shared files are here), read with the folder.</summary>
+    private CheckpointChoices _choices = CheckpointChoices.None;
     private CheckpointSettings? _draft;
     private LoraDraft? _loraDraft;
     private bool _drawing;
@@ -436,7 +439,7 @@
 
     // Keeping test pictures, for checks only (see the markup).
     private readonly string? _keepWords = Environment.GetEnvironmentVariable(ImagePrompt.TestWordsVariable) is { Length: > 0 } words ? words : null;
-    private (string Checkpoint, CheckpointSettings Settings, ImageRequest Request, ImageResult Result)? _last;
+    private (string Checkpoint, ImageFileVerdict Verdict, CheckpointSettings Settings, ImageRequest Request, ImageResult Result)? _last;
     private List<(Picture Info, string Src)> _kept = [];
     private string? _keepNote;
 
@@ -471,8 +474,10 @@
     private IReadOnlyCollection<string> TestInUse => _testLora.Length > 0 ? [_testLora] : [];
 
     /// <summary>The family of the checkpoint the test picture draws with, for the "Made for …" mark.</summary>
-    private ImageFamily? ChosenFamily =>
-        Checkpoints.FirstOrDefault(c => c.RelativePath == _chosen) is { } c ? Catalog.CheckpointFor(c.RelativePath, c.Verdict).Family : null;
+    private ImageFamily? ChosenFamily => ChosenFile is { } c ? Catalog.CheckpointFor(c.RelativePath, c.Verdict).Family : null;
+
+    /// <summary>The checkpoint the test picture draws with, among those that can draw now.</summary>
+    private ImageFile? ChosenFile => _choices.Find(_chosen);
 
     /// <summary>Models' list of LoRAs: found by the finder's rule, in the order chosen here.</summary>
     private IReadOnlyList<LoraShelfRow> ShelfRows() =>
@@ -575,7 +580,7 @@
         if (_last is not { } last) return;
         try
         {
-            var kept = await Pictures.AddAsync(Picture.Of(PictureOwners.Test, 0, last.Checkpoint, last.Settings, last.Request, last.Result));
+            var kept = await Pictures.AddAsync(Picture.Of(PictureOwners.Test, 0, last.Checkpoint, last.Verdict, last.Settings, last.Request, last.Result));
             _keepNote = $"Kept as picture {kept.Id}.";
             _last = null;
         }
@@ -636,7 +641,8 @@
 
     private void OnCompleted(DownloadJob job)
     {
-        if (job.UseCase == ImageDownloads.UseCase) _ = InvokeAsync(ScanAsync);
+        // A checkpoint or LoRA arrived, or Anima's shared files did (its checkpoints can draw from then on).
+        if (job.UseCase is ImageDownloads.UseCase or AnimaFiles.UseCase) _ = InvokeAsync(ScanAsync);
     }
 
     /// <summary>The part the folder was last read for: another part reads it again (a file may have gone meanwhile).</summary>
@@ -653,7 +659,12 @@
         var settings = await SettingsStore.LoadAsync();
         _root = settings.ImageFolder();
         var root = _root;
-        _files = await Task.Run(() => ImageLibrary.Scan(root));
+        var arriving = AnimaDownloadJobs.Arriving(Downloads.Jobs);
+        (_files, _choices) = await Task.Run(() =>
+        {
+            var files = ImageLibrary.Scan(root);
+            return (files, CheckpointChoices.Of(root, files, arriving));
+        });
         var loras = Loras;
         _written = await Task.Run(() => loras.ToDictionary(f => ImageModelCatalog.Normalise(f.RelativePath), f => WrittenAt(f.FullPath), StringComparer.OrdinalIgnoreCase));
         _loraFiles = [.. loras.Select(f => new LoraFile(ImageModelCatalog.Normalise(f.RelativePath), f.Verdict.Lora))];
@@ -661,7 +672,8 @@
         _loraPaths = new HashSet<string>(_loraByPath.Keys, StringComparer.OrdinalIgnoreCase);
         _picked.IntersectWith(_loraPaths);
         _meta.Clear();
-        _chosen = Catalog.ChosenAmong(Checkpoints.Select(c => c.RelativePath).ToList());
+        _chosen = _choices.Chosen(Catalog);
+        DropOtherKindTestLora();
         _scanned = true;
         StateHasChanged();
     }
@@ -686,6 +698,14 @@
     {
         await Catalog.ChooseAsync(checkpoint);
         _chosen = checkpoint;
+        DropOtherKindTestLora();
+    }
+
+    /// <summary>The test picture's LoRA goes when the checkpoint chosen is of the other kind (M35): the picture would fail with it.</summary>
+    private void DropOtherKindTestLora()
+    {
+        if (_testLora.Length > 0 && ChosenFile is { } chosen && _loraByPath.TryGetValue(_testLora, out var lora) && !LoraKinds.Fits(lora.Verdict.Lora, chosen.Verdict))
+            _testLora = "";
     }
 
     private void Toggle(ImageFile c, CheckpointSettings settings)
@@ -810,7 +830,7 @@
     /// <summary>Draws the fixed test picture with the chosen checkpoint's settings, through the graphics-card coordinator.</summary>
     private async Task TestPictureAsync()
     {
-        if (_root is null || Checkpoints.FirstOrDefault(c => c.RelativePath == _chosen) is not { } checkpoint) return;
+        if (_root is null || ChosenFile is not { } checkpoint) return;
         _testPicture = null;
         _testNote = "Starting…";
         _drawing = true;
@@ -822,8 +842,10 @@
             var settings = Catalog.CheckpointFor(checkpoint.RelativePath, checkpoint.Verdict);
             // The checkpoint's style LoRAs, as in every picture, then the one picked for this test.
             var styles = Catalog.StyleLorasFor(checkpoint.RelativePath);
-            var loras = Loras.Where(l => styles.Contains(ImageModelCatalog.Normalise(l.RelativePath), StringComparer.OrdinalIgnoreCase) || string.Equals(ImageModelCatalog.Normalise(l.RelativePath), _testLora, StringComparison.OrdinalIgnoreCase))
-                .Select(l => (l.RelativePath, Catalog.LoraToDraw(l.RelativePath, l.Verdict.Lora))).ToList();
+            // M35: a LoRA made for the other kind of checkpoint is left out (the engine fails the whole picture for one).
+            var (fitting, leftOut) = LoraKinds.Fitting(Loras.Where(l => styles.Contains(ImageModelCatalog.Normalise(l.RelativePath), StringComparer.OrdinalIgnoreCase) || string.Equals(ImageModelCatalog.Normalise(l.RelativePath), _testLora, StringComparison.OrdinalIgnoreCase)),
+                l => l.Verdict.Lora, checkpoint.Verdict);
+            var loras = fitting.Select(l => (l.RelativePath, Catalog.LoraToDraw(l.RelativePath, l.Verdict.Lora))).ToList();
             var subject = ImagePrompt.TestSubject(settings.Style) + (_keepWords is null ? "" : ", " + _keepWords);
             var quality = _quality;
             // Drawn the way pictures are kept (WebP), so what is shown is exactly what Keep would save.
@@ -833,7 +855,7 @@
                 PreviewEvery = 4,
             };
             _last = null;
-            var model = ImageFolders.ModelFor(_root, checkpoint.RelativePath, settings);
+            var model = PictureTries.ModelFor(_root, checkpoint.RelativePath, settings, LoraKinds.IsAnima(checkpoint.Verdict));
             var progress = new Progress<ImageProgress>(p =>
             {
                 _testNote = PictureWords.Of(p);
@@ -847,10 +869,11 @@
                 return await Card.DrawAsync(request, progress, ct);
             });
             _testPicture = "data:image/webp;base64," + Convert.ToBase64String(result.Images[0]);
-            _last = (checkpoint.RelativePath, settings, request, result);
+            _last = (checkpoint.RelativePath, checkpoint.Verdict, settings, request, result);
             var size = WebpInfo.Read(result.Images[0]);
             _testNote = $"{PictureLevels.Title(quality)}, {size?.Width}×{size?.Height}, drawn in {clock.Elapsed.TotalSeconds:0.0} seconds with {checkpoint.Name}" +
                         string.Concat(loras.Select(l => $" and {Catalog.NameOf(l.RelativePath)}")) + ". " +
+                        (leftOut > 0 ? LoraKinds.LeftOutLine(leftOut, null, null) + " " : "") +
                         (Coordinator.LastDecision?.Choice switch
                         {
                             CardChoice.KeptBoth => "Both fitted on the graphics card, so the chat model stayed loaded.",

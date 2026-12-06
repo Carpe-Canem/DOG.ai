@@ -22,6 +22,8 @@ namespace DogAI.Core.Images;
 /// <param name="Kind">The picture model kind it was drawn with (M33 step 5), or null for an SDXL checkpoint. For a kind,
 /// <paramref name="Checkpoint"/> is its model file's name, <paramref name="Settings"/> is never read, and <paramref name="Base"/>
 /// is the request as sent (the kind's own size for <paramref name="Shape"/>; no quality level, no hires fix).</param>
+/// <param name="Anima">True when its checkpoint is an Anima one (M35), by the file's own header when it was drawn (never its
+/// card's family): it is drawn with Anima's shared files and kept as an Anima row. Everything else is as for SDXL.</param>
 public sealed record PictureTry(
     int Number,
     string Checkpoint,
@@ -38,7 +40,8 @@ public sealed record PictureTry(
     TagNotes Notes,
     long? KeptId = null,
     PicturePlace? Place = null,
-    PictureKind? Kind = null)
+    PictureKind? Kind = null,
+    bool Anima = false)
 {
     /// <summary>What was sent to the engine for this picture (WebP, the way kept pictures are drawn).</summary>
     public ImageRequest Request => Kind is null ? PictureTries.Levelled(Base, Quality, Shape, Size, Scale) : Base.ForKeeping();
@@ -56,7 +59,9 @@ public sealed record PictureTry(
     public Picture ToKeep(string ownerKind, long ownerId) => Kind is { } kind
         ? Picture.Of(ownerKind, ownerId, kind, kind.File(PictureFileRole.Model).FileName, kind.File(PictureFileRole.TextEncoder).FileName,
             kind.File(PictureFileRole.Vae).FileName, Request, new ImageResult([Image], ImageFormat.Webp, Base.Seed))
-        : Picture.Of(ownerKind, ownerId, Checkpoint, Settings, Request, new ImageResult([Image], ImageFormat.Webp, Base.Seed));
+        : Anima
+            ? Picture.OfAnima(ownerKind, ownerId, Checkpoint, Request, new ImageResult([Image], ImageFormat.Webp, Base.Seed))
+            : Picture.Of(ownerKind, ownerId, Checkpoint, Settings, Request, new ImageResult([Image], ImageFormat.Webp, Base.Seed));
 
     // Kept beside the picture's bytes, not in the record: a record's fields count when two tries are compared.
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<byte[], string> Addresses = new();
@@ -129,26 +134,42 @@ public sealed class PictureTries(IImageEngine engine)
     /// coordinator in the app), with previews. A seed below zero gets a new one; the try keeps the seed the engine used.
     /// Call it only after the chat model's job has ended.
     /// </summary>
-    public async Task<PictureTry> DrawAsync(string imageRoot, string checkpoint, CheckpointSettings settings, ImageRequest @base,
+    /// <param name="verdict">What the checkpoint's file is, by its header (M35): an Anima checkpoint is drawn with Anima's shared files.</param>
+    public Task<PictureTry> DrawAsync(string imageRoot, string checkpoint, ImageFileVerdict verdict, CheckpointSettings settings, ImageRequest @base,
         PictureQuality quality, PictureShape shape, PictureSize size, string? moment, TagNotes notes, IProgress<ImageProgress>? progress = null,
-        CancellationToken ct = default, double scale = PictureLevels.FineScale, PicturePlace? place = null)
+        CancellationToken ct = default, double scale = PictureLevels.FineScale, PicturePlace? place = null) =>
+        DrawAsync(imageRoot, checkpoint, LoraKinds.IsAnima(verdict), settings, @base, quality, shape, size, moment, notes, progress, ct, scale, place);
+
+    /// <summary>
+    /// The model a checkpoint's picture is drawn with: an Anima checkpoint's with Anima's shared files (the card's VAE and
+    /// prediction are SDXL's and mean nothing to it), any other as its card says. <paramref name="anima"/> is the file's
+    /// own header's word, as a try carries it (<see cref="PictureTry.Anima"/>).
+    /// </summary>
+    public static ImageModel ModelFor(string imageRoot, string checkpoint, CheckpointSettings settings, bool anima) => anima
+        ? AnimaFiles.ModelFor(imageRoot, ImageModelCatalog.Normalise(checkpoint))
+        : ImageFolders.ModelFor(imageRoot, ImageModelCatalog.Normalise(checkpoint), settings);
+
+    /// <summary>The same for a checkpoint whose kind is already known (a try drawn again carries it: <see cref="PictureTry.Anima"/>).</summary>
+    public async Task<PictureTry> DrawAsync(string imageRoot, string checkpoint, bool anima, CheckpointSettings settings, ImageRequest @base,
+        PictureQuality quality, PictureShape shape, PictureSize size, string? moment, TagNotes notes, IProgress<ImageProgress>? progress,
+        CancellationToken ct, double scale, PicturePlace? place)
     {
         if (quality != PictureQuality.Fine) scale = PictureLevels.FineScale;
         var request = Levelled(@base, quality, shape, size, scale) with { Preview = progress is not null, PreviewEvery = 4 };
-        var model = ImageFolders.ModelFor(imageRoot, checkpoint, settings);
+        var model = ModelFor(imageRoot, checkpoint, settings, anima);
         if (engine.Model != model) await engine.LoadAsync(model, ct).ConfigureAwait(false);
         var result = await engine.DrawAsync(request, progress, ct).ConfigureAwait(false);
         var image = result.Images[0];
         var pixels = WebpInfo.Read(image);
         return Add(new PictureTry(NextNumber(), ImageModelCatalog.Normalise(checkpoint), settings, @base with { Seed = result.Seed }, quality, shape, size, scale,
-            image, pixels?.Width ?? 0, pixels?.Height ?? 0, moment, notes, Place: place));
+            image, pixels?.Width ?? 0, pixels?.Height ?? 0, moment, notes, Place: place, Anima: anima));
     }
 
     /// <summary>The same plan again with a new seed, at the try's own quality, shape and size.</summary>
     public Task<PictureTry> TryAgainAsync(string imageRoot, PictureTry like, IProgress<ImageProgress>? progress = null, CancellationToken ct = default) =>
         like.Kind is { } kind
             ? DrawKindAsync(imageRoot, kind, like.Base with { Seed = -1 }, like.Shape, like.Moment, progress, ct, like.Place)
-            : DrawAsync(imageRoot, like.Checkpoint, like.Settings, like.Base with { Seed = -1 }, like.Quality, like.Shape, like.Size, like.Moment, like.Notes,
+            : DrawAsync(imageRoot, like.Checkpoint, like.Anima, like.Settings, like.Base with { Seed = -1 }, like.Quality, like.Shape, like.Size, like.Moment, like.Notes,
                 progress, ct, like.Scale, like.Place);
 
     /// <summary>
@@ -185,7 +206,7 @@ public sealed class PictureTries(IImageEngine engine)
     {
         if (from.Kind is { } kind) throw new InvalidOperationException($"{kind.Name} doesn’t take the hires fix, so its pictures can’t be made larger.");
         if (!PictureLevels.CanMakeLarger(from.Quality)) throw new InvalidOperationException("This picture is already as large as **Make larger** goes.");
-        return DrawAsync(imageRoot, from.Checkpoint, from.Settings, from.Base, PictureQuality.Fine, from.Shape, from.Size, from.Moment, from.Notes,
+        return DrawAsync(imageRoot, from.Checkpoint, from.Anima, from.Settings, from.Base, PictureQuality.Fine, from.Shape, from.Size, from.Moment, from.Notes,
             progress, ct, scale, from.Place);
     }
 
@@ -214,7 +235,7 @@ public sealed class PictureTries(IImageEngine engine)
         };
         // A picture made larger keeps its scale while it stays at its size; any other Fine is ×1.5.
         var scale = from.Quality == PictureQuality.Fine && size == from.Size ? from.Scale : PictureLevels.FineScale;
-        return DrawAsync(imageRoot, from.Checkpoint, from.Settings, @base, quality, shape, size,
+        return DrawAsync(imageRoot, from.Checkpoint, from.Anima, from.Settings, @base, quality, shape, size,
             prompt == from.Base.Prompt ? from.Moment : null, prompt == from.Base.Prompt ? from.Notes : TagNotes.None, progress, ct, scale,
             from.Place is { } place && place.StillIn(prompt) ? place : null);
     }
@@ -233,7 +254,7 @@ public sealed class PictureTries(IImageEngine engine)
         var level = BaseOf(kept, card.Steps);
         var settings = card with { Vae = kept.Vae, Prediction = kept.Prediction };
         return Add(new PictureTry(NextNumber(), kept.Checkpoint, settings, level.Base, level.Quality, level.Shape, level.Size, level.Scale,
-            kept.Image ?? [], kept.ImageWidth, kept.ImageHeight, null, TagNotes.None, kept.Id));
+            kept.Image ?? [], kept.ImageWidth, kept.ImageHeight, null, TagNotes.None, kept.Id, Anima: kept.Kind == PictureModelKind.Anima));
     }
 
     /// <summary>

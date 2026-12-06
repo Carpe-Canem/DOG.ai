@@ -29,7 +29,7 @@ public sealed class UpscaleTests : IDisposable
         try { Directory.Delete(_root, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
-    private static ImageModel ModelOf(ImagesControls controls) => ImagesDraw.Model(@"C:\models\image", Checkpoint, Card, controls);
+    private static ImageModel ModelOf(ImagesControls controls) => ImagesDraw.Model(@"C:\models\image", Checkpoint, TestCheckpoints.Sdxl, Card, controls);
 
     private static async Task<ImagesTry> DrawOne(ImagesSession session, IImageEngine engine, ImagesControls controls, string prompt = "  a lighthouse,\n at dusk ")
     {

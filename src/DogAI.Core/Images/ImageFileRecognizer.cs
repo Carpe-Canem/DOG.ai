@@ -153,7 +153,7 @@ public static class ImageFileRecognizer
                 // Told by its tensors alone. Its training tags (kohya's form) feed the chips as an SDXL LoRA's do; ComfyUI's form has none.
                 if (keys.Any(k => k.Contains(".hada_", StringComparison.Ordinal) || k.Contains(".lokr_", StringComparison.Ordinal)))
                     return Unusable("An Anima LyCORIS (LoHa or LoKr). DOG.ai hasn’t drawn with this kind yet.");
-                return new ImageFileVerdict(ImageFileKind.Lora, AnimaFiles.OnScreens ? "Anima LoRA" : AnimaFiles.NotYet(ImageFileKind.Lora),
+                return new ImageFileVerdict(ImageFileKind.Lora, "Anima LoRA",
                     ImageFamily.Anima, Lora: new LoraFacts(Triggers(meta), CommonTags(meta), ImageFamily.Anima, false));
             }
             if (keys.Any(k => k.Contains("double_blocks", StringComparison.Ordinal) || k.Contains("single_blocks", StringComparison.Ordinal) ||

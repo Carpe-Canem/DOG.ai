@@ -33,7 +33,7 @@
         </select>
         @if (Kind is { } kind)
         {
-            <Hint Inline id="pictures-kind-note"><Marked Text="@PictureKindDownloads.WhereUsed(kind, _checkpoints.FirstOrDefault(c => c.RelativePath == _chosen)?.Name, ImagesChoice.Follows(kind, [.. _checkpoints.Select(c => c.RelativePath)], [.. _kinds.Select(k => k.Kind)], Catalog))" /></Hint>
+            <Hint Inline id="pictures-kind-note"><Marked Text="@PictureKindDownloads.WhereUsed(kind, _checkpoints.FirstOrDefault(c => c.RelativePath == _chosen)?.Name, ImagesChoice.Follows(kind, _choices.Paths, [.. _kinds.Select(k => k.Kind)], Catalog, _choices.IsAnima))" /></Hint>
         }
         else
         {
@@ -86,6 +86,7 @@
 
 @code {
     private IReadOnlyList<ImageFile> _checkpoints = [];
+    private CheckpointChoices _choices = CheckpointChoices.None;
     private IReadOnlyList<PictureKind> _kinds = [];
     private string? _chosen;
 
@@ -113,9 +114,10 @@
         Catalog.Changed += Refresh;
         Extra.Changed += Refresh;
         var root = (await SettingsStore.LoadAsync()).ImageFolder();
-        var files = await Task.Run(() => ImageLibrary.Scan(root));
-        _checkpoints = files.Where(f => f.Usable && f.Kind == ImageFileKind.Checkpoint).ToList();
-        _chosen = Catalog.ChosenAmong(_checkpoints.Select(c => c.RelativePath).ToList());
+        // M35: the checkpoints offered (an Anima one only while Anima's shared files are here), read off the page's thread.
+        (_, _choices) = await Task.Run(() => CheckpointChoices.Read(root));
+        _checkpoints = _choices.Offered;
+        _chosen = _choices.Chosen(Catalog);
         var ready = await Task.Run(() => PictureKindLibrary.Ready(root));
         _kinds = [.. PictureKinds.All.Where(k => ready.Contains(k.Kind))];
     }

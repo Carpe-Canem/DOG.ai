@@ -33,7 +33,7 @@ public sealed class KeptPicturesTabTests : IDisposable
     }
 
     private static Task<int> Draw(ImagesSession session, IImageEngine engine, string prompt, string negative, ImagesControls controls) =>
-        session.DrawAsync(engine, ImagesDraw.Model(@"C:\models\image", Checkpoint, Card, controls), Checkpoint, controls.Sampling.Vae,
+        session.DrawAsync(engine, ImagesDraw.Model(@"C:\models\image", Checkpoint, TestCheckpoints.Sdxl, Card, controls), Checkpoint, controls.Sampling.Vae,
             Card.Prediction, ImagesDraw.Request(prompt, negative, controls));
 
     [Fact]

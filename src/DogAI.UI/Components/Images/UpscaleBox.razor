@@ -148,6 +148,7 @@
     /// <summary>The first size is ×1.25 because ×1.5 would not fit beside the chat model (said under the choice).</summary>
     private bool _fellBack;
     private IReadOnlyList<ImageFile> _files = [];
+    private CheckpointChoices _choices = CheckpointChoices.None;
     private IReadOnlyList<ImageFile> _upscalers = [];
     private string? _upscaler, _folderProblem, _thumb, _error, _status, _after;
     private bool _ready, _mine, _keeping;
@@ -167,7 +168,7 @@
         // A Small picture starts on Make larger's own choice (×1.5, or ×1.25 when only that fits beside the chat model);
         // any other on twice its first size when it can be had, else the smallest offered.
         var root = Root;
-        _scale = await PictureUpscale.FirstScaleAsync(Source.Request, _sizes, scale => root is null || !Has(ImageFileKind.Checkpoint, Source.Checkpoint)
+        _scale = await PictureUpscale.FirstScaleAsync(Source.Request, _sizes, scale => root is null || _choices.Find(Source.Checkpoint) is null
             ? Task.FromResult<bool?>(null)
             : Coordinator.FitsBesideChatAsync(OwnModel(root), PictureUpscale.Redraw(Source.Request, scale)));
         _fellBack = _scale == PictureLevels.LargerFallbackScale;
@@ -180,7 +181,8 @@
     private async Task LookAsync()
     {
         var root = Root;
-        _files = root is null ? [] : await Task.Run(() => ImageLibrary.Scan(root));
+        // M35: the checkpoints a redraw may load (an Anima one only while Anima's shared files are here; off the page's thread).
+        (_files, _choices) = root is null ? ([], CheckpointChoices.None) : await Task.Run(() => CheckpointChoices.Read(root));
         _upscalers = ImageLibrary.Upscalers(_files);
         var folder = root is null ? null : System.IO.Path.Combine(root, ImageFolders.Upscalers);
         // A folder that is not there yet is only an empty one; a file the engine must not open is said.
@@ -209,8 +211,10 @@
     /// <summary>A redraw needs everything the picture was drawn with: its checkpoint, its VAE and its LoRAs.</summary>
     private string? RedrawWhy =>
         Root is null ? "No models folder is set."
-        : !Has(ImageFileKind.Checkpoint, Source.Checkpoint) ? $"This picture’s checkpoint ({ImagesPanels.CheckpointName(Source.Checkpoint)}) isn’t in the checkpoints folder anymore, so DOG.ai can’t draw it again. {ScreenNames.Name(PictureUpscale.EnlargeTitle)} doesn’t need it."
-        : Source.Vae is { } vae && !Has(ImageFileKind.Vae, vae) ? $"This picture’s VAE ({ImagesPanels.CheckpointName(vae)}) isn’t in the vae folder anymore, so DOG.ai can’t draw it again."
+        : _choices.Anima is { Ready: false } look && _choices.Waiting.Any(c => string.Equals(ImageModelCatalog.Normalise(c.RelativePath), ImageModelCatalog.Normalise(Source.Checkpoint), StringComparison.OrdinalIgnoreCase))
+            ? $"{AnimaFiles.Missing(look)} Get them in {ScreenNames.Name(ModelsPlaces.GetPicturesName)}."
+        : _choices.Find(Source.Checkpoint) is null ? $"This picture’s checkpoint ({ImagesPanels.CheckpointName(Source.Checkpoint)}) isn’t in the checkpoints folder anymore, so DOG.ai can’t draw it again. {ScreenNames.Name(PictureUpscale.EnlargeTitle)} doesn’t need it."
+        : Source.Kind == PictureModelKind.Sdxl && Source.Vae is { } vae && !Has(ImageFileKind.Vae, vae) ? $"This picture’s VAE ({ImagesPanels.CheckpointName(vae)}) isn’t in the vae folder anymore, so DOG.ai can’t draw it again."
         : (Source.Request.Loras ?? []).FirstOrDefault(l => !Has(ImageFileKind.Lora, l.Path)) is { } gone ? $"This picture’s LoRA ({ImagesPanels.CheckpointName(gone.Path)}) isn’t in the loras folder anymore, so DOG.ai can’t draw it again."
         : Source.Request.Seed < 0 ? "This picture’s seed isn’t known, so DOG.ai can’t draw it again."
         : _sizes.Count == 0 ? PictureUpscale.NoRedrawSize(Source.Request)
@@ -226,7 +230,7 @@
         : null;
 
     /// <summary>The picture's own model (what a redraw loads).</summary>
-    private ImageModel OwnModel(string root) => ImageFolders.ModelFor(root, ImageModelCatalog.Normalise(Source.Checkpoint), Source.Vae, Source.Prediction);
+    private ImageModel OwnModel(string root) => Source.ModelIn(root);
 
     /// <summary>
     /// The model the engine runs with while enlarging: the one chosen now (nothing is reloaded), else the picture's own,
@@ -236,9 +240,12 @@
     {
         if (Root is not { } root) return null;
         if (Card.Model is { } chosen) return chosen;
-        if (Has(ImageFileKind.Checkpoint, Source.Checkpoint)) return ImageFolders.ModelFor(root, ImageModelCatalog.Normalise(Source.Checkpoint), null, Source.Prediction);
-        return _files.FirstOrDefault(f => f.Usable && f.Kind == ImageFileKind.Checkpoint) is { } any
-            ? ImageFolders.ModelFor(root, ImageModelCatalog.Normalise(any.RelativePath), null, ImagePrediction.Auto) : null;
+        if (_choices.Find(Source.Checkpoint) is not null)
+            return Source.Kind == PictureModelKind.Anima ? Source.ModelIn(root) : ImageFolders.ModelFor(root, ImageModelCatalog.Normalise(Source.Checkpoint), null, Source.Prediction);
+        if (_choices.Offered.FirstOrDefault() is not { } any) return null;
+        return LoraKinds.IsAnima(any.Verdict)
+            ? AnimaFiles.ModelFor(root, ImageModelCatalog.Normalise(any.RelativePath))
+            : ImageFolders.ModelFor(root, ImageModelCatalog.Normalise(any.RelativePath), null, ImagePrediction.Auto);
     }
 
     private string? StatusText

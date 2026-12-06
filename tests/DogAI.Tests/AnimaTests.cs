@@ -240,24 +240,24 @@ public sealed class AnimaTests : IDisposable
     }
 
     [Fact]
-    public void Until_step_3_anima_files_are_recognised_and_offered_nowhere()
+    public void Since_step_3_anima_files_are_usable_and_say_what_they_are()
     {
-        // M35 step 3 turns this on (its first change), once the pickers and the screens that draw are wired for Anima.
-        Assert.False(AnimaFiles.OnScreens, "M35 step 3 turns AnimaFiles.OnScreens on: then change this test to pin the notes \"Anima checkpoint, Turbo\" and \"Anima LoRA\".");
+        // M35 step 3 turned the gate on (AnimaFiles.OnScreens is gone), once every picker and every screen that draws
+        // asked the file's header. The interim "can't draw with … yet" sentences went with it.
         var lora = Verdict(AnimaLoraComfy, "x.safetensors");
-        Assert.True(AnimaFiles.HeldBack(AnimaCheckpoint));
-        Assert.True(AnimaFiles.HeldBack(lora));
-        Assert.False(AnimaFiles.HeldBack(IllustriousCheckpoint));
-        Assert.False(AnimaFiles.HeldBack(Verdict(SdxlLora, "x.safetensors")));
-        Assert.Equal("An Anima checkpoint. DOG.ai can’t draw with Anima checkpoints yet.", AnimaCheckpoint.Note);
-        Assert.Equal("An Anima LoRA. DOG.ai can’t draw with Anima LoRAs yet.", lora.Note);
+        Assert.Equal("Anima checkpoint", AnimaCheckpoint.Note);
+        Assert.Equal("Anima checkpoint, Turbo", Verdict(AnimaTensors("net."), "anima-turbo-v1.2.safetensors").Note);
+        Assert.Equal("Anima checkpoint, Aesthetic", Verdict(AnimaTensors("net."), "anima-aesthetic-v1.1.safetensors").Note);
+        Assert.Equal("Anima LoRA", lora.Note);
         // The notes are plain words: no control is named, so nothing is set apart.
         Assert.Equal(AnimaCheckpoint.Note, ScreenNames.Plain(AnimaCheckpoint.Note));
+        Assert.Null(typeof(AnimaFiles).GetProperty("OnScreens"));
+        Assert.Null(typeof(AnimaFiles).GetMethod("HeldBack"));
 
-        // Every picker lists the usable files: a held-back one is not among them, in its right folder or not.
+        // In its right folder an Anima file is usable like any other (whether a checkpoint can draw now is CheckpointChoices' rule).
         static ImageFile File(string folder, ImageFileVerdict v) => new(folder, "f.safetensors", @"D:\m\image\" + folder + @"\f.safetensors", 1, v, null);
-        Assert.False(File(ImageFolders.Checkpoints, AnimaCheckpoint).Usable);
-        Assert.False(File(ImageFolders.Loras, lora).Usable);
+        Assert.True(File(ImageFolders.Checkpoints, AnimaCheckpoint).Usable);
+        Assert.True(File(ImageFolders.Loras, lora).Usable);
         Assert.True(File(ImageFolders.Checkpoints, IllustriousCheckpoint).Usable);
         Assert.True(File(ImageFolders.Loras, Verdict(SdxlLora, "x.safetensors")).Usable);
 

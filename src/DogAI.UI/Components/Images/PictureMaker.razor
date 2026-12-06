@@ -458,6 +458,7 @@
     private CheckpointSettings? _settings;
     private IReadOnlyList<ImageFile> _files = [];
     private IReadOnlyList<ImageFile> _checkpoints = [];
+    private CheckpointChoices _choices = CheckpointChoices.None;
     private List<(string Path, LoraSettings Settings)> _styleLoras = [];
     private PicturePreferences _prefs = PicturePreferences.Default;
     private PictureQuality _quality, _editQuality;
@@ -506,9 +507,10 @@
         var root = _root;
         // The tag check follows the image folder in use now (it may have been changed since DOG.ai started).
         await ExtraTagList.FollowAsync(root);
-        _files = await Task.Run(() => ImageLibrary.Scan(root));
-        // Read once at open, on the page's thread (M27: never a list another thread changes).
-        _checkpoints = _files.Where(f => f.Usable && f.Kind == ImageFileKind.Checkpoint).ToList();
+        // Read once at open (M27: never a list another thread changes). M35: an Anima checkpoint is offered only while
+        // Anima's shared files are here (that look hashes a VAE once, so off the page's thread).
+        (_files, _choices) = await Task.Run(() => CheckpointChoices.Read(root));
+        _checkpoints = _choices.Offered;
         // The kinds whose files are ready (M33 step 5; reading them hashes a VAE, so off the page's thread).
         if (WithKinds)
         {
@@ -518,7 +520,7 @@
         // With nobody in the picture who could say it (General), a quoted line is words written somewhere: on a sign.
         _lines = [.. (Lines ?? []).Select(l => new WordsLine(l.Words, l.Speaker, People.Count == 0 ? WordsKind.Sign : WordsKind.Speech))];
         // What a maker picked earlier in this run, else what Settings › Pictures chose (also when the picked one is gone).
-        var (kind, chosen) = MakerChoice.Pick(CheckpointPaths(), Catalog, _readyKinds, WithKinds);
+        var (kind, chosen) = MakerChoice.Pick(CheckpointPaths(), Catalog, _readyKinds, WithKinds, _choices.IsAnima);
         if (kind is not null) _kind = kind;
         else if (chosen is not null) UseCheckpoint(_checkpoints.First(c => c.RelativePath == chosen));
 
@@ -532,7 +534,7 @@
 
     private IEnumerable<ImageFile> Loras() => _files.Where(f => f.Usable && f.Kind == ImageFileKind.Lora);
 
-    private IReadOnlyList<string> CheckpointPaths() => _checkpoints.Select(c => c.RelativePath).ToList();
+    private IReadOnlyList<string> CheckpointPaths() => _choices.Paths;
 
     /// <summary>The checkpoint the next Draw, New idea and the review's Draw use: its card, its style LoRAs, its line.</summary>
     private void UseCheckpoint(ImageFile file)
@@ -541,9 +543,20 @@
         _checkpoint = file;
         _settings = Catalog.CheckpointFor(file.RelativePath, file.Verdict);
         var styles = Catalog.StyleLorasFor(file.RelativePath);
-        _styleLoras = Loras().Where(l => styles.Contains(ImageModelCatalog.Normalise(l.RelativePath), StringComparer.OrdinalIgnoreCase))
-            .Select(l => (ImageModelCatalog.Normalise(l.RelativePath), Catalog.LoraToDraw(l.RelativePath, l.Verdict.Lora))).ToList();
+        // M35: a style LoRA made for the other kind of checkpoint is left out (the engine fails the whole picture for one).
+        var (fitting, left) = LoraKinds.Fitting(Loras().Where(l => styles.Contains(ImageModelCatalog.Normalise(l.RelativePath), StringComparer.OrdinalIgnoreCase)),
+            l => l.Verdict.Lora, file.Verdict);
+        _styleLoras = fitting.Select(l => (ImageModelCatalog.Normalise(l.RelativePath), Catalog.LoraToDraw(l.RelativePath, l.Verdict.Lora))).ToList();
+        _stylesLeftOut = left;
     }
+
+    /// <summary>How many of the checkpoint's style LoRAs were left out as made for the other kind of checkpoint.</summary>
+    private int _stylesLeftOut;
+
+    /// <summary>The people's Looks LoRAs that are installed but made for the other kind of checkpoint than the one chosen: left out of the picture.</summary>
+    private IReadOnlyList<ImageFile> LooksLorasLeftOut() => _checkpoint is null || _kind is not null ? []
+        : [.. People.Select(p => p.Looks.Lora is { } path ? Loras().FirstOrDefault(l => ImageModelCatalog.Normalise(l.RelativePath).Equals(path, StringComparison.OrdinalIgnoreCase)) : null)
+            .OfType<ImageFile>().Where(l => !LoraKinds.Fits(l.Verdict.Lora, _checkpoint.Verdict)).DistinctBy(l => l.RelativePath)];
 
     /// <summary>
     /// Another checkpoint picked in the header: used from the next Draw or New idea (the planner's form depends on its
@@ -557,12 +570,12 @@
         if (PictureSettings.KindOf(value) is { } kind && _kinds.Contains(kind))
         {
             _kind = kind;
-            MakerChoice.HoldKind(kind, CheckpointPaths(), Catalog, _readyKinds);
+            MakerChoice.HoldKind(kind, CheckpointPaths(), Catalog, _readyKinds, _choices.IsAnima);
         }
         else if (_checkpoints.FirstOrDefault(c => c.RelativePath == value) is { } file)
         {
             UseCheckpoint(file);
-            MakerChoice.Hold(file.RelativePath, CheckpointPaths(), Catalog, _readyKinds, WithKinds);
+            MakerChoice.Hold(file.RelativePath, CheckpointPaths(), Catalog, _readyKinds, WithKinds, _choices.IsAnima);
         }
         _error = null;
     }
@@ -584,8 +597,16 @@
         {
             line += " · style LoRAs: " + string.Join(", ", _styleLoras.Select(l => ScreenNames.Value(Catalog.NameOf(l.Path))));
         }
-        var settings = MakerCheckpoint.Settings(CheckpointPaths(), Catalog, _readyKinds, WithKinds);
-        var differs = _kind is { } k ? settings.Kind != k : _checkpoint is { } c && MakerCheckpoint.DiffersFromSettings(c.RelativePath, CheckpointPaths(), Catalog, _readyKinds, WithKinds);
+        if (_kind is null)
+        {
+            // M35: LoRAs made for the other kind of checkpoint are never sent, and the line says so.
+            var looks = LooksLorasLeftOut();
+            var leftOut = _stylesLeftOut + looks.Count;
+            if (leftOut > 0)
+                line += " · " + LoraKinds.LeftOutLine(leftOut, leftOut == 1 && looks.Count == 1 ? ScreenNames.Value(Catalog.NameOf(looks[0].RelativePath)) : null, looks.FirstOrDefault()?.Verdict.Lora);
+        }
+        var settings = MakerCheckpoint.Settings(CheckpointPaths(), Catalog, _readyKinds, WithKinds, _choices.IsAnima);
+        var differs = _kind is { } k ? settings.Kind != k : _checkpoint is { } c && MakerCheckpoint.DiffersFromSettings(c.RelativePath, CheckpointPaths(), Catalog, _readyKinds, WithKinds, _choices.IsAnima);
         var settingsName = settings.Kind?.Name ?? (settings.Checkpoint is { } path ? Path.GetFileNameWithoutExtension(path) : null);
         if (differs && settingsName is not null)
             line += $" · Picked here until DOG.ai closes or is locked. **Settings › Pictures** keeps {ScreenNames.Value(settingsName)}.";
@@ -593,8 +614,7 @@
     }
 
     private CheckpointSettings? CardOf(string checkpoint) =>
-        _files.FirstOrDefault(f => f.Usable && f.Kind == ImageFileKind.Checkpoint && ImageModelCatalog.Normalise(f.RelativePath).Equals(checkpoint, StringComparison.OrdinalIgnoreCase))
-            is { } file ? Catalog.CheckpointFor(file.RelativePath, file.Verdict) : null;
+        _choices.Find(checkpoint) is { } file ? Catalog.CheckpointFor(file.RelativePath, file.Verdict) : null;
 
     /// <summary>True when the checkpoint a try was drawn with is still installed, so it can be drawn again.</summary>
     private bool Installed(PictureTry t) => _engine is not null && (t.Kind is { } kind ? _readyKinds.Contains(kind.Kind) : CardOf(t.Checkpoint) is not null);
@@ -611,7 +631,9 @@
     private IReadOnlyList<PersonLooks> PeopleLooks() => People.Select(p =>
     {
         // A character LoRA counts only when its file is installed; otherwise it is left out with its trigger words.
+        // M35: and only one made for the kind of checkpoint chosen (the other kind fails the whole picture).
         var lora = p.Looks.Lora is { } path && Loras().FirstOrDefault(l => ImageModelCatalog.Normalise(l.RelativePath).Equals(path, StringComparison.OrdinalIgnoreCase)) is { } file
+                   && (_checkpoint is null || LoraKinds.Fits(file.Verdict.Lora, _checkpoint.Verdict))
             ? Catalog.LoraToDraw(file.RelativePath, file.Verdict.Lora)
             : null;
         return new PersonLooks(p.Name, p.Looks, lora);
@@ -681,8 +703,8 @@
                 return;
             }
             // The plan job has ended: only now may the picture take the graphics card.
-            var size = await StartSizeAsync(_checkpoint!.RelativePath, _settings!, planned.Request, cts.Token);
-            await DrawAsync(() => _tries.DrawAsync(_root!, _checkpoint.RelativePath, _settings!, planned.Request, _quality, _shape, size, scene.Moment, planned.Notes, Progress(), cts.Token,
+            var size = await StartSizeAsync(_checkpoint!, _settings!, planned.Request, cts.Token);
+            await DrawAsync(() => _tries.DrawAsync(_root!, _checkpoint.RelativePath, _checkpoint.Verdict, _settings!, planned.Request, _quality, _shape, size, scene.Moment, planned.Notes, Progress(), cts.Token,
                 place: planned.Place));
         }
         catch (OperationCanceledException)
@@ -748,8 +770,8 @@
                 await DrawAsync(() => _tries.DrawKindAsync(_root!, kind, @base, _shape, changed ? null : review.Moment, Progress(), cts.Token, place), kind);
                 return;
             }
-            var size = await StartSizeAsync(_checkpoint!.RelativePath, _settings!, @base, cts.Token);
-            await DrawAsync(() => _tries.DrawAsync(_root!, _checkpoint.RelativePath, _settings!, @base, _quality, _shape, size,
+            var size = await StartSizeAsync(_checkpoint!, _settings!, @base, cts.Token);
+            await DrawAsync(() => _tries.DrawAsync(_root!, _checkpoint.RelativePath, _checkpoint.Verdict, _settings!, @base, _quality, _shape, size,
                 changed ? null : review.Moment, review.Planned.Notes, Progress(), cts.Token, place: place));
         }
         catch (OperationCanceledException)
@@ -798,16 +820,16 @@
     /// The size a new picture starts at: the one chosen above, except that Normal starts Small when only Small fits
     /// beside the loaded chat model (<see cref="PictureLevels.StartSizeAsync"/>; the note says so).
     /// </summary>
-    private async Task<PictureSize> StartSizeAsync(string checkpoint, CheckpointSettings settings, ImageRequest @base, CancellationToken ct)
+    private async Task<PictureSize> StartSizeAsync(ImageFile checkpoint, CheckpointSettings settings, ImageRequest @base, CancellationToken ct)
     {
-        var size = await PictureLevels.StartSizeAsync(_size, z => FitsAsync(checkpoint, settings, PictureTries.Levelled(@base, _quality, _shape, z), ct));
+        var size = await PictureLevels.StartSizeAsync(_size, z => FitsAsync(checkpoint.RelativePath, LoraKinds.IsAnima(checkpoint.Verdict), settings, PictureTries.Levelled(@base, _quality, _shape, z), ct));
         _sizeNote = size != _size ? PictureLevels.StartedSmall : null;
         return size;
     }
 
     /// <summary>Whether a request fits beside the loaded chat model now (null: none is loaded), by the coordinator's own rule.</summary>
-    private Task<bool?> FitsAsync(string checkpoint, CheckpointSettings settings, ImageRequest request, CancellationToken ct) =>
-        Coordinator.FitsBesideChatAsync(ImageFolders.ModelFor(_root!, ImageModelCatalog.Normalise(checkpoint), settings), request, ct);
+    private Task<bool?> FitsAsync(string checkpoint, bool anima, CheckpointSettings settings, ImageRequest request, CancellationToken ct) =>
+        Coordinator.FitsBesideChatAsync(PictureTries.ModelFor(_root!, checkpoint, settings, anima), request, ct);
 
     /// <summary>The same picture redrawn larger from its seed: ×1.5, or ×1.25 from Small when only that fits beside the chat model.</summary>
     private async Task MakeLargerAsync(PictureTry from)
@@ -818,7 +840,7 @@
         try
         {
             var scale = await PictureLevels.LargerScaleAsync(from.Size,
-                s => FitsAsync(from.Checkpoint, from.Settings, PictureTries.Levelled(from.Base, PictureQuality.Fine, from.Shape, from.Size, s), cts.Token));
+                s => FitsAsync(from.Checkpoint, from.Anima, from.Settings, PictureTries.Levelled(from.Base, PictureQuality.Fine, from.Shape, from.Size, s), cts.Token));
             _sizeNote = scale == PictureLevels.LargerFallbackScale ? PictureLevels.LargerFellBack : null;
             await DrawAsync(() => _tries.MakeLargerAsync(_root!, from, scale, Progress(), cts.Token), from.Kind);
         }
@@ -852,7 +874,7 @@
                 return;
             }
             var again = PictureRatings.Reapply(like.Base, like.Settings, _prefs.Rating) with { Seed = -1 };
-            await DrawAsync(() => _tries.DrawAsync(_root!, like.Checkpoint, like.Settings, again, _quality, _shape, like.Size, like.Moment, like.Notes,
+            await DrawAsync(() => _tries.DrawAsync(_root!, like.Checkpoint, like.Anima, like.Settings, again, _quality, _shape, like.Size, like.Moment, like.Notes,
                 Progress(), cts.Token, like.Scale, like.Place));
         }
         finally

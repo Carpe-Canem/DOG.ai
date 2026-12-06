@@ -317,7 +317,7 @@ public sealed class ImageModelCatalog(IDocumentStore? documents = null)
 
     /// <summary>
     /// The picture model kind chosen to draw with (M33 step 3), or null. It is not a checkpoint: <see cref="Chosen"/> and
-    /// <see cref="ChosenAmong"/> still give the SDXL checkpoint, which every SDXL place draws with.
+    /// <see cref="ChosenAmong"/> still give the checkpoint, which every place that draws with checkpoints uses.
     /// </summary>
     public PictureKind? ChosenKind => PictureKinds.ById(_doc.ChosenKind);
 
@@ -332,12 +332,8 @@ public sealed class ImageModelCatalog(IDocumentStore? documents = null)
         await PersistAsync(ct);
     }
 
-    /// <summary>The checkpoint to draw with among those installed: the chosen one, else the first.</summary>
-    public string? ChosenAmong(IReadOnlyList<string> installed) =>
-        installed.FirstOrDefault(c => string.Equals(Normalise(c), _doc.Chosen, StringComparison.OrdinalIgnoreCase)) ?? installed.FirstOrDefault();
-
     /// <summary>
-    /// The checkpoint to draw with where Anima checkpoints are installed too (M35, the owner's default 6). The chosen
+    /// The checkpoint to draw with among those installed (M35, the owner's default 6; the one rule since step 3). The chosen
     /// one when it is installed (an Anima one only while Anima's shared files are here). Otherwise **Pick automatically
     /// stays on SDXL checkpoints**: the first of them, so dropping an Anima file in changes nothing until the owner picks
     /// it (a file named "anima…" would sort before "illustrious…"). Only with no SDXL checkpoint on this PC is it the

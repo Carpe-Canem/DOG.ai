@@ -153,7 +153,7 @@ public sealed class ImagesCoreTests : IDisposable
         var controls = ImagesControls.StartFor(card, PictureSize.Normal);
         Assert.Equal("card-vae.safetensors", controls.Sampling.Vae);
 
-        var model = ImagesDraw.Model(@"D:\models\image", @"noob\v.safetensors", card, controls with { Sampling = controls.Sampling with { Vae = null } });
+        var model = ImagesDraw.Model(@"D:\models\image", @"noob\v.safetensors", TestCheckpoints.Sdxl, card, controls with { Sampling = controls.Sampling with { Vae = null } });
 
         Assert.Equal(@"D:\models\image\checkpoints\noob\v.safetensors", model.CheckpointPath);
         Assert.Equal(@"D:\models\image\loras", model.LoraFolder);

@@ -17,10 +17,10 @@ public sealed record ImageFile(string Folder, string RelativePath, string FullPa
     /// (the picture engine does not look inside its subfolders).
     /// </summary>
     /// <remarks>
-    /// An Anima checkpoint or Anima LoRA is not usable until M35 step 3 turns <see cref="AnimaFiles.OnScreens"/> on: every
-    /// picker lists the usable files, and no screen is wired for Anima yet. It is listed under Other files meanwhile.
+    /// An Anima checkpoint (M35) is usable as a file; whether it can draw now also depends on Anima's two shared files:
+    /// every list of checkpoints goes through <see cref="CheckpointChoices"/>, which knows.
     /// </remarks>
-    public bool Usable => Misplaced is null && !AnimaFiles.HeldBack(Verdict) &&
+    public bool Usable => Misplaced is null &&
         (Kind is ImageFileKind.Checkpoint or ImageFileKind.Lora or ImageFileKind.Vae || (Kind == ImageFileKind.Upscaler && !RelativePath.Contains('/')));
 }
 

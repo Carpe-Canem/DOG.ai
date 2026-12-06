@@ -143,13 +143,12 @@
         var root = settings.ImageFolder();
         // The tag check follows the image folder in use now (it may have been changed since DOG.ai started).
         await ExtraTagList.FollowAsync(root);
-        var files = await Task.Run(() => ImageLibrary.Scan(root));
+        var (files, choices) = await Task.Run(() => CheckpointChoices.Read(root));
         _loraFiles = [.. files.Where(f => f.Usable && f.Kind == ImageFileKind.Lora).Select(f => new LoraFile(ImageModelCatalog.Normalise(f.RelativePath), f.Verdict.Lora))];
         _loraPaths = new HashSet<string>(_loraFiles.Select(f => f.Path), StringComparer.OrdinalIgnoreCase);
-        var checkpoints = files.Where(f => f.Usable && f.Kind == ImageFileKind.Checkpoint).ToList();
-        if (Catalog.ChosenAmong(checkpoints.Select(c => c.RelativePath).ToList()) is { } chosen)
+        if (choices.Find(choices.Chosen(Catalog)) is { } chosen)
         {
-            var card = Catalog.CheckpointFor(chosen, checkpoints.First(c => c.RelativePath == chosen).Verdict);
+            var card = Catalog.CheckpointFor(chosen.RelativePath, chosen.Verdict);
             _style = card.Style;
             _family = card.Family;
         }

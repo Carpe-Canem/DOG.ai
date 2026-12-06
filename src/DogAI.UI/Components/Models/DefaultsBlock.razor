@@ -52,7 +52,7 @@
         <label>
             Pictures
             <select class="field" id="default-pictures" @onchange="SetPicturesAsync">
-                <option value="" selected="@(chosenKind is null && chosenPicture is null)">Pick automatically@(chosenPicture is null && _checkpoints.Count > 0 ? $" ({_checkpoints[0].Name})" : "")</option>
+                <option value="" selected="@(chosenKind is null && chosenPicture is null)">Pick automatically@(chosenPicture is null && Automatic is not null ? $" ({Automatic.Name})" : "")</option>
                 @foreach (var c in _checkpoints)
                 {
                     <option value="@c.RelativePath" selected="@(chosenKind is null && SamePicture(c.RelativePath, chosenPicture))">@c.Name</option>
@@ -73,7 +73,7 @@
             </select>
             @if (chosenKind is not null)
             {
-                <Hint Inline id="default-pictures-kind"><Marked Text="@PictureKindDownloads.WhereUsed(chosenKind, _checkpoints.FirstOrDefault(c => SamePicture(c.RelativePath, Catalog.ChosenAmong(_checkpoints.Select(x => x.RelativePath).ToList())))?.Name, ImagesChoice.Follows(chosenKind, [.. _checkpoints.Select(c => c.RelativePath)], [.. _kinds.Select(k => k.Kind)], Catalog))" /></Hint>
+                <Hint Inline id="default-pictures-kind"><Marked Text="@PictureKindDownloads.WhereUsed(chosenKind, _choices.Find(_choices.Chosen(Catalog))?.Name, ImagesChoice.Follows(chosenKind, _choices.Paths, [.. _kinds.Select(k => k.Kind)], Catalog, _choices.IsAnima))" /></Hint>
             }
         </label>
         <label class="wide-field">
@@ -109,8 +109,15 @@
     [Parameter] public EventCallback<string> Changed { get; set; }
 
     private IReadOnlyList<ImageFile> _checkpoints = [];
+    private CheckpointChoices _choices = CheckpointChoices.None;
     private IReadOnlyList<PictureKind> _kinds = [];
     private bool _scanned;
+
+    /// <summary>
+    /// What Pick automatically draws with (M35: the first SDXL checkpoint, else the first Anima one; never an Anima
+    /// checkpoint whose shared files are missing), or null with none.
+    /// </summary>
+    private ImageFile? Automatic => Catalog.Chosen is null ? _choices.Find(_choices.Chosen(Catalog)) : null;
 
     private IEnumerable<Choice> ChatModels => Models.Where(m => !m.Search);
 
@@ -133,8 +140,9 @@
         Catalog.Changed += Refresh;
         Ctx.Changed += Refresh;
         var root = (await SettingsStore.LoadAsync()).ImageFolder();
-        var files = await Task.Run(() => ImageLibrary.Scan(root));
-        _checkpoints = files.Where(f => f.Usable && f.Kind == ImageFileKind.Checkpoint).ToList();
+        // M35: the checkpoints offered (an Anima one only while Anima's shared files are here), read off the page's thread.
+        (_, _choices) = await Task.Run(() => CheckpointChoices.Read(root));
+        _checkpoints = _choices.Offered;
         var ready = await Task.Run(() => PictureKindLibrary.Ready(root));
         _kinds = [.. PictureKinds.All.Where(k => ready.Contains(k.Kind))];
         _scanned = true;
@@ -177,8 +185,8 @@
         {
             if (Catalog.Chosen is null && Catalog.ChosenKind is null) return;
             await Catalog.ChooseAsync(null);
-            await Changed.InvokeAsync(_checkpoints.Count > 0
-                ? $"Pictures use the first checkpoint found ({_checkpoints[0].Name})."
+            await Changed.InvokeAsync(Automatic is { } auto
+                ? $"Pictures use the first checkpoint found ({auto.Name})."
                 : "Pictures use the first checkpoint found.");
             return;
         }

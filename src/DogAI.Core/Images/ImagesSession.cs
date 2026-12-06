@@ -13,7 +13,9 @@ namespace DogAI.Core.Images;
 /// <param name="KeptId">The <see cref="Picture"/> row it was kept as, once kept.</param>
 /// <param name="Kind">
 /// The picture model kind it was drawn with (M33 step 4). For any kind but SDXL, <paramref name="Checkpoint"/> is the
-/// kind's diffusion model and <paramref name="Vae"/> its VAE, both file names inside the kind's folder.
+/// kind's diffusion model and <paramref name="Vae"/> its VAE, both file names inside the kind's folder. For
+/// <see cref="PictureModelKind.Anima"/> (M35) <paramref name="Checkpoint"/> is the checkpoint's path inside the
+/// checkpoints folder, as for SDXL, and <paramref name="Vae"/> is not read: the row names Anima's two shared files.
 /// </param>
 public sealed record ImagesTry(
     int Number,
@@ -31,7 +33,9 @@ public sealed record ImagesTry(
     /// <summary>The row to keep in the Images section: this picture as it was drawn. Add a preview before keeping it.</summary>
     public Picture ToKeep() => PictureKinds.Of(Kind) is { } kind
         ? ImagesDraw.KeepAs(kind, Request, new ImageResult([Image], ImageFormat.Webp, Request.Seed))
-        : ImagesDraw.KeepAs(Checkpoint, Vae, Prediction, Request, new ImageResult([Image], ImageFormat.Webp, Request.Seed));
+        : Kind == PictureModelKind.Anima
+            ? Picture.OfAnima(PictureOwners.Images, PictureOwners.ImagesOwner, Checkpoint, Request, new ImageResult([Image], ImageFormat.Webp, Request.Seed))
+            : ImagesDraw.KeepAs(Checkpoint, Vae, Prediction, Request, new ImageResult([Image], ImageFormat.Webp, Request.Seed));
 
     // Kept beside the picture's bytes, not in the record: a record's fields count when two tries are compared.
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<byte[], string> Addresses = new();

@@ -14,7 +14,7 @@ public sealed class ImagesMakeTests
     private const string Checkpoint = "illustrious/nova.safetensors";
     private static readonly CheckpointSettings Card = CheckpointSettings.ForFamily(ImageFamily.Illustrious);
 
-    private static ImageModel ModelOf(ImagesControls controls) => ImagesDraw.Model(@"C:\models\image", Checkpoint, Card, controls);
+    private static ImageModel ModelOf(ImagesControls controls) => ImagesDraw.Model(@"C:\models\image", Checkpoint, TestCheckpoints.Sdxl, Card, controls);
 
     private static Task<int> Draw(ImagesSession session, IImageEngine engine, string prompt, string negative, ImagesControls controls, CancellationToken ct = default) =>
         session.DrawAsync(engine, ModelOf(controls), Checkpoint, controls.Sampling.Vae, Card.Prediction, ImagesDraw.Request(prompt, negative, controls), ct);

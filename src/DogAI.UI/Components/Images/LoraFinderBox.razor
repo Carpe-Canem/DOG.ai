@@ -93,6 +93,12 @@
     /// <summary>The family of the checkpoint in use, for the "Made for …" mark; null marks nothing.</summary>
     [Parameter] public ImageFamily? Family { get; set; }
 
+    /// <summary>
+    /// What the checkpoint in use is, by its file's header (M35): only LoRAs made for its kind are listed, since a LoRA
+    /// of the other kind fails the whole picture. Null lists every LoRA (a place that draws nothing itself).
+    /// </summary>
+    [Parameter] public ImageFileVerdict? Checkpoint { get; set; }
+
     /// <summary>What a row says when the pointer rests on it.</summary>
     [Parameter] public string PickTitle { get; set; } = "Use this LoRA";
 
@@ -111,7 +117,11 @@
     private IReadOnlyList<LoraFile>? _seenLoras;
     private TagList? _seenTags;
     private string? _seenUse;
+    private bool? _seenAnima;
     private bool _stale = true;
+
+    /// <summary>Whether the checkpoint in use is an Anima one; null with no checkpoint given.</summary>
+    private bool? Anima => Checkpoint is { } c ? LoraKinds.IsAnima(c) : null;
 
     protected override void OnInitialized()
     {
@@ -137,8 +147,8 @@
     protected override void OnParametersSet()
     {
         var use = string.Join('|', InUse);
-        if (!_stale && ReferenceEquals(_seenLoras, Loras) && ReferenceEquals(_seenTags, TagList.Current) && use == _seenUse) return;
-        if (!ReferenceEquals(_seenLoras, Loras) || !ReferenceEquals(_seenTags, TagList.Current)) _stale = true;
+        if (!_stale && ReferenceEquals(_seenLoras, Loras) && ReferenceEquals(_seenTags, TagList.Current) && use == _seenUse && _seenAnima == Anima) return;
+        if (!ReferenceEquals(_seenLoras, Loras) || !ReferenceEquals(_seenTags, TagList.Current) || _seenAnima != Anima) _stale = true;
         _seenUse = use;
         Relist();
     }
@@ -149,10 +159,13 @@
         {
             _seenLoras = Loras;
             _seenTags = TagList.Current;
+            _seenAnima = Anima;
             _facts.Clear();
-            foreach (var file in Loras) _facts[ImageModelCatalog.Normalise(file.Path)] = file.Facts;
+            // Only the LoRAs made for the kind of checkpoint in use (M35), by each file's own header.
+            var fitting = Checkpoint is { } checkpoint ? Loras.Where(f => LoraKinds.Fits(f.Facts, checkpoint)).ToList() : Loras;
+            foreach (var file in fitting) _facts[ImageModelCatalog.Normalise(file.Path)] = file.Facts;
             // Found by the words the chips show: the card's, else the file's own, cleaned first.
-            _entries = [.. Loras.Select(f => _shelf.Entry(Catalog, f.Path, f.Facts, _seenTags))];
+            _entries = [.. fitting.Select(f => _shelf.Entry(Catalog, f.Path, f.Facts, _seenTags))];
             _stale = false;
         }
         _offer = LoraFinder.Offer(_entries, InUse, _typed);
