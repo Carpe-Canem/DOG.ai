@@ -85,6 +85,22 @@ public static class CardVoices
 
     private static string MarkOf(double gb) => $"Uses the graphics card · about {gb.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} GB";
 
+    /// <summary>
+    /// The speeds Chatterbox and cloned voices are given by DOG.ai's own change of pace (<see cref="VoicePace"/>, M36):
+    /// the owner chose 0.9× to 1.25× after the trial (2026-12-06; Chatterbox at 1.25 was never heard).
+    /// </summary>
+    public const double PaceMin = 0.9, PaceMax = 1.25;
+
+    /// <summary>The range as a pair, for lists and checks.</summary>
+    public static (double Min, double Max) PaceRange => (PaceMin, PaceMax);
+
+    /// <summary>
+    /// The pace a card voice's piece is changed by for a speed: snapped to the 0.05 grid in doubles (so a speed carried
+    /// as a float becomes the trial's 1.1, not 1.100000023), then held at the ends of <see cref="PaceRange"/>.
+    /// </summary>
+    public static double PaceFor(double speed) =>
+        double.IsFinite(speed) ? Math.Clamp(Math.Round(speed * 20, MidpointRounding.AwayFromZero) / 20, PaceMin, PaceMax) : 1;
+
     /// <summary>The line under Settings › Voice's speed while a card voice is on this PC.</summary>
     public const string SpeedNote = "Chatterbox speaks at its own pace, so the speed doesn’t change it.";
 

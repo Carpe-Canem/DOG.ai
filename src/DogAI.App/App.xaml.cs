@@ -163,6 +163,7 @@ public partial class App : Application
             await _services.GetRequiredService<DogAI.Core.Images.SavedPicturePrompts>().LoadAsync();
             await _services.GetRequiredService<DogAI.Core.Video.VideoChoices>().LoadAsync();
             await _services.GetRequiredService<InterfaceMemory>().LoadAsync();
+            await _services.GetRequiredService<DogAI.Core.Voice.VoiceSpeeds>().LoadAsync();
 
             var window = new MainWindow(_services);
             // WPF takes the first window it ever shows as the main one; after a lock screen that would be a closed window.
@@ -376,7 +377,8 @@ public partial class App : Application
         });
         services.AddSingleton<DogAI.Core.Voice.ISpeechSynthesizer>(sp => new DogAI.Engine.Voice.VoiceBox(
             sp.GetRequiredService<ISettingsStore>(), sp.GetRequiredService<DogAI.Engine.Voice.SpeechServers>().Chatterbox,
-            sp.GetRequiredService<DogAI.Engine.Voice.SpeechServers>().Cloned, sp.GetRequiredService<DogAI.Core.Voice.IClonedVoiceStore>()));
+            sp.GetRequiredService<DogAI.Engine.Voice.SpeechServers>().Cloned, sp.GetRequiredService<DogAI.Core.Voice.IClonedVoiceStore>(),
+            sp.GetRequiredService<DogAI.Core.Voice.VoiceSpeeds>()));
         services.AddSingleton<DogAI.Core.Voice.ISpeechRecognizer, DogAI.Engine.Voice.WhisperRecognizer>();
         services.AddSingleton<DogAI.Core.Voice.IMicrophone>(sp =>
             Environment.GetEnvironmentVariable(TestMicVariable) is { Length: > 0 } wav

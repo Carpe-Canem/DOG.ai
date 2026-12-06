@@ -31,16 +31,20 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
     private readonly IClonedVoiceStore? _clones;
     private readonly Dictionary<long, byte[]> _clips = [];
     private volatile string? _standIn;
+    private readonly VoiceSpeeds? _speeds;
 
     /// <param name="card">Speaks Chatterbox on the graphics card; null where there is none (tests): it then always stands aside.</param>
     /// <param name="cloned">Speaks the owner's cloned voices on the graphics card (Qwen3-TTS, M30 step 4); null the same way.</param>
     /// <param name="clones">The owner's cloned voices (names and clips); null where there are none (tests).</param>
-    public VoiceBox(ISettingsStore settings, ICardSpeech? card = null, ICardSpeech? cloned = null, IClonedVoiceStore? clones = null)
+    /// <param name="speeds">Every voice's own speed (M36); null: every voice speaks at the general speed (tests).</param>
+    public VoiceBox(ISettingsStore settings, ICardSpeech? card = null, ICardSpeech? cloned = null, IClonedVoiceStore? clones = null,
+        VoiceSpeeds? speeds = null)
     {
         _settings = settings;
         _card = card;
         _cloned = cloned;
         _clones = clones;
+        _speeds = speeds;
         if (clones is not null) clones.Changed += ForgetClips;
         _idleTimer = new Timer(_ => UnloadIdle(), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
     }
@@ -107,15 +111,24 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
                ?? processor.FirstOrDefault()?.Id;
     }
 
+    /// <summary>
+    /// The speed a voice speaks at for a piece (M36): its own (<see cref="VoiceSpeeds"/>), else the general speed. Asked
+    /// for the voice that actually says the piece, so a stand-in speaks at its own speed, never the absent voice's.
+    /// </summary>
+    internal static float SpeedOf(VoiceSpeeds? speeds, VoiceId voice, float general) =>
+        speeds?.For(voice, general) ?? Math.Clamp(float.IsFinite(general) ? general : 1f, 0.5f, 2f);
+
+    /// <param name="speed">The general speed (Settings › Voice's <b>Speed</b>): a voice with a speed of its own speaks at that instead.</param>
     public async Task<AudioClip> SynthesizeAsync(string text, VoiceId voice, float speed, CancellationToken ct = default)
     {
-        speed = Math.Clamp(speed, 0.5f, 2f);
+        var general = Math.Clamp(float.IsFinite(speed) ? speed : 1f, 0.5f, 2f);
+        speed = SpeedOf(_speeds, voice, general);
         switch (voice.Kind)
         {
             case VoiceKind.Windows:
                 return await Task.Run(() => SpeakWithWindows(text, voice.Model, speed), ct).ConfigureAwait(false);
             case VoiceKind.Chatterbox or VoiceKind.Cloned:
-                return await OnCardAsync(text, voice, speed, ct).ConfigureAwait(false);
+                return await OnCardAsync(text, voice, general, ct).ConfigureAwait(false);
             case VoiceKind.Kokoro or VoiceKind.Piper or VoiceKind.Supertonic:
                 break;
             default:
@@ -164,8 +177,13 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
     /// <summary>
     /// A piece for a voice on the graphics card. When the card voice cannot be there now (no voice engine, a video being
     /// made, no room, a failed start), the stand-in voice says it, and <see cref="StandIn"/> says why.
+    /// <para>
+    /// The engine refuses a speed for these voices, so the finished piece has its pace changed here (M36,
+    /// <see cref="VoicePace"/>, held to <see cref="CardVoices.PaceRange"/>); what is sent to the engine never changes.
+    /// A stand-in is handed the general speed and speaks at its own: its piece is never changed here.
+    /// </para>
     /// </summary>
-    private async Task<AudioClip> OnCardAsync(string text, VoiceId voice, float speed, CancellationToken ct)
+    private async Task<AudioClip> OnCardAsync(string text, VoiceId voice, float general, CancellationToken ct)
     {
         var model = voice.Kind == VoiceKind.Cloned ? CardVoiceModel.Cloned : CardVoiceModel.Chatterbox;
         var (pack, reference) = await CardPackAsync(voice, ct).ConfigureAwait(false);
@@ -177,7 +195,8 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
             if (speech is null) throw new CardVoiceAwayException(model.Words.NoEngine);
             var clip = await speech.SpeakAsync(pack.Folder, text, reference, ct).ConfigureAwait(false);
             _standIn = null;
-            return clip;
+            // At 1 the engine's own clip goes on as it is.
+            return VoicePace.Change(clip, CardVoices.PaceFor(SpeedOf(_speeds, voice, general)));
         }
         catch (Exception e) when (e is CardVoiceAwayException or VoiceUnavailableException)
         {
@@ -187,7 +206,7 @@ public sealed class VoiceBox : ISpeechSynthesizer, IDisposable
             var standIn = await StandInVoiceAsync(ct).ConfigureAwait(false)
                           ?? throw new VoiceUnavailableException(why, e);
             _standIn = CardVoiceWords.StandingIn(why, standIn);
-            return await SynthesizeAsync(text, standIn, speed, ct).ConfigureAwait(false);
+            return await SynthesizeAsync(text, standIn, general, ct).ConfigureAwait(false);
         }
     }
 

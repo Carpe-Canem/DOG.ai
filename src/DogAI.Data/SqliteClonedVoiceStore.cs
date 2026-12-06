@@ -8,7 +8,7 @@ namespace DogAI.Data;
 /// <see cref="AddAsync"/>, and only as a WAV that passes <see cref="ClonedVoices.Problem"/>: inside the database, so
 /// encrypted with it when the lock is on, and never as a file of its own.
 /// </summary>
-public sealed class SqliteClonedVoiceStore(IDbContextFactory<DogDbContext> factory, DatabaseTidy? tidy = null) : IClonedVoiceStore
+public sealed class SqliteClonedVoiceStore(IDbContextFactory<DogDbContext> factory, DatabaseTidy? tidy = null, VoiceSpeeds? speeds = null) : IClonedVoiceStore
 {
     public event Action? Changed;
 
@@ -65,6 +65,11 @@ public sealed class SqliteClonedVoiceStore(IDbContextFactory<DogDbContext> facto
     {
         await using (var db = await factory.CreateDbContextAsync(ct))
             await db.ClonedVoices.Where(v => v.Id == id).ExecuteDeleteAsync(ct);
+        // Its own speed goes with it (M36). Ids are never used again, so a stale entry could reach no other voice: a
+        // failed write leaves the voice deleted and the entry behind, never a delete that throws after the row is gone.
+        if (speeds is not null)
+            try { await speeds.RemoveAsync(VoiceId.Cloned(id), ct); }
+            catch (Exception e) when (e is not OperationCanceledException and not OutOfMemoryException) { }
         Changed?.Invoke();
     }
 }

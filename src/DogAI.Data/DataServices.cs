@@ -34,6 +34,8 @@ public static class DataServices
         services.AddSingleton<DogAI.Core.Voice.IClonedVoiceStore, SqliteClonedVoiceStore>();
         services.AddSingleton<DogAI.Core.Images.ILetteringStore, SqliteLetteringStore>();
         services.AddSingleton<IDocumentStore>(sp => (SqliteSettingsStore)sp.GetRequiredService<ISettingsStore>());
+        // Every voice's own speed (M36): here, so the cloned-voice store's delete can take a deleted voice's entry with it.
+        services.AddSingleton(sp => new DogAI.Core.Voice.VoiceSpeeds(sp.GetRequiredService<IDocumentStore>()));
         return services;
     }
 
