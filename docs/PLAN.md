@@ -1566,7 +1566,7 @@ Possible later additions, not planned: local OpenAI-compatible API for other too
 | # | Step | Delivers | Model / effort |
 |---|---|---|---|
 | 1 | **Trial** (done 2026-12-10) | A above. The bar confirmed with the owner first; downloads asked for one by one with sizes; the owner's verdict; steps 2 to 5 in detail written here. | Fable 5.2, high |
-| 2 | **Core, storage and engine** | The second model's kind, files, request (experts, `high_noise_sample_params`, `lora` list), start list, plans and RAM rules; the LoRA kinds by header, pairs; `Clips` rebuilt for the model and LoRAs; the 5B's body and start list pinned as they are. No screen. | Fable 5.2, high |
+| 2 ✅ | **Core, storage and engine** (done 2026-12-10; "Step 2: results" below) | The second model's kind, files, request (experts, `high_noise_sample_params`, `lora` list), start list, plans and RAM rules; the LoRA kinds by header, pairs; `Clips` rebuilt for the model and LoRAs; the 5B's body and start list pinned as they are. No screen. | Fable 5.2, high |
 | 3 | **Models** | Get models › Video and On this PC › Video for the second model; the video LoRA folder listed and deleted from; fit for each card. | Fable 5.2, high |
 | 4 | **The Video page** | **Model** in the side panel, the LoRA group, kept clips and Make one like this, Continue, the queue, Join's rule; six looks at 1,400 and 700 px. | Fable 5.2, high |
 | 5 | **Finish** | D above. | Fable 5.2, high |
