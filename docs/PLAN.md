@@ -1771,7 +1771,7 @@ So the 14B model beats the 5B whichever way it is run (plain 4 of 4, speed LoRAs
 
 **Not tried in the trial, for step 2 to settle or to leave:** previews; two 14B clips joined; a budget told to the engine with another program really on the card; a LoRA of the 5B's shapes; a LoRA that matches nothing; strengths over 1; the distilled experts at Q6 or Q8 (with the speed LoRAs those sizes did not fit the card whole); a card smaller than 24 GB; a smaller size for a smaller card; Continue the clip from a 14B clip; the Vulkan picture engine.
 
-**The scratch** is `D:\dogai-b-data\m37` (kept). Its models are 107 GB: step 2 needs `models\distilled-q4`, `models\shared` and `models\video`; the owner may delete `models\a14b-q6`, `a14b-q8` and `speed-seko` (57 GB) now, and `a14b-q4` with `speed-1022` (21 GB) once the fall-back is no longer wanted. `owner`, `owner-cut`, `loras`, `lora-dir`, `clips`, `judge` and `judge-round2` hold the owner's files and clips and stay out of the repo.
+**The scratch** is `D:\dogai-b-data\m37` (kept). Step 2 needs `models\distilled-q4`, `models\shared` and `models\video`. The Q6_K and Q8_0 experts and M29's speed LoRAs (`a14b-q6`, `a14b-q8`, `speed-seko`, 53 GB) were deleted at the owner's word on 2026-12-10, so the job sets that used them (`p1`'s first clip, `s1`) cannot be run again without downloading them; `a14b-q4` with `speed-1022` (21 GB, the fall-back) can go once it is no longer wanted. `owner`, `owner-cut`, `loras`, `lora-dir`, `clips`, `judge` and `judge-round2` hold the owner's files and clips and stay out of the repo.
 
 ## M36: A speed for every voice (planned with the owner 2026-12-06; after M35)
 
