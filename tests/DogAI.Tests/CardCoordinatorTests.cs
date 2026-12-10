@@ -125,12 +125,19 @@ internal sealed class FakeCard(FakeChatModel chat, FakeImageEngine images) : ICa
     /// <summary>What Windows can still commit; null (not measured) unless a test sets it. M37.</summary>
     public long? FreeCommit { get; set; }
 
+    /// <summary>
+    /// True: <see cref="FreeCommit"/> is what can be committed with nothing of DOG.ai's on the card, and what the chat
+    /// and picture models hold there is charged to it, as Windows does.
+    /// </summary>
+    public bool CommitFollowsCard { get; set; }
+
     public Task<CardMemory?> ReadAsync(CancellationToken ct = default)
     {
         if (Unmeasurable) return Task.FromResult<CardMemory?>(null);
         var c = chat.IsLoaded ? ChatBytes : 0;
         var p = images.IsRunning ? PictureBytes : 0;
-        return Task.FromResult<CardMemory?>(new CardMemory(Total, Total - Other - c - p, p, c, FreeRam, FreeCommitBytes: FreeCommit));
+        var commit = CommitFollowsCard && FreeCommit is { } free ? free - c - p : FreeCommit;
+        return Task.FromResult<CardMemory?>(new CardMemory(Total, Total - Other - c - p, p, c, FreeRam, FreeCommitBytes: commit));
     }
 }
 

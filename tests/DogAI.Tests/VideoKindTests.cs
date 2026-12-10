@@ -1018,6 +1018,26 @@ public class VideoKindTests : IDisposable
         Assert.Equal(30 * Gb, new CardMemory(24 * Gb, 20 * Gb, FreeRamBytes: 30 * Gb).FreeHostBytes);
         Assert.Null(new CardMemory(24 * Gb, 20 * Gb, FreeCommitBytes: 20 * Gb).FreeHostBytes);
         Assert.Equal(29 * Gb, new CardMemory(24 * Gb, 10 * Gb, ChatBytes: 9 * Gb, FreeRamBytes: 30 * Gb, FreeCommitBytes: 20 * Gb).HostAfterClearing());
+        // What DOG.ai's own picture model and voice servers hold on the card comes back to commit when they leave it,
+        // and their working sets to both.
+        Assert.Equal(36 * Gb, new CardMemory(24 * Gb, 2 * Gb, PictureBytes: 20 * Gb, FreeRamBytes: 40 * Gb, FreeCommitBytes: 14 * Gb, PictureRamBytes: 2 * Gb).HostAfterClearing());
+        Assert.Equal(21 * Gb, new CardMemory(24 * Gb, 2 * Gb, VoiceBytes: 6 * Gb, VoiceRamBytes: Gb, FreeRamBytes: 20 * Gb, FreeCommitBytes: 15 * Gb).HostAfterClearing());
+        Assert.Equal(42 * Gb, new CardMemory(24 * Gb, 2 * Gb, PictureBytes: 20 * Gb, FreeRamBytes: 40 * Gb, PictureRamBytes: 2 * Gb).HostAfterClearing());
+        Assert.Null(new CardMemory(24 * Gb, 2 * Gb, PictureBytes: 20 * Gb, FreeCommitBytes: 14 * Gb).HostAfterClearing());
+
+        // A clip asked for right after a picture: the picture model still holds the card, and with it the commit the
+        // clip needs. It is let go and the clip is made; it is not refused for memory DOG.ai itself holds.
+        var afterPicture = new Rig(freeRam: 48 * Gb);
+        afterPicture.Card.PictureBytes = 8 * Gb;
+        afterPicture.Card.FreeCommit = wants + 2 * Gb;
+        afterPicture.Card.CommitFollowsCard = true;
+        await afterPicture.Coordinator.LoadAsync(new ImageModel(@"D:\m\c.safetensors", @"D:\m\loras"));
+        await afterPicture.Coordinator.DrawAsync(new ImageRequest("1girl", Width: 832, Height: 1216, Steps: 3));
+        Assert.True(afterPicture.Images.IsRunning);
+        Assert.Equal(wants - 6 * Gb, (await afterPicture.Card.ReadAsync())!.FreeCommitBytes);
+        await afterPicture.Engine.MakeAsync(model, Asked());
+        Assert.Single(afterPicture.Video.Made);
+        Assert.False(afterPicture.Images.IsRunning);
 
         // RAM that only shows short once the card is cleared (a guest's memory is not in the first reading's sums):
         // the chat model was set aside, the clip is refused, and the next message brings the chat model back.

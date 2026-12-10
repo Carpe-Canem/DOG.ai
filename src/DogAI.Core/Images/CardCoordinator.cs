@@ -25,8 +25,21 @@ public sealed record CardMemory(long TotalBytes, long FreeBytes, long PictureByt
     /// </summary>
     public long? FreeHostBytes => FreeRamBytes is { } ram && FreeCommitBytes is { } commit ? Math.Min(ram, commit) : FreeRamBytes;
 
-    /// <summary>The same once DOG.ai's own models have left the card, as far as can be told before anything moves (see <see cref="AfterClearing"/>).</summary>
-    public long? HostAfterClearing() => FreeHostBytes is { } host ? host + ChatBytes + VoiceRamBytes : null;
+    /// <summary>
+    /// The same once DOG.ai's own models have left the card, as far as can be told before anything moves. RAM comes
+    /// back as <see cref="AfterClearing"/> counts it, and the picture engine's own; commit comes back with everything
+    /// DOG.ai holds on the card too (the chat model, the picture model, the voice servers), because the card's
+    /// memory is charged to it. Without this a clip asked for right after a picture was refused for memory that
+    /// DOG.ai's own picture model held.
+    /// </summary>
+    public long? HostAfterClearing()
+    {
+        if (FreeRamBytes is not { } ram) return null;
+        var ramAfter = ram + ChatBytes + VoiceRamBytes + PictureRamBytes;
+        return FreeCommitBytes is { } commit
+            ? Math.Min(ramAfter, commit + ChatBytes + PictureBytes + VoiceBytes + VoiceRamBytes + PictureRamBytes)
+            : ramAfter;
+    }
 
     /// <summary>
     /// What will be free on the card, and the PC's free memory, once DOG.ai's own models have left the card for a clip,
