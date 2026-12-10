@@ -69,10 +69,10 @@ public sealed class VideoModelsTests : IDisposable
     [Fact]
     public void Other_wan_files_are_named_and_not_used()
     {
-        // Wan 2.1 1.3B, the 14B models, Wan 2.1's decoder and fast decoder.
+        // Wan 2.1 1.3B, the 14B models as .safetensors, Wan 2.1's decoder and a fast decoder for neither model.
         var wan21 = Header(("patch_embedding.weight", [1536, 16, 1, 2, 2]), ("head.head.weight", [64, 1536]));
         var wan14b = Header(("patch_embedding.weight", [5120, 16, 1, 2, 2]), ("blocks.0.cross_attn.k.weight", [5120, 5120]));
-        foreach (var header in new[] { wan21, wan14b, Header(Wan22VaeTensors(16)), Header(FastDecoderTensors(16)) })
+        foreach (var header in new[] { wan21, wan14b, Header(Wan22VaeTensors(16)), Header(FastDecoderTensors(4)) })
         {
             var verdict = VideoFileRecognizer.Classify(header);
             Assert.Equal(VideoFileKind.OtherWan, verdict.Kind);
@@ -157,6 +157,9 @@ public sealed class VideoModelsTests : IDisposable
     private string Root => Path.Combine(_dir, "models", VideoFolders.Name);
 
     private string PathOf(VideoFileRole role) => Path.Combine(Root, VideoDownloads.For(role).PartName);
+
+    /// <summary>The 5B's four files (M37 gave the roles a fifth, a two-expert kind's high-noise model).</summary>
+    private static VideoFileRole[] FourRoles => [VideoFileRole.Model, VideoFileRole.Vae, VideoFileRole.TextEncoder, VideoFileRole.FastDecoder];
 
     private void WriteAllFour()
     {
@@ -249,7 +252,7 @@ public sealed class VideoModelsTests : IDisposable
         File.WriteAllBytes(PathOf(VideoFileRole.Model) + ".part.segments", [1]);
 
         Assert.Null(VideoLibrary.DeleteModel(Root));
-        foreach (var role in Enum.GetValues<VideoFileRole>()) Assert.False(File.Exists(PathOf(role)));
+        foreach (var role in FourRoles) Assert.False(File.Exists(PathOf(role)));
         Assert.False(File.Exists(PathOf(VideoFileRole.Model) + ".part"));
         Assert.False(File.Exists(PathOf(VideoFileRole.Model) + ".part.segments"));
         Assert.True(File.Exists(other));
@@ -316,7 +319,7 @@ public sealed class VideoModelsTests : IDisposable
     {
         var set = VideoDownloads.Wan22;
         Assert.Equal(VideoFileRole.Model, set[0].Role);
-        Assert.Equal(Enum.GetValues<VideoFileRole>().Order(), set.Select(d => d.Role).Order());
+        Assert.Equal(FourRoles.Order(), set.Select(d => d.Role).Order());
         var model = VideoFolders.ModelFor(@"D:\m\video", VideoFiles.Wan22);
         Assert.Equal(model.DiffusionPath, Path.Combine(@"D:\m\video", VideoDownloads.For(VideoFileRole.Model).PartName));
         Assert.Equal(model.VaePath, Path.Combine(@"D:\m\video", VideoDownloads.For(VideoFileRole.Vae).PartName));
@@ -351,7 +354,7 @@ public sealed class VideoModelsTests : IDisposable
     public void The_job_holds_every_missing_file_each_with_its_pinned_checksum()
     {
         var root = @"D:\m\video";
-        var all = Enum.GetValues<VideoFileRole>();
+        var all = FourRoles;
         var job = VideoDownloadJobs.Build(root, all, Listings());
         Assert.Equal(VideoDownloads.UseCase, job.UseCase);
         Assert.Equal(root, job.Folder);
@@ -374,7 +377,7 @@ public sealed class VideoModelsTests : IDisposable
     [Fact]
     public void A_file_that_changed_on_hugging_face_or_is_gone_is_refused_before_anything_is_fetched()
     {
-        var all = Enum.GetValues<VideoFileRole>();
+        var all = FourRoles;
         var model = VideoDownloads.For(VideoFileRole.Model);
         Assert.Throws<DownloadRefusedException>(() => VideoDownloadJobs.Build("D:\\v", all,
             Listings(d => d == model ? new RemoteFile(d.SourcePath, d.Bytes, new string('0', 64)) : null)));
@@ -394,7 +397,7 @@ public sealed class VideoModelsTests : IDisposable
     public void A_download_in_the_list_says_which_files_are_arriving()
     {
         var root = Path.Combine(_dir, "video");
-        var job = VideoDownloadJobs.Build(root, Enum.GetValues<VideoFileRole>(), Listings());
+        var job = VideoDownloadJobs.Build(root, FourRoles, Listings());
         job.Parts[0].Done = true;
         job.Status = DownloadStatus.Running;
         Assert.Equal([VideoFileRole.TextEncoder, VideoFileRole.Vae, VideoFileRole.FastDecoder], VideoDownloadJobs.Arriving([job], root));
@@ -449,7 +452,7 @@ public sealed class VideoModelsTests : IDisposable
     [Fact]
     public void The_missing_line_names_get_models_video()
     {
-        var all = VideoDownloads.Missing([.. Enum.GetValues<VideoFileRole>()]);
+        var all = VideoDownloads.Missing([.. FourRoles]);
         Assert.Equal(ModelsPlaces.GetVideoName, all.PlaceName);
         Assert.Equal("models/get-video", all.Address);
         Assert.Contains("four files", all.Text);

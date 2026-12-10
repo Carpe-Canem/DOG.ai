@@ -23,6 +23,9 @@ public sealed partial class PictureLogFilter(Func<DateTime>? clock = null)
     /// <summary>How long a prompt's words are remembered after it was last sent. The engine keeps a finished picture for one minute.</summary>
     public static readonly TimeSpan Remember = TimeSpan.FromMinutes(10);
 
+    /// <summary>What marks the engine's line that names an applied LoRA by its full path. Such a line never reaches the log, from either engine.</summary>
+    public const string LoraPathMark = "lora_file_path";
+
     /// <summary>Words of two or three plain letters match only as whole words; shorter ones are not matched at all.</summary>
     private const int LongWord = 4;
 
@@ -58,6 +61,8 @@ public sealed partial class PictureLogFilter(Func<DateTime>? clock = null)
         if (string.IsNullOrWhiteSpace(line)) return false;
         // The engine's line for a LoRA of the other kind names the file by its full path (M35): never logged.
         if (line.Contains("no matching model weights", StringComparison.OrdinalIgnoreCase)) return false;
+        // So does its line for a LoRA it applied ("… LoRA tensors have been applied, lora_file_path = <full path>"; M37).
+        if (line.Contains(LoraPathMark, StringComparison.OrdinalIgnoreCase)) return false;
         lock (_lock)
         {
             if (!_anySent) return true;

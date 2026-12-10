@@ -124,6 +124,70 @@ public sealed class VideoServer : IVideoEngine, IDisposable
         return args;
     }
 
+    /// <summary>
+    /// The start arguments for a clip (M37): the 5B's list as it always was; a two-expert kind's own list. For a
+    /// 5B clip with a LoRA, and only then, the LoRA folder and <c>--lora-apply-mode at_runtime</c> go before
+    /// <c>--max-vram</c>: left to itself the engine merges a LoRA into the 5B's unquantized weights when the model is
+    /// loaded and then counts the model twice (18.9 GB of weights), so a clip of full size finds no room to draw in
+    /// and fails (M37 step 2; applied at run time the same clip is made, 13 s later than without a LoRA).
+    /// </summary>
+    public static IReadOnlyList<string> Arguments(VideoModel model, VideoRequest request, int port, string blankPage, string plan = VideoMemory.WholeCardPlan)
+    {
+        var withLoras = request.Loras is { Count: > 0 } && model.LoraFolder is not null;
+        if (VideoKinds.Of(model.Kind) is { } kind) return KindArguments(kind, model, withLoras, port, blankPage, plan);
+        var args = Arguments(model, request.Decoder, port, blankPage, plan, request.Faster);
+        if (!withLoras) return args;
+        var list = args.ToList();
+        // Still last: --max-vram.
+        list.InsertRange(list.Count - 2, ["--lora-model-dir", model.LoraFolder!, "--lora-apply-mode", "at_runtime"]);
+        return list;
+    }
+
+    /// <summary>
+    /// A two-expert kind's start list (M37; pinned whole by a test), the one that passed the trial: the low-noise
+    /// expert as the diffusion model and the high-noise one beside it, the text encoder, the fast decoder for the
+    /// first frame and the clip alike (no <c>--vae</c>, never <c>--taesd-preview-only</c>), the LoRA folder only for
+    /// a clip with a LoRA, the kind's own switches, and <c>--max-vram</c> last. Never <c>--lora-apply-mode</c>
+    /// (the engine applies a LoRA at run time on these quantized files by itself, and <c>immediately</c> ends it),
+    /// <c>--offload-to-cpu</c> or <c>--mmap</c>.
+    /// </summary>
+    private static List<string> KindArguments(VideoKind kind, VideoModel model, bool withLoras, int port, string blankPage, string plan)
+    {
+        var args = new List<string>
+        {
+            "--listen-ip", "127.0.0.1", "--listen-port", port.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "--diffusion-model", model.DiffusionPath,
+            "--high-noise-diffusion-model", model.HighNoisePath ?? "",
+            "--t5xxl", model.TextEncoderPath,
+            "--taesd", model.FastDecoderPath,
+        };
+        // Only a file name inside this folder is ever in a request.
+        if (withLoras) args.AddRange(["--lora-model-dir", model.LoraFolder!]);
+        args.AddRange(["--serve-html-path", blankPage, "--completed-ttl-seconds", "60", "--disable-image-metadata"]);
+        args.AddRange(kind.Switches);
+        args.AddRange(["--max-vram", plan]);
+        return args;
+    }
+
+    /// <summary>
+    /// What stops a clip's LoRAs from being sent, in words, or null (M37): a file that is not in the folder, or one
+    /// made for another model, which would fail the whole clip in the engine with a message that holds its full
+    /// path. Asked before the program is started. Files are named by file name only.
+    /// </summary>
+    public static string? LoraProblem(VideoModel model, VideoRequest request)
+    {
+        if (request.Loras is not { Count: > 0 } loras) return null;
+        if (model.LoraFolder is not { } folder) return "This video model was given no LoRA folder.";
+        foreach (var lora in loras)
+        {
+            var file = new FileInfo(Path.Combine(folder, lora.Path.Replace('/', Path.DirectorySeparatorChar)));
+            if (!file.Exists) return VideoKindWords.LoraMissing(lora.Path);
+            var verdict = VideoLoraLibrary.Recognise(file);
+            if (!VideoLoraKinds.Fits(verdict.Kind, request.Kind)) return VideoKindWords.LoraOtherModel(lora.Path, verdict.Kind, request.Kind);
+        }
+        return null;
+    }
+
     public Task<VideoResult> MakeAsync(VideoModel model, VideoRequest request, IProgress<VideoProgress>? progress = null, CancellationToken ct = default) =>
         MakeAsync(model, request, null, progress, ct);
 
@@ -134,6 +198,8 @@ public sealed class VideoServer : IVideoEngine, IDisposable
     {
         if (request.Problems() is { Count: > 0 } problems) throw new VideoEngineException(string.Join(" ", problems));
         if (model.Problem() is { } missing) throw new VideoEngineException(missing);
+        if (model.Kind != request.Kind) throw new VideoEngineException("The video model isn’t the one this clip was asked of.");
+        if (LoraProblem(model, request) is { } lora) throw new VideoEngineException(lora);
 
         await _making.WaitAsync(ct).ConfigureAwait(false);
         Interlocked.Increment(ref _busy);
@@ -143,7 +209,7 @@ public sealed class VideoServer : IVideoEngine, IDisposable
             progress?.Report(new VideoProgress(VideoStages.Starting));
             // What showing the last clip left behind goes before the engine takes its share of the PC's memory.
             OwnMemory.GiveBack();
-            var api = await StartAsync(model, request.Decoder, VideoMemory.EnginePlan(cardFreeBytes, request, freeRamBytes), request.Faster, ct).ConfigureAwait(false);
+            var api = await StartAsync(model, request, VideoMemory.EnginePlan(cardFreeBytes, request, freeRamBytes), ct).ConfigureAwait(false);
             try
             {
                 var result = await MakeWithAsync(api, request, progress, ct).ConfigureAwait(false);
@@ -154,6 +220,12 @@ public sealed class VideoServer : IVideoEngine, IDisposable
             {
                 // The program died (or was stopped) mid-clip. Its output is not quoted: it could follow a sentence.
                 throw new VideoEngineException("The video engine stopped while making the video. Try again, and DOG.ai will start it again.");
+            }
+            catch (VideoEngineException) when (RanOutOfRam)
+            {
+                // The engine's own reason is a line about shapes that says nothing to the owner (M37: seen with
+                // 20 GB of RAM free and with 12); its log line says what happened.
+                throw new VideoEngineException(VideoKindWords.OutOfRam);
             }
         }
         finally
@@ -197,7 +269,7 @@ public sealed class VideoServer : IVideoEngine, IDisposable
         return Task.CompletedTask;
     }
 
-    private async Task<SdApi> StartAsync(VideoModel model, VideoDecoder decoder, string plan, bool faster, CancellationToken ct)
+    private async Task<SdApi> StartAsync(VideoModel model, VideoRequest request, string plan, CancellationToken ct)
     {
         StopProcess();
         Changed?.Invoke();
@@ -213,7 +285,7 @@ public sealed class VideoServer : IVideoEngine, IDisposable
                 RedirectStandardError = true,
                 WorkingDirectory = Path.GetDirectoryName(exe)!,
             };
-            foreach (var arg in Arguments(model, decoder, port, ImageServer.BlankPageIn(_paths), plan, faster))
+            foreach (var arg in Arguments(model, request, port, ImageServer.BlankPageIn(_paths), plan))
                 start.ArgumentList.Add(arg);
             EngineEnvironment.Clean(start);
 
@@ -222,6 +294,7 @@ public sealed class VideoServer : IVideoEngine, IDisposable
             process.ErrorDataReceived += (_, e) => Remember(e.Data);
             process.Exited += (_, _) => Changed?.Invoke();
             lock (_recentOutput) _recentOutput.Clear();
+            _outOfRam = false;
             // No Windows error box if a library is missing: the program then ends at once and the reason is said here.
             EngineEnvironment.StartQuietly(process);
             _job.Add(process);
@@ -283,6 +356,14 @@ public sealed class VideoServer : IVideoEngine, IDisposable
         process.Dispose();
     }
 
+    /// <summary>The engine's own words when it finds no RAM for the model on its way to the card.</summary>
+    public const string OutOfRamMark = "RAM graph capacity exceeded";
+
+    /// <summary>True when the program running now, or the one that ran last, said it ran out of RAM.</summary>
+    internal bool RanOutOfRam => _outOfRam;
+
+    private volatile bool _outOfRam;
+
     /// <summary>Internal so tests can feed it the lines a program would print.</summary>
     internal void Remember(string? line)
     {
@@ -293,7 +374,27 @@ public sealed class VideoServer : IVideoEngine, IDisposable
             while (_recentOutput.Count > 60) _recentOutput.Dequeue();
         }
         Output?.Invoke(line);
-        if (_filter.Allows(line)) Logged?.Invoke(line);
+        if (line.Contains(OutOfRamMark, StringComparison.OrdinalIgnoreCase)) _outOfRam = true;
+        // The engine's line about an applied LoRA names the file by its full path (M37): only its count is logged.
+        if (AppliedLoras(line) is { } applied) Logged?.Invoke(applied);
+        else if (_filter.Allows(line)) Logged?.Invoke(line);
+    }
+
+    /// <summary>
+    /// The engine's "(800 / 960) LoRA tensors have been applied, lora_file_path = …" line without its path, or null
+    /// for any other line. Public for tests.
+    /// </summary>
+    public static string? AppliedLoras(string line)
+    {
+        var at = line.IndexOf(PictureLogFilter.LoraPathMark, StringComparison.OrdinalIgnoreCase);
+        if (at < 0) return null;
+        var open = line.IndexOf('(');
+        var close = open < 0 ? -1 : line.IndexOf(')', open);
+        var count = close > open && close < at ? line[(open + 1)..close].Replace(" ", "") : null;
+        // Only digits and a slash are taken from the line: nothing a file name could be.
+        return count is not null && count.Length <= 16 && count.All(c => char.IsAsciiDigit(c) || c == '/')
+            ? $"a LoRA was applied ({count.Replace("/", " of ")} tensors)"
+            : "a LoRA was applied";
     }
 
     /// <summary>

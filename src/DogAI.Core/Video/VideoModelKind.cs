@@ -1,0 +1,308 @@
+using DogAI.Core.Images;
+using DogAI.Core.Models;
+
+namespace DogAI.Core.Video;
+
+/// <summary>
+/// Which video model a clip is made with (M37). Saved by name in a kept clip: keep the names, add new kinds last.
+/// The first is the model of M20 to M36 and the value every clip from before reads as.
+/// </summary>
+public enum VideoModelKind
+{
+    /// <summary>Wan 2.2 TI2V-5B: a clip from a sentence, or a sentence and a first frame. Its paths are the code as it was.</summary>
+    Wan22Ti2v5B,
+
+    /// <summary>Wan 2.2 I2V 14B with the distilled four-step experts: a clip from a first frame, two models that take turns.</summary>
+    Wan22I2vA14B,
+}
+
+/// <summary>Which of a two-expert model's experts a LoRA file is applied to. Both comes first: a file whose name says neither.</summary>
+public enum VideoLoraRole
+{
+    /// <summary>Applied to both experts (sent twice), and the only role a one-model kind has.</summary>
+    Both,
+
+    /// <summary>The high-noise expert only (the request's <c>is_high_noise: true</c>).</summary>
+    High,
+
+    /// <summary>The low-noise expert only.</summary>
+    Low,
+}
+
+/// <summary>
+/// One LoRA file of a clip's request (M37): its path inside <c>&lt;models&gt;\video\loras</c>, never a full path, its
+/// strength and which expert it goes to. A pair is two of these, one High and one Low, at one strength.
+/// </summary>
+public sealed record VideoLora(string Path, double Strength = 1, VideoLoraRole Role = VideoLoraRole.Both);
+
+/// <summary>What a video model kind takes of the card and the PC's memory, as measured (M37 step 2, in the app).</summary>
+/// <param name="WholeCardFree">With this much of the cleared card free the engine is left to place the model itself (<c>--max-vram -3</c>).</param>
+/// <param name="LeastCardFree">The least free graphics memory a clip is made with; under it the clip is refused in words before the engine is asked.</param>
+/// <param name="LoraLeastCardFree">The same for a clip with a LoRA.</param>
+/// <param name="PlanReserve">What the engine is told to leave of what DOG.ai measured, when part of the card is in use.</param>
+/// <param name="LoraPlanReserve">What it is told to leave on top of that for a clip with a LoRA (the engine then takes about a gigabyte more than without).</param>
+/// <param name="RamNeed">
+/// The free memory a clip needs: the smaller of free RAM and what Windows can still commit
+/// (<see cref="Images.CardMemory.FreeHostBytes"/>), because what the engine puts on the card is charged to Windows'
+/// commit too. Under it the clip is refused in words before the engine is asked.
+/// </param>
+/// <param name="RamFirstLora">What a LoRA on an expert adds to that (a pair is one on each expert).</param>
+/// <param name="RamEachMoreLora">What each further LoRA on the same expert adds.</param>
+/// <param name="FullSpeedRam">With less free RAM than this the experts are read from the disk again for each clip (about half a minute more).</param>
+public sealed record VideoKindMemory(long WholeCardFree, long LeastCardFree, long LoraLeastCardFree, long PlanReserve, long LoraPlanReserve, long RamNeed, long RamFirstLora, long RamEachMoreLora, long FullSpeedRam)
+{
+    private const long Gb = 1L << 30;
+
+    /// <summary>The least free graphics memory this clip is made with.</summary>
+    public long LeastCardFreeFor(VideoRequest request) => request.Loras is { Count: > 0 } ? LoraLeastCardFree : LeastCardFree;
+
+    /// <summary>
+    /// The free memory this clip needs. What counts is how many LoRAs one expert gets (one expert is on the card at
+    /// a time): a pair is one each, a pair and a file for both experts is two each.
+    /// </summary>
+    public long RamNeedFor(VideoRequest request) => OnOneExpert(request) switch
+    {
+        0 => RamNeed,
+        var n => RamNeed + RamFirstLora + (n - 1) * RamEachMoreLora,
+    };
+
+    /// <summary>The most LoRAs either expert gets in this clip.</summary>
+    public static int OnOneExpert(VideoRequest request)
+    {
+        var entries = VideoLoras.Entries(request.Loras, request.Kind).ToList();
+        return Math.Max(entries.Count(e => e.HighNoise), entries.Count(e => !e.HighNoise));
+    }
+
+    /// <summary>True when part of the card is in use and the engine is told a plan.</summary>
+    public bool Crowded(long? freeBytes) => freeBytes is { } free && free < WholeCardFree;
+
+    /// <summary>
+    /// The engine's <c>--max-vram</c> for a clip: <c>-3</c> with the whole card (or one that could not be measured),
+    /// else what is free less <see cref="PlanReserve"/> (and <see cref="LoraPlanReserve"/> with a LoRA), in GiB with
+    /// one decimal, rounded down.
+    /// </summary>
+    public string PlanFor(long? freeBytes, bool loras = false) => freeBytes is not { } free || !Crowded(free)
+        ? VideoMemory.WholeCardPlan
+        : (Math.Max(10, (free - PlanReserve - (loras ? LoraPlanReserve : 0)) * 10 / Gb) / 10.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+
+    public string PlanFor(long? freeBytes, VideoRequest request) => PlanFor(freeBytes, request.Loras is { Count: > 0 });
+}
+
+/// <summary>How long a kind's clip takes, part by part, in seconds (the M37 trial's and step 2's clips).</summary>
+/// <param name="Start">Starting the program and reading the sentence.</param>
+/// <param name="FirstFrame">Reading the first frame with the fast decoder, in tiles.</param>
+/// <param name="EachExpert">Bringing one expert in and drawing its steps.</param>
+/// <param name="EachLora">What each LoRA file adds to an expert it is applied to (at run time on these files).</param>
+/// <param name="FromDisk">What a clip takes longer when Windows no longer has the experts in its cache.</param>
+public sealed record VideoKindTimes(double Start, double FirstFrame, double EachExpert, double EachLora, double Decoding, double Encoding, double FromDisk);
+
+/// <summary>
+/// One video model kind besides the 5B: one entry of <see cref="VideoKinds"/>, never a code path of its own. Every
+/// place that makes a clip branches on the kind once, at its top, as picture model kinds do (M33).
+/// </summary>
+/// <param name="Id">For element ids and settings: small letters, digits and hyphens.</param>
+/// <param name="Files">Its files with their pins, the low-noise expert (the engine's <c>--diffusion-model</c>) first.</param>
+/// <param name="Names">The same files as a kept clip names them.</param>
+/// <param name="Steps">The low-noise expert's steps (the request's <c>sample_steps</c>).</param>
+/// <param name="HighNoiseSteps">The high-noise expert's steps, done before those.</param>
+/// <param name="RequiresStartFrame">True for a model that only makes a clip from a first frame.</param>
+/// <param name="Switches">The start switches that are this kind's alone, after the common ones and before <c>--max-vram</c>.</param>
+public sealed record VideoKind(
+    VideoModelKind Kind,
+    string Id,
+    string Title,
+    string Blurb,
+    IReadOnlyList<VideoDownload> Files,
+    VideoFiles Names,
+    int Frames,
+    int Fps,
+    int Steps,
+    int HighNoiseSteps,
+    double Guidance,
+    double FlowShift,
+    bool RequiresStartFrame,
+    VideoKindMemory Memory,
+    VideoKindTimes Times,
+    IReadOnlyList<string> Switches)
+{
+    public VideoDownload File(VideoFileRole role) => Files.First(f => f.Role == role);
+
+    /// <summary>The files that are this kind's alone (the text encoder is the 5B's too).</summary>
+    public IReadOnlyList<VideoDownload> Own => [.. Files.Where(f => !f.Shared)];
+
+    public long OwnBytes => Own.Sum(f => f.Bytes);
+
+    /// <summary>The kind's size for a shape: DOG.ai's Small picture sizes, all three made and looked at in the trial.</summary>
+    public static (int Width, int Height) SizeOf(PictureShape shape) => PictureLevels.Size(shape, PictureSize.Small);
+
+    /// <summary>
+    /// The clip the owner asks for with this kind: one level, so only the sentence, the shape, the seed, the first
+    /// frame and the LoRAs are the owner's.
+    /// </summary>
+    public VideoRequest Request(string sentence, PictureShape shape, long seed = -1, byte[]? startFrame = null, IReadOnlyList<VideoLora>? loras = null)
+    {
+        var (width, height) = SizeOf(shape);
+        return new VideoRequest(sentence.Trim(), width, height, seed, VideoDecoder.Fast, startFrame,
+            Frames: Frames, Fps: Fps, Steps: Steps, Guidance: Guidance, FlowShift: FlowShift,
+            Kind: Kind, HighNoiseSteps: HighNoiseSteps, Loras: loras is { Count: > 0 } ? [.. loras] : null);
+    }
+
+    /// <summary>What the kind refuses in a request, in plain words, or nothing. Asked with the request's own problems.</summary>
+    public IReadOnlyList<string> Problems(VideoRequest request)
+    {
+        var problems = new List<string>();
+        if (RequiresStartFrame && request.StartFrame is null) problems.Add($"{Title} makes a clip from a first frame. Add one first.");
+        if (request.Faster) problems.Add($"{Title} has no **Faster**.");
+        if (request.Decoder != VideoDecoder.Fast) problems.Add($"{Title} has only its fast decoder.");
+        if (request.HighNoiseSteps is < 1 or > VideoRequest.MaxSteps) problems.Add($"Steps on the high-noise model must be between 1 and {VideoRequest.MaxSteps}.");
+        return problems;
+    }
+}
+
+/// <summary>
+/// The video model kinds besides the 5B (M37). The 5B has no entry (<see cref="Of"/> is null for it) and its paths are
+/// the code as it was: <c>SdApi.VideoBody</c>, <c>VideoServer.Arguments</c>, <see cref="VideoMemory"/> and
+/// <see cref="VideoEstimate"/> branch off for a kind only at their top.
+/// </summary>
+public static class VideoKinds
+{
+    private const long Gb = 1L << 30;
+
+    public const string TaehvRepo = VideoDownloads.TaehvRepo;
+
+    /// <summary>The commit <c>taew2_1.safetensors</c> is pinned at (its git blob there is <c>ec1a2be4…</c>, the trial's file).</summary>
+    public const string Taew21Commit = "9055eee0391548d1787938d040a161cbe396bf98";
+
+    public const string DistilledRepo = "jayn7/WAN2.2-I2V_A14B-DISTILL-LIGHTX2V-4STEP-GGUF";
+
+    public const string HighNoiseFile = "wan2.2_i2v_A14b_high_noise_lightx2v_4step_720p_260412-Q4_K_M.gguf";
+    public const string LowNoiseFile = "wan2.2_i2v_A14b_low_noise_lightx2v_4step_720p_260412-Q4_K_M.gguf";
+    public const string Taew21File = "taew2_1.safetensors";
+
+    /// <summary>
+    /// Wan 2.2 I2V 14B with lightx2v's distilled four-step experts at Q4_K_M (the owner's verdict, 2026-12-10): two
+    /// steps on each expert, guidance 1, flow shift 5, 81 frames at 16 a second. Sizes and SHA-256 as downloaded and
+    /// checked in the M37 trial. The two experts have the same header, so each also carries the SHA-256 of its first
+    /// <see cref="VideoDownload.HeadLength"/> bytes: what tells the high-noise file from the low-noise one on a look
+    /// (the whole file's checksum is checked when it is downloaded).
+    /// </summary>
+    public static VideoKind I2vA14B { get; } = new(
+        VideoModelKind.Wan22I2vA14B,
+        "wan22-i2v-14b",
+        "Wan 2.2 I2V 14B",
+        "Five-second clips from a first frame and a sentence, in four steps. Takes LoRAs made for the Wan 14B models.",
+        [
+            new(VideoFileRole.Model, VideoFolders.DiffusionModels, LowNoiseFile, DistilledRepo, "low_noise_260412/" + LowNoiseFile, null, 9_661_569_664,
+                "583d458354129099d5d49e524a857b272007a0cb0ef12dc731f84968521be845", "Apache 2.0",
+                HeadSha256: "6ae777bc00bef8edfd3f42cf764d3c82df9faf3b619a9c5b9a7c83c1f99442f3"),
+            new(VideoFileRole.HighNoiseModel, VideoFolders.DiffusionModels, HighNoiseFile, DistilledRepo, "high_noise_260412/" + HighNoiseFile, null, 9_661_569_664,
+                "18fe5780b0eb4ecb7ee88194ce10d78c375295eabadc110f9fd2961f7914cb14", "Apache 2.0",
+                HeadSha256: "63382dd97daadfba0ec59fe3dbf901bd737f12d701807e694a2ae0480d5a64ed"),
+            VideoDownloads.For(VideoFileRole.TextEncoder) with { Shared = true },
+            new(VideoFileRole.FastDecoder, VideoFolders.Vae, Taew21File, TaehvRepo, "safetensors/" + Taew21File,
+                $"https://raw.githubusercontent.com/{TaehvRepo}/{Taew21Commit}/safetensors/{Taew21File}", 22_642_902,
+                "04766eac0221b5390b985ae3fdcca652cbb4b1e8b82b28ea7ff89dfad1b1a93f", "MIT"),
+        ],
+        new VideoFiles(LowNoiseFile, "", VideoFiles.Wan22.TextEncoder, Taew21File, HighNoiseFile, VideoModelKind.Wan22I2vA14B),
+        Frames: 81,
+        Fps: 16,
+        Steps: 2,
+        HighNoiseSteps: 2,
+        Guidance: 1,
+        FlowShift: 5,
+        RequiresStartFrame: true,
+        // Measured in the app (step 2), with another program on the card and with RAM locked away.
+        // The card: the engine refuses a plan under 9.4 GiB (12 with a LoRA) and takes 1.7 GiB more than it is told
+        // (2.6 with a LoRA), so with these reserves the card keeps about 1.4 GiB. A clip was made with 12.8 GB free
+        // (163 s) and none with 11.1; with a pair at 19.1 (154 s) and none at 15.1.
+        // Memory: the engine refuses when Windows cannot commit what it is about to put on the card and a
+        // gigabyte more, and the card's memory is charged to commit one for one. With the whole card a clip takes
+        // 19.0 GiB of commit at its peak (17.0 of them the card), 22.8 with a pair (20.5), 23.3 with a pair and a
+        // file for both experts (20.8). With RAM locked away, by what the coordinator read: no clip at 18.6 GB, every
+        // one from 19.8; with a pair none at 23.4 (short by 36 MB), every one from 23.7. Three and four on one
+        // expert go by the same step, not measured with files as large as the owner's.
+        // Full speed again and again takes 27 GB of RAM free (at 24.5 both experts came from the disk for every clip).
+        new VideoKindMemory(WholeCardFree: 22 * Gb, LeastCardFree: 13 * Gb, LoraLeastCardFree: 17 * Gb, PlanReserve: 3 * Gb, LoraPlanReserve: Gb,
+            RamNeed: 21 * Gb, RamFirstLora: 4 * Gb, RamEachMoreLora: Gb, FullSpeedRam: 27 * Gb),
+        // In the app's own path (step 2): 93 s without a LoRA, 109 s with a pair, 125 s with a pair and a file for
+        // both. With the experts read from the disk again 107 to 137 s (a pair: 127 to 153 s).
+        new VideoKindTimes(Start: 9, FirstFrame: 5, EachExpert: 35, EachLora: 8, Decoding: 8, Encoding: 1, FromDisk: 40),
+        // Sage attention always (a third faster a step, the trial); it reaches both experts. The weights straight
+        // from the files to the card ("--params-backend disk"; step 2, in the app): the same frames at the same
+        // speed with 3.6 GB less of the card, which is 3.6 GB less of Windows' commit: with 20 GB free the engine's
+        // own placing failed every clip and this one made them.
+        Switches: ["--sage-attn", "--params-backend", "disk"]);
+
+    public static IReadOnlyList<VideoKind> All { get; } = [I2vA14B];
+
+    /// <summary>The kind's entry, or null for the 5B, whose paths are the code as it was.</summary>
+    public static VideoKind? Of(VideoModelKind kind) => All.FirstOrDefault(k => k.Kind == kind);
+
+    public static VideoKind? ById(string? id) => All.FirstOrDefault(k => string.Equals(k.Id, id, StringComparison.Ordinal));
+
+    /// <summary>A kind's name for a sentence.</summary>
+    public static string TitleOf(VideoModelKind kind) => Of(kind)?.Title ?? VideoDownloads.Title;
+
+    /// <summary>
+    /// For checks only, until the Video page has its **Model** group (M37 step 4): the environment variable that makes
+    /// the Video page build this kind's request and model, so a clip can be made and measured in the app. Unset, as
+    /// always outside a check, nothing changes.
+    /// </summary>
+    public const string TestVariable = "DOGAI_TEST_VIDEO_KIND";
+
+    /// <summary>For checks only: LoRA files (paths inside the LoRA folder, separated by ";") the page's clips are made with, each by its name's role.</summary>
+    public const string TestLorasVariable = "DOGAI_TEST_VIDEO_LORAS";
+
+    /// <summary>The kind <see cref="TestVariable"/> names, or null.</summary>
+    public static VideoKind? ForChecks() => ById(Environment.GetEnvironmentVariable(TestVariable)?.Trim());
+
+    /// <summary>The LoRAs <see cref="TestLorasVariable"/> names, or null.</summary>
+    public static IReadOnlyList<VideoLora>? LorasForChecks()
+    {
+        var names = Environment.GetEnvironmentVariable(TestLorasVariable);
+        if (string.IsNullOrWhiteSpace(names)) return null;
+        var loras = names.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(n => new VideoLora(ImageModelCatalog.Normalise(n), 1, VideoLoraPairs.RoleOf(n))).ToList();
+        return loras.Count > 0 ? loras : null;
+    }
+}
+
+/// <summary>What the owner is told when a kind's clip is refused before the engine is asked (M37).</summary>
+public static class VideoKindWords
+{
+    /// <summary>A card that can never hold the kind, whatever is on it.</summary>
+    public static string CardTooSmall(VideoKind kind, long least, long cardTotal, bool loras = false) =>
+        $"{kind.Title} needs about {Sizes.Gb(least)} of graphics memory{WithLora(loras)}, and this PC’s graphics card has {Sizes.Gb(cardTotal)}.";
+
+    private static string WithLora(bool loras) => loras ? " with a LoRA" : "";
+
+    /// <param name="after">True once DOG.ai has made room; false when the reading before already shows it.</param>
+    /// <param name="why">What to do about it, with a space before it.</param>
+    public static string TooLittleCard(VideoKind kind, long least, long free, string why, bool after, bool loras = false) => after
+        ? $"{kind.Title} needs about {Sizes.Gb(least)} of graphics memory{WithLora(loras)}, and only {Sizes.Gb(free)} is free after DOG.ai made room.{why}"
+        : $"{kind.Title} needs about {Sizes.Gb(least)} of graphics memory{WithLora(loras)}, and only about {Sizes.Gb(free)} would be free after DOG.ai made room.{why}";
+
+    /// <summary>Too little RAM: the engine brings each expert through the PC's own memory on its way to the card.</summary>
+    public static string TooLittleRam(VideoKind kind, VideoRequest request, long wants, long free) =>
+        $"{kind.Title} needs about {Sizes.Gb(wants)} of free memory (RAM){(VideoKindMemory.OnOneExpert(request) switch { 0 => "", 1 => " with a LoRA", _ => " with these LoRAs" })}, and only {Sizes.Gb(free)} is free. Close other programs, then try again.";
+
+    /// <summary>A LoRA the clip names is not in the folder. Named by its file name only, never a path.</summary>
+    public static string LoraMissing(string path) =>
+        $"The LoRA {Text.ScreenNames.Value(LoraNotes.FileName(path))} isn’t in the video LoRA folder anymore.";
+
+    /// <summary>A LoRA of another model's shapes fails the whole clip in the engine, so it is refused first.</summary>
+    public static string LoraOtherModel(string path, VideoLoraKind lora, VideoModelKind model) =>
+        $"The LoRA {Text.ScreenNames.Value(LoraNotes.FileName(path))} {VideoLoraKinds.OtherModel(lora, model)}.";
+
+    /// <summary>
+    /// What is said when the engine itself ran out of RAM (its log says "RAM graph capacity exceeded"; the reason it
+    /// gives the clip is a line about shapes). DOG.ai refuses first where it can tell; this is for when it could not.
+    /// </summary>
+    public const string OutOfRam = "The PC ran out of free memory (RAM) while the video was being made. Close other programs, then try again.";
+
+    /// <summary>
+    /// What stands in for the engine's own words about a LoRA (M35, M37): its lines name the file by its full path,
+    /// which goes neither to the screen nor to the log.
+    /// </summary>
+    public const string LoraNotApplied = "A LoRA couldn’t be applied to this video model. It may have been made for another model.";
+}

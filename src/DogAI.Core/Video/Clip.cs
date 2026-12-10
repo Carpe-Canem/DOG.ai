@@ -71,7 +71,24 @@ public sealed class Clip
     /// </summary>
     public int Parts { get; set; } = 1;
 
-    /// <summary>The model's four files, each as its path inside its own folder (<see cref="VideoFiles"/>).</summary>
+    /// <summary>
+    /// Which model made it (M37), saved by name. <see cref="VideoModelKind.Wan22Ti2v5B"/> on every clip kept before.
+    /// </summary>
+    public VideoModelKind Kind { get; set; }
+
+    /// <summary>A two-expert kind's high-noise expert, as its path inside its folder; null for the 5B, whose <see cref="Vae"/> is set instead (a two-expert kind's is empty).</summary>
+    public string? HighNoise { get; set; }
+
+    /// <summary>A two-expert kind's steps on its high-noise expert (<see cref="VideoRequest.HighNoiseSteps"/>); 0 for the 5B.</summary>
+    public int HighNoiseSteps { get; set; }
+
+    /// <summary>
+    /// The LoRA files it was made with, as <see cref="VideoLoras.ToJson"/> writes them (each by its path inside the
+    /// video LoRA folder, with its strength and its expert); null for none, as on every clip kept before M37.
+    /// </summary>
+    public string? Loras { get; set; }
+
+    /// <summary>The model's files, each as its path inside its own folder (<see cref="VideoFiles"/>).</summary>
     public string Model { get; set; } = "";
     public string Vae { get; set; } = "";
     public string TextEncoder { get; set; } = "";
@@ -108,7 +125,10 @@ public sealed class Clip
     /// <summary>How long the video plays, in seconds (all of its parts).</summary>
     public double Seconds => VideoClips.SecondsOf(Frames, Fps, Parts);
 
-    public VideoFiles Files => new(Model, Vae, TextEncoder, FastDecoder);
+    public VideoFiles Files => new(Model, Vae, TextEncoder, FastDecoder, HighNoise, Kind);
+
+    /// <summary>The LoRAs it was made with, read back; none when it had none.</summary>
+    public IReadOnlyList<VideoLora> LoraList => VideoLoras.Read(Loras) ?? [];
 
     /// <summary>
     /// A finished clip, ready to keep. <paramref name="files"/> names the model it was made with. For a joined clip
@@ -136,6 +156,10 @@ public sealed class Clip
             Compression = request.Compression,
             Faster = request.Faster,
             Parts = parts,
+            Kind = request.Kind,
+            HighNoise = named.HighNoise,
+            HighNoiseSteps = request.HighNoiseSteps,
+            Loras = VideoLoras.ToJson(request.Loras),
             Model = named.Model,
             Vae = named.Vae,
             TextEncoder = named.TextEncoder,
@@ -153,7 +177,13 @@ public sealed class Clip
     /// read when the clip had one. For a joined clip it makes the <b>last part</b> again, never the whole video.
     /// </summary>
     public VideoRequest ToRequest() =>
-        new(Prompt, Width, Height, Seed, Decoder, StartFrame, NegativePrompt, Frames, Fps, Steps, Sampler, Guidance, FlowShift, Compression) { Faster = Faster };
+        new(Prompt, Width, Height, Seed, Decoder, StartFrame, NegativePrompt, Frames, Fps, Steps, Sampler, Guidance, FlowShift, Compression)
+        {
+            Faster = Faster,
+            Kind = Kind,
+            HighNoiseSteps = HighNoiseSteps,
+            Loras = VideoLoras.Read(Loras),
+        };
 
     /// <summary>The model to make it again with. <paramref name="videoRoot"/> is the video models folder as it is now.</summary>
     public VideoModel ModelIn(string videoRoot) => VideoFolders.ModelFor(videoRoot, Files);
@@ -170,6 +200,9 @@ public sealed class Clip
             problems.Add("The still isn’t a small WebP of the video’s first frame.");
         // A full path would tie the clip to one PC and one folder, and would say where the owner keeps things.
         problems.AddRange(Files.Problems());
+        // The LoRAs must be readable: else it could not be made again as it was.
+        VideoLoras.Read(Loras, out var damaged);
+        if (damaged) problems.Add("The video’s LoRAs can’t be read.");
         if (Seed < 0) problems.Add("The video’s seed isn’t known.");
         // The first frame is checked with the request it is part of.
         problems.AddRange(ToRequest().Problems());

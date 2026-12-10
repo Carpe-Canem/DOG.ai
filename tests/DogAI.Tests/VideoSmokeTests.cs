@@ -445,7 +445,7 @@ public class VideoSmokeTests(ITestOutputHelper output)
     /// against file: the muxer gives the track a random number of six or seven bytes, so two files with the same
     /// frames differ in a few bytes and now and then in length (seen in M21 step 2: 768,050 and 768,051 bytes).
     /// </summary>
-    private static int Differing(byte[] a, byte[] b)
+    internal static int Differing(byte[] a, byte[] b)
     {
         var (first, second) = (FramesOf(a), FramesOf(b));
         return first.Count == second.Count && first.Count > 0 ? first.Zip(second).Count(pair => !pair.First.AsSpan().SequenceEqual(pair.Second)) : -1;

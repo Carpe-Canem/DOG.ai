@@ -528,7 +528,12 @@ else
     /// <summary>The shape used: the first frame's when there is one.</summary>
     private PictureShape Shape => Session.Frame?.Shape ?? _controls.Shape;
 
-    private VideoRequest Build() => VideoRequest.For(Session.Sentence, Quality, Shape, _controls.Seed ?? -1, Session.Frame?.Bytes, _controls.Faster);
+    private VideoRequest Build() =>
+        // For checks only, until this page has its Model group (M37 step 4): DOGAI_TEST_VIDEO_KIND makes Draw's clip a
+        // model kind's own, so it can be made and measured in the app. Unset, as always outside a check: the clip of ever.
+        VideoKinds.ForChecks() is { } kind
+            ? kind.Request(Session.Sentence, Shape, _controls.Seed ?? -1, Session.Frame?.Bytes, VideoKinds.LorasForChecks())
+            : VideoRequest.For(Session.Sentence, Quality, Shape, _controls.Seed ?? -1, Session.Frame?.Bytes, _controls.Faster);
 
     /// <summary>
     /// How long the clip will take: warm only when Windows can still have the model's files (M24: by the free RAM,
@@ -843,7 +848,7 @@ else
         _note = null;
         var request = Build();
         var estimate = Estimate();
-        var model = VideoFolders.ModelFor(_root, VideoFiles.Wan22);
+        var model = VideoFolders.ModelFor(_root, VideoFiles.For(request.Kind));
         var chatWasIn = Engine.IsLoaded;
         try
         {

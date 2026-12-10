@@ -32,7 +32,6 @@ public class PictureLogFilterTests
         "[I] decode_first_stage completed, taking 0.41s --- image.cpp:1550",
         "[I] generate_image completed in 5.92s --- image.cpp:1560",
         "[W] align hires target up 1248x1824 to 1280x1856 (multiple=64) --- request.cpp:540",
-        "[I] (1680 / 1680) LoRA tensors have been applied, lora_file_path = D:\\Models\\image\\loras\\Incase.safetensors --- lora.hpp:812",
         "[E] generate_image failed --- image.cpp:1570",
         "ggml_backend_cuda_buffer_type_alloc_buffer: allocating 2048.00 MiB on device 0: cudaMalloc failed: out of memory",
         "CUDA error: out of memory",
@@ -49,6 +48,20 @@ public class PictureLogFilterTests
         Assert.True(filter.Allows("anything at all, even " + Marker));
         Assert.False(filter.Allows(""));
         Assert.False(filter.Allows(null));
+        Assert.Equal(0, filter.TakeHeldBack());
+    }
+
+    [Fact]
+    public void The_line_that_names_an_applied_lora_by_its_full_path_never_passes()
+    {
+        // M37: the file's name is the owner's. Before any prompt was sent too, when every other line passes.
+        const string line = "[I] (1680 / 1680) LoRA tensors have been applied, lora_file_path = D:\\Models\\image\\loras\\made-up-zqx.safetensors --- lora.hpp:812";
+        var filter = new PictureLogFilter();
+        Assert.False(filter.Allows(line));
+        filter.Sending(Request);
+        Assert.False(filter.Allows(line));
+        Assert.False(filter.Allows("[I] diffusion: (800 / 960) LoRA tensors have been applied, LORA_FILE_PATH = D:\\m\\video\\loras\\made-up-zqx_high.safetensors --- lora.hpp:1136"));
+        // Not counted as held back for its words: it is dropped for what it is.
         Assert.Equal(0, filter.TakeHeldBack());
     }
 

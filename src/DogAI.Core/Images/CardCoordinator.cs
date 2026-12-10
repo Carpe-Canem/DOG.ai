@@ -12,9 +12,22 @@ namespace DogAI.Core.Images;
 /// The system memory the picture engine holds (its working set): what a picture model that is already in it needs no
 /// more of. M33 step 2, for the kinds with a RAM line (<see cref="PictureKindMemory.LeastFreeRamBytes"/>).
 /// </param>
+/// <param name="FreeCommitBytes">
+/// What Windows can still commit (RAM and the page file together, less what every program asked for), or null when
+/// it was not measured. M37: the picture engine checks it before it brings a video model kind's expert to the card.
+/// </param>
 public sealed record CardMemory(long TotalBytes, long FreeBytes, long PictureBytes = 0, long ChatBytes = 0, long? FreeRamBytes = null,
-    long VoiceBytes = 0, long VoiceRamBytes = 0, long PictureRamBytes = 0)
+    long VoiceBytes = 0, long VoiceRamBytes = 0, long PictureRamBytes = 0, long? FreeCommitBytes = null)
 {
+    /// <summary>
+    /// The memory an engine can count on for a video model kind (M37): the smaller of free RAM and what Windows can
+    /// still commit, which is the very number the engine itself goes by. Null when RAM was not measured.
+    /// </summary>
+    public long? FreeHostBytes => FreeRamBytes is { } ram && FreeCommitBytes is { } commit ? Math.Min(ram, commit) : FreeRamBytes;
+
+    /// <summary>The same once DOG.ai's own models have left the card, as far as can be told before anything moves (see <see cref="AfterClearing"/>).</summary>
+    public long? HostAfterClearing() => FreeHostBytes is { } host ? host + ChatBytes + VoiceRamBytes : null;
+
     /// <summary>
     /// What will be free on the card, and the PC's free memory, once DOG.ai's own models have left the card for a clip,
     /// as far as can be told before Draw: the chat model is set aside, the picture model let go and the voice servers
@@ -958,11 +971,15 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
                 // A guest that was on its way onto the card when the clip was asked for is let in first (seconds),
                 // so the card is measured with it there and not a moment before it arrives.
                 await _door.EmptyAsync(ct).ConfigureAwait(false);
-                var card = await ClearForVideoAsync(request, progress, ct).ConfigureAwait(false);
+                // A model kind besides the 5B has its own lines for the card and for RAM (M37); the 5B's are as they were.
+                var kind = VideoKinds.Of(request.Kind);
+                var card = kind is null
+                    ? await ClearForVideoAsync(request, progress, ct).ConfigureAwait(false)
+                    : await ClearForKindVideoAsync(kind, request, progress, ct).ConfigureAwait(false);
                 var free = card?.FreeBytes;
                 // The engine is told what is free: it does not see what other programs hold (VideoMemory.EnginePlan).
                 var place = VideoMemory.Place(free, card?.FreeRamBytes, request);
-                IsVideoCrowded = VideoMemory.Crowded(free);
+                IsVideoCrowded = kind is null ? VideoMemory.Crowded(free) : kind.Memory.Crowded(free);
                 _videoFromDisk = place == VideoModelPlace.Disk;
                 _videoFilesStayed = VideoMemory.FilesStay(card?.FreeRamBytes, place, request);
                 if (IsVideoCrowded) Changed?.Invoke();
@@ -1106,6 +1123,105 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
             : VideoMemory.Crowded(now.FreeBytes)
                 ? $"a video needs the whole card (about {Gb(need)}); {moved}. Only {Gb(now.FreeBytes)} is free ({(planned ? "the card is smaller than that" : "something else holds part of the card")}), so the video engine was told to plan with {VideoMemory.EnginePlan(now.FreeBytes, request, now.FreeRamBytes)} GB and to send no previews; {where}."
                 : $"a video needs the whole card (about {Gb(need)}); {moved}. {Gb(now.FreeBytes)} is free.");
+        return now;
+    }
+
+    /// <summary>
+    /// The same for a video model kind besides the 5B (M37): everything of DOG.ai's leaves the card, then the kind's
+    /// own lines decide (<see cref="VideoKindMemory"/>). Too little of the card or too little RAM is said in words
+    /// before the engine is asked, and, where the reading shows it beforehand, before anything is moved.
+    /// </summary>
+    private async Task<CardMemory?> ClearForKindVideoAsync(VideoKind kind, VideoRequest request, IProgress<VideoProgress>? progress, CancellationToken ct)
+    {
+        var memory = kind.Memory;
+        var withLoras = request.Loras is { Count: > 0 };
+        var least = memory.LeastCardFreeFor(request);
+        var wants = memory.RamNeedFor(request);
+        var stopped = Interlocked.Exchange(ref _stoppedLoad, 0) == 1;
+        var before = await _meter.ReadAsync(ct).ConfigureAwait(false);
+        if (before is not null && before.TotalBytes - VideoMemory.WindowsHolds + VideoMemory.CardSizeSlack < least)
+            throw new VideoEngineException(VideoKindWords.CardTooSmall(kind, least, before.TotalBytes, withLoras));
+        // What the reading already shows is said before anything of DOG.ai's is moved (the chat model keeps its place).
+        // Not while a guest is on the card: what the document search or the speech model holds is not in the reading's sums.
+        if (before is not null && !_guests.Any(g => g.HoldsMemory))
+        {
+            var (cardAfter, _) = before.AfterClearing();
+            var ramAfter = before.HostAfterClearing();
+            if (cardAfter < least)
+                throw new VideoEngineException(VideoKindWords.TooLittleCard(kind, least, cardAfter, " Another program is using the graphics card. Close it, then try again.", after: false, withLoras));
+            if (ramAfter is { } would && would < wants)
+                throw new VideoEngineException(VideoKindWords.TooLittleRam(kind, request, wants, would));
+        }
+
+        var gone = new List<string>();
+        var stayed = new List<string>();
+        if (_chat.IsLoaded || _images.IsRunning || _guests.Any(g => g.HoldsMemory)) progress?.Report(new VideoProgress(VideoStages.MakingRoom));
+        var waited = false;
+        while (_chat.IsLoaded)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (await _chat.RestAsync().ConfigureAwait(false))
+            {
+                Interlocked.Exchange(ref _restedBytes, before?.ChatBytes ?? 0);
+                Interlocked.Exchange(ref _restedForVideo, 1);
+                gone.Add($"{ChatName} ({Gb(before?.ChatBytes ?? -1)}) was set aside");
+                break;
+            }
+            // A reply is being written. It is never cut off; the video waits for it.
+            if (!waited) progress?.Report(new VideoProgress(VideoStages.Waiting));
+            waited = true;
+            await Task.Delay(PollInterval, ct).ConfigureAwait(false);
+        }
+        if (waited) progress?.Report(new VideoProgress(VideoStages.MakingRoom));
+        if (_images.IsRunning)
+        {
+            await _images.ReleaseAsync(ct).ConfigureAwait(false);
+            gone.Add($"{PictureName} was let go");
+        }
+        foreach (var guest in _guests)
+        {
+            if (!guest.HoldsMemory) continue;
+            var working = guest.IsBusy;
+            if (await guest.StepOffAsync(ct).ConfigureAwait(false))
+                gone.Add(working ? $"{guest.Name} left the card and carries on on the processor" : $"{guest.Name} was let go");
+            else stayed.Add(guest.Name);
+        }
+
+        // What a program held is given back a moment after it ends: look again a few times before believing a full
+        // card (also right after a clip, whose own program ended a moment ago).
+        var now = gone.Count == 0 ? before : await _meter.ReadAsync(ct).ConfigureAwait(false);
+        for (var look = 0; look < (gone.Count > 0 ? 10 : 4) && now is not null && memory.Crowded(now.FreeBytes); look++)
+        {
+            await Task.Delay(PollInterval, ct).ConfigureAwait(false);
+            now = await _meter.ReadAsync(ct).ConfigureAwait(false);
+        }
+
+        var setAside = _chat.IsResting && (stopped || gone.Count > 0 && gone[0].StartsWith(ChatName, StringComparison.Ordinal));
+        LastDecision = new CardDecision(setAside ? CardChoice.SetChatAside : CardChoice.NothingLoaded, memory.WholeCardFree, now?.FreeBytes ?? -1);
+        var moved = gone.Count == 0 ? "nothing else was on the card" : CardCleared.List(gone);
+        if (now is null)
+        {
+            Noted?.Invoke($"{kind.Title} takes the whole card; {moved}. The card could not be measured.");
+            return null;
+        }
+        if (now.FreeBytes < least)
+        {
+            Noted?.Invoke($"{kind.Title} needs about {Gb(least)} of the card; {moved}, and only {Gb(now.FreeBytes)} is free, so the video was not made.");
+            var why = stayed.Count > 0
+                ? $" {char.ToUpperInvariant(stayed[0][0])}{CardCleared.List(stayed)[1..]} {(stayed.Count == 1 ? "is" : "are")} being used and {(stayed.Count == 1 ? "stays" : "stay")} in graphics memory. Try again when {(stayed.Count == 1 ? "it’s" : "they’re")} done."
+                : " Close other programs that use the graphics card, then try again.";
+            throw new VideoEngineException(VideoKindWords.TooLittleCard(kind, least, now.FreeBytes, why, after: true, withLoras));
+        }
+        if (now.FreeHostBytes is { } ram && ram < wants)
+        {
+            Noted?.Invoke($"{kind.Title} needs about {Gb(wants)} of RAM free{(request.Loras is { Count: > 0 } ? " with a LoRA" : "")}; {moved}, and only {Gb(ram)} is free, so the video was not made.");
+            throw new VideoEngineException(VideoKindWords.TooLittleRam(kind, request, wants, ram));
+        }
+        var freeRam = now.FreeRamBytes is not { } r ? "RAM not measured"
+            : Gb(r) + " of RAM free" + (now.FreeCommitBytes is { } commit ? $" (Windows can still commit {Gb(commit)})" : "");
+        Noted?.Invoke(memory.Crowded(now.FreeBytes)
+            ? $"{kind.Title} takes the whole card; {moved}. Only {Gb(now.FreeBytes)} is free (something else holds part of the card), so the video engine was told to plan with {memory.PlanFor(now.FreeBytes, request)} GB; {freeRam}."
+            : $"{kind.Title} takes the whole card; {moved}. {Gb(now.FreeBytes)} is free; {freeRam}.");
         return now;
     }
 

@@ -30,16 +30,28 @@ public enum VideoDecoder
 /// <param name="VaePath">Its own decoder.</param>
 /// <param name="TextEncoderPath">The text encoder that reads the sentence (a .gguf for the recommended set).</param>
 /// <param name="FastDecoderPath">The fast decoder, which also makes the full-size previews.</param>
-public sealed record VideoModel(string DiffusionPath, string VaePath, string TextEncoderPath, string FastDecoderPath)
+/// <param name="Kind">Which model the files are (M37). A two-expert kind has no decoder of its own: <paramref name="VaePath"/> is empty, and <paramref name="DiffusionPath"/> is its low-noise expert.</param>
+/// <param name="HighNoisePath">A two-expert kind's high-noise expert; null for the 5B.</param>
+/// <param name="LoraFolder">The folder LoRAs are named inside (the video models folder's <c>loras</c>). The engine is given it only for a clip with a LoRA.</param>
+public sealed record VideoModel(string DiffusionPath, string VaePath, string TextEncoderPath, string FastDecoderPath,
+    VideoModelKind Kind = VideoModelKind.Wan22Ti2v5B, string? HighNoisePath = null, string? LoraFolder = null)
 {
-    /// <summary>The four paths with what each is called in a sentence.</summary>
-    public IReadOnlyList<(string Path, string Name)> Files =>
-    [
-        (DiffusionPath, "video model"),
-        (VaePath, "video model’s decoder"),
-        (TextEncoderPath, "text encoder"),
-        (FastDecoderPath, "fast decoder"),
-    ];
+    /// <summary>The model's paths with what each is called in a sentence: four for the 5B, as ever.</summary>
+    public IReadOnlyList<(string Path, string Name)> Files => VideoKinds.Of(Kind) is null
+        ?
+        [
+            (DiffusionPath, "video model"),
+            (VaePath, "video model’s decoder"),
+            (TextEncoderPath, "text encoder"),
+            (FastDecoderPath, "fast decoder"),
+        ]
+        :
+        [
+            (DiffusionPath, "low-noise video model"),
+            (HighNoisePath ?? "", "high-noise video model"),
+            (TextEncoderPath, "text encoder"),
+            (FastDecoderPath, "fast decoder"),
+        ];
 
     /// <summary>
     /// What stops the model from being used, in plain words, or null: a file of another format (never opened) or one
@@ -83,6 +95,12 @@ public sealed record VideoModel(string DiffusionPath, string VaePath, string Tex
 /// third faster at Quick and a quarter at Better, the same clip to the eye, but not the same frames: so it is part of
 /// the request and kept with the clip. Without it a clip is started and asked for exactly as in M20.
 /// </param>
+/// <param name="Kind">
+/// Which model makes the clip (M37; last with <paramref name="HighNoiseSteps"/> and <paramref name="Loras"/>, each with
+/// a default, so a 5B request is the record it was). A kind's own request is <see cref="VideoKind.Request"/>.
+/// </param>
+/// <param name="HighNoiseSteps">A two-expert kind's steps on its high-noise expert, done before <paramref name="Steps"/>; 0 for the 5B.</param>
+/// <param name="Loras">The LoRA files applied, in order, each by its path inside the video LoRA folder; null for none.</param>
 public sealed record VideoRequest(
     string Prompt,
     int Width = 960,
@@ -100,7 +118,10 @@ public sealed record VideoRequest(
     int Compression = 70,
     bool Preview = false,
     int PreviewEvery = 4,
-    bool Faster = false)
+    bool Faster = false,
+    VideoModelKind Kind = VideoModelKind.Wan22Ti2v5B,
+    int HighNoiseSteps = 0,
+    IReadOnlyList<VideoLora>? Loras = null)
 {
     /// <summary>121 frames at 24 a second.</summary>
     public const int FiveSeconds = 121;
@@ -195,6 +216,11 @@ public sealed record VideoRequest(
         if (PreviewEvery < 1) problems.Add("Previews must come every step or less often.");
         if (string.IsNullOrWhiteSpace(Sampler)) problems.Add("No sampler is chosen.");
         if (StartFrame is not null && sized && VideoStartFrame.Problem(StartFrame, Width, Height) is { } frame) problems.Add(frame);
+        // What only a kind has, and what a kind refuses (M37): asked last, so a 5B request's problems are what they were.
+        if (VideoKinds.Of(Kind) is { } kind) problems.AddRange(kind.Problems(this));
+        else if (!Enum.IsDefined(Kind)) problems.Add("The video model isn’t one DOG.ai knows.");
+        else if (HighNoiseSteps != 0) problems.Add("Only a video model with two experts has steps of its own for the high-noise one.");
+        problems.AddRange(VideoLoras.Problems(Loras, Kind));
         return problems;
     }
 }

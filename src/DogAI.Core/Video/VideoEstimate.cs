@@ -60,8 +60,9 @@ public sealed record VideoEstimate(double Start, double Drawing, double Decoding
     /// The files a clip reads at its start, in bytes: the model and the text encoder (15 GB), and for the model's own
     /// decoder that too (16.3 GB). Windows keeps them in its file cache after a clip only while it has the room.
     /// </summary>
-    public static long FilesBytes(VideoRequest request) =>
-        VideoDownloads.For(VideoFileRole.Model).Bytes + VideoDownloads.For(VideoFileRole.TextEncoder).Bytes
+    public static long FilesBytes(VideoRequest request) => VideoKinds.Of(request.Kind) is { } kind
+        ? kind.Files.Sum(f => f.Bytes)
+        : VideoDownloads.For(VideoFileRole.Model).Bytes + VideoDownloads.For(VideoFileRole.TextEncoder).Bytes
         + VideoDownloads.For(VideoFileRole.FastDecoder).Bytes
         + (request.Decoder == VideoDecoder.Own ? VideoDownloads.For(VideoFileRole.Vae).Bytes : 0);
 
@@ -95,6 +96,8 @@ public sealed record VideoEstimate(double Start, double Drawing, double Decoding
     /// <param name="fromDisk">The model is read from the disk at every step (too little free RAM): never warm, and every step longer.</param>
     public static VideoEstimate For(VideoRequest request, bool warm = false, bool fromDisk = false)
     {
+        // A kind has its own few numbers (M37): one size class, one level, two experts that take turns.
+        if (VideoKinds.Of(request.Kind) is { } kind) return ForKind(kind, request, warm);
         if (fromDisk)
         {
             var plain = For(request, warm: false);
@@ -114,6 +117,19 @@ public sealed record VideoEstimate(double Start, double Drawing, double Decoding
             request.Steps * At(PerStep, megapixels) * length * (request.Faster ? FasterShare(megapixels) : 1),
             request.Decoder == VideoDecoder.Fast ? FastDecoder : At(OwnDecoder, megapixels) * frames,
             At(Encoder, megapixels) * frames);
+    }
+
+    /// <summary>
+    /// A kind's clip (M37): each expert is brought in and draws its steps in turn, so "drawing" is both experts'
+    /// time, longer with a LoRA (applied at run time on these files). Cold, Windows no longer has the experts in
+    /// its cache and reads both from the disk.
+    /// </summary>
+    private static VideoEstimate ForKind(VideoKind kind, VideoRequest request, bool warm)
+    {
+        var t = kind.Times;
+        // Every entry of the request's LoRA list is one file applied to one expert.
+        var applied = VideoLoras.Entries(request.Loras, request.Kind).Count();
+        return new VideoEstimate(t.Start + (warm ? 0 : t.FromDisk) + t.FirstFrame, 2 * t.EachExpert + applied * t.EachLora, t.Decoding, t.Encoding);
     }
 
     /// <summary>"about 2 minutes", "about 3½ minutes", "about 40 seconds": the whole clip, for the line beside Draw.</summary>
@@ -367,7 +383,9 @@ public static class VideoMemory
     /// memory and free RAM measured after the card was cleared. Unmeasured RAM counts as enough, as it did before M24.
     /// </summary>
     public static VideoModelPlace Place(long? cardFreeBytes, long? freeRamBytes, VideoRequest request) =>
-        PlanTenths(cardFreeBytes, freeRamBytes, request) is not { } plan ? VideoModelPlace.WholeCard
+        // A kind's experts are always on the card, one at a time (M37): with the whole card, or by a plan.
+        VideoKinds.Of(request.Kind) is { } kind ? (kind.Memory.Crowded(cardFreeBytes) ? VideoModelPlace.Card : VideoModelPlace.WholeCard)
+        : PlanTenths(cardFreeBytes, freeRamBytes, request) is not { } plan ? VideoModelPlace.WholeCard
         : plan >= OnCardPlanTenths ? VideoModelPlace.Card
         // A Better clip is not made from the disk: without the RAM it is refused (RamShortFor).
         : request.Decoder == VideoDecoder.Fast && freeRamBytes is { } ram && ram < PlannedRamNeed ? VideoModelPlace.Disk
@@ -419,6 +437,7 @@ public static class VideoMemory
     /// out (the next read them again: 24 seconds); on 64 GB they always stayed. Unmeasured RAM counts as enough.
     /// </summary>
     public static bool FilesStay(long? freeRamBytes, VideoModelPlace place, VideoRequest request) =>
+        VideoKinds.Of(request.Kind) is { } kind ? freeRamBytes is not { } free || free >= kind.Memory.FullSpeedRam :
         freeRamBytes is not { } ram || ram >= VideoEstimate.FilesBytes(request) + EngineRam(place);
 
     /// <summary>
@@ -428,7 +447,7 @@ public static class VideoMemory
     /// again (2.7 seconds from Windows' memory, 17 to 18 from the disk on a PC with 16 GB of RAM: 85 seconds a clip).
     /// So none is asked for there (M24; frames checked the same with and without).
     /// </summary>
-    public static bool PreviewsFit(VideoRequest request) => !IsLarge(request);
+    public static bool PreviewsFit(VideoRequest request) => VideoKinds.Of(request.Kind) is null && !IsLarge(request);
 
     /// <summary>
     /// What a graphics card reports for its size is a little under the size on the box (this PC's 24 GB card says
@@ -553,6 +572,7 @@ public static class VideoMemory
     /// </summary>
     /// <param name="freeRamBytes">The PC's free RAM, or null when it was not measured: with too little for the model a Quick clip gets <see cref="PlanCapFromDisk"/>.</param>
     public static string EnginePlan(long? freeBytes, VideoRequest request, long? freeRamBytes = null) =>
+        VideoKinds.Of(request.Kind) is { } kind ? kind.Memory.PlanFor(freeBytes, request) :
         PlanTenths(freeBytes, freeRamBytes, request) is { } tenths
             ? (tenths / 10.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
             : WholeCardPlan;
@@ -609,14 +629,34 @@ public static class VideoFolders
     public const string TextEncoders = "text_encoders";
     public const string Vae = "vae";
 
+    /// <summary>Video LoRAs (M37): not one of <see cref="All"/>, whose files are a model's; listed by <c>VideoLoraLibrary</c>.</summary>
+    public const string Loras = "loras";
+
+    /// <summary>The folder a clip's LoRAs are named inside.</summary>
+    public static string LoraFolder(string root) => Path.Combine(root, Loras);
+
     public static IReadOnlyList<string> All { get; } = [DiffusionModels, TextEncoders, Vae];
 
     /// <summary>The full paths of a set of files under the video models folder <paramref name="root"/>.</summary>
-    public static VideoModel ModelFor(string root, VideoFiles files) => new(
-        In(root, DiffusionModels, files.Model),
-        In(root, Vae, files.Vae),
-        In(root, TextEncoders, files.TextEncoder),
-        In(root, Vae, files.FastDecoder));
+    public static VideoModel ModelFor(string root, VideoFiles files) => VideoKinds.Of(files.Kind) is null
+        ? new(
+            In(root, DiffusionModels, files.Model),
+            In(root, Vae, files.Vae),
+            In(root, TextEncoders, files.TextEncoder),
+            In(root, Vae, files.FastDecoder),
+            LoraFolder: LoraFolder(root))
+        // A two-expert kind (M37): no decoder of its own, and its high-noise expert beside the low-noise one.
+        : new(
+            In(root, DiffusionModels, files.Model),
+            "",
+            In(root, TextEncoders, files.TextEncoder),
+            In(root, Vae, files.FastDecoder),
+            files.Kind,
+            In(root, DiffusionModels, files.HighNoise ?? ""),
+            LoraFolder(root));
+
+    /// <summary>A kind's own files under <paramref name="root"/>.</summary>
+    public static VideoModel ModelFor(string root, VideoModelKind kind) => ModelFor(root, VideoFiles.For(kind));
 
     private static string In(string root, string folder, string file) =>
         Path.Combine(root, folder, file.Replace('/', Path.DirectorySeparatorChar));
@@ -630,22 +670,35 @@ public static class VideoFolders
 /// <param name="Vae">Inside <see cref="VideoFolders.Vae"/>.</param>
 /// <param name="TextEncoder">Inside <see cref="VideoFolders.TextEncoders"/>.</param>
 /// <param name="FastDecoder">Inside <see cref="VideoFolders.Vae"/> too: it is a decoder.</param>
-public sealed record VideoFiles(string Model, string Vae, string TextEncoder, string FastDecoder)
+/// <param name="HighNoise">A two-expert kind's high-noise expert, inside <see cref="VideoFolders.DiffusionModels"/> (M37); null for the 5B.</param>
+/// <param name="Kind">Which model the files are. A two-expert kind has no decoder of its own: its <paramref name="Vae"/> is empty.</param>
+public sealed record VideoFiles(string Model, string Vae, string TextEncoder, string FastDecoder, string? HighNoise = null,
+    VideoModelKind Kind = VideoModelKind.Wan22Ti2v5B)
 {
+    /// <summary>The files DOG.ai makes a kind's clips with.</summary>
+    public static VideoFiles For(VideoModelKind kind) => VideoKinds.Of(kind)?.Names ?? Wan22;
+
     /// <summary>Wan 2.2 TI2V-5B as the M20 trial used it: the one family of the first version.</summary>
     public static VideoFiles Wan22 { get; } = new(
         "wan2.2_ti2v_5B_fp16.safetensors", "wan2.2_vae.safetensors", "umt5-xxl-encoder-Q8_0.gguf", "taew2_2.safetensors");
 
     /// <summary>One spelling per file (forward slashes), as kept pictures name theirs.</summary>
     public VideoFiles Normalised() => new(
-        ImageModelCatalog.Normalise(Model), ImageModelCatalog.Normalise(Vae),
-        ImageModelCatalog.Normalise(TextEncoder), ImageModelCatalog.Normalise(FastDecoder));
+        ImageModelCatalog.Normalise(Model), Vae.Length == 0 ? "" : ImageModelCatalog.Normalise(Vae),
+        ImageModelCatalog.Normalise(TextEncoder), ImageModelCatalog.Normalise(FastDecoder),
+        HighNoise is null ? null : ImageModelCatalog.Normalise(HighNoise), Kind);
 
     /// <summary>What is wrong with the names, or nothing: each must be a path that cannot leave its folder.</summary>
     public IReadOnlyList<string> Problems()
     {
         var problems = new List<string>();
-        foreach (var (file, name) in new[] { (Model, "video model"), (Vae, "decoder"), (TextEncoder, "text encoder"), (FastDecoder, "fast decoder") })
+        var named = VideoKinds.Of(Kind) is null
+            ? new[] { (Model, "video model"), (Vae, "decoder"), (TextEncoder, "text encoder"), (FastDecoder, "fast decoder") }
+            : [(Model, "low-noise video model"), (HighNoise ?? "", "high-noise video model"), (TextEncoder, "text encoder"), (FastDecoder, "fast decoder")];
+        if (!Enum.IsDefined(Kind)) problems.Add("The video model isn’t one DOG.ai knows.");
+        // One model has no high-noise file, and a two-expert kind no decoder of its own: a name there is a mistake.
+        else if (VideoKinds.Of(Kind) is null ? HighNoise is not null : Vae.Length > 0) problems.Add("The video model’s files aren’t the ones its kind has.");
+        foreach (var (file, name) in named)
         {
             if (!ImageRequest.IsSafeRelativePath(file)) problems.Add($"The {name} must be named by its path inside its own folder.");
             else if (!VideoModel.IsOpenable(file)) problems.Add($"The {name} must be a .safetensors or .gguf file.");

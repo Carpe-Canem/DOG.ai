@@ -164,6 +164,10 @@ public sealed partial class DogDbContext(DbContextOptions<DogDbContext> options)
             e.Property(c => c.Vae).HasMaxLength(400);
             e.Property(c => c.TextEncoder).HasMaxLength(400);
             e.Property(c => c.FastDecoder).HasMaxLength(400);
+            // The model kind by name (M37), so a kind added later never changes what an older clip says.
+            e.Property(c => c.Kind).HasConversion<string>().HasMaxLength(40);
+            e.Property(c => c.HighNoise).HasMaxLength(400);
+            e.Ignore(c => c.LoraList);
             e.Ignore(c => c.HasStartFrame);
             e.Ignore(c => c.Files);
             e.Ignore(c => c.Joined);

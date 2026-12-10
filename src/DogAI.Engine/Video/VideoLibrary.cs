@@ -26,38 +26,86 @@ public static class VideoLibrary
     /// model file in the folder and its three subfolders. <paramref name="arriving"/> says which roles a download in the
     /// list is still bringing. A missing folder is simply empty.
     /// </summary>
-    public static VideoLook Look(string? root, IReadOnlyCollection<VideoFileRole>? arriving = null)
+    public static VideoLook Look(string? root, IReadOnlyCollection<VideoFileRole>? arriving = null) => Look(root, VideoModelKind.Wan22Ti2v5B, arriving);
+
+    /// <summary>
+    /// The same for any model kind (M37): the kind's own files, each ready, missing, arriving or wrong. The files of
+    /// every other kind are not "other files" either, and the LoRA folder is not looked into (<see cref="VideoLoraLibrary"/>).
+    /// </summary>
+    public static VideoLook Look(string? root, VideoModelKind kind, IReadOnlyCollection<VideoFileRole>? arriving = null)
     {
-        if (root is null) return VideoLook.Nothing(null);
-        var model = VideoFolders.ModelFor(root, VideoFiles.Wan22);
-        var paths = new Dictionary<VideoFileRole, string>
-        {
-            [VideoFileRole.Model] = model.DiffusionPath,
-            [VideoFileRole.Vae] = model.VaePath,
-            [VideoFileRole.TextEncoder] = model.TextEncoderPath,
-            [VideoFileRole.FastDecoder] = model.FastDecoderPath,
-        };
-        var found = VideoDownloads.Wan22.Select(d => Find(d, paths[d.Role], arriving?.Contains(d.Role) == true)).ToList();
-        // Compared as full paths: the folder may be written another way than Windows spells it (a "/" or a ".." in it).
-        return new VideoLook(root, found, Others(root, paths.Values.Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase)));
+        if (root is null) return VideoLook.Nothing(null, kind);
+        return Look(root, kind, VideoDownloads.FilesOf(kind), arriving);
     }
 
-    private static VideoFileFound Find(VideoDownload d, string path, bool arriving)
+    /// <summary>The same against a given list of files: for tests, whose made-up experts cannot have the real ones' first bytes.</summary>
+    internal static VideoLook Look(string root, VideoModelKind kind, IReadOnlyList<VideoDownload> set, IReadOnlyCollection<VideoFileRole>? arriving = null)
+    {
+        var found = set.Select(d => Find(d, kind, set, Path.Combine(root, d.PartName), arriving?.Contains(d.Role) == true)).ToList();
+        // Compared as full paths: the folder may be written another way than Windows spells it (a "/" or a ".." in it).
+        return new VideoLook(root, found, Others(root, EverySet(root)), kind);
+    }
+
+    /// <summary>The full paths of every model kind's files: none of them is listed as another file.</summary>
+    private static HashSet<string> EverySet(string root) =>
+        Enum.GetValues<VideoModelKind>().SelectMany(VideoDownloads.FilesOf).Select(d => Path.GetFullPath(Path.Combine(root, d.PartName))).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    private static VideoFileFound Find(VideoDownload d, VideoModelKind kind, IReadOnlyList<VideoDownload> set, string path, bool arriving)
     {
         var file = new FileInfo(path);
-        if (arriving) return new VideoFileFound(d.Role, path, VideoFileStatus.Arriving, file.Exists ? file.Length : 0, "Being downloaded.");
-        if (!file.Exists) return new VideoFileFound(d.Role, path, VideoFileStatus.Missing, 0, "Not on this PC.");
+        if (arriving) return new VideoFileFound(d.Role, path, VideoFileStatus.Arriving, file.Exists ? file.Length : 0, "Being downloaded.", Kind: kind);
+        if (!file.Exists) return new VideoFileFound(d.Role, path, VideoFileStatus.Missing, 0, "Not on this PC.", Kind: kind);
         var verdict = Recognise(file);
-        if (verdict.Kind != VideoFileVerdict.KindFor(d.Role))
+        if (verdict.Kind != VideoFileVerdict.KindFor(d.Role, kind))
         {
-            var why = verdict.Kind == VideoFileKind.Unknown || verdict.Kind == VideoFileKind.OtherWan || verdict.Kind == VideoFileKind.Refused
+            var why = verdict.Kind is VideoFileKind.Unknown or VideoFileKind.OtherWan or VideoFileKind.Refused
+                // Said of the 5B's fast decoder as it was before M37 knew the other one by name.
                 ? verdict.Note
-                : $"This is {Article(verdict)}, not {d.Title.ToLowerInvariant()}.";
-            return new VideoFileFound(d.Role, path, VideoFileStatus.Wrong, file.Length, why);
+                : verdict.Kind == VideoFileKind.Wan21FastDecoder && kind == VideoModelKind.Wan22Ti2v5B
+                    ? "A fast decoder for 16 channels (another model's). Wan 2.2 needs taew2_2."
+                    : $"This is {Article(verdict)}, not {VideoDownloads.TitleOf(d.Role, kind).ToLowerInvariant()}.";
+            return new VideoFileFound(d.Role, path, VideoFileStatus.Wrong, file.Length, why, Kind: kind);
+        }
+        // A file whose header cannot say which file it is (a two-expert kind's experts) is told by its first bytes:
+        // only DOG.ai's own two files are used, each under its own name.
+        if (d.HeadSha256 is { } head && HeadOf(file) is var read && !string.Equals(read, head, StringComparison.OrdinalIgnoreCase))
+        {
+            var swapped = set.FirstOrDefault(o => o != d && string.Equals(o.HeadSha256, read, StringComparison.OrdinalIgnoreCase));
+            var why = swapped is not null
+                ? $"This is {VideoDownloads.TitleOf(swapped.Role, kind).ToLowerInvariant()} under {VideoDownloads.TitleOf(d.Role, kind).ToLowerInvariant()}’s name. The two would be swapped, so DOG.ai doesn’t use it."
+                : read is null
+                    ? "DOG.ai couldn’t read this file."
+                    : "A model of Wan 2.2 I2V 14B that isn’t the one DOG.ai downloads. Nothing in such a file says whether it’s the high-noise or the low-noise one, so DOG.ai uses only its own two.";
+            return new VideoFileFound(d.Role, path, VideoFileStatus.Wrong, file.Length, why, Kind: kind);
         }
         var unusual = file.Length != d.Bytes;
         return new VideoFileFound(d.Role, path, VideoFileStatus.Ready, file.Length,
-            unusual ? verdict.Note + " This file isn’t the size of the recommended one. It may work, but DOG.ai hasn’t tried it." : verdict.Note, unusual);
+            unusual ? verdict.Note + " This file isn’t the size of the recommended one. It may work, but DOG.ai hasn’t tried it." : verdict.Note, unusual, kind);
+    }
+
+    private static readonly ConcurrentDictionary<string, (long Size, DateTime Written, string? Head)> Heads = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The SHA-256 of a file's first <see cref="VideoDownload.HeadLength"/> bytes, in small hex letters, kept per file
+    /// until its size or date changes; null when it cannot be read. Four megabytes: nothing to wait for.
+    /// </summary>
+    public static string? HeadOf(FileInfo file)
+    {
+        if (Heads.TryGetValue(file.FullName, out var known) && known.Size == file.Length && known.Written == file.LastWriteTimeUtc) return known.Head;
+        string? head;
+        try
+        {
+            using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16, FileOptions.SequentialScan);
+            var buffer = new byte[VideoDownload.HeadLength];
+            var read = stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
+            head = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(buffer.AsSpan(0, read)));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+        Heads[file.FullName] = (file.Length, file.LastWriteTimeUtc, head);
+        return head;
     }
 
     private static string Article(VideoFileVerdict v) => v.Kind switch
@@ -66,6 +114,8 @@ public static class VideoLibrary
         VideoFileKind.Wan22Vae => "Wan 2.2's own decoder",
         VideoFileKind.Umt5Encoder => "the text encoder",
         VideoFileKind.Wan22FastDecoder => "the fast decoder",
+        VideoFileKind.Wan22I2vExpert => "a model of Wan 2.2 I2V 14B",
+        VideoFileKind.Wan21FastDecoder => "the fast decoder for 16 channels (taew2_1)",
         _ => "another file",
     };
 
@@ -126,7 +176,13 @@ public static class VideoLibrary
             {
                 using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16);
                 var info = GgufReader.Read(stream);
-                verdict = VideoFileRecognizer.ClassifyGguf(info.Architecture, info.EmbeddingLength, info.Name, info.BaseName, file.Name);
+                if (string.Equals(info.Architecture, "wan", StringComparison.OrdinalIgnoreCase))
+                {
+                    // A Wan model as GGUF (M37): what it is stands in its tensor list, read from the start again.
+                    stream.Position = 0;
+                    verdict = VideoFileRecognizer.ClassifyWanGguf(GgufReader.TensorShapes(stream));
+                }
+                else verdict = VideoFileRecognizer.ClassifyGguf(info.Architecture, info.EmbeddingLength, info.Name, info.BaseName, file.Name);
             }
             else
             {
@@ -151,11 +207,18 @@ public static class VideoLibrary
     /// Deletes the recommended set's four files from the folder (and any unfinished download of them), nothing else.
     /// Returns what could not be deleted, in words, or null.
     /// </summary>
-    public static string? DeleteModel(string root)
+    public static string? DeleteModel(string root) => DeleteModel(root, VideoModelKind.Wan22Ti2v5B);
+
+    /// <summary>
+    /// The same for any model kind (M37). A file that another kind uses too (the text encoder) stays while one of
+    /// that kind's own files is there.
+    /// </summary>
+    public static string? DeleteModel(string root, VideoModelKind kind)
     {
         var problems = new List<string>();
-        foreach (var d in VideoDownloads.Wan22)
+        foreach (var d in VideoDownloads.FilesOf(kind))
         {
+            if (UsedByAnother(root, d, kind)) continue;
             var path = Path.Combine(root, d.PartName);
             foreach (var p in new[] { path, path + ".part", path + ".part.segments" })
             {
@@ -172,6 +235,15 @@ public static class VideoLibrary
         }
         return problems.Count == 0 ? null : "Couldn’t delete " + string.Join("; ", problems);
     }
+
+    /// <summary>True when another kind names this file too and has one of its own files on this PC.</summary>
+    private static bool UsedByAnother(string root, VideoDownload file, VideoModelKind kind) =>
+        Enum.GetValues<VideoModelKind>().Where(k => k != kind).Any(other =>
+        {
+            var set = VideoDownloads.FilesOf(other);
+            return set.Any(o => string.Equals(o.PartName, file.PartName, StringComparison.OrdinalIgnoreCase))
+                && set.Any(o => !string.Equals(o.PartName, file.PartName, StringComparison.OrdinalIgnoreCase) && File.Exists(Path.Combine(root, o.PartName)));
+        });
 
     /// <summary>Deletes one other file in the video folder; refuses anything outside it. Returns why it failed, or null.</summary>
     public static string? DeleteOther(string root, string fullPath)

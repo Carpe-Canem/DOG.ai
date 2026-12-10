@@ -18,6 +18,12 @@ public enum VideoFileRole
 
     /// <summary>The fast decoder, in <see cref="VideoFolders.Vae"/>.</summary>
     FastDecoder,
+
+    /// <summary>
+    /// A two-expert kind's high-noise expert, in <see cref="VideoFolders.DiffusionModels"/> (M37; added last). Its
+    /// low-noise expert is the kind's <see cref="Model"/>: the file the engine takes as its diffusion model.
+    /// </summary>
+    HighNoiseModel,
 }
 
 /// <summary>
@@ -31,9 +37,17 @@ public enum VideoFileRole
 /// <param name="Repo">The Hugging Face repository, or the GitHub repository for the fast decoder.</param>
 /// <param name="SourcePath">The file's path inside that repository.</param>
 /// <param name="Url">For a file from GitHub, the address pinned to one commit; null for Hugging Face (its address is made from the repository and path).</param>
+/// <param name="HeadSha256">
+/// For a file whose header cannot say which file it is (M37: a two-expert kind's experts have the same header): the
+/// SHA-256 of its first <see cref="HeadLength"/> bytes, read on every look. Null for a file its header tells.
+/// </param>
+/// <param name="Shared">True in a kind's list for a file that is another kind's too (the text encoder): deleting one set keeps it while the other is there.</param>
 public sealed record VideoDownload(VideoFileRole Role, string Folder, string FileName, string Repo, string SourcePath, string? Url,
-    long Bytes, string Sha256, string Licence)
+    long Bytes, string Sha256, string Licence, string? HeadSha256 = null, bool Shared = false)
 {
+    /// <summary>How much of a file <see cref="HeadSha256"/> covers: 4 MiB, the header and the first weights.</summary>
+    public const int HeadLength = 4 << 20;
+
     /// <summary>The part's name inside the video models folder, with its subfolder ("vae\taew2_2.safetensors").</summary>
     public string PartName => Path.Combine(Folder, FileName);
 
@@ -82,13 +96,23 @@ public static class VideoDownloads
 
     public static VideoDownload For(VideoFileRole role) => Wan22.First(d => d.Role == role);
 
+    /// <summary>A kind's files (M37): the 5B's four, or the kind's own list.</summary>
+    public static IReadOnlyList<VideoDownload> FilesOf(VideoModelKind kind) => VideoKinds.Of(kind)?.Files ?? Wan22;
+
+    public static VideoDownload For(VideoFileRole role, VideoModelKind kind) => FilesOf(kind).First(d => d.Role == role);
+
     public static string TitleOf(VideoFileRole role) => role switch
     {
         VideoFileRole.Model => "The model",
         VideoFileRole.Vae => "Its decoder",
         VideoFileRole.TextEncoder => "Its text encoder",
+        VideoFileRole.HighNoiseModel => "The high-noise model",
         _ => "The fast decoder",
     };
+
+    /// <summary>The same for a kind's file: a two-expert kind's <see cref="VideoFileRole.Model"/> is its low-noise expert.</summary>
+    public static string TitleOf(VideoFileRole role, VideoModelKind kind) =>
+        role == VideoFileRole.Model && VideoKinds.Of(kind) is not null ? "The low-noise model" : TitleOf(role);
 
     /// <summary>What each file does, in one line.</summary>
     public static string AboutOf(VideoFileRole role) => role switch
@@ -161,6 +185,15 @@ public enum VideoFileKind
 
     /// <summary>A format that can carry program code (.ckpt, .pt, .pth, .bin): listed, never opened.</summary>
     Refused,
+
+    /// <summary>
+    /// An expert of Wan 2.2 I2V 14B (M37; added last): 5,120 wide, 40 blocks, 36 input channels, without Wan 2.1's
+    /// image attention. Its header does not say whether it is the high-noise or the low-noise one.
+    /// </summary>
+    Wan22I2vExpert,
+
+    /// <summary>The fast decoder for 16 latent channels (taew2_1: Wan 2.1 and the Wan 2.2 14B models).</summary>
+    Wan21FastDecoder,
 }
 
 /// <summary>What a video file is and a line about it for the owner.</summary>
@@ -172,7 +205,17 @@ public sealed record VideoFileVerdict(VideoFileKind Kind, string Note)
         VideoFileRole.Model => VideoFileKind.Wan22Model,
         VideoFileRole.Vae => VideoFileKind.Wan22Vae,
         VideoFileRole.TextEncoder => VideoFileKind.Umt5Encoder,
+        VideoFileRole.HighNoiseModel => VideoFileKind.Wan22I2vExpert,
         _ => VideoFileKind.Wan22FastDecoder,
+    };
+
+    /// <summary>The same for a kind's file (M37).</summary>
+    public static VideoFileKind KindFor(VideoFileRole role, VideoModelKind kind) => VideoKinds.Of(kind) is null ? KindFor(role) : role switch
+    {
+        VideoFileRole.Model or VideoFileRole.HighNoiseModel => VideoFileKind.Wan22I2vExpert,
+        VideoFileRole.TextEncoder => VideoFileKind.Umt5Encoder,
+        VideoFileRole.FastDecoder => VideoFileKind.Wan21FastDecoder,
+        _ => VideoFileKind.Unknown,
     };
 }
 
@@ -216,10 +259,45 @@ public static class VideoFileRecognizer
         {
             return first[1] == Wan22Channels
                 ? new(VideoFileKind.Wan22FastDecoder, "The fast decoder for Wan 2.2.")
-                : new(VideoFileKind.OtherWan, $"A fast decoder for {first[1]} channels (another model's). Wan 2.2 needs taew2_2.");
+                : first[1] == Wan21Channels
+                    ? new(VideoFileKind.Wan21FastDecoder, Wan21FastDecoderNote)
+                    : new(VideoFileKind.OtherWan, $"A fast decoder for {first[1]} channels (another model's). Wan 2.2 needs taew2_2.");
         }
 
         return new(VideoFileKind.Unknown, "Not a video model file DOG.ai knows.");
+    }
+
+    /// <summary>The latent channels of Wan 2.1 and of the Wan 2.2 14B models.</summary>
+    public const int Wan21Channels = 16;
+
+    /// <summary>The 14B models' width.</summary>
+    public const int Wan14BWidth = 5120;
+
+    /// <summary>The 14B models' blocks.</summary>
+    public const int Wan14BBlocks = 40;
+
+    /// <summary>What an image-to-video 14B model takes in: 16 latent channels, 4 of a mask and 16 of the first frame.</summary>
+    public const int I2vChannels = 36;
+
+    public const string Wan21FastDecoderNote = "The fast decoder for 16 channels (taew2_1), which Wan 2.2 I2V 14B uses.";
+
+    /// <summary>
+    /// What a GGUF file with the architecture "wan" is, by its tensors (their dimensions as the file lists them, the
+    /// width last): an expert of Wan 2.2 I2V 14B is 5,120 wide with 36 input channels and 40 blocks, and has none of
+    /// the image attention only Wan 2.1's image-to-video model has (<c>img_emb</c>, <c>k_img</c>). Nothing in it says
+    /// high noise or low noise (M37 step 1: the two files' headers are the same).
+    /// </summary>
+    public static VideoFileVerdict ClassifyWanGguf(IReadOnlyDictionary<string, long[]> tensors)
+    {
+        if (!tensors.TryGetValue("patch_embedding.weight", out var patch) || patch.Length != 5)
+            return new(VideoFileKind.Unknown, "A Wan model file DOG.ai can’t read the size of.");
+        var (width, channels) = (patch[^1], patch[^2]);
+        var blocks = tensors.Keys.Where(k => k.StartsWith("blocks.", StringComparison.Ordinal))
+            .Select(k => k.AsSpan(7).IndexOf('.') is > 0 and var dot && int.TryParse(k.AsSpan(7, dot), out var n) ? n : -1).DefaultIfEmpty(-1).Max() + 1;
+        var wan21Image = tensors.Keys.Any(k => k.StartsWith("img_emb.", StringComparison.Ordinal) || k.Contains(".cross_attn.k_img.", StringComparison.Ordinal));
+        if (width == Wan14BWidth && channels == I2vChannels && blocks == Wan14BBlocks && !wan21Image)
+            return new(VideoFileKind.Wan22I2vExpert, "A model of Wan 2.2 I2V 14B. Its file doesn’t say whether it’s the high-noise or the low-noise one.");
+        return new(VideoFileKind.OtherWan, $"A Wan model of another version or size ({width:N0} wide, {channels} channels, {blocks} blocks). DOG.ai doesn’t use it.");
     }
 
     /// <summary>
@@ -261,29 +339,36 @@ public enum VideoFileStatus
 /// <param name="Size">Its size, or 0 when it is missing.</param>
 /// <param name="Note">What it is, or why it cannot be used.</param>
 /// <param name="Unusual">A right file whose size is not the recommended one's: it may work; DOG.ai has not tried it.</param>
-public sealed record VideoFileFound(VideoFileRole Role, string FullPath, VideoFileStatus Status, long Size, string Note, bool Unusual = false)
+public sealed record VideoFileFound(VideoFileRole Role, string FullPath, VideoFileStatus Status, long Size, string Note, bool Unusual = false,
+    VideoModelKind Kind = VideoModelKind.Wan22Ti2v5B)
 {
-    public VideoDownload Download => VideoDownloads.For(Role);
+    public VideoDownload Download => VideoDownloads.For(Role, Kind);
 }
 
 /// <summary>A file in the video folders that is not one of the four (another model's, a refused format, anything else).</summary>
 public sealed record VideoOtherFile(string Folder, string RelativePath, string FullPath, long Size, VideoFileVerdict Verdict);
 
 /// <summary>What is in the video models folder, as the Models section shows it.</summary>
-public sealed record VideoLook(string? Root, IReadOnlyList<VideoFileFound> Files, IReadOnlyList<VideoOtherFile> Others)
+/// <param name="Kind">Which model's files were looked for (M37): the 5B's four, or a kind's.</param>
+public sealed record VideoLook(string? Root, IReadOnlyList<VideoFileFound> Files, IReadOnlyList<VideoOtherFile> Others,
+    VideoModelKind Kind = VideoModelKind.Wan22Ti2v5B)
 {
     public static VideoLook Nothing(string? root) => new(root, [], []);
 
-    /// <summary>All four are there and right: clips can be made (given the picture engine).</summary>
-    public bool Ready => Files.Count == VideoDownloads.Wan22.Count && Files.All(f => f.Status == VideoFileStatus.Ready);
+    public static VideoLook Nothing(string? root, VideoModelKind kind) => new(root, [], [], kind);
 
-    /// <summary>The four files' roles that are not ready (missing, still arriving, or wrong).</summary>
+    private IReadOnlyList<VideoDownload> Set => VideoDownloads.FilesOf(Kind);
+
+    /// <summary>All of the model's files are there and right: clips can be made (given the picture engine).</summary>
+    public bool Ready => Files.Count == Set.Count && Files.All(f => f.Status == VideoFileStatus.Ready);
+
+    /// <summary>The files' roles that are not ready (missing, still arriving, or wrong).</summary>
     public IReadOnlyList<VideoFileRole> NotReady =>
-        Files.Count == 0 ? [.. VideoDownloads.Wan22.Select(d => d.Role)] : [.. Files.Where(f => f.Status != VideoFileStatus.Ready).Select(f => f.Role)];
+        Files.Count == 0 ? [.. Set.Select(d => d.Role)] : [.. Files.Where(f => f.Status != VideoFileStatus.Ready).Select(f => f.Role)];
 
     /// <summary>Files to download: the ones not there at all. A wrong one is deleted first (On this PC › Video).</summary>
     public IReadOnlyList<VideoFileRole> ToDownload =>
-        Files.Count == 0 ? [.. VideoDownloads.Wan22.Select(d => d.Role)] : [.. Files.Where(f => f.Status == VideoFileStatus.Missing).Select(f => f.Role)];
+        Files.Count == 0 ? [.. Set.Select(d => d.Role)] : [.. Files.Where(f => f.Status == VideoFileStatus.Missing).Select(f => f.Role)];
 
     /// <summary>Files there and wrong: a download cannot put the right one in their place.</summary>
     public IReadOnlyList<VideoFileFound> Wrong => [.. Files.Where(f => f.Status == VideoFileStatus.Wrong)];

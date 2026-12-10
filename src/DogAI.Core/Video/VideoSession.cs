@@ -34,7 +34,7 @@ public sealed record VideoTry(
     int Parts = 1)
 {
     /// <summary>The row to keep: this clip as it was made, with its still when there is one. A joined try keeps its last part's request and says how many clips its video holds.</summary>
-    public Clip ToKeep() => Clip.Of(ClipOwners.Video, ClipOwners.VideoOwner, VideoFiles.Wan22, Request, Result, Still, Parts);
+    public Clip ToKeep() => Clip.Of(ClipOwners.Video, ClipOwners.VideoOwner, VideoFiles.For(Request.Kind), Request, Result, Still, Parts);
 
     /// <summary>True for a clip joined from two or three.</summary>
     public bool Joined => Parts > 1;
@@ -473,18 +473,23 @@ public sealed class VideoSession
         int width, height, frames, fps, parts;
         byte[]? still;
         VideoBefore? earlier;
+        VideoModelKind model;
         if (before.Try is { } number)
         {
             if (_shown.FirstOrDefault(t => t.Number == number) is not { } held) return (VideoPanels.JoinBeforeGone, null, default);
             (video, width, height, frames, fps, parts, still, earlier) =
                 (held.Result.Webm, held.Result.Width, held.Result.Height, held.Request.Frames, held.Result.Fps, held.Parts, held.Still, held.Continues);
+            model = held.Request.Kind;
         }
         else
         {
             if (kept is null || kept.Id != before.Kept || (needVideo && kept.Video is null)) return (VideoPanels.JoinKeptGone, null, default);
             // A kept row does not remember what it continued.
             (video, width, height, frames, fps, parts, still, earlier) = (kept.Video, kept.Width, kept.Height, kept.Frames, kept.Fps, kept.Parts, kept.Still, null);
+            model = kept.Kind;
         }
+        // Two models' clips run at different frames a second (M37): said by name before the size or the length.
+        if (model != made.Request.Kind) return (VideoPanels.JoinOtherModel(model, made.Request.Kind), null, default);
         if (width != made.Result.Width || height != made.Result.Height)
             return (VideoPanels.JoinOtherSize(width, height, made.Result.Width, made.Result.Height), null, default);
         if (frames != made.Request.Frames || fps != made.Result.Fps) return (VideoPanels.JoinOtherLength, null, default);
@@ -768,6 +773,10 @@ public static class VideoPanels
     public const string JoinKeptGone = "The kept video this clip continues has been removed, so there’s nothing to join it with.";
 
     public const string JoinOtherLength = "The clip before isn’t the same length as this one, so the two can’t be joined.";
+
+    /// <summary>Clips of two models are never joined (M37): they have different frames a second.</summary>
+    public static string JoinOtherModel(VideoModelKind before, VideoModelKind made) =>
+        $"The clip before was made with {VideoKinds.TitleOf(before)} and this one with {VideoKinds.TitleOf(made)}. Only clips of the same model can be joined.";
 
     public static string JoinOtherSize(int beforeWidth, int beforeHeight, int width, int height) =>
         $"The clip before is {beforeWidth} × {beforeHeight} and this one {width} × {height}. Only clips of the same size can be joined.";

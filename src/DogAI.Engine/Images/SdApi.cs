@@ -250,6 +250,8 @@ public sealed class SdApi(HttpClient http, int port)
     /// </summary>
     public static JsonObject VideoBody(VideoRequest request, long seed)
     {
+        // A model kind besides the 5B has a body of its own (M37); from here down the 5B's is as it was.
+        if (VideoKinds.Of(request.Kind) is not null) return KindVideoBody(request, seed);
         var body = new JsonObject
         {
             ["prompt"] = request.Prompt,
@@ -282,8 +284,89 @@ public sealed class SdApi(HttpClient http, int port)
             body["cache_mode"] = VideoRequest.FasterCacheMode;
             body["cache_option"] = VideoRequest.FasterCacheOption;
         }
+        // LoRAs for the 5B (M37), last and only then: without one the body is byte for byte what it was.
+        if (request.Loras is { Count: > 0 }) body["lora"] = LoraList(request);
         return body;
     }
+
+    /// <summary>
+    /// The request body for a clip of a two-expert kind (M37: Wan 2.2 I2V 14B), field for field what passed the
+    /// trial: the 5B's keys with the kind's frames and steps; <c>high_noise_sample_params</c> holding only its steps
+    /// (a guidance there is refused by the engine); the first frame; <c>vae_tiling_params</c> switched on with the
+    /// engine's own settings written out (untiled, the fast decoder cannot read a first frame at this size, and a
+    /// later engine with other defaults must not change a kept clip); and <c>lora</c> only when there is one. Never
+    /// a preview, whatever the request says (not tried at this size, and a failed preview costs a re-read of the
+    /// model), never <c>cache_mode</c> (it does nothing for this model), <c>moe_boundary</c> or <c>end_image</c>.
+    /// </summary>
+    private static JsonObject KindVideoBody(VideoRequest request, long seed)
+    {
+        var body = new JsonObject
+        {
+            ["prompt"] = request.Prompt,
+            ["negative_prompt"] = request.NegativePrompt,
+            ["width"] = request.Width,
+            ["height"] = request.Height,
+            ["seed"] = seed,
+            ["video_frames"] = request.Frames,
+            ["fps"] = request.Fps,
+            ["sample_params"] = new JsonObject
+            {
+                ["sample_method"] = request.Sampler,
+                ["sample_steps"] = request.Steps,
+                ["guidance"] = new JsonObject { ["txt_cfg"] = request.Guidance },
+                ["flow_shift"] = request.FlowShift,
+            },
+            ["output_format"] = "webm",
+            ["output_compression"] = request.Compression,
+            ["preview"] = "none",
+            ["preview_interval"] = request.PreviewEvery,
+            ["high_noise_sample_params"] = new JsonObject { ["sample_steps"] = request.HighNoiseSteps },
+        };
+        if (request.StartFrame is { } frame) body["init_image"] = Convert.ToBase64String(frame);
+        body["vae_tiling_params"] = new JsonObject
+        {
+            ["enabled"] = true,
+            ["temporal_tiling"] = true,
+            ["tile_size_w"] = 0,
+            ["tile_size_h"] = 0,
+            ["target_overlap"] = 0.5,
+            ["rel_size_w"] = 0.0,
+            ["rel_size_h"] = 0.0,
+            ["extra_tiling_args"] = "",
+        };
+        if (request.Loras is { Count: > 0 }) body["lora"] = LoraList(request);
+        return body;
+    }
+
+    /// <summary>
+    /// A clip's LoRAs as the engine takes them: each a file's path inside the folder the program was started with
+    /// (never a full path), its strength, and whether it is for the high-noise expert. A file for both experts is
+    /// listed twice. A swapped pair is applied without a word and gives another clip, so the role decides here alone.
+    /// </summary>
+    private static JsonArray LoraList(VideoRequest request) => new(VideoLoras.Entries(request.Loras, request.Kind).Select(l => (JsonNode)new JsonObject
+    {
+        ["path"] = l.Path,
+        ["multiplier"] = l.Multiplier,
+        ["is_high_noise"] = l.HighNoise,
+    }).ToArray());
+
+    /// <summary>
+    /// A failed clip's reason as it may be shown (M37). The engine's messages about a LoRA name the file by its full
+    /// path ("LoRA '&lt;path&gt;' has no matching model weights", "failed to load …"): none of that text is passed
+    /// on; the reason is said in DOG.ai's own words. Any other message that holds a full path loses the path.
+    /// </summary>
+    public static string? VideoJobError(string? error)
+    {
+        if (string.IsNullOrWhiteSpace(error)) return error;
+        if (error.Contains("lora", StringComparison.OrdinalIgnoreCase) || error.Contains("no matching model weights", StringComparison.OrdinalIgnoreCase))
+            return VideoKindWords.LoraNotApplied;
+        return FullPath.Replace(error, "(a file)");
+    }
+
+    /// <summary>A drive path or a network path: the whole quoted piece it is in, else everything from it to the end (a path may hold spaces).</summary>
+    private static readonly System.Text.RegularExpressions.Regex FullPath =
+        new(@"'[^']*(?:[A-Za-z]:[\\/]|\\\\)[^']*'|""[^""]*(?:[A-Za-z]:[\\/]|\\\\)[^""]*""|(?:\b[A-Za-z]:[\\/]|\\\\).*$",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.Singleline, TimeSpan.FromMilliseconds(200));
 
     /// <summary>Starts a clip and returns its job id.</summary>
     public async Task<string> StartVideoAsync(JsonObject body, CancellationToken ct = default)
@@ -543,7 +626,7 @@ public sealed class SdApi(HttpClient http, int port)
         {
             // An answer cut short or not JSON: what was read before stands (a status of "unknown" is asked for again).
         }
-        return new SdVideoJob(status, progress, previewStep, preview, video, error, previewChars);
+        return new SdVideoJob(status, progress, previewStep, preview, video, VideoJobError(error), previewChars);
 
         static string? Str(ref Utf8JsonReader reader)
         {

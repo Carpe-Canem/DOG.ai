@@ -33,7 +33,7 @@ public sealed class HardwareProbe(RamSpeed? ram = null)
     {
         var gpus = AsTested(NvidiaSmi.ParseGpus(await RunSmiAsync(NvidiaSmi.GpuQuery, ct).ConfigureAwait(false) ?? ""), Environment.GetEnvironmentVariable(TestCardVariable));
         var banner = gpus.Count > 0 ? await RunSmiAsync("", ct).ConfigureAwait(false) : null;
-        var (ramTotal, ramFree) = Memory();
+        var (ramTotal, ramFree, _) = Memory();
         return new HardwareProfile
         {
             Gpus = gpus,
@@ -221,12 +221,20 @@ public sealed class HardwareProbe(RamSpeed? ram = null)
     /// <summary>The PC's free memory (RAM) now, in bytes: what Windows could hand out, its file cache included. Null when it cannot be read.</summary>
     public static long? FreeRam() => Memory() is { Total: > 0 } memory ? memory.Free : null;
 
-    private static (long Total, long Free) Memory()
+    /// <summary>
+    /// What Windows can still commit, in bytes: RAM and the page file together, less what every program has asked
+    /// for. With a small page file this runs out while RAM still reads free, and what a program puts on the graphics
+    /// card counts toward it too. The picture engine checks it before it brings a video model to the card (M37).
+    /// Null when it cannot be read.
+    /// </summary>
+    public static long? FreeCommit() => Memory() is { Total: > 0 } memory ? memory.Commit : null;
+
+    private static (long Total, long Free, long Commit) Memory()
     {
         var status = new MemoryStatusEx { Length = (uint)Marshal.SizeOf<MemoryStatusEx>() };
         return OperatingSystem.IsWindows() && GlobalMemoryStatusEx(ref status)
-            ? ((long)status.TotalPhys, (long)status.AvailPhys)
-            : (0, 0);
+            ? ((long)status.TotalPhys, (long)status.AvailPhys, (long)status.AvailPageFile)
+            : (0, 0, 0);
     }
 
     [StructLayout(LayoutKind.Sequential)]

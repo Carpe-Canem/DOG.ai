@@ -37,6 +37,10 @@ public sealed class SqliteClipStore(IDbContextFactory<DogDbContext> factory, Dat
         Compression = c.Compression,
         Faster = c.Faster,
         Parts = c.Parts,
+        Kind = c.Kind,
+        HighNoise = c.HighNoise,
+        HighNoiseSteps = c.HighNoiseSteps,
+        Loras = c.Loras,
         Model = c.Model,
         Vae = c.Vae,
         TextEncoder = c.TextEncoder,
@@ -58,7 +62,9 @@ public sealed class SqliteClipStore(IDbContextFactory<DogDbContext> factory, Dat
         clip.StartFrameBytes = clip.StartFrame?.Length ?? 0;
         // One spelling per file, as kept pictures name theirs.
         var files = clip.Files.Normalised();
-        (clip.Model, clip.Vae, clip.TextEncoder, clip.FastDecoder) = (files.Model, files.Vae, files.TextEncoder, files.FastDecoder);
+        (clip.Model, clip.Vae, clip.TextEncoder, clip.FastDecoder, clip.HighNoise) = (files.Model, files.Vae, files.TextEncoder, files.FastDecoder, files.HighNoise);
+        // The LoRAs as this class writes them (one spelling per path), or nothing.
+        clip.Loras = VideoLoras.ToJson(VideoLoras.Read(clip.Loras));
         if (clip.CreatedAt == default) clip.CreatedAt = DateTime.UtcNow;
         db.Clips.Add(clip);
         await db.SaveChangesAsync(ct);
