@@ -1532,7 +1532,7 @@ Possible later additions, not planned: local OpenAI-compatible API for other too
 2. **The first checkpoint is Sulphur 2** (2026-12-10).
 3. **Both LoRAs in `D:\dogai-additionals` are meant, and both are tried on Sulphur 2** (2026-12-10, after the owner put them there: the rank-32 one with sound branches and the rank-64 picture-only one, above). The LoRA read when this was planned is not one of them and is not part of the trial unless the owner brings it back.
 4. **The bar (2026-12-11):** 3 of 4 blind pairs, no time bar, both engine builds measured, the owner's LoRAs at 0.6, 0.8 and 1.0. **Met** (3 of 4).
-5. **Build it, on a newer picture engine pinned first** (2026-12-11; \"The verdict\" under step 1): DOG.ai makes one copy of a checkpoint without its sound parts; sound stays off; lines before Draw measured in the app.
+5. **Build it, on a newer picture engine, pinned, first** (2026-12-11; "The verdict" under step 1): DOG.ai makes one copy of a checkpoint without its sound parts; lines before Draw measured in the app; the 5B's start list with a LoRA may take the renamed switch. **Sound is open** (the owner asked for pros and cons).
 
 **What it delivers.**
 
