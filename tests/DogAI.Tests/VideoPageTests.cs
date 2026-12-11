@@ -671,6 +671,9 @@ public class VideoPageScreenTests
         Assert.Contains("<Warn Class=\"video-loose\" id=\"video-needs-frame\"><Marked Text=\"@(NeedsFrame)\" /></Warn>", page);
         Assert.Contains("<Warn id=\"video-kind-untried\">@VideoKindDownloads.Untried</Warn>", page);
         Assert.Contains("return VideoKindWords.BeforeDraw(kind, request, _reading, Coordinator.GuestsHoldMemory) ?? VideoKindWords.SlowBefore(kind, _reading, Coordinator.GuestsHoldMemory);", page);
+        // A clip's LoRAs are matched to the files as they are at that moment: the folder is read again before a
+        // put-back, or a LoRA deleted since the page opened would be called "back" in the note (seen in the app).
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(page, @"await ScanLorasAsync\(\);\s+await SetUsesAsync\(VideoLoraUses\.FromRequest\(").Count);
         Assert.Contains("<Warn id=\"video-slow\" role=\"status\"><Marked Text=\"@(SlowLine)\" /></Warn>", page);
         // The required frame is said once, beside the frame, not again in red under the box.
         Assert.Contains("&& p != NeedsFrame)", page);

@@ -1390,7 +1390,9 @@ else
         _seed = SeedChoice.New;
         _offer = like.Seed >= 0 ? (like.Seed, Session.Selected?.Number) : null;
         _error = null;
-        // The clip's own LoRAs take the place of the ones in use (none when it had none), as the files are matched now.
+        // The clip's own LoRAs take the place of the ones in use (none when it had none), as the files are matched now:
+        // the folder is read again first, so a LoRA deleted since the page opened is said to be left out.
+        await ScanLorasAsync();
         await SetUsesAsync(VideoLoraUses.FromRequest(like.Loras, _loraItems));
         var leftOut = _rows.Where(r => !r.Sent).Select(r => (RowName(r), r.Missing)).ToList();
         // Shown large is the first frame, when there is one; a clip from a sentence shows whatever was shown.
@@ -1432,7 +1434,11 @@ else
         Session.Hold(next.Frame);
         await SetAsync(here ? next.Controls : next.Controls with { Model = Model });
         _seed = SeedChoice.New;
-        if (here) await SetUsesAsync(VideoLoraUses.FromRequest(next.Loras, _loraItems));
+        if (here)
+        {
+            await ScanLorasAsync();
+            await SetUsesAsync(VideoLoraUses.FromRequest(next.Loras, _loraItems));
+        }
         _error = null;
         _note = VideoPanels.Continued(next, VideoMemory.CardCanMake(CardTotal, VideoQuality.Better), here ? null : Model);
     }
