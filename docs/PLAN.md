@@ -1559,7 +1559,7 @@ Possible later additions, not planned: **sound in clips** (after M38, the owner'
 | # | Step | Delivers | Model / effort |
 |---|---|---|---|
 | 1 ✅ | **Trial** (done 2026-12-11: "Step 1, first part: results", "second part" and "the verdict" below) | A above. The bar confirmed with the owner first; the downloads asked for; the owner's verdict; steps 2 onwards planned in detail here. | Fable 5.2, high |
-| 2 | **The picture engine, pinned** ("Step 2" under the verdict below) | The engine install reads one pinned, checksummed build (master-1221-9e2415c); DOG.ai's start lists made right for it; every picture and clip path, kept pictures and clips, and the memory lines checked again on it. | Fable 5.2, high |
+| 2 ✅ | **The picture engine, pinned** (done 2026-12-11: "Step 2: results" below) | The engine install reads one pinned, checksummed build (master-1221-9e2415c); DOG.ai's start lists made right for it; every picture and clip path, kept pictures and clips, and the memory lines checked again on it. | Fable 5.2, high |
 | 3 | **LTX-2.3: Core, storage and engine** | Checkpoints recognised by header, DOG.ai's copy without sound, Gemma pinned, the kind's request and start list, LTX LoRAs by header, memory lines measured in the app. No screen. | Fable 5.2, high |
 | 4 | **Models** | Gemma in Get models › Video; LTX checkpoints, their copies and LoRAs in On this PC › Video. | Fable 5.2, high |
 | 5 | **The Video page** | LTX checkpoints in **Model**, a first frame optional, LoRAs, lines before Draw, kept clips. | Fable 5.2, high |
