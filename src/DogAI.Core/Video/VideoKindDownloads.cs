@@ -92,7 +92,7 @@ public static class VideoKindDownloads
     /// <summary>The download button's words: "Download", or "Download the missing file" when part of the set is here.</summary>
     public static string DownloadLabel(VideoLook? look) =>
         look is { AnyThere: true } && look.ToDownload.Count is > 0 and var n && n < look.Files.Count
-            ? $"Download the missing {(n == 1 ? "file" : $"{n} files")}"
+            ? n == 1 ? "Download the missing file" : $"Download the {n} missing files"
             : "Download";
 
     /// <summary>Where a set stands, in one line, for On this PC › Video.</summary>

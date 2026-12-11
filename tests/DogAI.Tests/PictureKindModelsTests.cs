@@ -210,7 +210,7 @@ public class PictureKindModelsTests
             var some = PictureKindLibrary.Look(image, kind);
             Assert.Equal("incomplete", some.State);
             Assert.True(some.AnyThere);
-            Assert.Equal("Download the missing 2 files", PictureKindDownloads.DownloadLabel(some));
+            Assert.Equal("Download the 2 missing files", PictureKindDownloads.DownloadLabel(some));
             Assert.Contains("diffusion model and vae are missing", PictureKindDownloads.StateLine(some));
 
             Assert.Null(PictureKindLibrary.DeleteSet(image, kind));

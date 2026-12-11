@@ -73,6 +73,9 @@ public partial class VideoKindTests
         Assert.Equal("incomplete", kind.State);
         Assert.Equal("Download the missing file", VideoKindDownloads.DownloadLabel(kind));
         Assert.Equal("Not complete: the fast decoder is missing or not the right file.", VideoKindDownloads.StateLine(kind));
+        // Two missing: the number comes before "missing" (the owner's wording, 2026-12-10; the picture sets' button too).
+        File.Delete(PathOf(Kind.File(VideoFileRole.HighNoiseModel)));
+        Assert.Equal("Download the 2 missing files", VideoKindDownloads.DownloadLabel(LookAt(VideoModelKind.Wan22I2vA14B, set)));
 
         // The encoder alone (neither model's own files): it is whichever set's, so either Delete takes it.
         Assert.Null(VideoLibrary.DeleteModel(Video, VideoModelKind.Wan22I2vA14B));
