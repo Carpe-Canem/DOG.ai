@@ -103,7 +103,7 @@ window.W = {
     Screen 'video-make' 'await W.go("video", "#video-prompt")'
     Screen 'video-write' 'await W.go("video", "#video-prompt"); await W.click("#video-write")'
     Screen 'video-kept' 'await W.go("video/kept", ".kept-clip"); await W.click(".kept-clip"); await W.wait("#kept-clip-player"); await W.sleep(1200)'
-    foreach ($a in 'models', 'models/browse', 'models/get-pictures', 'models/get-video', 'models/get-voice', 'models/library', 'models/pictures', 'models/pictures/loras', 'models/pictures/tags', 'models/video', 'models/voice', 'models/engines') {
+    foreach ($a in 'models', 'models/browse', 'models/get-pictures', 'models/get-video', 'models/get-voice', 'models/library', 'models/pictures', 'models/pictures/loras', 'models/pictures/tags', 'models/video', 'models/video/loras', 'models/voice', 'models/engines') {
         Screen ("models-" + ($a -replace '/', '-')) "await W.go(`"$a`", `"#downloads-tray`"); for (let i = 0; i < 80 && document.querySelector(`"#models-measuring`"); i++) await W.sleep(250); await W.sleep(800)"
     }
     Screen 'models-lora-settings' 'await W.go("models/pictures/loras", "#loras-find"); await W.sleep(1000); const s = document.querySelector(".lora-item button[aria-expanded]"); s?.click(); await W.sleep(1200)'
