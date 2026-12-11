@@ -1574,9 +1574,23 @@ Of a Sulphur 2 clip's 150 s about 50 are before the first step (Gemma read and t
 **What the LoRA clips look like** is the owner's to judge and is not written here; the sheets are in `D:\dogai-b-data\m38\sheets`.
 
 **Three choices these results raise, for the owner, none built:**
-1. **How DOG.ai would run a file like this one.** (a) Make the running copy itself when the owner adds the checkpoint (81 s and 29 GB more on the disk, exact, and the sound parts left out in the same pass); (b) a newer build of the picture engine, if one runs the file as it is (to be tried first, with the owner's yes, since it is a program); (c) only checkpoints that need no copy.
+1. **How DOG.ai would run a file like this one.** (a) Make the running copy itself when the owner adds the checkpoint (81 s and 29 GB more on the disk, exact, and the sound parts left out in the same pass); (b) a newer build of the picture engine (tried 2026-12-11, below: it runs the file's numbers as they are and is a third faster, but a copy without the sound parts is still needed, so (b) does not spare the copy, only the F32 change); (c) only checkpoints that need no copy.
 2. **Sound** stays off (default 1 of this milestone) by leaving the audio parts out of the copy. With (b) or (c) there is no way to leave it off short of that, so DOG.ai's check would refuse every clip.
 3. **Memory:** the clip fills the card and holds about 23 GB of RAM, so the chat model is set aside and a 32 GB PC is in doubt until measured.
+
+**The newest build of the picture engine, tried at the owner's yes (2026-12-11; master-1221-9e2415c, in the scratch folder only: DOG.ai's own engine is untouched).** Downloaded: `sd-master-9e2415c-bin-win-cuda12-x64.zip` from the engine's GitHub release, 441,745,528 bytes, SHA-256 `d1113ee454c9f4304b27096e98c2b276bf3b3b69c7dcc504bd45512fb36e30ad` as published (MIT; its CUDA libraries are the installed build's, hard-linked).
+
+| On the newest build (121 frames unless said) | Seconds | Card's peak | RAM free at its lowest | Notes |
+|---|---|---|---|---|
+| the file as it is, 33 frames | none | 21.3 GB | 30.9 GB | **it draws every step** (the BF16 fault is gone), then fails writing the file: "WebM audio encoding requires FFmpeg" |
+| a copy without `audio_vae.` and `vocoder.` and nothing else changed, 33 frames | 73 | 21.2 GB | 30.9 GB | a plain WebM that DOG.ai's check passes |
+| that copy, 768 × 512 | 93, 104 | 22.0 GB | 25.8 GB | the same frames twice (0.00) |
+| that copy, 960 × 640 | 121 | 22.4 GB | 22.0 GB | |
+| with the zero-weight control LoRA | 112 | 22.0 GB | 25.0 GB | "(960 / 960)"; the baseline's frames exactly (0.00) |
+| with the rank-32 LoRA | 101 | 22.0 GB | 24.9 GB | "(2688 / 2688)"; 12.64 of 255 from the control |
+| with the rank-64 LoRA | 97 | 22.0 GB | 26.0 GB | "(960 / 960)"; 24.27 of 255 from the control |
+
+So on the newest build: **no F32 copy is needed, but the sound parts must still be left out** (there is still no switch for it, and with them the engine cannot write the clip at all); a clip takes **about 100 s at 768 × 512 and 121 s at 960 × 640** (the installed build: 150 and 154 s; the 5B's Quick clip on the installed build: 111 s), because this build keeps the model's weights on the card ("params CUDA0") where the installed one kept them in RAM; and the two LoRAs differ from their control by the same numbers as on the installed build. This build names the LoRA switch's values anew (`--lora-apply-mode forward` where the installed one says `at_runtime`). **Not tried on it:** anything of DOG.ai's own (the 5B, the 14B, pictures, kept pictures drawn again byte for byte, the pinned start lists): an engine update is a step of its own. The clips of the two builds were not compared frame by frame (the comparison did not end and was stopped); their measures are the same to the last digit. The 5B's time on the newest build was not measured, so "cost beside the 5B" on it is not known.
 
 **Left of step 1:** the bar confirmed with the owner; the blind pairs against the 5B (M29's ideas and seeds); both LoRAs with the owner's own sentences and frames, and at other strengths; 32 and 16 GB with RAM (and commit) locked away; a clip from words alone; the engine's newer build if the owner says so; then the verdict and steps 2 onwards.
 
