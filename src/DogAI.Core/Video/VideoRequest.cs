@@ -33,39 +33,53 @@ public enum VideoDecoder
 /// <param name="Kind">Which model the files are (M37). A two-expert kind has no decoder of its own: <paramref name="VaePath"/> is empty, and <paramref name="DiffusionPath"/> is its low-noise expert.</param>
 /// <param name="HighNoisePath">A two-expert kind's high-noise expert; null for the 5B.</param>
 /// <param name="LoraFolder">The folder LoRAs are named inside (the video models folder's <c>loras</c>). The engine is given it only for a clip with a LoRA.</param>
+/// <param name="CheckpointPath">
+/// A checkpoint kind's checkpoint as the owner added it (M38: LTX-2.3); <paramref name="DiffusionPath"/> is then DOG.ai's
+/// copy of it without its sound parts, the file the engine is given. Null for every other kind.
+/// </param>
 public sealed record VideoModel(string DiffusionPath, string VaePath, string TextEncoderPath, string FastDecoderPath,
-    VideoModelKind Kind = VideoModelKind.Wan22Ti2v5B, string? HighNoisePath = null, string? LoraFolder = null)
+    VideoModelKind Kind = VideoModelKind.Wan22Ti2v5B, string? HighNoisePath = null, string? LoraFolder = null, string? CheckpointPath = null)
 {
     /// <summary>The model's paths with what each is called in a sentence: four for the 5B, as ever.</summary>
-    public IReadOnlyList<(string Path, string Name)> Files => VideoKinds.Of(Kind) is null
-        ?
+    public IReadOnlyList<(string Path, string Name)> Files => VideoKinds.Of(Kind) switch
+    {
+        null =>
         [
             (DiffusionPath, "video model"),
             (VaePath, "video model’s decoder"),
             (TextEncoderPath, "text encoder"),
             (FastDecoderPath, "fast decoder"),
-        ]
-        :
+        ],
+        { FromCheckpoint: true } =>
+        [
+            (CheckpointPath ?? "", "checkpoint"),
+            (TextEncoderPath, "text encoder"),
+        ],
+        _ =>
         [
             (DiffusionPath, "low-noise video model"),
             (HighNoisePath ?? "", "high-noise video model"),
             (TextEncoderPath, "text encoder"),
             (FastDecoderPath, "fast decoder"),
-        ];
+        ],
+    };
 
     /// <summary>
     /// What stops the model from being used, in plain words, or null: a file of another format (never opened) or one
     /// that is not there. Asked before the card is cleared, so a missing file does not cost the chat model its place.
+    /// For a checkpoint kind also DOG.ai's copy of the checkpoint: made, and made from the checkpoint as it is now.
     /// </summary>
     public string? Problem()
     {
+        var checkpointKind = VideoKinds.Of(Kind) is { FromCheckpoint: true };
         foreach (var (path, name) in Files)
         {
             if (!IsOpenable(path))
                 return $"The {name} must be a .safetensors or .gguf file. Other formats can carry program code, so DOG.ai doesn’t open them.";
-            if (!File.Exists(path)) return $"The {name} file wasn’t found: {path}";
+            // A checkpoint's name is the owner's: it is said by the screen that lists it, never in a sentence that may reach the log.
+            if (!File.Exists(path)) return checkpointKind && name == "checkpoint" ? LtxCheckpoints.Gone : $"The {name} file wasn’t found: {path}";
         }
-        return null;
+        return checkpointKind ? LtxCheckpoints.CopyProblem(this) : null;
     }
 
     /// <summary>True for a file the engine may be given: the two formats that cannot carry program code.</summary>
@@ -211,7 +225,8 @@ public sealed record VideoRequest(
         if (Fps is < 1 or > 60) problems.Add("Frames a second must be between 1 and 60.");
         if (Steps is < 1 or > MaxSteps) problems.Add($"Steps must be between 1 and {MaxSteps}.");
         if (Guidance is < 0 or > 30 || double.IsNaN(Guidance)) problems.Add("Guidance must be between 0 and 30.");
-        if (FlowShift is <= 0 or > 30 || double.IsNaN(FlowShift)) problems.Add("Flow shift must be above 0 and at most 30.");
+        // A kind that is sent no flow shift (M38: LTX-2.3) carries 0, and says so itself if it carries another.
+        if (VideoKinds.Of(Kind) is not { NoFlowShift: true } && (FlowShift is <= 0 or > 30 || double.IsNaN(FlowShift))) problems.Add("Flow shift must be above 0 and at most 30.");
         if (Compression is < 0 or > 100) problems.Add("The file-size setting must be between 0 and 100.");
         if (PreviewEvery < 1) problems.Add("Previews must come every step or less often.");
         if (string.IsNullOrWhiteSpace(Sampler)) problems.Add("No sampler is chosen.");
@@ -219,7 +234,7 @@ public sealed record VideoRequest(
         // What only a kind has, and what a kind refuses (M37): asked last, so a 5B request's problems are what they were.
         if (VideoKinds.Of(Kind) is { } kind) problems.AddRange(kind.Problems(this));
         else if (!Enum.IsDefined(Kind)) problems.Add("The video model isn’t one DOG.ai knows.");
-        else if (HighNoiseSteps != 0) problems.Add("Only a video model with two experts has steps of its own for the high-noise one.");
+        else if (HighNoiseSteps != 0) problems.Add(VideoKind.OneModelSteps);
         problems.AddRange(VideoLoras.Problems(Loras, Kind));
         return problems;
     }

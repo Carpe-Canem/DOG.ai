@@ -112,7 +112,9 @@ public static class VideoDownloads
 
     /// <summary>The same for a kind's file: a two-expert kind's <see cref="VideoFileRole.Model"/> is its low-noise expert.</summary>
     public static string TitleOf(VideoFileRole role, VideoModelKind kind) =>
-        role == VideoFileRole.Model && VideoKinds.Of(kind) is not null ? "The low-noise model" : TitleOf(role);
+        role == VideoFileRole.Model && VideoKinds.TwoExperts(kind) ? "The low-noise model"
+        : role == VideoFileRole.Model && VideoKinds.Of(kind) is { FromCheckpoint: true } ? "The checkpoint"
+        : TitleOf(role);
 
     /// <summary>What each file does, in one line.</summary>
     public static string AboutOf(VideoFileRole role) => role switch
@@ -194,6 +196,12 @@ public enum VideoFileKind
 
     /// <summary>The fast decoder for 16 latent channels (taew2_1: Wan 2.1 and the Wan 2.2 14B models).</summary>
     Wan21FastDecoder,
+
+    /// <summary>Gemma 3 12B, the text encoder LTX-2.3 reads sentences with (M38; added last).</summary>
+    Gemma3Encoder,
+
+    /// <summary>An LTX-2.3 checkpoint (M38): the owner's file, kept in <see cref="VideoFolders.Checkpoints"/>.</summary>
+    LtxCheckpoint,
 }
 
 /// <summary>What a video file is and a line about it for the owner.</summary>
@@ -210,7 +218,19 @@ public sealed record VideoFileVerdict(VideoFileKind Kind, string Note)
     };
 
     /// <summary>The same for a kind's file (M37).</summary>
-    public static VideoFileKind KindFor(VideoFileRole role, VideoModelKind kind) => VideoKinds.Of(kind) is null ? KindFor(role) : role switch
+    public static VideoFileKind KindFor(VideoFileRole role, VideoModelKind kind) => VideoKinds.Of(kind) switch
+    {
+        null => KindFor(role),
+        { FromCheckpoint: true } => role switch
+        {
+            VideoFileRole.Model => VideoFileKind.LtxCheckpoint,
+            VideoFileRole.TextEncoder => VideoFileKind.Gemma3Encoder,
+            _ => VideoFileKind.Unknown,
+        },
+        _ => KindForExperts(role),
+    };
+
+    private static VideoFileKind KindForExperts(VideoFileRole role) => role switch
     {
         VideoFileRole.Model or VideoFileRole.HighNoiseModel => VideoFileKind.Wan22I2vExpert,
         VideoFileRole.TextEncoder => VideoFileKind.Umt5Encoder,
@@ -236,6 +256,9 @@ public static class VideoFileRecognizer
     public static VideoFileVerdict Classify(SafetensorsHeader header)
     {
         var t = header.Tensors;
+        // An LTX-2.3 checkpoint (M38) wherever it is found; it is used only from the checkpoints folder.
+        if (LtxCheckpoints.Classify(header) is { } ltx)
+            return ltx.Usable ? new(VideoFileKind.LtxCheckpoint, ltx.Note) : new(VideoFileKind.Unknown, ltx.Note);
         long[]? Shape(string name) => t.TryGetValue(name, out var s) ? s : t.TryGetValue("model.diffusion_model." + name, out s) ? s : null;
 
         if (Shape("patch_embedding.weight") is { } patch && (Shape("head.head.weight") is not null || t.Keys.Any(k => k.Contains("blocks.0.cross_attn.", StringComparison.Ordinal))))
@@ -279,6 +302,9 @@ public static class VideoFileRecognizer
     /// <summary>What an image-to-video 14B model takes in: 16 latent channels, 4 of a mask and 16 of the first frame.</summary>
     public const int I2vChannels = 36;
 
+    /// <summary>Gemma 3 12B's width, which is LTX-2.3's caption width.</summary>
+    public const int GemmaWidth = 3840;
+
     public const string Wan21FastDecoderNote = "The fast decoder for 16 channels (taew2_1), which Wan 2.2 I2V 14B uses.";
 
     /// <summary>
@@ -306,6 +332,11 @@ public static class VideoFileRecognizer
     /// </summary>
     public static VideoFileVerdict ClassifyGguf(string? architecture, int? embeddingLength, string? name, string? baseName, string fileName)
     {
+        // Gemma 3 12B (M38): what LTX-2.3 reads sentences with. 3,840 wide (the checkpoint's caption width); 4B and 27B are not.
+        if (string.Equals(architecture, "gemma3", StringComparison.OrdinalIgnoreCase))
+            return embeddingLength == GemmaWidth
+                ? new(VideoFileKind.Gemma3Encoder, "Gemma 3 12B, the text encoder LTX-2.3 reads sentences with.")
+                : new(VideoFileKind.Unknown, $"A Gemma 3 model of another size ({embeddingLength?.ToString() ?? "unknown"} wide). LTX-2.3 reads sentences with Gemma 3 12B.");
         if (!string.Equals(architecture, "t5encoder", StringComparison.OrdinalIgnoreCase))
             return new(VideoFileKind.Unknown, architecture is null ? "Not a model file DOG.ai can read." : $"A {architecture} model, not a text encoder for video.");
         var umt5 = new[] { name, baseName, fileName }.Any(s => s?.Contains("umt5", StringComparison.OrdinalIgnoreCase) == true);

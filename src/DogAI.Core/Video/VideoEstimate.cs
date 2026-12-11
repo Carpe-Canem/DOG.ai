@@ -61,7 +61,7 @@ public sealed record VideoEstimate(double Start, double Drawing, double Decoding
     /// decoder that too (16.3 GB). Windows keeps them in its file cache after a clip only while it has the room.
     /// </summary>
     public static long FilesBytes(VideoRequest request) => VideoKinds.Of(request.Kind) is { } kind
-        ? kind.Files.Sum(f => f.Bytes)
+        ? kind.Files.Sum(f => f.Bytes) + kind.CheckpointBytes
         : VideoDownloads.For(VideoFileRole.Model).Bytes + VideoDownloads.For(VideoFileRole.TextEncoder).Bytes
         + VideoDownloads.For(VideoFileRole.FastDecoder).Bytes
         + (request.Decoder == VideoDecoder.Own ? VideoDownloads.For(VideoFileRole.Vae).Bytes : 0);
@@ -127,9 +127,14 @@ public sealed record VideoEstimate(double Start, double Drawing, double Decoding
     private static VideoEstimate ForKind(VideoKind kind, VideoRequest request, bool warm)
     {
         var t = kind.Times;
-        // Every entry of the request's LoRA list is one file applied to one expert.
+        // Every entry of the request's LoRA list is one file applied to one expert (to the one model of LTX-2.3).
         var applied = VideoLoras.Entries(request.Loras, request.Kind).Count();
-        return new VideoEstimate(t.Start + (warm ? 0 : t.FromDisk) + t.FirstFrame, 2 * t.EachExpert + applied * t.EachLora, t.Decoding, t.Encoding);
+        if (kind.TwoExperts)
+            return new VideoEstimate(t.Start + (warm ? 0 : t.FromDisk) + t.FirstFrame, 2 * t.EachExpert + applied * t.EachLora, t.Decoding, t.Encoding);
+        // A one-model kind (M38) draws once. A first frame costs it in every step, not before them (LTX-2.3 on the
+        // pinned engine: 3.0 s a step from words alone, 9.7 s a step from a first frame), so its time is drawing's.
+        var frame = request.StartFrame is not null ? t.FirstFrame : 0;
+        return new VideoEstimate(t.Start + (warm ? 0 : t.FromDisk), t.EachExpert + frame + applied * t.EachLora, t.Decoding, t.Encoding);
     }
 
     /// <summary>"about 2 minutes", "about 3½ minutes", "about 40 seconds": the whole clip, for the line beside Draw.</summary>
@@ -635,25 +640,48 @@ public static class VideoFolders
     /// <summary>The folder a clip's LoRAs are named inside.</summary>
     public static string LoraFolder(string root) => Path.Combine(root, Loras);
 
+    /// <summary>
+    /// Checkpoints the owner adds (M38: LTX-2.3), each one whole file. Not one of <see cref="All"/> yet: the Models
+    /// section lists it from step 4. DOG.ai's copies of them are in its <see cref="LtxCheckpoints.RunningFolder"/>.
+    /// </summary>
+    public const string Checkpoints = "checkpoints";
+
+    public static string CheckpointFolder(string root) => Path.Combine(root, Checkpoints);
+
     public static IReadOnlyList<string> All { get; } = [DiffusionModels, TextEncoders, Vae];
 
     /// <summary>The full paths of a set of files under the video models folder <paramref name="root"/>.</summary>
-    public static VideoModel ModelFor(string root, VideoFiles files) => VideoKinds.Of(files.Kind) is null
-        ? new(
+    public static VideoModel ModelFor(string root, VideoFiles files) => VideoKinds.Of(files.Kind) switch
+    {
+        null => new(
             In(root, DiffusionModels, files.Model),
             In(root, Vae, files.Vae),
             In(root, TextEncoders, files.TextEncoder),
             In(root, Vae, files.FastDecoder),
-            LoraFolder: LoraFolder(root))
+            LoraFolder: LoraFolder(root)),
+        // A checkpoint kind (M38): the engine is given DOG.ai's copy of the checkpoint, never the owner's file, and
+        // the text encoder; no decoder (the checkpoint has its own) and no fast one.
+        { FromCheckpoint: true } => new(
+            LtxCheckpoints.CopyPath(root, files.Model),
+            "",
+            In(root, TextEncoders, files.TextEncoder),
+            "",
+            files.Kind,
+            LoraFolder: LoraFolder(root),
+            CheckpointPath: In(root, Checkpoints, files.Model)),
         // A two-expert kind (M37): no decoder of its own, and its high-noise expert beside the low-noise one.
-        : new(
+        _ => new(
             In(root, DiffusionModels, files.Model),
             "",
             In(root, TextEncoders, files.TextEncoder),
             In(root, Vae, files.FastDecoder),
             files.Kind,
             In(root, DiffusionModels, files.HighNoise ?? ""),
-            LoraFolder(root));
+            LoraFolder(root)),
+    };
+
+    /// <summary>A checkpoint kind's model for one checkpoint, named by its path inside <see cref="Checkpoints"/>.</summary>
+    public static VideoModel ModelFor(string root, VideoModelKind kind, string checkpoint) => ModelFor(root, VideoFiles.ForCheckpoint(kind, checkpoint));
 
     /// <summary>A kind's own files under <paramref name="root"/>.</summary>
     public static VideoModel ModelFor(string root, VideoModelKind kind) => ModelFor(root, VideoFiles.For(kind));
@@ -675,8 +703,11 @@ public static class VideoFolders
 public sealed record VideoFiles(string Model, string Vae, string TextEncoder, string FastDecoder, string? HighNoise = null,
     VideoModelKind Kind = VideoModelKind.Wan22Ti2v5B)
 {
-    /// <summary>The files DOG.ai makes a kind's clips with.</summary>
+    /// <summary>The files DOG.ai makes a kind's clips with. A checkpoint kind's name no checkpoint (<see cref="ForCheckpoint"/>).</summary>
     public static VideoFiles For(VideoModelKind kind) => VideoKinds.Of(kind)?.Names ?? Wan22;
+
+    /// <summary>A checkpoint kind's files for one checkpoint (M38), named by its path inside <see cref="VideoFolders.Checkpoints"/>.</summary>
+    public static VideoFiles ForCheckpoint(VideoModelKind kind, string checkpoint) => For(kind) with { Model = checkpoint };
 
     /// <summary>Wan 2.2 TI2V-5B as the M20 trial used it: the one family of the first version.</summary>
     public static VideoFiles Wan22 { get; } = new(
@@ -685,19 +716,30 @@ public sealed record VideoFiles(string Model, string Vae, string TextEncoder, st
     /// <summary>One spelling per file (forward slashes), as kept pictures name theirs.</summary>
     public VideoFiles Normalised() => new(
         ImageModelCatalog.Normalise(Model), Vae.Length == 0 ? "" : ImageModelCatalog.Normalise(Vae),
-        ImageModelCatalog.Normalise(TextEncoder), ImageModelCatalog.Normalise(FastDecoder),
+        ImageModelCatalog.Normalise(TextEncoder), FastDecoder.Length == 0 ? "" : ImageModelCatalog.Normalise(FastDecoder),
         HighNoise is null ? null : ImageModelCatalog.Normalise(HighNoise), Kind);
 
     /// <summary>What is wrong with the names, or nothing: each must be a path that cannot leave its folder.</summary>
     public IReadOnlyList<string> Problems()
     {
         var problems = new List<string>();
-        var named = VideoKinds.Of(Kind) is null
-            ? new[] { (Model, "video model"), (Vae, "decoder"), (TextEncoder, "text encoder"), (FastDecoder, "fast decoder") }
-            : [(Model, "low-noise video model"), (HighNoise ?? "", "high-noise video model"), (TextEncoder, "text encoder"), (FastDecoder, "fast decoder")];
+        var kind = VideoKinds.Of(Kind);
+        var named = kind switch
+        {
+            null => new[] { (Model, "video model"), (Vae, "decoder"), (TextEncoder, "text encoder"), (FastDecoder, "fast decoder") },
+            { FromCheckpoint: true } => [(Model, "checkpoint"), (TextEncoder, "text encoder")],
+            _ => [(Model, "low-noise video model"), (HighNoise ?? "", "high-noise video model"), (TextEncoder, "text encoder"), (FastDecoder, "fast decoder")],
+        };
         if (!Enum.IsDefined(Kind)) problems.Add("The video model isn’t one DOG.ai knows.");
-        // One model has no high-noise file, and a two-expert kind no decoder of its own: a name there is a mistake.
-        else if (VideoKinds.Of(Kind) is null ? HighNoise is not null : Vae.Length > 0) problems.Add("The video model’s files aren’t the ones its kind has.");
+        // One model has no high-noise file, a two-expert kind no decoder of its own, and a checkpoint kind neither
+        // nor a fast decoder: a name there is a mistake.
+        else if (kind switch
+                 {
+                     null => HighNoise is not null,
+                     { FromCheckpoint: true } => HighNoise is not null || Vae.Length > 0 || FastDecoder.Length > 0,
+                     _ => Vae.Length > 0,
+                 })
+            problems.Add("The video model’s files aren’t the ones its kind has.");
         foreach (var (file, name) in named)
         {
             if (!ImageRequest.IsSafeRelativePath(file)) problems.Add($"The {name} must be named by its path inside its own folder.");

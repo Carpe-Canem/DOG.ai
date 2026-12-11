@@ -1,0 +1,380 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text.Json;
+using DogAI.Core.Images;
+using DogAI.Core.Video;
+
+namespace DogAI.Engine.Video;
+
+/// <summary>A file in the video checkpoints folder as found (M38).</summary>
+/// <param name="Path">Its path inside the checkpoints folder, with forward slashes.</param>
+/// <param name="Copy">Where DOG.ai's copy of it stands; <see cref="LtxCopyState.Missing"/> for a file that is not usable.</param>
+public sealed record LtxCheckpointFile(string Path, string FullPath, long Size, DateTime Written, LtxCheckpointVerdict Verdict, LtxCopyState Copy);
+
+/// <summary>How far a copy is.</summary>
+/// <param name="Checking">False while the checkpoint is copied, true while the copy is read back and checked.</param>
+public sealed record LtxCopyProgress(bool Checking, long Done, long Total);
+
+/// <summary>
+/// The video checkpoints folder (<c>&lt;models&gt;\video\checkpoints</c>; M38): LTX-2.3 checkpoints the owner adds, read
+/// by header only (opened read only, shared; the old pickle formats listed and never opened), and DOG.ai's copy of each
+/// without its sound parts (<see cref="LtxCheckpoints"/>). A copy is the checkpoint's own header written anew without
+/// those tensors and every other tensor's bytes as they are, nothing converted; it is written to a <c>.part</c> file,
+/// read back and checked, and only then given its name and its stamp. One copy is made at a time.
+/// </summary>
+public static class LtxCheckpointLibrary
+{
+    private static readonly ConcurrentDictionary<string, (long Size, DateTime Written, LtxCheckpointVerdict Verdict)> Known = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly SemaphoreSlim Copying = new(1, 1);
+
+    /// <summary>The bytes read and written at a time.</summary>
+    private const int Chunk = 16 << 20;
+
+    /// <summary>Every checkpoint-like file in the folder and its subfolders (never DOG.ai's own copies), each with what its header says, by path.</summary>
+    public static IReadOnlyList<LtxCheckpointFile> Look(string? root)
+    {
+        if (root is null) return [];
+        var folder = VideoFolders.CheckpointFolder(root);
+        if (!Directory.Exists(folder)) return [];
+        List<string> paths;
+        try
+        {
+            paths = [.. Directory.EnumerateFiles(folder, "*", new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                IgnoreInaccessible = true,
+                AttributesToSkip = FileAttributes.Hidden | FileAttributes.System,
+                MaxRecursionDepth = 4,
+            }).Where(f => VideoModel.IsOpenable(f) || ImageFileRecognizer.RefusedExtensions.Contains(System.IO.Path.GetExtension(f)))];
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+        var files = new List<LtxCheckpointFile>();
+        foreach (var path in paths)
+        {
+            var relative = System.IO.Path.GetRelativePath(folder, path).Replace('\\', '/');
+            // DOG.ai's copies (and any folder whose name starts with a dot) are never checkpoints: a copy would be copied again.
+            if (relative.Split('/').Any(part => part.StartsWith('.'))) continue;
+            var info = new FileInfo(path);
+            var verdict = Recognise(info);
+            var copy = verdict.Usable ? LtxCheckpoints.StateOf(path, LtxCheckpoints.CopyPath(root, relative)) : LtxCopyState.Missing;
+            files.Add(new LtxCheckpointFile(relative, path, info.Length, info.LastWriteTimeUtc, verdict, copy));
+        }
+        return [.. files.OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>What the file is, by its header. Never throws, and never opens a refused format.</summary>
+    public static LtxCheckpointVerdict Recognise(FileInfo file)
+    {
+        if (ImageFileRecognizer.RefusedExtensions.Contains(file.Extension)) return new(false, ImageFileRecognizer.RefusedNote);
+        if (!file.Name.EndsWith(".safetensors", StringComparison.OrdinalIgnoreCase)) return new(false, "DOG.ai takes LTX-2.3 checkpoints as .safetensors files.");
+        if (Known.TryGetValue(file.FullName, out var known) && known.Size == file.Length && known.Written == file.LastWriteTimeUtc) return known.Verdict;
+        LtxCheckpointVerdict verdict;
+        try
+        {
+            using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.SequentialScan);
+            verdict = LtxCheckpoints.Classify(SafetensorsHeader.Read(stream)) ?? new(false, "Not an LTX-2.3 checkpoint.");
+        }
+        catch (Exception e) when (e is InvalidDataException or EndOfStreamException or NotSupportedException)
+        {
+            verdict = new(false, "Not a readable checkpoint (damaged, or still being copied).");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return new(false, "DOG.ai couldn’t open this file: " + e.Message);
+        }
+        Known[file.FullName] = (file.Length, file.LastWriteTimeUtc, verdict);
+        return verdict;
+    }
+
+    /// <summary>
+    /// Makes DOG.ai's copy of a checkpoint named by its path inside the checkpoints folder, and returns null, or what
+    /// stopped it in words (the checkpoint is not usable, the disk has too little room, the file is damaged or changed
+    /// while it was copied). A copy already made from the checkpoint as it is now is left as it is.
+    /// </summary>
+    public static async Task<string?> MakeCopyAsync(string root, string checkpoint, IProgress<LtxCopyProgress>? progress = null, CancellationToken ct = default, Func<string, long>? freeSpace = null)
+    {
+        var relative = ImageModelCatalog.Normalise(checkpoint);
+        if (!ImageRequest.IsSafeRelativePath(relative)) return "That file isn’t in the video checkpoints folder.";
+        var folder = System.IO.Path.GetFullPath(VideoFolders.CheckpointFolder(root));
+        var source = new FileInfo(System.IO.Path.Combine(folder, relative.Replace('/', System.IO.Path.DirectorySeparatorChar)));
+        if (!source.FullName.StartsWith(folder.TrimEnd(System.IO.Path.DirectorySeparatorChar) + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            return "That file isn’t in the video checkpoints folder.";
+        if (!source.Exists) return LtxCheckpoints.Gone;
+        var verdict = Recognise(source);
+        if (!verdict.Usable) return verdict.Note;
+
+        await Copying.WaitAsync(ct).ConfigureAwait(false);
+        var copy = LtxCheckpoints.CopyPath(root, relative);
+        var part = copy + ".part";
+        try
+        {
+            source.Refresh();
+            if (LtxCheckpoints.StateOf(source.FullName, copy) == LtxCopyState.Ready) return null;
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(copy)!);
+            // A stamp goes first: a copy whose stamp is gone is never taken for a good one.
+            DeleteQuietly(LtxCheckpoints.StampPath(copy));
+            var (size, written) = (source.Length, source.LastWriteTimeUtc);
+
+            Plan plan;
+            await using (var input = Open(source.FullName))
+            {
+                try { plan = ReadPlan(input, size, keep: name => !LtxCheckpoints.IsSound(name)); }
+                catch (InvalidDataException e) { return "The checkpoint can’t be copied: " + e.Message; }
+
+                // What the disk has free (a test may say), and what a copy cut short already holds there.
+                var free = (freeSpace?.Invoke(copy) ?? new DriveInfo(System.IO.Path.GetPathRoot(System.IO.Path.GetFullPath(copy))!).AvailableFreeSpace)
+                    + (File.Exists(part) ? new FileInfo(part).Length : 0);
+                if (free < plan.CopyBytes + LtxCheckpoints.DiskMargin) return LtxCheckpoints.TooLittleDisk(plan.CopyBytes, free);
+
+                using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                await using (var output = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, FileOptions.SequentialScan | FileOptions.Asynchronous))
+                {
+                    output.Write(BitConverter.GetBytes((long)plan.Header.Length));
+                    output.Write(plan.Header);
+                    var buffer = new byte[Chunk];
+                    long done = 0;
+                    foreach (var tensor in plan.Kept)
+                    {
+                        input.Position = plan.DataStart + tensor.Begin;
+                        var left = tensor.End - tensor.Begin;
+                        while (left > 0)
+                        {
+                            var read = await input.ReadAsync(buffer.AsMemory(0, (int)Math.Min(left, buffer.Length)), ct).ConfigureAwait(false);
+                            if (read == 0) throw new EndOfStreamException();
+                            hash.AppendData(buffer, 0, read);
+                            await output.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+                            left -= read;
+                            done += read;
+                            progress?.Report(new LtxCopyProgress(false, done, plan.DataBytes));
+                        }
+                    }
+                    await output.FlushAsync(ct).ConfigureAwait(false);
+                    output.Flush(flushToDisk: true);
+                }
+                var copied = hash.GetHashAndReset();
+
+                // Read back: the header must be the one planned, and the data what was read from the checkpoint.
+                if (await CheckAsync(part, plan, copied, progress, ct).ConfigureAwait(false) is { } wrong)
+                {
+                    DeleteQuietly(part);
+                    return "DOG.ai’s copy of the checkpoint didn’t come out right, so it was deleted: " + wrong;
+                }
+            }
+            source.Refresh();
+            if (source.Length != size || source.LastWriteTimeUtc != written)
+            {
+                DeleteQuietly(part);
+                return "The checkpoint changed while DOG.ai was copying it. Try again once it’s finished copying.";
+            }
+            File.Move(part, copy, overwrite: true);
+            var stamp = LtxCheckpoints.StampPath(copy);
+            File.WriteAllText(stamp + ".part", LtxCheckpoints.StampJson(new LtxCopyStamp(LtxCopyStamp.CurrentFormat, size, written.Ticks, plan.CopyBytes)));
+            File.Move(stamp + ".part", stamp, overwrite: true);
+            return null;
+        }
+        catch (OperationCanceledException)
+        {
+            DeleteQuietly(part);
+            throw;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            DeleteQuietly(part);
+            return "DOG.ai couldn’t copy the checkpoint: " + e.Message;
+        }
+        finally
+        {
+            Copying.Release();
+        }
+    }
+
+    private static FileStream Open(string path) =>
+        new(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1 << 16, FileOptions.SequentialScan | FileOptions.Asynchronous);
+
+    private static async Task<string?> CheckAsync(string part, Plan plan, byte[] copied, IProgress<LtxCopyProgress>? progress, CancellationToken ct)
+    {
+        await using var stream = Open(part);
+        if (stream.Length != plan.CopyBytes) return "it has the wrong size.";
+        Plan again;
+        try { again = ReadPlan(stream, stream.Length, keep: _ => true); }
+        catch (InvalidDataException e) { return e.Message; }
+        if (!again.Header.AsSpan().SequenceEqual(plan.Header)) return "its header isn’t the one written.";
+        if (again.Kept.Count != plan.Kept.Count) return "it doesn’t hold the tensors planned.";
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        stream.Position = again.DataStart;
+        var buffer = new byte[Chunk];
+        long done = 0;
+        int read;
+        while ((read = await stream.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+        {
+            hash.AppendData(buffer, 0, read);
+            done += read;
+            progress?.Report(new LtxCopyProgress(true, done, plan.DataBytes));
+        }
+        return hash.GetHashAndReset().AsSpan().SequenceEqual(copied) ? null : "its weights aren’t the checkpoint’s.";
+    }
+
+    private sealed record Tensor(string Name, string Type, long[] Shape, long Begin, long End);
+
+    /// <param name="Header">The copy's header as written, padded to eight bytes.</param>
+    /// <param name="DataStart">Where the source's data starts.</param>
+    /// <param name="Kept">The tensors copied, in the source's order, with their places in the source.</param>
+    private sealed record Plan(byte[] Header, long DataStart, IReadOnlyList<Tensor> Kept, long DataBytes, long CopyBytes);
+
+    private static readonly IReadOnlyDictionary<string, int> TypeBytes = new Dictionary<string, int>(StringComparer.Ordinal)
+    {
+        ["F64"] = 8, ["I64"] = 8, ["U64"] = 8,
+        ["F32"] = 4, ["I32"] = 4, ["U32"] = 4,
+        ["F16"] = 2, ["BF16"] = 2, ["I16"] = 2, ["U16"] = 2,
+        ["F8_E4M3"] = 1, ["F8_E5M2"] = 1, ["I8"] = 1, ["U8"] = 1, ["BOOL"] = 1,
+    };
+
+    /// <summary>
+    /// Reads a safetensors file's header (untrusted: every place and size checked against the file) and plans the copy
+    /// of the tensors <paramref name="keep"/> takes: the metadata as it is, each kept tensor with its new place, in the
+    /// source's order.
+    /// </summary>
+    private static Plan ReadPlan(Stream stream, long fileLength, Func<string, bool> keep)
+    {
+        Span<byte> size = stackalloc byte[8];
+        stream.Position = 0;
+        stream.ReadExactly(size);
+        var length = BitConverter.ToInt64(size);
+        if (length is <= 1 or > SafetensorsHeader.MaxHeaderBytes || 8 + length > fileLength) throw new InvalidDataException("it isn’t a safetensors file.");
+        var json = new byte[length];
+        stream.ReadExactly(json);
+        var dataStart = 8 + length;
+        var dataLength = fileLength - dataStart;
+
+        using var doc = JsonDocument.Parse(json.AsMemory().TrimEnd((byte)' '), new JsonDocumentOptions { MaxDepth = 16 });
+        if (doc.RootElement.ValueKind != JsonValueKind.Object) throw new InvalidDataException("its header isn’t readable.");
+        JsonElement? metadata = null;
+        var tensors = new List<Tensor>();
+        foreach (var entry in doc.RootElement.EnumerateObject())
+        {
+            if (entry.Name == "__metadata__")
+            {
+                metadata = entry.Value.Clone();
+                continue;
+            }
+            var v = entry.Value;
+            if (v.ValueKind != JsonValueKind.Object || !v.TryGetProperty("dtype", out var dt) || dt.GetString() is not { } type || !TypeBytes.TryGetValue(type, out var bytes)
+                || !v.TryGetProperty("shape", out var sh) || sh.ValueKind != JsonValueKind.Array || !v.TryGetProperty("data_offsets", out var off) || off.GetArrayLength() != 2)
+                throw new InvalidDataException("its header isn’t readable.");
+            var shape = sh.EnumerateArray().Select(d => d.TryGetInt64(out var n) && n >= 0 ? n : throw new InvalidDataException("its header isn’t readable.")).ToArray();
+            long count = 1;
+            foreach (var d in shape) count = checked(count * d);
+            var (begin, end) = (off[0].GetInt64(), off[1].GetInt64());
+            if (begin < 0 || end < begin || end > dataLength || checked(count * bytes) != end - begin) throw new InvalidDataException("its tensors’ sizes don’t add up.");
+            tensors.Add(new Tensor(entry.Name, type, shape, begin, end));
+        }
+        tensors.Sort((a, b) => a.Begin.CompareTo(b.Begin));
+        for (var i = 1; i < tensors.Count; i++)
+            if (tensors[i].Begin < tensors[i - 1].End) throw new InvalidDataException("its tensors overlap.");
+
+        var kept = tensors.Where(t => keep(t.Name)).ToList();
+        using var buffer = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            writer.WriteStartObject();
+            if (metadata is { } m)
+            {
+                writer.WritePropertyName("__metadata__");
+                m.WriteTo(writer);
+            }
+            long at = 0;
+            foreach (var t in kept)
+            {
+                writer.WriteStartObject(t.Name);
+                writer.WriteString("dtype", t.Type);
+                writer.WriteStartArray("shape");
+                foreach (var d in t.Shape) writer.WriteNumberValue(d);
+                writer.WriteEndArray();
+                writer.WriteStartArray("data_offsets");
+                writer.WriteNumberValue(at);
+                writer.WriteNumberValue(at + (t.End - t.Begin));
+                writer.WriteEndArray();
+                writer.WriteEndObject();
+                at += t.End - t.Begin;
+            }
+            writer.WriteEndObject();
+        }
+        var header = buffer.ToArray();
+        // Padded with spaces to eight bytes, as safetensors files are.
+        var padded = new byte[(header.Length + 7) / 8 * 8];
+        header.CopyTo(padded, 0);
+        padded.AsSpan(header.Length).Fill((byte)' ');
+        var data = kept.Sum(t => t.End - t.Begin);
+        return new Plan(padded, dataStart, kept, data, 8 + padded.Length + data);
+    }
+
+    /// <summary>DOG.ai's copy of a checkpoint and its stamp go (the checkpoint stays). Returns why it failed, or null.</summary>
+    public static string? DeleteCopy(string root, string checkpoint)
+    {
+        var copy = LtxCheckpoints.CopyPath(root, checkpoint);
+        return DeleteAll([copy, copy + ".part", LtxCheckpoints.StampPath(copy), LtxCheckpoints.StampPath(copy) + ".part"]);
+    }
+
+    /// <summary>
+    /// Deletes a checkpoint named by its path inside the folder, and DOG.ai's copy of it; refuses anything that could
+    /// leave the folder. Returns why it failed, or null.
+    /// </summary>
+    public static string? Delete(string root, string checkpoint)
+    {
+        var relative = ImageModelCatalog.Normalise(checkpoint);
+        if (!ImageRequest.IsSafeRelativePath(relative)) return "That file isn’t in the video checkpoints folder.";
+        var folder = System.IO.Path.GetFullPath(VideoFolders.CheckpointFolder(root)).TrimEnd(System.IO.Path.DirectorySeparatorChar) + System.IO.Path.DirectorySeparatorChar;
+        var path = System.IO.Path.GetFullPath(System.IO.Path.Combine(folder, relative.Replace('/', System.IO.Path.DirectorySeparatorChar)));
+        if (!path.StartsWith(folder, StringComparison.OrdinalIgnoreCase) || relative.Split('/').Any(p => p.StartsWith('.'))) return "That file isn’t in the video checkpoints folder.";
+        var copy = DeleteCopy(root, relative);
+        var own = DeleteAll([path]);
+        Known.TryRemove(path, out _);
+        return own ?? copy;
+    }
+
+    /// <summary>
+    /// Deletes every copy (and half-made copy) in DOG.ai's folder whose checkpoint is no longer in the folder, and says
+    /// how many files went.
+    /// </summary>
+    public static int DeleteOrphans(string root)
+    {
+        var running = System.IO.Path.Combine(VideoFolders.CheckpointFolder(root), LtxCheckpoints.RunningFolder);
+        if (!Directory.Exists(running)) return 0;
+        var wanted = Look(root).Where(f => f.Verdict.Usable).Select(f => System.IO.Path.GetFileNameWithoutExtension(LtxCheckpoints.CopyName(f.Path))).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var gone = 0;
+        foreach (var file in Directory.EnumerateFiles(running))
+        {
+            var name = System.IO.Path.GetFileName(file);
+            var id = name.Split('.')[0];
+            if (wanted.Contains(id)) continue;
+            if (DeleteAll([file]) is null) gone++;
+        }
+        return gone;
+    }
+
+    private static string? DeleteAll(IEnumerable<string> paths)
+    {
+        var problems = new List<string>();
+        foreach (var path in paths)
+        {
+            try
+            {
+                if (File.Exists(path)) File.Delete(path);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                problems.Add(e.Message);
+            }
+        }
+        return problems.Count == 0 ? null : "Couldn’t delete: " + string.Join("; ", problems);
+    }
+
+    private static void DeleteQuietly(string path)
+    {
+        try { if (File.Exists(path)) File.Delete(path); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+}

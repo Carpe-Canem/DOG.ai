@@ -14,6 +14,12 @@ public enum VideoModelKind
 
     /// <summary>Wan 2.2 I2V 14B with the distilled four-step experts: a clip from a first frame, two models that take turns.</summary>
     Wan22I2vA14B,
+
+    /// <summary>
+    /// LTX-2.3 (M38): a checkpoint the owner adds, run from DOG.ai's copy of it without its sound parts, with Gemma 3
+    /// 12B reading the sentence. One model, a first frame optional.
+    /// </summary>
+    Ltx23,
 }
 
 /// <summary>Which of a two-expert model's experts a LoRA file is applied to. Both comes first: a file whose name says neither.</summary>
@@ -143,6 +149,29 @@ public sealed record VideoKind(
     /// <summary>Who made what, and under which licence, for the ⓘ beside <see cref="Source"/>.</summary>
     public string? Makers { get; init; }
 
+    /// <summary>
+    /// True for a model of two experts that take turns (a high-noise and a low-noise one): its LoRAs come in pairs and
+    /// its request carries the high-noise expert's steps. False for a one-model kind (M38: LTX-2.3), whose LoRAs all
+    /// go to its one model, as the 5B's do.
+    /// </summary>
+    public bool TwoExperts => HighNoiseSteps > 0;
+
+    /// <summary>
+    /// True for a kind whose model is a checkpoint the owner adds to <c>&lt;models&gt;\video\checkpoints</c> (M38:
+    /// LTX-2.3), never downloaded by DOG.ai: its <see cref="Files"/> are only what goes with every checkpoint (the
+    /// text encoder), and a kept clip names its checkpoint in <see cref="Clip.Model"/>.
+    /// </summary>
+    public bool FromCheckpoint { get; init; }
+
+    /// <summary>The size of a usual checkpoint of the kind as the engine reads it (DOG.ai's copy), for the estimate's warm start; 0 for a kind with pinned files.</summary>
+    public long CheckpointBytes { get; init; }
+
+    /// <summary>Said of a request that gives a one-model kind (or the 5B) steps for a high-noise expert it does not have.</summary>
+    public const string OneModelSteps = "Only a video model with two experts has steps of its own for the high-noise one.";
+
+    /// <summary>True for a kind that is sent no flow shift (the engine takes the model's own): its <see cref="FlowShift"/> is 0.</summary>
+    public bool NoFlowShift => FlowShift == 0;
+
     public VideoDownload File(VideoFileRole role) => Files.First(f => f.Role == role);
 
     /// <summary>The files that are this kind's alone (the text encoder is the 5B's too).</summary>
@@ -170,9 +199,11 @@ public sealed record VideoKind(
     {
         var problems = new List<string>();
         if (RequiresStartFrame && request.StartFrame is null) problems.Add(VideoKindWords.NeedsFrame(this));
+        if (NoFlowShift && request.FlowShift != 0) problems.Add($"{Title} takes no flow shift.");
         if (request.Faster) problems.Add($"{Title} has no **Faster**.");
         if (request.Decoder != VideoDecoder.Fast) problems.Add($"{Title} has only its fast decoder.");
-        if (request.HighNoiseSteps is < 1 or > VideoRequest.MaxSteps) problems.Add($"Steps on the high-noise model must be between 1 and {VideoRequest.MaxSteps}.");
+        if (!TwoExperts) { if (request.HighNoiseSteps != 0) problems.Add(OneModelSteps); }
+        else if (request.HighNoiseSteps is < 1 or > VideoRequest.MaxSteps) problems.Add($"Steps on the high-noise model must be between 1 and {VideoRequest.MaxSteps}.");
         return problems;
     }
 }
@@ -260,10 +291,82 @@ public static class VideoKinds
         Makers = "Wan 2.2 I2V 14B is made by Alibaba’s Wan team, and lightx2v made it work in four steps. Both are Apache 2.0. jayn7 copied those models to GGUF. Ollin Boer Bohan made the fast decoder, taew2_1 (MIT). A clip takes about 1½ minutes on a 24 GB card.",
     };
 
+    public const string GemmaRepo = "unsloth/gemma-3-12b-it-qat-GGUF";
+    public const string GemmaFile = "gemma-3-12b-it-qat-UD-Q4_K_XL.gguf";
+
+    /// <summary>
+    /// Gemma 3 12B, the text encoder every LTX-2.3 checkpoint reads its sentence with (the M38 trial: the
+    /// checkpoint holds its decoder, connectors and text projection itself). Size and SHA-256 as Hugging Face publishes
+    /// them, and as the trial's file has them (checked again in M38 step 3).
+    /// </summary>
+    public static VideoDownload Gemma { get; } = new(VideoFileRole.TextEncoder, VideoFolders.TextEncoders, GemmaFile, GemmaRepo, GemmaFile, null,
+        7_432_229_248, "da98f81c86916ed1c76b3eeda56b25cb7b8352b01093e2edb8028110fe2cb53b", "Gemma Terms of Use");
+
+    // LTX-2.3's lines and times, measured on the pinned engine, with the engine alone and in the app with another
+    // program on the card and RAM locked away (M38 step 3). Defined before the entry: a static class's properties are
+    // made in the order they are written.
+    //  - The card: told a plan, the engine takes it and 0.5 to 1.3 GB more; its precheck refused a block at a plan of 9
+    //    from a first frame (9.5 made the clip) and at 9 with a LoRA (10 made it). So a plan of 10.5 at least (11.5 with
+    //    a LoRA), each made twice in the app; a LoRA needs no more reserve than a plan's 3 GB. The whole card from 22 GB
+    //    free, as the 14B (the engine alone peaked at 22.4 GB of 24).
+    //  - Memory: the engine keeps the weights in RAM and the card's memory is charged to commit, so a clip takes free
+    //    commit down to under a gigabyte at every point below about 50 GB free, and is made at every point tried, down
+    //    to 10 GB free, the same frames, slower. 31 GB free is the least at which it was made at full speed in the app
+    //    (twice, also beside another program on the card); at 25 GB it took 1.4 times as long, at 10 GB (the engine
+    //    alone) twice. A LoRA took about 1 GB more. Where between 50 and 10 GB this line sits is the owner's to choose.
+    //  - FullSpeedRam: the copy and Gemma are 36 GB of files; with less free than this Windows may not keep them for
+    //    the next clip (not measured; a clip from them cold took 18 s more).
+    private static readonly VideoKindMemory LtxMemory = new(WholeCardFree: 22 * Gb, LeastCardFree: 13 * Gb + Gb / 2, LoraLeastCardFree: 14 * Gb + Gb / 2,
+        PlanReserve: 3 * Gb, LoraPlanReserve: 0, RamNeed: 31 * Gb, RamFirstLora: Gb, RamEachMoreLora: Gb, FullSpeedRam: 37 * Gb);
+
+    // From words a step takes 3.0 s, from a first frame 9.7 s: the frame's cost is in drawing (VideoEstimate.ForKind).
+    // "EachExpert" is the one model's eight steps; "FirstFrame" what a first frame adds to them; a LoRA about 1.5 s a step.
+    private static readonly VideoKindTimes LtxTimes = new(Start: 30, FirstFrame: 60, EachExpert: 35, EachLora: 12, Decoding: 10, Encoding: 1, FromDisk: 18);
+
+    /// <summary>
+    /// LTX-2.3 checkpoints (M38; the owner's verdict, 2026-12-11): a kind per family, not per file. The owner drops a
+    /// checkpoint into <c>&lt;models&gt;\video\checkpoints</c>; DOG.ai runs a copy of it without its sound parts
+    /// (<see cref="LtxCheckpoints"/>), with Gemma 3 12B beside it. The distilled recipe of the trial: Euler, 8 steps,
+    /// guidance 1, no flow shift, 121 frames at 24 a second, DOG.ai's Small sizes, a first frame optional.
+    /// </summary>
+    public static VideoKind Ltx23 { get; } = new(
+        VideoModelKind.Ltx23,
+        "ltx-2-3",
+        "LTX-2.3",
+        "Five-second clips from a sentence, or a sentence and a first frame. Runs the LTX-2.3 checkpoints you add, and takes LoRAs made for LTX-2.",
+        [Gemma],
+        new VideoFiles("", "", GemmaFile, "", null, VideoModelKind.Ltx23),
+        Frames: VideoRequest.FiveSeconds,
+        Fps: 24,
+        Steps: 8,
+        HighNoiseSteps: 0,
+        Guidance: 1,
+        FlowShift: 0,
+        RequiresStartFrame: false,
+        LtxMemory,
+        LtxTimes,
+        Switches: [])
+    {
+        FromCheckpoint = true,
+        // DOG.ai's copy of the trial's checkpoint, without its sound parts.
+        CheckpointBytes = 29_000_000_000,
+    };
+
+    /// <summary>
+    /// The kinds the screens offer (M37: downloaded in Get models › Video, listed in On this PC › Video, chosen in
+    /// Video's Model group). LTX-2.3 is not among them until its screens are built (M38 steps 4 and 5); <see cref="Of"/>
+    /// finds it already.
+    /// </summary>
     public static IReadOnlyList<VideoKind> All { get; } = [I2vA14B];
 
+    /// <summary>Every kind DOG.ai knows besides the 5B, offered on a screen or not yet.</summary>
+    public static IReadOnlyList<VideoKind> Known { get; } = [I2vA14B, Ltx23];
+
     /// <summary>The kind's entry, or null for the 5B, whose paths are the code as it was.</summary>
-    public static VideoKind? Of(VideoModelKind kind) => All.FirstOrDefault(k => k.Kind == kind);
+    public static VideoKind? Of(VideoModelKind kind) => Known.FirstOrDefault(k => k.Kind == kind);
+
+    /// <summary>True for a model of two experts (<see cref="VideoKind.TwoExperts"/>); false for the 5B and LTX-2.3.</summary>
+    public static bool TwoExperts(VideoModelKind kind) => Of(kind)?.TwoExperts == true;
 
     public static VideoKind? ById(string? id) => All.FirstOrDefault(k => string.Equals(k.Id, id, StringComparison.Ordinal));
 

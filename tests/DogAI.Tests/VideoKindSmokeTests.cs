@@ -88,6 +88,92 @@ public class VideoKindSmokeTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>A video models folder with an LTX-2.3 checkpoint in <c>checkpoints</c> (by any name) and Gemma 3 12B in <c>text_encoders</c>.</summary>
+    public const string LtxFolderVariable = "DOGAI_TEST_LTX_DIR";
+
+    /// <summary>Optional: an LTX LoRA's path inside that folder's <c>loras</c>. The test writes a copy of it with weights of zero.</summary>
+    public const string LtxLoraVariable = "DOGAI_TEST_LTX_LORA";
+
+    [Fact]
+    public async Task Ltxs_clip_is_made_from_dogais_copy_and_a_zero_weight_lora_changes_nothing_and_no_file_name_reaches_the_log()
+    {
+        var exe = Environment.GetEnvironmentVariable(SdServerLocator.OverrideVariable);
+        var root = Environment.GetEnvironmentVariable(LtxFolderVariable);
+        if (string.IsNullOrEmpty(exe) || string.IsNullOrEmpty(root)) return;
+        var checkpoint = LtxCheckpointLibrary.Look(root).First(f => f.Verdict.Usable);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Null(await LtxCheckpointLibrary.MakeCopyAsync(root, checkpoint.Path));
+        output.WriteLine($"DOG.ai's copy: {clock.Elapsed.TotalSeconds:0.0} s ({checkpoint.Copy} before)");
+        var model = VideoFolders.ModelFor(root, VideoModelKind.Ltx23, checkpoint.Path);
+        Assert.Null(model.Problem());
+
+        var kind = VideoKinds.Ltx23;
+        var mine = "dogai-smoke-" + Guid.NewGuid().ToString("N")[..8];
+        var folder = Path.Combine(VideoFolders.LoraFolder(root), mine);
+        var data = Path.Combine(Path.GetTempPath(), "dogai-ltxsmoke-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(data);
+        var (lines, logged) = (new List<string>(), new List<string>());
+        try
+        {
+            var paths = new AppPaths(data);
+            using var http = new LoopbackHttp();
+            using var server = new VideoServer(http, new SdServerLocator(paths), paths);
+            server.Output += line => { lock (lines) lines.Add(line); };
+            server.Logged += line => { lock (logged) logged.Add(line); };
+
+            var plain = kind.Request("The yellow shape drifts slowly to the right.", PictureShape.Square, 4321, null);
+            Assert.Empty(plain.Problems());
+            clock.Restart();
+            var first = await server.MakeAsync(model, plain);
+            output.WriteLine($"from words: {clock.Elapsed.TotalSeconds:0.0} s, {first.Webm.Length:N0} bytes");
+            Assert.Equal((768, 768, 121, 24), (first.Width, first.Height, first.Frames, first.Fps));
+            Assert.Null(VideoClips.Problem(first.Webm, 768, 768, 121));
+
+            if (Environment.GetEnvironmentVariable(LtxLoraVariable) is { Length: > 0 } real)
+            {
+                // The trial's control: the real LoRA's header with every weight zero.
+                var source = Path.Combine(VideoFolders.LoraFolder(root), real);
+                Directory.CreateDirectory(folder);
+                var zero = Path.Combine(folder, "Zqxquiet.safetensors");
+                await using (var input = File.OpenRead(source))
+                await using (var output2 = File.Create(zero))
+                {
+                    var head = new byte[8];
+                    input.ReadExactly(head);
+                    var header = new byte[BitConverter.ToInt64(head)];
+                    input.ReadExactly(header);
+                    output2.Write(head);
+                    output2.Write(header);
+                    output2.SetLength(input.Length);
+                }
+                var lora = Assert.Single(VideoLoraLibrary.Look(root), f => f.Path.StartsWith(mine + "/"));
+                Assert.Equal(VideoLoraKind.Ltx, lora.Verdict.Kind);
+                clock.Restart();
+                var with = await server.MakeAsync(model, plain with { Loras = [new VideoLora(lora.Path)] });
+                output.WriteLine($"zero-weight LoRA: {clock.Elapsed.TotalSeconds:0.0} s");
+                Assert.Equal(0, VideoSmokeTests.Differing(first.Webm, with.Webm));
+                string[] said;
+                lock (lines) said = [.. lines.Where(l => l.Contains(PictureLogFilter.LoraPathMark))];
+                Assert.Single(said);
+                Assert.Contains("Zqxquiet", said[0]);
+                output.WriteLine(VideoServer.AppliedLoras(said[0]));
+            }
+
+            // The engine reads DOG.ai's copy, named by a number: neither the checkpoint's name nor a LoRA's reaches the log.
+            var stem = Path.GetFileNameWithoutExtension(checkpoint.Path);
+            string[] kept;
+            lock (logged) kept = [.. logged];
+            Assert.DoesNotContain(kept, l => l.Contains(stem, StringComparison.OrdinalIgnoreCase) || l.Contains("Zqxquiet", StringComparison.OrdinalIgnoreCase)
+                || l.Contains(PictureLogFilter.LoraPathMark, StringComparison.OrdinalIgnoreCase));
+            Assert.False(server.IsRunning);
+        }
+        finally
+        {
+            try { Directory.Delete(folder, recursive: true); } catch (IOException) { }
+            try { Directory.Delete(data, recursive: true); } catch (IOException) { }
+        }
+    }
+
     [Fact]
     public async Task The_5B_takes_a_lora_of_its_own_shape()
     {

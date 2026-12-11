@@ -251,7 +251,7 @@ public sealed class SdApi(HttpClient http, int port)
     public static JsonObject VideoBody(VideoRequest request, long seed)
     {
         // A model kind besides the 5B has a body of its own (M37); from here down the 5B's is as it was.
-        if (VideoKinds.Of(request.Kind) is not null) return KindVideoBody(request, seed);
+        if (VideoKinds.Of(request.Kind) is { } kind) return kind.TwoExperts ? KindVideoBody(request, seed) : OneModelVideoBody(request, seed);
         var body = new JsonObject
         {
             ["prompt"] = request.Prompt,
@@ -334,6 +334,39 @@ public sealed class SdApi(HttpClient http, int port)
             ["rel_size_h"] = 0.0,
             ["extra_tiling_args"] = "",
         };
+        if (request.Loras is { Count: > 0 }) body["lora"] = LoraList(request);
+        return body;
+    }
+
+    /// <summary>
+    /// The request body for a clip of a one-model kind (M38: LTX-2.3), field for field what the trial sent: the 5B's
+    /// keys with the kind's frames, steps and guidance and <b>no flow shift</b> (the engine takes the model's own), the
+    /// first frame only when there is one, and <c>lora</c> only when there is one. Never a preview (the checkpoint has no
+    /// fast decoder), never <c>vae_tiling_params</c>, <c>high_noise_sample_params</c>, <c>cache_mode</c> or <c>end_image</c>.
+    /// </summary>
+    private static JsonObject OneModelVideoBody(VideoRequest request, long seed)
+    {
+        var body = new JsonObject
+        {
+            ["prompt"] = request.Prompt,
+            ["negative_prompt"] = request.NegativePrompt,
+            ["width"] = request.Width,
+            ["height"] = request.Height,
+            ["seed"] = seed,
+            ["video_frames"] = request.Frames,
+            ["fps"] = request.Fps,
+            ["sample_params"] = new JsonObject
+            {
+                ["sample_method"] = request.Sampler,
+                ["sample_steps"] = request.Steps,
+                ["guidance"] = new JsonObject { ["txt_cfg"] = request.Guidance },
+            },
+            ["output_format"] = "webm",
+            ["output_compression"] = request.Compression,
+            ["preview"] = "none",
+            ["preview_interval"] = request.PreviewEvery,
+        };
+        if (request.StartFrame is { } frame) body["init_image"] = Convert.ToBase64String(frame);
         if (request.Loras is { Count: > 0 }) body["lora"] = LoraList(request);
         return body;
     }

@@ -137,7 +137,8 @@ public sealed class VideoServer : IVideoEngine, IDisposable
     public static IReadOnlyList<string> Arguments(VideoModel model, VideoRequest request, int port, string blankPage, string plan = VideoMemory.WholeCardPlan)
     {
         var withLoras = request.Loras is { Count: > 0 } && model.LoraFolder is not null;
-        if (VideoKinds.Of(model.Kind) is { } kind) return KindArguments(kind, model, withLoras, port, blankPage, plan);
+        if (VideoKinds.Of(model.Kind) is { } kind)
+            return kind.FromCheckpoint ? CheckpointArguments(kind, model, withLoras, port, blankPage, plan) : KindArguments(kind, model, withLoras, port, blankPage, plan);
         var args = Arguments(model, request.Decoder, port, blankPage, plan, request.Faster);
         if (!withLoras) return args;
         var list = args.ToList();
@@ -166,6 +167,28 @@ public sealed class VideoServer : IVideoEngine, IDisposable
         };
         // Only a file name inside this folder is ever in a request.
         if (withLoras) args.AddRange(["--lora-model-dir", model.LoraFolder!]);
+        args.AddRange(["--serve-html-path", blankPage, "--completed-ttl-seconds", "60", "--disable-image-metadata"]);
+        args.AddRange(kind.Switches);
+        args.AddRange(["--max-vram", plan]);
+        return args;
+    }
+
+    /// <summary>
+    /// A checkpoint kind's start list (M38: LTX-2.3; pinned whole by a test), the one the trial ran: DOG.ai's copy of
+    /// the checkpoint as the whole model (<c>-m</c>: it holds its decoder, connectors and text projection) and Gemma as
+    /// <c>--llm</c>; for a clip with a LoRA the folder and <c>--lora-apply-mode forward</c> (the pinned build's name for
+    /// applying it at run time, as the trial applied the owner's LoRAs); the kind's own switches; <c>--max-vram</c>
+    /// last. Never <c>--diffusion-model</c>, <c>--vae</c>, <c>--taesd</c>, <c>--offload-to-cpu</c> or <c>--mmap</c>.
+    /// </summary>
+    private static List<string> CheckpointArguments(VideoKind kind, VideoModel model, bool withLoras, int port, string blankPage, string plan)
+    {
+        var args = new List<string>
+        {
+            "--listen-ip", "127.0.0.1", "--listen-port", port.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            "-m", model.DiffusionPath,
+            "--llm", model.TextEncoderPath,
+        };
+        if (withLoras) args.AddRange(["--lora-model-dir", model.LoraFolder!, "--lora-apply-mode", "forward"]);
         args.AddRange(["--serve-html-path", blankPage, "--completed-ttl-seconds", "60", "--disable-image-metadata"]);
         args.AddRange(kind.Switches);
         args.AddRange(["--max-vram", plan]);

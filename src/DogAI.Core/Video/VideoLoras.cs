@@ -26,7 +26,7 @@ public static class VideoLoras
         if (loras is null || loras.Count == 0) return [];
         var problems = new List<string>();
         if (loras.Count > MaxFiles) problems.Add($"A video takes at most {MaxFiles} LoRA files.");
-        var twoExperts = VideoKinds.Of(kind) is not null;
+        var twoExperts = VideoKinds.TwoExperts(kind);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var lora in loras)
         {
@@ -51,7 +51,7 @@ public static class VideoLoras
     /// </summary>
     public static IEnumerable<(string Path, double Multiplier, bool HighNoise)> Entries(IReadOnlyList<VideoLora>? loras, VideoModelKind kind)
     {
-        var twoExperts = VideoKinds.Of(kind) is not null;
+        var twoExperts = VideoKinds.TwoExperts(kind);
         foreach (var lora in loras ?? [])
         {
             var path = ImageModelCatalog.Normalise(lora.Path);
@@ -120,6 +120,12 @@ public enum VideoLoraKind
 
     /// <summary>For Wan 2.2 TI2V-5B: 3,072 wide, 30 blocks.</summary>
     Wan5B,
+
+    /// <summary>
+    /// For LTX-2 and LTX-2.3 (M38; added last): 48 transformer blocks 4,096 wide, with or without the 2,048-wide sound
+    /// branches. Applied whole by LTX-2.3 either way (the trial: 2,688 of 2,688 tensors and 960 of 960).
+    /// </summary>
+    Ltx,
 }
 
 /// <summary>What a video LoRA file is and a line about it for the owner.</summary>
@@ -138,6 +144,7 @@ public static class VideoLoraKinds
     {
         VideoModelKind.Wan22I2vA14B => lora is VideoLoraKind.Wan14B or VideoLoraKind.Wan21I2v,
         VideoModelKind.Wan22Ti2v5B => lora == VideoLoraKind.Wan5B,
+        VideoModelKind.Ltx23 => lora == VideoLoraKind.Ltx,
         _ => false,
     };
 
@@ -146,6 +153,7 @@ public static class VideoLoraKinds
     {
         VideoLoraKind.Wan14B or VideoLoraKind.Wan21I2v => VideoModelKind.Wan22I2vA14B,
         VideoLoraKind.Wan5B => VideoModelKind.Wan22Ti2v5B,
+        VideoLoraKind.Ltx => VideoModelKind.Ltx23,
         _ => null,
     };
 
@@ -155,7 +163,7 @@ public static class VideoLoraKinds
     /// <summary>Why a LoRA is left out of a clip made with another model.</summary>
     public static string OtherModel(VideoLoraKind lora, VideoModelKind model) => lora == VideoLoraKind.Unusable
         ? "isn’t a LoRA a video model can use"
-        : $"was made for {(lora == VideoLoraKind.Wan5B ? VideoDownloads.Title : "a Wan 14B model")}, not for {VideoKinds.TitleOf(model)}";
+        : $"was made for {lora switch { VideoLoraKind.Wan5B => VideoDownloads.Title, VideoLoraKind.Ltx => "LTX-2", _ => "a Wan 14B model" }}, not for {VideoKinds.TitleOf(model)}";
 }
 
 /// <summary>
@@ -171,6 +179,9 @@ public static partial class VideoLoraRecognizer
         if (tensors.Count == 0) return new(VideoLoraKind.Unusable, "This file holds no weights.");
         if (tensors.Keys.Any(k => k.Contains("lokr_", StringComparison.Ordinal) || k.Contains("hada_", StringComparison.Ordinal)))
             return new(VideoLoraKind.Unusable, "A LoKr or LoHa file. DOG.ai hasn’t tried that kind with a video model.", 0, tensors.Count);
+
+        // LTX first (M38): its keys hold "transformer_blocks.N.", which the Wan pattern below would also take.
+        if (Ltx(tensors) is { } ltx) return ltx;
 
         long width = 0;
         var rank = 0;
@@ -214,8 +225,44 @@ public static partial class VideoLoraRecognizer
     /// <summary>The 5B model's blocks.</summary>
     public const int Wan5BBlocks = 30;
 
+    /// <summary>
+    /// An LTX LoRA (M38), or null for a file that is not one: every block key is "transformer_blocks.N." (ComfyUI's
+    /// <c>diffusion_model.transformer_blocks.N.attn1.to_q.lora_A.weight</c>, or kohya's
+    /// <c>lora_unet_transformer_blocks_N_attn1_to_q.lora_down.weight</c>), and its first self-attention reads 4,096
+    /// wide. More than 48 blocks or another width is another model's LoRA, said so.
+    /// </summary>
+    private static VideoLoraVerdict? Ltx(IReadOnlyDictionary<string, long[]> tensors)
+    {
+        long width = 0;
+        var rank = 0;
+        var blocks = -1;
+        var pieces = 0;
+        foreach (var (name, shape) in tensors)
+        {
+            var m = LtxBlockKey().Match(name);
+            if (!m.Success) continue;
+            pieces++;
+            blocks = Math.Max(blocks, int.Parse(m.Groups[1].ValueSpan, System.Globalization.CultureInfo.InvariantCulture));
+            var module = m.Groups[2].Value.Replace('_', '.');
+            if (module is "attn1.to.q" && m.Groups[3].Value is "lora_A" or "lora_down" && shape.Length == 2)
+            {
+                rank = (int)Math.Min(shape[0], int.MaxValue);
+                width = shape[1];
+            }
+        }
+        // Only a file whose every LoRA key is an LTX block key is taken for one (a Wan file has none).
+        if (pieces == 0 || tensors.Keys.Any(k => k.Contains(".lora", StringComparison.Ordinal) && !LtxBlockKey().IsMatch(k))) return null;
+        var count = blocks + 1;
+        if (width == LtxCheckpoints.Width && count <= LtxCheckpoints.Blocks)
+            return new(VideoLoraKind.Ltx, "For LTX-2.3 (made for LTX-2).", rank, tensors.Count);
+        return new(VideoLoraKind.Unusable, $"A LoRA for a model {width:N0} wide with {count} blocks. LTX-2.3 is {LtxCheckpoints.Width:N0} wide with {LtxCheckpoints.Blocks} blocks.", rank, tensors.Count);
+    }
+
     [GeneratedRegex(@"(?:^|[._])blocks[._](\d{1,3})[._](.+?)\.(lora_A|lora_B|lora_down|lora_up)\.weight$", RegexOptions.CultureInvariant)]
     private static partial Regex BlockKey();
+
+    [GeneratedRegex(@"^(?:diffusion_model\.|lora_unet_)?transformer_blocks[._](\d{1,3})[._](.+?)\.(lora_A|lora_B|lora_down|lora_up)\.weight$", RegexOptions.CultureInvariant)]
+    private static partial Regex LtxBlockKey();
 }
 
 /// <summary>
@@ -360,7 +407,7 @@ public static partial class VideoLoraPairs
     }
 
     /// <summary>True for a LoRA of a model with two experts (high and low noise), the only kind that comes in pairs.</summary>
-    public static bool TwoExperts(VideoLoraKind kind) => VideoLoraKinds.ModelOf(kind) is { } model && VideoKinds.Of(model) is not null;
+    public static bool TwoExperts(VideoLoraKind kind) => VideoLoraKinds.ModelOf(kind) is { } model && VideoKinds.TwoExperts(model);
 
     // Runs of letters or of digits, a capital starting a new word ("HighNoise" is two).
     [GeneratedRegex(@"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+", RegexOptions.CultureInvariant)]
@@ -395,7 +442,7 @@ public sealed record VideoLoraItem(VideoLoraFile File, VideoLoraFile? Low, Video
     /// <summary>The request's entries for this LoRA at one strength: a pair's two files, each to its expert.</summary>
     public IReadOnlyList<VideoLora> ToRequest(double strength, VideoModelKind model)
     {
-        var twoExperts = VideoKinds.Of(model) is not null;
+        var twoExperts = VideoKinds.TwoExperts(model);
         if (Low is not null && twoExperts) return [new(File.Path, strength, VideoLoraRole.High), new(Low.Path, strength, VideoLoraRole.Low)];
         return [new(File.Path, strength, twoExperts ? Role : VideoLoraRole.Both)];
     }

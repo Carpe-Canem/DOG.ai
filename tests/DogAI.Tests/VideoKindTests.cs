@@ -46,7 +46,7 @@ public partial class VideoKindTests : IDisposable
     public void The_entry_is_the_owners_verdict_with_its_files_pinned()
     {
         // Saved by name in a kept clip: the names stay, and a new kind or role goes last.
-        Assert.Equal(["Wan22Ti2v5B", "Wan22I2vA14B"], Enum.GetNames<VideoModelKind>());
+        Assert.Equal(["Wan22Ti2v5B", "Wan22I2vA14B", "Ltx23"], Enum.GetNames<VideoModelKind>());
         Assert.Equal(["Both", "High", "Low"], Enum.GetNames<VideoLoraRole>());
         Assert.Equal("HighNoiseModel", Enum.GetNames<VideoFileRole>()[^1]);
 

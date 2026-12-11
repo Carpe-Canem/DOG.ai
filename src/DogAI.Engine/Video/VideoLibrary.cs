@@ -117,6 +117,8 @@ public static class VideoLibrary
         VideoFileKind.Wan22FastDecoder => "the fast decoder",
         VideoFileKind.Wan22I2vExpert => "a model of Wan 2.2 I2V 14B",
         VideoFileKind.Wan21FastDecoder => "the fast decoder for 16 channels (taew2_1)",
+        VideoFileKind.Gemma3Encoder => "Gemma 3 12B, LTX-2.3’s text encoder",
+        VideoFileKind.LtxCheckpoint => "an LTX-2.3 checkpoint",
         _ => "another file",
     };
 
