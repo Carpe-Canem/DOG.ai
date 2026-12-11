@@ -1657,13 +1657,13 @@ As in M37 step 2, a lock shows **this PC with that much free**, not a real 32 or
 
 **The LoRA rows** (Claude's frames and sentences, Sulphur 2): with the rank-32 LoRA (its trigger word in the sentence) the clip without it was "as expected" and all three strengths (0.6, 0.8, 1.0) "partly"; with the rank-64 motion LoRA (on ordinary dancing) the clip without it and all three strengths "as expected". The owner: **the rank-32 LoRA is fine as it is** (it applies whole; how well it suits a clip is the LoRA's own business), nothing more is tried.
 
-**The three choices (the owner, 2026-12-11):**
+**The choices (the owner, 2026-12-11):**
 
 1. **A newer picture engine first, as a step of its own**, then DOG.ai makes **one copy of a checkpoint without its sound parts** when the owner adds it (on the newest build tried, master-1221-9e2415c, the file's fp8 and BF16 numbers run as they are; only the sound parts must go). Not the F32 copy on today's engine, and not "only files that need no copy".
 2. **Sound: open.** Asked, the owner wants to explore sound and asked for its pros and cons (2026-12-11); until the owner decides, default 1 (no sound) stands and steps 3 to 6 are written for it.
+3. **Lines measured in the app**, as for the 14B: before **Draw** DOG.ai refuses in words when the card or what Windows can still commit is under a line found inside DOG.ai at its edge, more than once; not "64 GB PCs only".
 4. **Pin the picture engine** to one tried build (the owner, 2026-12-11, after this was found: see below).
 5. **The 5B's start list for a clip with a LoRA may change** where the pinned build renamed a switch (`--lora-apply-mode at_runtime` becomes `forward`; the owner's yes, 2026-12-11). Its request body and its start list without a LoRA stay byte for byte.
-3. **Lines measured in the app**, as for the 14B: before **Draw** DOG.ai refuses in words when the card or what Windows can still commit is under a line found inside DOG.ai at its edge, more than once; not "64 GB PCs only".
 
 **Found while writing this, and why step 2 comes first:** DOG.ai's picture-engine install (`ImageEngineUpdater`) takes **whatever stable-diffusion.cpp's newest release is** (`releases/latest`). The newest build tried no longer knows `--lora-apply-mode at_runtime` (its values are `auto`, `merge`, `forward`), which DOG.ai's start list for a 5B clip with a LoRA sends today. Its newest release today is master-1221-9e2415c, the very build tried, so **Update** in **Models › Engines** installs it now. Started with `--lora-apply-mode at_runtime` it still comes up and answers (checked); whether a 5B clip with a LoRA is then made, and how, was not tried, and nothing else of DOG.ai's own has been tried on it. Step 2 pins the picture engine (as the voice engine is pinned since M30) and moves DOG.ai to the pinned build with everything checked again.
 
