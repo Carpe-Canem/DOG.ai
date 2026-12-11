@@ -33,7 +33,7 @@ public class VideoQueueScreenTests
         Assert.Contains("Queue.Changed += Refresh;", page);
         // A queue between two of its clips counts as busy: nothing is offered or played, Draw stays off.
         Assert.Contains("private bool Busy => Session.IsMaking || Queue.IsRunning;", page);
-        Assert.Contains("id=\"video-draw\" disabled=\"@(Problems.Count > 0 || Queue.IsRunning)\"", page);
+        Assert.Contains("id=\"video-draw\" disabled=\"@(Problems.Count > 0 || Queue.IsRunning || _puttingOn)\"", page);
         Assert.Contains("var shown = !_kept && _ready && CanMake && !Busy ? Session.Shown : null;", page);
         // Cancel beside Draw pauses a running queue (Session.Cancel alone does nothing between its clips).
         Assert.Contains("if (Queue.IsRunning) Queue.Pause();", page);

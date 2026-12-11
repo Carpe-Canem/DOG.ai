@@ -14,8 +14,8 @@ public class VideoPageTests : IDisposable
 {
     private const long Gb = 1L << 30;
     private static readonly VideoKind Kind = VideoKinds.I2vA14B;
-    private const VideoModelKind FiveB = VideoModelKind.Wan22Ti2v5B;
-    private const VideoModelKind A14B = VideoModelKind.Wan22I2vA14B;
+    internal const VideoModelKind FiveB = VideoModelKind.Wan22Ti2v5B;
+    internal const VideoModelKind A14B = VideoModelKind.Wan22I2vA14B;
     private const string Sentence = "A fox runs through the snow.";
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "dogai-videopage-" + Guid.NewGuid().ToString("N"));
@@ -27,11 +27,11 @@ public class VideoPageTests : IDisposable
 
     private static byte[] Frame(int seed = 1) => KeptPictureTests.Webp(960, 640, seed: seed);
 
-    private static VideoLoraFile File_(string path, VideoLoraKind kind = VideoLoraKind.Wan14B) =>
+    internal static VideoLoraFile File_(string path, VideoLoraKind kind = VideoLoraKind.Wan14B) =>
         new(path, @"D:\m\video\loras\" + path.Replace('/', '\\'), 1000, new DateTime(2026, 12, 10), new VideoLoraVerdict(kind, "", 32, 800));
 
     /// <summary>A pair for the 14B, a single file for it, a Wan 2.1 I2V one, one half alone, and a LoRA for the 5B.</summary>
-    private static IReadOnlyList<VideoLoraItem> Items(Func<string, VideoLoraNote>? notes = null) => VideoLoraPairs.Match(
+    internal static IReadOnlyList<VideoLoraItem> Items(Func<string, VideoLoraNote>? notes = null) => VideoLoraPairs.Match(
     [
         File_("sub/Kestrel_high.safetensors"), File_("sub/Kestrel_low.safetensors"),
         File_("Saltmere drift.safetensors"),
@@ -716,5 +716,74 @@ public class VideoPageScreenTests
         Assert.Contains("VideoPanels.KeptMeta(viewed, Local(viewed.CreatedAt), LoraCatalog)", Ui("Components", "Video", "KeptVideos.razor"));
         Assert.Contains("QueueWords.Settings(entry, LoraCatalog)", Ui("Components", "Video", "VideoQueuePanel.razor"));
         Assert.Contains("[VideoModelKind.Wan22Ti2v5B, .. VideoKinds.All.Select(k => k.Kind)]", Ui("Components", "Video", "VideoSets.cs"));
+    }
+
+    // ── Found by step 5's review ──
+
+    [Fact]
+    public void Loras_of_the_five_b_never_pair_whatever_their_names_say()
+    {
+        // The 5B has one stage: two of its LoRAs named "…high" and "…low" are two LoRAs, each sent whole, and neither
+        // is "one half alone". Before step 5 they became one pair and only the high file was ever sent.
+        var items = VideoLoraPairs.Match([VideoPageTests.File_("Detail_high.safetensors", VideoLoraKind.Wan5B), VideoPageTests.File_("Detail_low.safetensors", VideoLoraKind.Wan5B)],
+            _ => new VideoLoraNote(Role: VideoLoraRole.High));
+        Assert.Equal(2, items.Count);
+        Assert.All(items, i => { Assert.False(i.IsPair); Assert.False(i.HalfOnly); Assert.Equal(VideoLoraRole.Both, i.Role); });
+        Assert.Equal(["Detail_high.safetensors", "Detail_low.safetensors"], items.SelectMany(i => i.ToRequest(1, VideoPageTests.FiveB)).Select(l => l.Path));
+        // The 14B's pairs are as before.
+        Assert.True(VideoPageTests.Items().Single(i => i.Path == "sub/Kestrel_high.safetensors").IsPair);
+        Assert.True(VideoLoraPairs.TwoExperts(VideoLoraKind.Wan14B));
+        Assert.True(VideoLoraPairs.TwoExperts(VideoLoraKind.Wan21I2v));
+        Assert.False(VideoLoraPairs.TwoExperts(VideoLoraKind.Wan5B));
+    }
+
+    [Fact]
+    public void One_press_of_a_rows_x_takes_out_every_use_of_its_lora()
+    {
+        // Two files taken one by one that have since become a pair are one row; its × takes both uses out.
+        var items = VideoPageTests.Items();
+        IReadOnlyList<VideoLoraUse> uses = [new("sub/Kestrel_high.safetensors", 0.8), new("sub/Kestrel_low.safetensors", 0.5), new("Saltmere drift.safetensors")];
+        var rows = VideoLoraUses.Rows(uses, items, VideoPageTests.A14B);
+        Assert.Equal(2, rows.Count);
+        var left = VideoLoraUses.Remove(uses, rows[0], items);
+        Assert.Equal(["Saltmere drift.safetensors"], left.Select(u => u.Path));
+        // A LoRA whose file is gone goes by its own path.
+        var gone = VideoLoraUses.Rows([new VideoLoraUse("gone.safetensors"), new VideoLoraUse("Saltmere drift.safetensors")], items, VideoPageTests.A14B);
+        Assert.Equal(["Saltmere drift.safetensors"], VideoLoraUses.Remove([new VideoLoraUse("gone.safetensors"), new VideoLoraUse("Saltmere drift.safetensors")], gone[0], items).Select(u => u.Path));
+    }
+
+    [Fact]
+    public void A_pair_whose_two_files_are_gone_comes_back_as_one_lora_not_found()
+    {
+        // Seen in step 5: Make one like this on a clip whose pair was removed said "The LoRAs Kestrel and Kestrel
+        // aren't in the video LoRA folder anymore": the high and the low file came back as two uses.
+        IReadOnlyList<VideoLora> sent = [new("gone/Wren_high.safetensors", 0.8, VideoLoraRole.High), new("gone/Wren_low.safetensors", 0.8, VideoLoraRole.Low),
+            new("Saltmere drift.safetensors", 1, VideoLoraRole.High), new("Saltmere drift.safetensors", 1, VideoLoraRole.Low)];
+        var uses = VideoLoraUses.FromRequest(sent, VideoPageTests.Items());
+        Assert.Equal(["gone/Wren_high.safetensors", "Saltmere drift.safetensors"], uses.Select(u => u.Path));
+        Assert.Equal(0.8, uses[0].Strength);
+        var rows = VideoLoraUses.Rows(uses, VideoPageTests.Items(), VideoPageTests.A14B);
+        Assert.True(rows[0].Missing);
+        Assert.True(rows[1].Sent);
+        // Two files alone that happen to be high then low at other strengths stay two.
+        Assert.Equal(2, VideoLoraUses.FromRequest([new("a_high.safetensors", 0.8, VideoLoraRole.High), new("b_low.safetensors", 0.5, VideoLoraRole.Low)], []).Count);
+    }
+
+    [Fact]
+    public void The_page_sends_nothing_while_a_clip_is_put_back_and_shows_the_strength_sent()
+    {
+        var page = Ui("Pages", "VideoMake.razor");
+        // Continue the clip and Make one like this set the model before its LoRAs: Draw and Add to queue wait for both.
+        Assert.Contains("disabled=\"@(Problems.Count > 0 || Queue.IsRunning || _puttingOn)\"", page);
+        Assert.Contains("if (_root is null || Problems.Count > 0 || _starting || Busy || _puttingOn) return;", page);
+        Assert.Contains("if (_puttingOn) return;", page);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(page, @"_puttingOn = true;").Count);
+        // A strength held to what a clip takes shows as held, not as typed.
+        Assert.Contains("<input @key=\"_strengthBump\" class=\"field\" type=\"number\"", page);
+        Assert.Contains("VideoLoraUses.Remove(Uses, row, _loraItems)", page);
+        // "Recently used" is stamped only for queue entries that made a clip in this run.
+        Assert.Contains("e.Done.Count(d => d.End != QueueClipEnd.Skipped) > madeBefore.GetValueOrDefault(e.Id)", page);
+        // A pair formed while a LoRA's settings are open fills the untouched fields from the pair, not one file's.
+        Assert.Contains("if (d.Name == from.Name) d.Name = fresh.Name;", Ui("Components", "Models", "VideoLorasPart.razor"));
     }
 }

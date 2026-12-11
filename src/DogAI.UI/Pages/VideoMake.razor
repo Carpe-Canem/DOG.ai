@@ -239,7 +239,7 @@ else
                 }
                 else
                 {
-                    <button class="btn primary" id="video-draw" disabled="@(Problems.Count > 0 || Queue.IsRunning)"
+                    <button class="btn primary" id="video-draw" disabled="@(Problems.Count > 0 || Queue.IsRunning || _puttingOn)"
                             title="@(Queue.IsRunning ? ScreenNames.Plain(QueueWords.RunLine) : Problems.Count > 0 ? ScreenNames.Plain(string.Join(" ", Problems)) : "Make the clip: " + Estimate().Words())"
                             @onclick="DrawAsync">Draw</button>
                 }
@@ -328,11 +328,12 @@ else
                                     }
                                 </span>
                                 <button type="button" class="icon-btn images-lora-remove" data-act="remove" aria-label="@($"Stop using {name}")" title="Stop using it"
-                                        @onclick="() => SetUsesAsync(VideoLoraUses.Remove(Uses, row.Use.Path))"><Icon Name="close" Size="14" /></button>
+                                        @onclick="() => SetUsesAsync(VideoLoraUses.Remove(Uses, row, _loraItems))"><Icon Name="close" Size="14" /></button>
                             </div>
                             <div class="images-lora-set">
                                 <label class="images-lora-strength"><span class="small strength-label">Strength</span>
-                                    <input class="field" type="number" step="0.05" min="@VideoLoraUses.LeastStrength.ToString(CultureInfo.InvariantCulture)" max="@VideoLoras.MaxStrength.ToString(CultureInfo.InvariantCulture)"
+                                    @* Keyed by every strength change, so a strength held to what a clip takes (3 becomes 2) shows as held. *@
+                                    <input @key="_strengthBump" class="field" type="number" step="0.05" min="@VideoLoraUses.LeastStrength.ToString(CultureInfo.InvariantCulture)" max="@VideoLoras.MaxStrength.ToString(CultureInfo.InvariantCulture)"
                                            aria-label="@($"Strength of {name}")" title="How strongly it’s used"
                                            value="@row.Use.Strength.ToString(CultureInfo.InvariantCulture)" @onchange="e => StrengthAsync(row, e)" /></label>
                                 @if (row.Item is not null && ImagesPanels.StrengthDiffers(row.Use.Strength, OwnStrength(row.Item)))
@@ -461,6 +462,12 @@ else
 
 @code {
     private bool _ready, _keeping, _picking, _starting, _continuing, _writerOpen;
+
+    /// <summary>
+    /// True while a clip is being put on the Make tab (Continue the clip, Make one like this): its model is set before
+    /// its LoRAs are, so Draw and Add to queue wait, or a clip would be sent with the LoRAs the rows are about to replace.
+    /// </summary>
+    private bool _puttingOn;
     private string? _root, _error, _note;
 
     /// <summary>Each video model's set as it is on this PC (M37 step 4), and the models whose set is all here.</summary>
@@ -646,9 +653,15 @@ else
         await SetUsesAsync(VideoLoraUses.Add(Uses, item, OwnStrength(item)));
     }
 
-    private Task StrengthAsync(VideoLoraRow row, ChangeEventArgs e) =>
-        SetUsesAsync(VideoLoraUses.WithStrength(Uses, row.Use.Path,
+    private Task StrengthAsync(VideoLoraRow row, ChangeEventArgs e)
+    {
+        _strengthBump++;
+        return SetUsesAsync(VideoLoraUses.WithStrength(Uses, row.Use.Path,
             double.TryParse(Text(e), NumberStyles.Float, CultureInfo.InvariantCulture, out var typed) ? typed : row.Use.Strength));
+    }
+
+    /// <summary>Counts strength changes; the boxes are keyed by it (a value held back by the rule would else stay as typed).</summary>
+    private int _strengthBump;
 
     private async Task StarAsync(VideoLoraItem item, bool on)
     {
@@ -891,6 +904,7 @@ else
     /// <summary>"Add to queue": what the page shows now (sentence, first frame, model, LoRAs, shape, and the 5B's quality and Faster) as one entry.</summary>
     private void AddToQueue()
     {
+        if (_puttingOn) return;
         _error = null;
         _note = null;
         if (_resolvedFor != Model) Resolve();
@@ -935,6 +949,8 @@ else
         if (Queue.Seeds == QueueSeeds.Same && Queue.Seed is null) Queue.SetSeeds(QueueSeeds.Same, _controls.Seed);
         var root = _root;
         var chatWasIn = Engine.IsLoaded;
+        // Clips each entry had made before this run: "Recently used" is stamped only for entries that made one now.
+        var madeBefore = Queue.Entries.ToDictionary(e => e.Id, e => e.Done.Count(d => d.End != QueueClipEnd.Skipped));
         try
         {
             await PauseAsync();
@@ -944,7 +960,8 @@ else
             var run = Task.Run(() => Queue.RunAsync(Session, Video, request => VideoFolders.ModelFor(root, VideoFiles.For(request.Kind)),
                 request => EstimateFor(request), KeepQueuedAsync, _left.Token));
             var ended = await run;
-            foreach (var entry in Queue.Entries.Where(e => e.Loras is not null && e.Done.Any(d => d.End != QueueClipEnd.Skipped))) await LorasUsedAsync(entry.Loras);
+            foreach (var entry in Queue.Entries.Where(e => e.Loras is not null && e.Done.Count(d => d.End != QueueClipEnd.Skipped) > madeBefore.GetValueOrDefault(e.Id)))
+                await LorasUsedAsync(entry.Loras);
             var (made, kept, skipped) = Queue.Ends();
             _queueNote = ended == QueueState.Idle ? QueueWords.Ended(made, kept, skipped) + Afterwards(chatWasIn)
                 : Queue.Note ?? QueueWords.Paused(Queue.DoneCount + 1, Queue.Count);
@@ -1146,7 +1163,7 @@ else
     private async Task DrawAsync()
     {
         // A second click that arrives before Cancel has taken Draw's place starts nothing.
-        if (_root is null || Problems.Count > 0 || _starting || Busy) return;
+        if (_root is null || Problems.Count > 0 || _starting || Busy || _puttingOn) return;
         _starting = true;
         _error = null;
         _note = null;
@@ -1384,16 +1401,24 @@ else
         var (like, problem) = VideoLike.Of(clip);
         if (like is null) return problem;
         if (!_readyModels.Contains(like.Controls.Model)) return VideoPanels.ModelNotHere(like.Controls.Model);
-        Session.Type(like.Sentence);
-        Session.Hold(like.Frame);
-        await SetAsync(like.Controls);
-        _seed = SeedChoice.New;
-        _offer = like.Seed >= 0 ? (like.Seed, Session.Selected?.Number) : null;
-        _error = null;
-        // The clip's own LoRAs take the place of the ones in use (none when it had none), as the files are matched now:
-        // the folder is read again first, so a LoRA deleted since the page opened is said to be left out.
-        await ScanLorasAsync();
-        await SetUsesAsync(VideoLoraUses.FromRequest(like.Loras, _loraItems));
+        _puttingOn = true;
+        try
+        {
+            Session.Type(like.Sentence);
+            Session.Hold(like.Frame);
+            await SetAsync(like.Controls);
+            _seed = SeedChoice.New;
+            _offer = like.Seed >= 0 ? (like.Seed, Session.Selected?.Number) : null;
+            _error = null;
+            // The clip's own LoRAs take the place of the ones in use (none when it had none), as the files are matched
+            // now: the folder is read again first, so a LoRA deleted since the page opened is said to be left out.
+            await ScanLorasAsync();
+            await SetUsesAsync(VideoLoraUses.FromRequest(like.Loras, _loraItems));
+        }
+        finally
+        {
+            _puttingOn = false;
+        }
         var leftOut = _rows.Where(r => !r.Sent).Select(r => (RowName(r), r.Missing)).ToList();
         // Shown large is the first frame, when there is one; a clip from a sentence shows whatever was shown.
         Nav.NavigateTo(VideoPanels.Address);
@@ -1430,14 +1455,22 @@ else
     {
         var own = next.Controls.Model;
         var here = _readyModels.Contains(own);
-        Session.Type(next.Sentence);
-        Session.Hold(next.Frame);
-        await SetAsync(here ? next.Controls : next.Controls with { Model = Model });
-        _seed = SeedChoice.New;
-        if (here)
+        _puttingOn = true;
+        try
         {
-            await ScanLorasAsync();
-            await SetUsesAsync(VideoLoraUses.FromRequest(next.Loras, _loraItems));
+            Session.Type(next.Sentence);
+            Session.Hold(next.Frame);
+            await SetAsync(here ? next.Controls : next.Controls with { Model = Model });
+            _seed = SeedChoice.New;
+            if (here)
+            {
+                await ScanLorasAsync();
+                await SetUsesAsync(VideoLoraUses.FromRequest(next.Loras, _loraItems));
+            }
+        }
+        finally
+        {
+            _puttingOn = false;
         }
         _error = null;
         _note = VideoPanels.Continued(next, VideoMemory.CardCanMake(CardTotal, VideoQuality.Better), here ? null : Model);

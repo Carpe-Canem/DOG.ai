@@ -252,6 +252,18 @@
     /// <summary>The file whose LoRA has its Settings open (either file of a pair), by its path inside the folder.</summary>
     private string? _open;
     private Draft? _draft;
+
+    /// <summary>
+    /// What the open card's fields held when it was filled, and the files of the LoRA it was filled for: when a role or
+    /// partner change makes that LoRA one half of a pair (or parts a pair), the fields the owner has not changed are
+    /// filled again from the LoRA as it is now, so a pair's name and words are not saved over with one file's empty ones.
+    /// </summary>
+    private Draft? _draftFrom;
+    private string? _draftFiles;
+
+    private static Draft DraftOf(VideoLoraNote note) => new() { Name = note.Name ?? "", Group = note.Group ?? "", Words = note.Words ?? "", Strength = note.Strength ?? 1 };
+
+    private static string FilesKey(VideoLoraItem item) => string.Join("|", FilesOf(item).Select(f => f.Path));
     private Doomed? _confirm;
 
     private IReadOnlyList<VideoLoraFile> Unusable => _files is null ? [] : [.. _files.Where(f => !f.Verdict.Usable)];
@@ -263,7 +275,7 @@
         : null;
 
     /// <summary>True for a LoRA of the model that has two models taking turns: only there does a file have a model to be used for.</summary>
-    private static bool TwoModels(VideoLoraItem item) => VideoLoraKinds.ModelOf(item.Kind) is { } model && VideoKinds.Of(model) is not null;
+    private static bool TwoModels(VideoLoraItem item) => VideoLoraPairs.TwoExperts(item.Kind);
 
     private static IEnumerable<VideoLoraFile> FilesOf(VideoLoraItem item) => item.Low is null ? [item.File] : [item.File, item.Low];
 
@@ -330,6 +342,16 @@
         _items = VideoLoraPairs.Match(_files ?? [], Catalog.NoteFor);
         _byPath = _items.ToDictionary(i => i.Path, StringComparer.OrdinalIgnoreCase);
         if (_open is not null && !_items.Any(IsOpen)) Close();
+        else if (_open is not null && _items.First(IsOpen) is var now && FilesKey(now) != _draftFiles && _draft is { } d && _draftFrom is { } from)
+        {
+            var fresh = DraftOf(Catalog.NoteFor(now));
+            if (d.Name == from.Name) d.Name = fresh.Name;
+            if (d.Group == from.Group) d.Group = fresh.Group;
+            if (d.Words == from.Words) d.Words = fresh.Words;
+            if (d.Strength == from.Strength) d.Strength = fresh.Strength;
+            _draftFrom = fresh;
+            _draftFiles = FilesKey(now);
+        }
     }
 
     private void FindKey(KeyboardEventArgs e)
@@ -349,13 +371,17 @@
         }
         var note = Catalog.NoteFor(item);
         _open = item.File.Path;
-        _draft = new Draft { Name = note.Name ?? "", Group = note.Group ?? "", Words = note.Words ?? "", Strength = note.Strength ?? 1 };
+        _draft = DraftOf(note);
+        _draftFrom = DraftOf(note);
+        _draftFiles = FilesKey(item);
     }
 
     private void Close()
     {
         _open = null;
         _draft = null;
+        _draftFrom = null;
+        _draftFiles = null;
         _cardError = null;
     }
 

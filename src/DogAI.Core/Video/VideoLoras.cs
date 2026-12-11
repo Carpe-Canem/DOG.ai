@@ -314,7 +314,9 @@ public static partial class VideoLoraPairs
         notes ??= _ => VideoLoraNote.None;
         var usable = files.Where(f => f.Verdict.Usable).ToList();
         var byPath = usable.ToDictionary(f => f.Path, StringComparer.OrdinalIgnoreCase);
-        VideoLoraRole RoleFor(VideoLoraFile f) => notes(f.Path).Role ?? RoleOf(f.Path);
+        // A model with one stage (the 5B) has no experts: its LoRAs are never halves of a pair, whatever their names
+        // say (two 5B files named "…high" and "…low" are two LoRAs, each sent whole).
+        VideoLoraRole RoleFor(VideoLoraFile f) => !TwoExperts(f.Verdict.Kind) ? VideoLoraRole.Both : notes(f.Path).Role ?? RoleOf(f.Path);
 
         // By name: a key that exactly one high file and one low file of one kind share.
         var named = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -356,6 +358,9 @@ public static partial class VideoLoraPairs
         }
         return items;
     }
+
+    /// <summary>True for a LoRA of a model with two experts (high and low noise), the only kind that comes in pairs.</summary>
+    public static bool TwoExperts(VideoLoraKind kind) => VideoLoraKinds.ModelOf(kind) is { } model && VideoKinds.Of(model) is not null;
 
     // Runs of letters or of digits, a capital starting a new word ("HighNoise" is two).
     [GeneratedRegex(@"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+", RegexOptions.CultureInvariant)]

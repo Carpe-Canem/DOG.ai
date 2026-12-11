@@ -88,6 +88,13 @@ public static class VideoLoraUses
     public static IReadOnlyList<VideoLoraUse> Remove(IReadOnlyList<VideoLoraUse> uses, string path) =>
         [.. uses.Where(u => !Same(u.Path, ImageModelCatalog.Normalise(path)))];
 
+    /// <summary>
+    /// The uses without the LoRA this row stands for: every use of either of its files, so two uses that have become
+    /// one LoRA (two single files paired since) go with one press of its ×.
+    /// </summary>
+    public static IReadOnlyList<VideoLoraUse> Remove(IReadOnlyList<VideoLoraUse> uses, VideoLoraRow row, IReadOnlyList<VideoLoraItem> items) =>
+        row.Item is not { } item ? Remove(uses, row.Use.Path) : [.. uses.Where(u => ItemOf(items, u.Path) != item)];
+
     public static IReadOnlyList<VideoLoraUse> WithStrength(IReadOnlyList<VideoLoraUse> uses, string path, double strength) =>
         [.. uses.Select(u => Same(u.Path, ImageModelCatalog.Normalise(path)) ? u with { Strength = Held(strength) } : u)];
 
@@ -104,9 +111,17 @@ public static class VideoLoraUses
     {
         var uses = new List<VideoLoraUse>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var lora in loras ?? [])
+        var list = loras ?? [];
+        for (var i = 0; i < list.Count; i++)
         {
-            var path = ImageModelCatalog.Normalise(ItemOf(items, lora.Path)?.Path ?? lora.Path);
+            var lora = list[i];
+            var item = ItemOf(items, lora.Path);
+            // A pair whose two files are both gone was sent as its high file then its low file, at one strength: it is
+            // one LoRA the owner chose, so one use (by its high file, as a pair is known), not two "not found" rows.
+            if (item is null && lora.Role == VideoLoraRole.High && i + 1 < list.Count && list[i + 1] is { Role: VideoLoraRole.Low } low
+                && ItemOf(items, low.Path) is null && Math.Abs(low.Strength - lora.Strength) < 1e-9)
+                i++;
+            var path = ImageModelCatalog.Normalise(item?.Path ?? lora.Path);
             if (seen.Add(path)) uses.Add(new VideoLoraUse(path, Held(lora.Strength)));
         }
         return uses;
