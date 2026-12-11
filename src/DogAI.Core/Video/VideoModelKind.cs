@@ -169,7 +169,7 @@ public sealed record VideoKind(
     public IReadOnlyList<string> Problems(VideoRequest request)
     {
         var problems = new List<string>();
-        if (RequiresStartFrame && request.StartFrame is null) problems.Add($"{Title} makes a clip from a first frame. Add one first.");
+        if (RequiresStartFrame && request.StartFrame is null) problems.Add(VideoKindWords.NeedsFrame(this));
         if (request.Faster) problems.Add($"{Title} has no **Faster**.");
         if (request.Decoder != VideoDecoder.Fast) problems.Add($"{Title} has only its fast decoder.");
         if (request.HighNoiseSteps is < 1 or > VideoRequest.MaxSteps) problems.Add($"Steps on the high-noise model must be between 1 and {VideoRequest.MaxSteps}.");
@@ -265,34 +265,41 @@ public static class VideoKinds
 
     /// <summary>A kind's name for a sentence.</summary>
     public static string TitleOf(VideoModelKind kind) => Of(kind)?.Title ?? VideoDownloads.Title;
-
-    /// <summary>
-    /// For checks only, until the Video page has its **Model** group (M37 step 4): the environment variable that makes
-    /// the Video page build this kind's request and model, so a clip can be made and measured in the app. Unset, as
-    /// always outside a check, nothing changes.
-    /// </summary>
-    public const string TestVariable = "DOGAI_TEST_VIDEO_KIND";
-
-    /// <summary>For checks only: LoRA files (paths inside the LoRA folder, separated by ";") the page's clips are made with, each by its name's role.</summary>
-    public const string TestLorasVariable = "DOGAI_TEST_VIDEO_LORAS";
-
-    /// <summary>The kind <see cref="TestVariable"/> names, or null.</summary>
-    public static VideoKind? ForChecks() => ById(Environment.GetEnvironmentVariable(TestVariable)?.Trim());
-
-    /// <summary>The LoRAs <see cref="TestLorasVariable"/> names, or null.</summary>
-    public static IReadOnlyList<VideoLora>? LorasForChecks()
-    {
-        var names = Environment.GetEnvironmentVariable(TestLorasVariable);
-        if (string.IsNullOrWhiteSpace(names)) return null;
-        var loras = names.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(n => new VideoLora(ImageModelCatalog.Normalise(n), 1, VideoLoraPairs.RoleOf(n))).ToList();
-        return loras.Count > 0 ? loras : null;
-    }
 }
 
 /// <summary>What the owner is told when a kind's clip is refused before the engine is asked (M37).</summary>
 public static class VideoKindWords
 {
+    /// <summary>
+    /// Said where the first frame is chosen while the kind is the model and no frame is held, and what Draw, Add to
+    /// queue and the coordinator refuse with (M37 step 4). A requirement starts "requires" (the owner's rule).
+    /// </summary>
+    public static string NeedsFrame(VideoKind kind) => $"{kind.Title} requires a first frame. Press **Start from a picture…** to add one.";
+
+    /// <summary>
+    /// The line before Draw on the Video page (M37 step 4), or null when nothing stands in the clip's way as far as
+    /// the last reading shows: the very checks <see cref="Images.CardCoordinator"/> makes before it moves anything,
+    /// in the same order and the same words, so the page never says one thing and Draw another. Nothing is said
+    /// while a guest of the card holds memory (<paramref name="guestsHoldMemory"/>): what the document search model
+    /// or the speech model holds is not in the reading's sums, and the coordinator does not go by it then either.
+    /// </summary>
+    public static string? BeforeDraw(VideoKind kind, VideoRequest request, Images.CardMemory? reading, bool guestsHoldMemory = false)
+    {
+        if (reading is null) return null;
+        var memory = kind.Memory;
+        var loras = request.Loras is { Count: > 0 };
+        var least = memory.LeastCardFreeFor(request);
+        if (!memory.CardCanMake(reading.TotalBytes, loras)) return CardTooSmall(kind, least, reading.TotalBytes, loras);
+        if (guestsHoldMemory) return null;
+        var (card, _) = reading.AfterClearing();
+        if (card < least) return TooLittleCard(kind, least, card, OtherProgram, after: false, loras);
+        var wants = memory.RamNeedFor(request);
+        return reading.HostAfterClearing() is { } host && host < wants ? TooLittleRam(kind, request, wants, host) : null;
+    }
+
+    /// <summary>What to do when the card has too little free although nothing of DOG.ai's is on it.</summary>
+    public const string OtherProgram = " Another program is using the graphics card. Close it, then try again.";
+
     /// <summary>A card that can never hold the kind, whatever is on it.</summary>
     public static string CardTooSmall(VideoKind kind, long least, long cardTotal, bool loras = false) =>
         $"{kind.Title} needs about {Sizes.Gb(least)} of graphics memory{WithLora(loras)}, and this PC’s graphics card has {Sizes.Gb(cardTotal)}.";

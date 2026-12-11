@@ -71,6 +71,9 @@ public sealed class VideoServer : IVideoEngine, IDisposable
     /// <summary>When the last clip was finished (UTC), or null. Soon after, the model's files are still in Windows' cache and the next clip starts faster.</summary>
     public DateTime? LastMadeAt { get; private set; }
 
+    /// <summary>The model that clip was made with (M37 step 4): another model's clip reads other files, so it does not start warm.</summary>
+    public VideoModelKind? LastMadeKind { get; private set; }
+
     public event Action? Changed;
 
     /// <summary>Every line the engine prints, unfiltered. For tests; never write these to a log.</summary>
@@ -214,6 +217,7 @@ public sealed class VideoServer : IVideoEngine, IDisposable
             {
                 var result = await MakeWithAsync(api, request, progress, ct).ConfigureAwait(false);
                 LastMadeAt = DateTime.UtcNow;
+                LastMadeKind = request.Kind;
                 return result;
             }
             catch (HttpRequestException)

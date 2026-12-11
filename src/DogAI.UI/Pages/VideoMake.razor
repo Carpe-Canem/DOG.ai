@@ -21,10 +21,11 @@
 @inject Dictation Dict
 @inject VideoQueue Queue
 @inject DogAI.Engine.Voice.SpeechServers Voices
+@inject VideoLoraCatalog Catalog
 
 @* The Video section (M20 step 4), modelled on the Images section's Make tab: the clip fills the page with the strip of
-   tries beside it, the sentence and the first frame sit where the chat box is, and the three controls are folds in the
-   side panel. The sentence, the frame and the tries live in VideoSession (memory only); the controls are remembered by
+   tries beside it, the sentence and the first frame sit where the chat box is, and the controls are folds in the
+   side panel (since M37 step 4 the model and its LoRAs first). The sentence, the frame and the tries live in VideoSession (memory only); the controls are remembered by
    VideoChoices; a clip reaches the disk only through Keep. A clip is played from a blob: address made from its bytes
    (video.js), let go when another is shown or the page closes. Kept videos (step 5, video/kept) is KeptVideos: both
    addresses are this one page, so going from tab to tab keeps a clip being made; the tab is told from the address. *@
@@ -58,12 +59,12 @@
 }
 else if (!_ready)
 {
-    <p class="note" id="video-looking">Looking at the video model…</p>
+    <p class="note" id="video-looking">Looking at the video models…</p>
 }
 else if (!CanMake)
 {
     <div class="video-missing">
-        <VideoModelMissing Look="_look" />
+        <VideoModelMissing Looks="_looks" />
     </div>
 }
 else
@@ -87,7 +88,7 @@ else
                     <div class="images-empty" id="video-working">
                         <Icon Name="video" Size="40" />
                         <p>Making the clip…</p>
-                        <p class="small" id="video-working-note"><Marked Text="@VideoPanels.WhileMaking(Session.Making?.Decoder ?? VideoDecoder.Fast, Coordinator.IsVideoCrowded)" /></p>
+                        <p class="small" id="video-working-note"><Marked Text="@VideoPanels.WhileMaking(Session.Making, Coordinator.IsVideoCrowded)" /></p>
                     </div>
                 }
                 else if (busy)
@@ -114,7 +115,7 @@ else
                     {
                         var item = t;
                         <button class="images-try @(ReferenceEquals(item, shown) ? "active" : "") @(item.KeptId is null ? "" : "kept")" role="listitem" data-try="@item.Number"
-                                title="@VideoPanels.Meta(item)" @onclick="() => Session.Select(item)">
+                                title="@VideoPanels.Meta(item, Catalog)" @onclick="() => Session.Select(item)">
                             @if (item.StillSrc is { } still)
                             {
                                 <img src="@still" alt="@($"Try {item.Number}")" />
@@ -141,7 +142,7 @@ else
         @if (shown is not null && !busy)
         {
             var joinWhy = JoinWhy(shown);
-            <p class="images-meta small" id="video-meta">@VideoPanels.Meta(shown)</p>
+            <p class="images-meta small" id="video-meta">@VideoPanels.Meta(shown, Catalog)</p>
             @if (shown.Joined && _note?.Contains(VideoPanels.JoinLine, StringComparison.Ordinal) != true)
             {
                 <p class="small images-note" id="video-join-line">@VideoPanels.JoinLine</p>
@@ -214,6 +215,11 @@ else
             {
                 <Warn Class="video-loose" id="video-loose"><Marked Text="@(VideoPanels.AboutFrame(Session.Frame))" /></Warn>
             }
+            else if (NeedsFrame is not null)
+            {
+                @* A model that makes clips only from a first frame (M37): a requirement, so it is always visible. *@
+                <Warn Class="video-loose" id="video-needs-frame"><Marked Text="@(NeedsFrame)" /></Warn>
+            }
             <div class="images-send">
                 <button class="btn" id="video-write" disabled="@Busy" title="@(Busy ? VideoWriting.WhileMaking : VideoWriting.ButtonTitle)"
                         @onclick="() => _writerOpen = true">@VideoWriting.Button</button>
@@ -224,7 +230,7 @@ else
                         <input type="number" class="field" id="video-queue-times" min="1" max="@VideoQueue.MaxTimes" value="@(Queue.Seeds == QueueSeeds.Same ? 1 : _addTimes)"
                                @key="@($"add-{_addTimes}-{_addBump}")" disabled="@(Queue.Seeds == QueueSeeds.Same)" @onchange="SetAddTimes" />
                     </label>
-                    <button class="btn" id="video-queue-add" disabled="@(AddWhy is not null)" title="@(AddWhy is not null ? ScreenNames.Plain(AddWhy) : "Put this sentence, first frame and settings in the queue")"
+                    <button class="btn" id="video-queue-add" disabled="@(AddWhy is not null)" title="@(AddWhy is not null ? ScreenNames.Plain(AddWhy) : "Put this sentence, first frame, model and settings in the queue")"
                             @onclick="AddToQueue">Add to queue</button>
                 </span>
                 @if (Session.IsMaking)
@@ -247,7 +253,8 @@ else
             @if (SlowLine is not null)
             {
                 @* Too little free RAM for the model on a card that keeps it off the card (M24): said before Draw. A
-                   Quick clip with 14 GB of the card free is still made, up to twice as slowly; any other would be refused. *@
+                   Quick clip with 14 GB of the card free is still made, up to twice as slowly; any other would be refused.
+                   For a model kind (M37) it is the kind's own lines: too little of the card or of memory for its clip. *@
                 <Warn id="video-slow" role="status"><Marked Text="@(SlowLine)" /></Warn>
             }
             @if (!Session.IsMaking && FieldProblems.Count > 0)
@@ -265,6 +272,124 @@ else
     </SectionContent>
 
     <AsideRegion Place="video" Hideable="false" Title="Video settings">
+        @* The model (M37 step 4): only the sets that are on this PC are listed; one that is not says where it is got. *@
+        <Fold Id="@VideoPanels.Model" IconName="checkpoint" Title="@VideoPanels.Title(VideoPanels.Model)" Summary="@VideoKinds.TitleOf(Model)" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Model)" Level="4" Class="panel images-fold video-fold">
+            <label class="field-block">
+                <span class="field-label">Model</span>
+                <select class="field" id="video-model-pick" title="The video model DOG.ai makes clips with here" disabled="@Busy" @onchange="ChooseModelAsync">
+                    @foreach (var m in _readyModels)
+                    {
+                        <option value="@m.ToString()" selected="@(m == Model)">@VideoKinds.TitleOf(m)</option>
+                    }
+                </select>
+            </label>
+            <Hint id="video-model-about" About="this model" Tip="@VideoPanels.ModelMore(Model)">@VideoPanels.ModelAbout(Model)</Hint>
+            @foreach (var m in ModelsElsewhere)
+            {
+                <Hint data-elsewhere="@m.ToString()">@VideoPanels.ModelElsewhere(m) <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.GetVideo)">@ModelsPlaces.GetVideoName</a>.</Hint>
+            }
+            @if (Kind is not null && VideoKindDownloads.IsUntriedCard(Kind, CardTotal))
+            {
+                <Warn id="video-kind-untried">@VideoKindDownloads.Untried</Warn>
+            }
+        </Fold>
+
+        @if (_fitting.Count > 0 || _rows.Count > 0)
+        {
+        @* The LoRAs in use with the model chosen, and the finder for the ones that fit it (M37 step 4). A pair is one row. *@
+        <Fold Id="@VideoPanels.Loras" IconName="layers" Title="@VideoPanels.Title(VideoPanels.Loras)" Summary="@ImagesPanels.LorasSummary(_rowNames)" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Loras)" Level="4" Class="panel images-fold images-loras video-fold">
+            @if (_rows.Count > 0)
+            {
+                <div class="images-inuse" id="video-uses-list">
+                    <div class="images-inuse-head">
+                        <span class="field-label part-label" id="video-uses-count">@ImagesPanels.LorasInUse(_rows.Count)</span>
+                        <button type="button" class="link-text" id="video-uses-clear" title="Stop using every LoRA" @onclick="() => SetUsesAsync([])">@ImagesPanels.LorasClear</button>
+                    </div>
+                    @foreach (var r in _rows)
+                    {
+                        var row = r;
+                        var name = RowName(row);
+                        <div class="images-lora @(row.Sent ? "" : "gone")" data-lora="@row.Use.Path" data-sent="@(row.Sent ? "true" : "false")" data-pair="@(row.Item?.IsPair == true ? "true" : "false")" @key="row.Use.Path">
+                            <div class="images-lora-top">
+                                @if (row.Item is not null)
+                                {
+                                    <LoraStar Path="@row.Item.Path" Starred="@Catalog.NoteFor(row.Item).Starred" Name="@name" OnToggle="on => StarAsync(row.Item, on)" />
+                                }
+                                <span class="images-lora-name">
+                                    @if (row.Item is not null)
+                                    {
+                                        <VideoLoraName Item="@row.Item" Own="@Catalog.NoteFor(row.Item).Name" />
+                                    }
+                                    else
+                                    {
+                                        <LoraName Path="@row.Use.Path" Own="@Catalog.NoteFor(row.Use.Path).Name" />
+                                        @* Its own piece, so these words stay whole whatever the name does. *@
+                                        <Warn Inline Class="images-lora-gone">(not found)</Warn>
+                                    }
+                                </span>
+                                <button type="button" class="icon-btn images-lora-remove" data-act="remove" aria-label="@($"Stop using {name}")" title="Stop using it"
+                                        @onclick="() => SetUsesAsync(VideoLoraUses.Remove(Uses, row.Use.Path))"><Icon Name="close" Size="14" /></button>
+                            </div>
+                            <div class="images-lora-set">
+                                <label class="images-lora-strength"><span class="small strength-label">Strength</span>
+                                    <input class="field" type="number" step="0.05" min="@VideoLoraUses.LeastStrength.ToString(CultureInfo.InvariantCulture)" max="@VideoLoras.MaxStrength.ToString(CultureInfo.InvariantCulture)"
+                                           aria-label="@($"Strength of {name}")" title="How strongly it’s used"
+                                           value="@row.Use.Strength.ToString(CultureInfo.InvariantCulture)" @onchange="e => StrengthAsync(row, e)" /></label>
+                                @if (row.Item is not null && ImagesPanels.StrengthDiffers(row.Use.Strength, OwnStrength(row.Item)))
+                                {
+                                    <button type="button" class="link-text images-lora-own" data-act="own-strength" title="The strength in its settings in Models"
+                                            @onclick="() => SetUsesAsync(VideoLoraUses.WithStrength(Uses, row.Use.Path, OwnStrength(row.Item)))">@ImagesPanels.OwnStrength(OwnStrength(row.Item))</button>
+                                }
+                            </div>
+                            @if (row.OtherModel)
+                            {
+                                @* Shown, never sent: a LoRA of the other model would be skipped by the engine without a word. *@
+                                <Warn Class="images-lora-other" data-note="other-model">@VideoPanels.OtherModel(row.Item!.Kind, Model)</Warn>
+                            }
+                            @if (row.Sent && row.Item!.Kind == VideoLoraKind.Wan21I2v)
+                            {
+                                @* The owner's decision (2026-12-10): usable, with a line that is always visible. *@
+                                <Warn data-note="in-part">@VideoLoraKinds.AppliedInPart</Warn>
+                            }
+                            @if (row.Sent && Kind is not null && row.Item!.HalfOnly)
+                            {
+                                <Warn data-note="half"><Marked Text="@VideoPanels.HalfOnly(row.Item)" /></Warn>
+                            }
+                            @if (row.Sent && WordsOf(row.Item!).Count > 0)
+                            {
+                                <div class="images-chips" data-chips="@row.Use.Path">
+                                    @foreach (var c in WordsOf(row.Item!))
+                                    {
+                                        var chip = c;
+                                        var inSentence = VideoSentence.Has(Session.Sentence, chip);
+                                        <button type="button" class="images-chip @(inSentence ? "in" : "")" data-chip="@chip" aria-pressed="@(inSentence ? "true" : "false")"
+                                                title="@VideoSentence.ChipTitle(chip, inSentence)" @onclick="() => Session.Type(VideoSentence.Toggle(Session.Sentence, chip))">@(inSentence ? "✓ " : "+ ")@chip</button>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            @if (_loraNote is not null)
+            {
+                <Warn id="video-uses-full" role="status">@_loraNote</Warn>
+            }
+            @if (_fitting.Count == 0)
+            {
+                <Hint id="video-uses-none-fit">@VideoPanels.NoLorasFit(Model)</Hint>
+            }
+            else
+            {
+                <VideoLoraFinderBox Id="video-finder" Items="@_fitting" InUse="@_inUse" OnPick="UseLoraAsync" />
+            }
+            <Hint id="video-uses-about" About="LoRAs" Tip="@VideoPanels.LorasMore"><Marked Text="@(VideoPanels.LorasAbout)" /></Hint>
+        </Fold>
+        }
+
+        @if (Kind is null)
+        {
+        @* Quality is the 5B's own: a model with one level has none. *@
         <Fold Id="@VideoPanels.Quality" IconName="quality" Title="@VideoPanels.Title(VideoPanels.Quality)" Summary="@VideoPanels.QualitySummary(Quality, Shape)" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Quality)" Level="4" Class="panel images-fold video-fold">
             <div class="seg video-qualities" role="group" aria-label="Quality">
                 @foreach (var q in Enum.GetValues<VideoQuality>())
@@ -286,29 +411,33 @@ else
                 <Warn id="video-small-card"><Marked Text="@(VideoMemory.UntriedCardNote(CardTotal))" /></Warn>
             }
         </Fold>
+        }
 
         <Fold Id="@VideoPanels.Shape" IconName="size" Title="@VideoPanels.Title(VideoPanels.Shape)" Summary="@Shape.ToString()" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Shape)" Level="4" Class="panel images-fold video-fold">
             <div class="seg images-shapes" role="group" aria-label="Shape">
                 @foreach (var s in Enum.GetValues<PictureShape>())
                 {
                     var shape = s;
-                    var size = VideoRequest.SizeOf(Quality, shape);
                     <button type="button" id="@($"video-shape-{shape.ToString().ToLowerInvariant()}")" class="@(Shape == shape ? "active" : "")"
                             aria-pressed="@(Shape == shape ? "true" : "false")" disabled="@(Session.Frame is not null || Busy)"
-                            title="@($"{size.Width} × {size.Height}")" @onclick="() => SetAsync(_controls with { Shape = shape })">@shape</button>
+                            title="@VideoPanels.SizeWords(Model, Quality, shape)" @onclick="() => SetAsync(_controls with { Shape = shape })">@shape</button>
                 }
             </div>
             @if (Session.Frame is null)
             {
-                <Hint About="the shapes" Tip="@VideoPanels.ShapeMore">@VideoPanels.QualitySummary(Quality, Shape) pixels.</Hint>
+                <Hint About="the shapes" Tip="@VideoPanels.ShapeMore">@(Kind is null ? VideoPanels.QualitySummary(Quality, Shape) : VideoPanels.SizeWords(Model, Quality, Shape)) pixels.</Hint>
             }
         </Fold>
 
+        @if (Kind is null)
+        {
+        @* Faster does nothing for a model with one level (M37 step 1: its options are ignored), so it is not offered there. *@
         <Fold Id="@VideoPanels.Faster" IconName="bolt" ChangedFrom="@(ChangedMark.Faster(_controls.Faster) ? ChangedMark.FasterDefault : null)" Title="@VideoPanels.Title(VideoPanels.Faster)" Summary="@VideoPanels.FasterSummary(_controls.Faster)" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Faster)" Level="4" Class="panel images-fold video-fold">
             <label class="check"><input type="checkbox" id="video-faster-on" checked="@_controls.Faster" disabled="@Busy"
                                         @onchange="e => SetAsync(_controls with { Faster = e.Value is true })" /> Make clips faster</label>
             <Hint id="video-faster-about" About="Faster" Tip="@VideoPanels.FasterMore"><Marked Text="@(VideoPanels.FasterAbout)" /></Hint>
         </Fold>
+        }
 
         <Fold Id="@VideoPanels.Seed" IconName="seed" Title="@VideoPanels.Title(VideoPanels.Seed)" Summary="@VideoPanels.SeedSummary(_controls.Seed)" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Seed)" Level="4" Class="panel images-fold video-fold">
             <SeedRow Id="video-seed" Original="@SeedOriginal" Value="@_seed" ValueChanged="SeedChangedAsync" />
@@ -320,7 +449,7 @@ else
 
         <section class="panel images-about" id="video-about">
             <GroupHead Title="About clips" IconName="info" />
-            <Hint About="clips" Tip="@VideoPanels.AboutClipsMore"><Marked Text="@(VideoPanels.AboutClips)" /></Hint>
+            <Hint About="clips" Tip="@VideoPanels.AboutClipsMore"><Marked Text="@(VideoPanels.AboutClipsOf(Model))" /></Hint>
         </section>
     </AsideRegion>
 }
@@ -333,7 +462,10 @@ else
 @code {
     private bool _ready, _keeping, _picking, _starting, _continuing, _writerOpen;
     private string? _root, _error, _note;
-    private VideoLook? _look;
+
+    /// <summary>Each video model's set as it is on this PC (M37 step 4), and the models whose set is all here.</summary>
+    private IReadOnlyList<VideoLook> _looks = [];
+    private IReadOnlyList<VideoModelKind> _readyModels = [];
 
     /// <summary>
     /// The card and the PC's memory as last measured (M24): the card's size says which qualities are offered, and what
@@ -400,19 +532,23 @@ else
 
     /// <summary>True when the clip will be made, with the model read from the disk: the estimate is then longer. (A clip that will be refused is not.)</summary>
     private bool FromDiskBeforeDraw(VideoRequest request) =>
-        AfterClearing is { } room && VideoMemory.RoomFor(room.Card, request) && !VideoMemory.RamShortFor(room.Card, room.Ram, request)
+        VideoKinds.Of(request.Kind) is null && AfterClearing is { } room && VideoMemory.RoomFor(room.Card, request) && !VideoMemory.RamShortFor(room.Card, room.Ram, request)
         && VideoMemory.Place(room.Card, room.Ram, request) == VideoModelPlace.Disk;
 
     /// <summary>
     /// The line before Draw when the PC's free RAM will cost this clip something, or null: a Quick clip made with the
-    /// model read from the disk (up to twice as long), or a clip that will be refused for it.
+    /// model read from the disk (up to twice as long), or a clip that will be refused for it. For a model kind (M37)
+    /// it is the kind's own lines, by the very checks the coordinator makes before it moves anything: too little of
+    /// the card, or too little memory, for this clip with these LoRAs.
     /// </summary>
     private string? SlowLine
     {
         get
         {
-            if (Busy || AfterClearing is not { Ram: { } ram } room) return null;
+            if (Busy) return null;
             var request = Build();
+            if (VideoKinds.Of(request.Kind) is { } kind) return VideoKindWords.BeforeDraw(kind, request, _reading, Coordinator.GuestsHoldMemory);
+            if (AfterClearing is not { Ram: { } ram } room) return null;
             // A card with too little free for the clip at all is another matter: the card's own check says that one.
             if (!VideoMemory.RoomFor(room.Card, request)) return null;
             return VideoMemory.RamShortFor(room.Card, ram, request) ? VideoMemory.TooLittleRam(request, room.Card, ram, VideoMemory.AlwaysPlanned(CardTotal))
@@ -432,8 +568,128 @@ else
     /// <summary>The clip the player holds now (by its result, which Keep and the still leave as it is), or null.</summary>
     private VideoResult? _playing;
 
-    private bool CanMake => _look is { Ready: true } && _engine is not null && _root is not null;
+    private bool CanMake => _readyModels.Count > 0 && _engine is not null && _root is not null;
     private string? _engine;
+
+    // ── The model and its LoRAs (M37 step 4) ──
+
+    /// <summary>The model clips are made with: the one chosen while its set is on this PC, else the first set that is.</summary>
+    private VideoModelKind Model => _readyModels.Contains(_controls.Model) || _readyModels.Count == 0 ? _controls.Model : _readyModels[0];
+
+    /// <summary>The model's entry when it is a model kind (one level, its own sizes and memory lines); null for the 5B.</summary>
+    private VideoKind? Kind => VideoKinds.Of(Model);
+
+    /// <summary>The models that are not on this PC and could be: each says where it is got. One this card can never run is not named.</summary>
+    private IEnumerable<VideoModelKind> ModelsElsewhere => VideoSets.Models.Where(m => !_readyModels.Contains(m)
+        && (VideoKinds.Of(m) is not { } kind || CardTotal is null || VideoKindDownloads.Offered(kind, CardTotal)));
+
+    /// <summary>What the model chosen requires and the page does not hold yet (a first frame), in words, or null.</summary>
+    private string? NeedsFrame => Kind is { RequiresStartFrame: true } kind && Session.Frame is null ? VideoKindWords.NeedsFrame(kind) : null;
+
+    /// <summary>The LoRA files in the folder as last read, and the LoRAs they make (a pair is one), whichever model each is for.</summary>
+    private IReadOnlyList<VideoLoraFile> _loraFiles = [];
+    private IReadOnlyList<VideoLoraItem> _loraItems = [];
+
+    /// <summary>
+    /// Worked out once per change (the files, the owner's notes, what is in use, the model), never per render: the
+    /// LoRAs that fit the model, the rows in use, their names, what the finder leaves out, and the list a clip is sent.
+    /// </summary>
+    private IReadOnlyList<VideoLoraItem> _fitting = [];
+    private IReadOnlyList<VideoLoraRow> _rows = [];
+    private IReadOnlyList<string> _rowNames = [];
+    private IReadOnlyList<string> _inUse = [];
+    private IReadOnlyList<VideoLora>? _loras;
+    private VideoModelKind? _resolvedFor;
+    private string? _loraNote;
+
+    /// <summary>The LoRAs in use with the model chosen, as remembered.</summary>
+    private IReadOnlyList<VideoLoraUse> Uses => Choices.LorasFor(Model);
+
+    private void Resolve()
+    {
+        var model = Model;
+        _resolvedFor = model;
+        _fitting = VideoLoraFinder.Fitting(_loraItems, model);
+        _rows = VideoLoraUses.Rows(Choices.LorasFor(model), _loraItems, model);
+        _rowNames = [.. _rows.Select(RowName)];
+        _inUse = [.. _rows.Where(r => r.Item is not null).Select(r => ImageModelCatalog.Normalise(r.Item!.Path))];
+        _loras = VideoLoraUses.Request(_rows, model);
+    }
+
+    /// <summary>What a LoRA in use is called: the owner's name, else its file's (a pair: the name its two files share).</summary>
+    private string RowName(VideoLoraRow row) => row.Item is { } item ? Catalog.NameOf(item) : Catalog.NameOf(row.Use.Path);
+
+    /// <summary>The strength a LoRA starts at: the one in its settings in Models, else 1.</summary>
+    private double OwnStrength(VideoLoraItem item) => Catalog.NoteFor(item).Strength ?? 1;
+
+    /// <summary>The trigger words the owner typed for a LoRA (these files carry none), as chips.</summary>
+    private IReadOnlyList<string> WordsOf(VideoLoraItem item) =>
+        (Catalog.NoteFor(item).Words ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    private async Task SetUsesAsync(IReadOnlyList<VideoLoraUse> uses)
+    {
+        _loraNote = null;
+        await Choices.SetLorasAsync(Model, uses);
+        Resolve();
+    }
+
+    /// <summary>A LoRA picked in the finder: after the others, at the strength in its settings. Refused in words past what a clip takes.</summary>
+    private async Task UseLoraAsync(VideoLoraItem item)
+    {
+        if (VideoLoraUses.AddProblem(_rows, item, Model) is { } problem)
+        {
+            _loraNote = problem;
+            return;
+        }
+        await SetUsesAsync(VideoLoraUses.Add(Uses, item, OwnStrength(item)));
+    }
+
+    private Task StrengthAsync(VideoLoraRow row, ChangeEventArgs e) =>
+        SetUsesAsync(VideoLoraUses.WithStrength(Uses, row.Use.Path,
+            double.TryParse(Text(e), NumberStyles.Float, CultureInfo.InvariantCulture, out var typed) ? typed : row.Use.Strength));
+
+    private async Task StarAsync(VideoLoraItem item, bool on)
+    {
+        try
+        {
+            await Catalog.SetStarAsync(item, on);
+        }
+        catch (InvalidOperationException)
+        {
+            // A path that is no file inside the folder cannot be starred: the star stays as it was.
+        }
+    }
+
+    private async Task ChooseModelAsync(ChangeEventArgs e)
+    {
+        if (Busy || !Enum.TryParse<VideoModelKind>(Text(e), out var model) || !_readyModels.Contains(model) || model == Model) return;
+        _note = null;
+        _loraNote = null;
+        await SetAsync(_controls with { Model = model });
+    }
+
+    /// <summary>A name, a star, a role, a partner or the words of a LoRA changed (in Models, or here): the pairs are matched again from the files already read.</summary>
+    private void OnLoraNotes() => _ = InvokeAsync(() =>
+    {
+        _loraItems = VideoLoraPairs.Match(_loraFiles, Catalog.NoteFor);
+        Resolve();
+        StateHasChanged();
+    });
+
+    /// <summary>
+    /// Reads the video LoRA folder again (headers are kept by size and date). The lists are replaced only when a file
+    /// came, went or changed, so the finder is not worked out again for nothing.
+    /// </summary>
+    private async Task ScanLorasAsync()
+    {
+        if (_root is not { } root) return;
+        var files = await Task.Run(() => VideoLoraLibrary.Look(root));
+        if (files.Select(f => (f.Path, f.Size, f.Written)).SequenceEqual(_loraFiles.Select(f => (f.Path, f.Size, f.Written)))) return;
+        _loraFiles = files;
+        _loraItems = VideoLoraPairs.Match(files, Catalog.NoteFor);
+        Resolve();
+        StateHasChanged();
+    }
 
     /// <summary>True on the Kept videos tab (video/kept).</summary>
     private bool _kept;
@@ -457,6 +713,8 @@ else
             else _beforeId = null;
             _kept = kept;
             StateHasChanged();
+            // A LoRA may have been put into the folder meanwhile.
+            if (!kept && !Busy) await ScanLorasAsync();
         });
     }
 
@@ -488,6 +746,7 @@ else
         Queue.Changed += Refresh;
         Engine.Changed += Refresh;
         Downloads.Completed += OnDownloaded;
+        Catalog.Changed += OnLoraNotes;
         _controls = Choices.Controls;
         _seed = _controls.Seed is null ? SeedChoice.New : SeedChoice.Keep;
         await LookAsync();
@@ -497,7 +756,12 @@ else
         {
             if (Session.IsMaking) Refresh();
             // What is free changes while the page waits (another program, a chat model): looked at again now and then.
-            else if (!_kept && Interlocked.Increment(ref _ticks) % 20 == 0) ReadCardSoon();
+            // So is the LoRA folder (a file dropped into it while the page is open shows within twenty seconds).
+            else if (!_kept && Interlocked.Increment(ref _ticks) % 20 == 0)
+            {
+                ReadCardSoon();
+                if (!Queue.IsRunning) _ = InvokeAsync(ScanLorasAsync);
+            }
         }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
         // Better is not offered on a card too small for it; measured in the background (it can take seconds).
         _chatWasIn = Engine.IsLoaded;
@@ -511,8 +775,14 @@ else
         _engine = PictureLocator.Find();
         _root = (await SettingsStore.LoadAsync()).VideoFolder();
         var root = _root;
-        var arriving = VideoDownloadJobs.Arriving(Downloads.Jobs, root);
-        _look = await Task.Run(() => VideoLibrary.Look(root, arriving));
+        var jobs = Downloads.Jobs;
+        // Every model's set (M37 step 4): the 14B's experts are told apart by their first bytes, read once per file.
+        var (looks, files) = await Task.Run(() => (VideoSets.Look(root, jobs), VideoLoraLibrary.Look(root)));
+        _looks = looks;
+        _readyModels = VideoSets.Ready(looks);
+        _loraFiles = files;
+        _loraItems = VideoLoraPairs.Match(files, Catalog.NoteFor);
+        Resolve();
     }
 
     private void OnDownloaded(DownloadJob job)
@@ -528,12 +798,17 @@ else
     /// <summary>The shape used: the first frame's when there is one.</summary>
     private PictureShape Shape => Session.Frame?.Shape ?? _controls.Shape;
 
-    private VideoRequest Build() =>
-        // For checks only, until this page has its Model group (M37 step 4): DOGAI_TEST_VIDEO_KIND makes Draw's clip a
-        // model kind's own, so it can be made and measured in the app. Unset, as always outside a check: the clip of ever.
-        VideoKinds.ForChecks() is { } kind
-            ? kind.Request(Session.Sentence, Shape, _controls.Seed ?? -1, Session.Frame?.Bytes, VideoKinds.LorasForChecks())
-            : VideoRequest.For(Session.Sentence, Quality, Shape, _controls.Seed ?? -1, Session.Frame?.Bytes, _controls.Faster);
+    /// <summary>
+    /// The clip as the page shows it now: the model chosen, the sentence, the first frame, the shape, the seed, the
+    /// LoRAs in use that are here and fit the model, and for the 5B its quality and Faster. Draw and Add to queue both
+    /// ask here, and the queue builds each of its clips by the same Core call (<see cref="VideoRequests.For"/>).
+    /// </summary>
+    private VideoRequest Build()
+    {
+        // The model can change without a press (its set arrived or went): the LoRAs follow it.
+        if (_resolvedFor != Model) Resolve();
+        return VideoRequests.For(Model, Session.Sentence, Quality, Shape, _controls.Seed ?? -1, Session.Frame?.Bytes, _controls.Faster, _loras);
+    }
 
     /// <summary>
     /// How long the clip will take: warm only when Windows can still have the model's files (M24: by the free RAM,
@@ -556,7 +831,9 @@ else
         // What is in memory besides: by the graphics memory of each; a model the reading does not know yet counts as a large one.
         var large = (Engine.IsLoaded ? _reading?.ChatBytes is > 0 and var chat ? chat : 8L << 30 : 0)
             + (Coordinator.IsRunning ? _reading?.PictureBytes is > 0 and var picture ? picture : 7L << 30 : 0);
-        return VideoEstimate.IsWarm(VideoProgram.LastMadeAt, DateTime.UtcNow, request, Coordinator.VideoFilesStayed, _reading?.FreeRamBytes, large);
+        // A clip of the other model read other files: the last clip's say nothing about this one's (M37 step 4).
+        return VideoProgram.LastMadeKind == request.Kind
+            && VideoEstimate.IsWarm(VideoProgram.LastMadeAt, DateTime.UtcNow, request, Coordinator.VideoFilesStayed, _reading?.FreeRamBytes, large);
     }
 
     /// <summary>A clip being made, or a queue running (between two of its clips too: it is keeping the one before).</summary>
@@ -566,13 +843,19 @@ else
     private IReadOnlyList<string> Problems =>
         [.. (_seed.Problem is { } seed ? [seed] : Array.Empty<string>()).Concat(Build().Problems()).Distinct()];
 
-    /// <summary>The problems worth saying under the box: not the empty sentence, which the empty box says by itself.</summary>
-    private IReadOnlyList<string> FieldProblems => [.. Problems.Where(p => !p.StartsWith("Say in a sentence", StringComparison.Ordinal))];
+    /// <summary>
+    /// The problems worth saying under the box: not the empty sentence, which the empty box says by itself, and not
+    /// the first frame a model requires, which has its own line beside the frame.
+    /// </summary>
+    private IReadOnlyList<string> FieldProblems =>
+        [.. Problems.Where(p => !p.StartsWith("Say in a sentence", StringComparison.Ordinal) && p != NeedsFrame)];
 
     private string StatusText =>
-        Session.IsMaking ? VideoPanels.Doing(Session.Progress, Coordinator.IsVideoCrowded, VideoMemory.AlwaysPlanned(CardTotal), Coordinator.IsVideoFromDisk)
+        Session.IsMaking ? VideoPanels.Doing(Session.Progress, Coordinator.IsVideoCrowded, VideoMemory.AlwaysPlanned(CardTotal), Coordinator.IsVideoFromDisk,
+            oneLevel: VideoKinds.Of(Session.Making?.Kind ?? Model) is not null)
         : Queue.IsRunning ? QueueWords.Between(Queue.KeepEvery)
-        : VideoPanels.Ready(Estimate(), Quality, Shape, _controls.Faster);
+        : Kind is { } kind ? VideoPanels.Ready(Estimate(), kind, Shape, VideoLoraNames.Count(_loras, Catalog))
+        : VideoPanels.Ready(Estimate(), Quality, Shape, _controls.Faster, VideoLoraNames.Count(_loras, Catalog));
 
     /// <summary>The line beside Draw: "Clip 3 of 12 · " first while a queue runs.</summary>
     private string MakeStatus => (Queue.IsRunning && Queue.Line() is { } line ? line + " · " : "") + StatusText;
@@ -603,12 +886,13 @@ else
         _addBump++;
     }
 
-    /// <summary>"Add to queue": what the page shows now (sentence, first frame, quality, shape, Faster) as one entry.</summary>
+    /// <summary>"Add to queue": what the page shows now (sentence, first frame, model, LoRAs, shape, and the 5B's quality and Faster) as one entry.</summary>
     private void AddToQueue()
     {
         _error = null;
         _note = null;
-        var (entry, problem) = Queue.Add(Session.Sentence, Session.Frame, Quality, Shape, _controls.Faster, _addTimes);
+        if (_resolvedFor != Model) Resolve();
+        var (entry, problem) = Queue.Add(Session.Sentence, Session.Frame, Quality, Shape, _controls.Faster, _addTimes, Model, _loras);
         _queueNote = problem ?? QueueWords.Added(entry!);
     }
 
@@ -647,15 +931,18 @@ else
         // With the same seed and none pinned yet (never started, or Clear queue let it go), the seed row's is the
         // queue's: else the queue would choose one although the line under the choice names the row's.
         if (Queue.Seeds == QueueSeeds.Same && Queue.Seed is null) Queue.SetSeeds(QueueSeeds.Same, _controls.Seed);
-        var model = VideoFolders.ModelFor(_root, VideoFiles.Wan22);
+        var root = _root;
         var chatWasIn = Engine.IsLoaded;
         try
         {
             await PauseAsync();
             // _starting stays set until the run ends: until the pool thread has marked the queue running, Busy is still
             // false, and a second Start in between would be refused with "The queue is running" (M29 step 5's review).
-            var run = Task.Run(() => Queue.RunAsync(Session, Video, model, request => EstimateFor(request), KeepQueuedAsync, _left.Token));
+            // Each clip is made with the files of its own model (M37 step 4): a queue can hold clips of both.
+            var run = Task.Run(() => Queue.RunAsync(Session, Video, request => VideoFolders.ModelFor(root, VideoFiles.For(request.Kind)),
+                request => EstimateFor(request), KeepQueuedAsync, _left.Token));
             var ended = await run;
+            foreach (var entry in Queue.Entries.Where(e => e.Loras is not null && e.Done.Any(d => d.End != QueueClipEnd.Skipped))) await LorasUsedAsync(entry.Loras);
             var (made, kept, skipped) = Queue.Ends();
             _queueNote = ended == QueueState.Idle ? QueueWords.Ended(made, kept, skipped) + Afterwards(chatWasIn)
                 : Queue.Note ?? QueueWords.Paused(Queue.DoneCount + 1, Queue.Count);
@@ -748,7 +1035,22 @@ else
         _controls = next;
         _error = null;
         if (seedChanged) FollowSeedRow();
+        // Another model has its own LoRAs in use.
+        if (_resolvedFor != Model) Resolve();
         await Choices.SaveAsync(next);
+    }
+
+    /// <summary>A clip was made with these LoRAs: remembered for the finder's "Recently used". Best effort.</summary>
+    private async Task LorasUsedAsync(IReadOnlyList<VideoLora>? loras)
+    {
+        if (loras is not { Count: > 0 }) return;
+        try
+        {
+            await Catalog.UsedAsync(loras, DateTime.UtcNow);
+        }
+        catch (Exception e) when (e is InvalidOperationException or IOException)
+        {
+        }
     }
 
     // ── Seed ──
@@ -856,6 +1158,7 @@ else
             var made = await Task.Run(() => Session.MakeAsync(Video, model, request, estimate, _left.Token));
             _note = VideoPanels.Done(made) + Afterwards(chatWasIn);
             await StillAsync(made);
+            await LorasUsedAsync(made.Request.Loras);
         }
         catch (OperationCanceledException)
         {
@@ -1067,8 +1370,9 @@ else
         : null;
 
     /// <summary>
-    /// Kept videos › "Make one like this": the clip's sentence, quality, shape and first frame back on the Make tab with
-    /// a new seed (<see cref="VideoLike"/>; M28), its own seed offered for Keep. Returns what stopped it (said in the large view), or null.
+    /// Kept videos › "Make one like this": the clip's sentence, model, LoRAs, quality, shape and first frame back on the
+    /// Make tab with a new seed (<see cref="VideoLike"/>; M28), its own seed offered for Keep. A clip of a model that
+    /// is not on this PC is refused in words. Returns what stopped it (said in the large view), or null.
     /// </summary>
     private async Task<string?> LikeFromKeptAsync(Clip kept)
     {
@@ -1077,15 +1381,19 @@ else
         var clip = kept.HasStartFrame && kept.StartFrame is null ? await Clips.GetAsync(kept.Id) ?? kept : kept;
         var (like, problem) = VideoLike.Of(clip);
         if (like is null) return problem;
+        if (!_readyModels.Contains(like.Controls.Model)) return VideoPanels.ModelNotHere(like.Controls.Model);
         Session.Type(like.Sentence);
         Session.Hold(like.Frame);
         await SetAsync(like.Controls);
         _seed = SeedChoice.New;
         _offer = like.Seed >= 0 ? (like.Seed, Session.Selected?.Number) : null;
         _error = null;
+        // The clip's own LoRAs take the place of the ones in use (none when it had none), as the files are matched now.
+        await SetUsesAsync(VideoLoraUses.FromRequest(like.Loras, _loraItems));
+        var leftOut = _rows.Where(r => !r.Sent).Select(r => (RowName(r), r.Missing)).ToList();
         // Shown large is the first frame, when there is one; a clip from a sentence shows whatever was shown.
         Nav.NavigateTo(VideoPanels.Address);
-        _note = VideoPanels.PutBack(like, VideoMemory.CardCanMake(CardTotal, VideoQuality.Better));
+        _note = VideoPanels.PutBack(like, VideoMemory.CardCanMake(CardTotal, VideoQuality.Better), VideoLoraUses.Same(_loras, like.Loras, Model), leftOut);
         return null;
     }
 
@@ -1109,15 +1417,22 @@ else
         }
     }
 
-    /// <summary>Puts what continues a clip on the Make tab: its sentence, its last frame shown large, its controls and a new seed.</summary>
+    /// <summary>
+    /// Puts what continues a clip on the Make tab: its sentence, its last frame shown large, its controls (the model
+    /// and its LoRAs too) and a new seed. A clip of a model that is not on this PC is continued with the one that is
+    /// (the frame is the clip's size, and both models take it), with that model's own LoRAs in use left as they are.
+    /// </summary>
     private async Task PutOnAsync(VideoContinue next)
     {
+        var own = next.Controls.Model;
+        var here = _readyModels.Contains(own);
         Session.Type(next.Sentence);
         Session.Hold(next.Frame);
-        await SetAsync(next.Controls);
+        await SetAsync(here ? next.Controls : next.Controls with { Model = Model });
         _seed = SeedChoice.New;
+        if (here) await SetUsesAsync(VideoLoraUses.FromRequest(next.Loras, _loraItems));
         _error = null;
-        _note = VideoPanels.Continued(next, VideoMemory.CardCanMake(CardTotal, VideoQuality.Better));
+        _note = VideoPanels.Continued(next, VideoMemory.CardCanMake(CardTotal, VideoQuality.Better), here ? null : Model);
     }
 
     /// <summary>"Continue the clip" on the try shown.</summary>
@@ -1283,6 +1598,7 @@ else
         Session.Changed -= Refresh;
         Engine.Changed -= Refresh;
         Downloads.Completed -= OnDownloaded;
+        Catalog.Changed -= OnLoraNotes;
         _ticker?.Dispose();
         Engine.Changed -= OnChatModelChanged;
         Voices.Changed -= OnVoicesChanged;

@@ -47,6 +47,12 @@ public sealed record QueueOutcome(QueueClipEnd End, int? Try = null, long? KeptI
 /// <param name="Shape">The shape used: the first frame's when there is one.</param>
 /// <param name="Times">How many clips of it (1 to <see cref="VideoQueue.MaxTimes"/>; never fewer than are done).</param>
 /// <param name="Done">Its clips that are finished, in the order they finished.</param>
+/// <param name="Model">The video model its clips are made with (M37 step 4): the one chosen when it was added.</param>
+/// <param name="Loras">
+/// The LoRA files its clips are made with, as the Make tab would have sent them when it was added (each by its path
+/// inside the video LoRA folder); null for none. A file that is gone by the time its clip is made stops that clip
+/// with the reason, and the queue goes on.
+/// </param>
 public sealed record QueueEntry(
     int Id,
     string Sentence,
@@ -55,10 +61,12 @@ public sealed record QueueEntry(
     PictureShape Shape,
     bool Faster,
     int Times,
-    IReadOnlyList<QueueOutcome> Done)
+    IReadOnlyList<QueueOutcome> Done,
+    VideoModelKind Model = VideoModelKind.Wan22Ti2v5B,
+    IReadOnlyList<VideoLora>? Loras = null)
 {
-    /// <summary>The request for one of its clips (-1: a new seed).</summary>
-    public VideoRequest Request(long seed = -1) => VideoRequest.For(Sentence, Quality, Shape, seed, Frame?.Bytes, Faster);
+    /// <summary>The request for one of its clips (-1: a new seed), put together as Draw's is (<see cref="VideoRequests.For"/>).</summary>
+    public VideoRequest Request(long seed = -1) => VideoRequests.For(Model, Sentence, Quality, Shape, seed, Frame?.Bytes, Faster, Loras);
 
     /// <summary>How many of its clips are still to be made.</summary>
     public int Left => Math.Max(0, Times - Done.Count);
@@ -144,10 +152,13 @@ public sealed class VideoQueue
     /// sentence), or no room. <paramref name="times"/> is held between 1 and <see cref="MaxTimes"/>, and at 1 with the
     /// same seed for every clip. With a first frame the shape is the frame's.
     /// </summary>
-    public (QueueEntry? Entry, string? Problem) Add(string sentence, VideoFrame? frame, VideoQuality quality, PictureShape shape, bool faster, int times = 1)
+    /// <param name="model">The video model chosen (M37 step 4); a model with one level takes neither the quality nor Faster.</param>
+    /// <param name="loras">The LoRA files the Make tab would send now, or null.</param>
+    public (QueueEntry? Entry, string? Problem) Add(string sentence, VideoFrame? frame, VideoQuality quality, PictureShape shape, bool faster, int times = 1,
+        VideoModelKind model = VideoModelKind.Wan22Ti2v5B, IReadOnlyList<VideoLora>? loras = null)
     {
         times = Seeds == QueueSeeds.Same ? 1 : Math.Clamp(times, 1, MaxTimes);
-        var entry = new QueueEntry(0, (sentence ?? "").Trim(), frame, quality, frame?.Shape ?? shape, faster, times, []);
+        var entry = new QueueEntry(0, (sentence ?? "").Trim(), frame, quality, frame?.Shape ?? shape, faster, times, [], model, loras is { Count: > 0 } ? [.. loras] : null);
         if (entry.Request().Problems() is { Count: > 0 } problems) return (null, string.Join(" ", problems));
         lock (_gate)
         {
@@ -284,7 +295,11 @@ public sealed class VideoQueue
     /// holds only <see cref="VideoSession.Max"/> clips. A keep that fails leaves the clip made, says why, and the queue goes on.
     /// </param>
     /// <exception cref="InvalidOperationException">It is already running, nothing is left to make, or a clip is being made.</exception>
-    public async Task<QueueState> RunAsync(VideoSession session, IVideoEngine engine, VideoModel model, Func<VideoRequest, VideoEstimate> estimate,
+    public Task<QueueState> RunAsync(VideoSession session, IVideoEngine engine, VideoModel model, Func<VideoRequest, VideoEstimate> estimate,
+        Func<VideoTry, Task<long>>? keep, CancellationToken ct = default) => RunAsync(session, engine, _ => model, estimate, keep, ct);
+
+    /// <summary>The same for a queue whose entries may be of different video models (M37 step 4): <paramref name="modelFor"/> gives each clip's own model files.</summary>
+    public async Task<QueueState> RunAsync(VideoSession session, IVideoEngine engine, Func<VideoRequest, VideoModel> modelFor, Func<VideoRequest, VideoEstimate> estimate,
         Func<VideoTry, Task<long>>? keep, CancellationToken ct = default)
     {
         CancellationTokenSource cts;
@@ -330,7 +345,7 @@ public sealed class VideoQueue
                 QueueOutcome outcome;
                 try
                 {
-                    var made = await session.MakeAsync(engine, model, request, estimate(request), cts.Token).ConfigureAwait(false);
+                    var made = await session.MakeAsync(engine, modelFor(request), request, estimate(request), cts.Token).ConfigureAwait(false);
                     outcome = new QueueOutcome(QueueClipEnd.Made, made.Number);
                     if (KeepEvery && keep is not null)
                     {
@@ -389,6 +404,7 @@ public sealed class VideoQueue
     /// <summary>
     /// What the clips still to be made are expected to take together: the first cold, the rest warm (one clip after
     /// another keeps Windows' copy of the model's files), unless <paramref name="firstWarm"/> (a clip was just made).
+    /// A clip of another video model than the one before it is cold again (M37 step 4: it reads other files).
     /// The clip being made is not counted: its own bar says how far it is.
     /// </summary>
     /// <param name="estimate">One clip's estimate given warm or not; <see cref="VideoEstimate.For"/> by default. The page passes its own (from the disk, M24).</param>
@@ -397,6 +413,7 @@ public sealed class VideoQueue
         estimate ??= (request, warm) => VideoEstimate.For(request, warm);
         var (start, drawing, decoding, encoding) = (0.0, 0.0, 0.0, 0.0);
         var warm = firstWarm;
+        VideoModelKind? before = null;
         var current = Current;
         foreach (var entry in _entries)
         {
@@ -405,9 +422,9 @@ public sealed class VideoQueue
             var request = entry.Request();
             for (var i = 0; i < left; i++)
             {
-                var one = estimate(request, warm);
+                var one = estimate(request, before is null ? warm : before == request.Kind);
                 (start, drawing, decoding, encoding) = (start + one.Start, drawing + one.Drawing, decoding + one.Decoding, encoding + one.Encoding);
-                warm = true;
+                before = request.Kind;
             }
         }
         return new VideoEstimate(start, drawing, decoding, encoding);
@@ -512,9 +529,13 @@ public static class QueueWords
         done == 0 ? $"{count.ToString(CultureInfo.InvariantCulture)} {(count == 1 ? "clip" : "clips")}"
         : $"{done.ToString(CultureInfo.InvariantCulture)} of {count.ToString(CultureInfo.InvariantCulture)} done";
 
-    /// <summary>One entry's settings in a few words: "Quick · Wide · Faster".</summary>
-    public static string Settings(QueueEntry entry) =>
-        $"{entry.Quality} · {entry.Shape}{(entry.Faster ? " · Faster" : "")}";
+    /// <summary>
+    /// One entry's settings in a few words: "Quick · Wide · Faster" for the 5B (its qualities are its own), the model's
+    /// name where the model has one level ("Wan 2.2 I2V 14B · Wide"), and how many LoRAs ("· 1 LoRA"; a pair is one).
+    /// </summary>
+    public static string Settings(QueueEntry entry, VideoLoraCatalog? catalog = null) =>
+        (VideoKinds.Of(entry.Model) is { } kind ? $"{kind.Title} · {entry.Shape}" : $"{entry.Quality} · {entry.Shape}{(entry.Faster ? " · Faster" : "")}")
+        + (VideoLoraNames.Count(entry.Loras, catalog) is { } loras ? " · " + loras : "");
 
     /// <summary>An entry's sentence cut short at a word, for its line in the list (the whole sentence is its title).</summary>
     public static string Short(string sentence, int max = 90)

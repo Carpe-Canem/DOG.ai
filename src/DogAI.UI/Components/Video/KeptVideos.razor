@@ -5,6 +5,7 @@
 @inject VideoQueue Queue
 @inject IDesktopShell Desktop
 @inject IJSRuntime JS
+@inject VideoLoraCatalog LoraCatalog
 
 @* The Video section's Kept videos tab (M20 step 5), modelled on Images › Kept pictures: the clips kept on the Make tab
    (owner kind Video only), newest first, a page at a time, as their stills. A clip opens large and plays (from a blob:
@@ -82,7 +83,7 @@
     <Modal Title="Kept video" Class="wide picture-view kept-view kept-clip-view" OnClose="CloseAsync">
         <video class="picture-large kept-clip-player" id="kept-clip-player" @ref="_player" loop playsinline controls muted
                style="@($"aspect-ratio:{viewed.Width}/{viewed.Height}")" aria-label="@($"Kept video {viewed.Id}")"></video>
-        <p class="small kept-meta" id="kept-clip-meta">@VideoPanels.KeptMeta(viewed, Local(viewed.CreatedAt))</p>
+        <p class="small kept-meta" id="kept-clip-meta">@VideoPanels.KeptMeta(viewed, Local(viewed.CreatedAt), LoraCatalog)</p>
         @if (viewed.Joined)
         {
             <Hint id="kept-clip-joined" About="joined clips" Tip="@VideoPanels.JoinLine"><Marked Text="@(VideoPanels.JoinedAbout(viewed.Parts))" /></Hint>
@@ -100,7 +101,7 @@
             <div class="notice bad" id="kept-clip-error"><span><Marked Text="@(viewError)" /></span></div>
         }
         <div class="row kept-acts">
-            <button class="btn primary" id="kept-clip-like" disabled="@(LikeBlocked is not null || _busy)" title="@(LikeBlocked is not null ? ScreenNames.Plain(LikeBlocked) : VideoPanels.LikeTitle(viewed.Parts))"
+            <button class="btn primary" id="kept-clip-like" disabled="@(LikeBlocked is not null || _busy)" title="@(LikeBlocked is not null ? ScreenNames.Plain(LikeBlocked) : VideoPanels.LikeTitle(viewed.Parts, viewed.Kind))"
                     @onclick="() => HandOverAsync(viewed, Like)">Make one like this</button>
             <button class="btn" id="kept-clip-continue" disabled="@(LikeBlocked is not null || _busy)" title="@(LikeBlocked is not null ? ScreenNames.Plain(LikeBlocked) : "Start a new clip from this video’s last frame, with its sentence for you to change")"
                     @onclick="() => HandOverAsync(viewed, ContinueClip)">Continue the clip</button>

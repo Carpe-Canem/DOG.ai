@@ -550,6 +550,12 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
     public bool IsMakingVideo => Volatile.Read(ref _clips) > 0;
 
     /// <summary>
+    /// True while the document search model or the speech model holds graphics memory: a reading of the card does
+    /// not count what they hold, so nothing is said of a clip's room from it then (M37; the Video page asks too).
+    /// </summary>
+    public bool GuestsHoldMemory => _guests.Any(g => g.HoldsMemory);
+
+    /// <summary>
     /// True when the chat model that is set aside now made room for a video, false when it was for a picture. Only
     /// for the words the owner reads while it is away (<see cref="SetAsideWords"/>).
     /// </summary>
@@ -1161,7 +1167,7 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
             var (cardAfter, _) = before.AfterClearing();
             var ramAfter = before.HostAfterClearing();
             if (cardAfter < least)
-                throw new VideoEngineException(VideoKindWords.TooLittleCard(kind, least, cardAfter, " Another program is using the graphics card. Close it, then try again.", after: false, withLoras));
+                throw new VideoEngineException(VideoKindWords.TooLittleCard(kind, least, cardAfter, VideoKindWords.OtherProgram, after: false, withLoras));
             if (ramAfter is { } would && would < wants)
                 throw new VideoEngineException(VideoKindWords.TooLittleRam(kind, request, wants, would));
         }

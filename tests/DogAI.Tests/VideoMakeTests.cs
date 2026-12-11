@@ -201,9 +201,10 @@ public class VideoMakeTests : IDisposable
     {
         // In memory only: no store is given to it, and no constructor takes one.
         Assert.All(typeof(VideoSession).GetConstructors(), c => Assert.Empty(c.GetParameters()));
-        // What is written: three controls (Faster since M21; the seed no more since M28), never the sentence, the frame or a clip.
-        Assert.Equal(["Faster", "Quality", "Shape"], typeof(VideoChoices.VideoDocument).GetProperties().Select(p => p.Name).Order());
-        Assert.Equal(["Faster", "Quality", "Seed", "Shape"], typeof(VideoControls).GetProperties().Select(p => p.Name).Order());
+        // What is written: the controls (Faster since M21; the seed no more since M28; the model and the LoRAs in use
+        // since M37 step 4), never the sentence, the frame or a clip.
+        Assert.Equal(["Faster", "Loras", "Model", "Quality", "Shape"], typeof(VideoChoices.VideoDocument).GetProperties().Select(p => p.Name).Order());
+        Assert.Equal(["Faster", "Model", "Quality", "Seed", "Shape"], typeof(VideoControls).GetProperties().Select(p => p.Name).Order());
     }
 
     [Fact]

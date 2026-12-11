@@ -560,7 +560,12 @@ public sealed class VideoSession
 /// <summary>The controls the Video section remembers: never the sentence or the first frame.</summary>
 /// <param name="Seed">Null: a new seed for every clip. Held only while DOG.ai runs (M28): at every start it is new.</param>
 /// <param name="Faster">The choice "Faster" (<see cref="VideoRequest.Faster"/>): off unless the owner chose it.</param>
-public sealed record VideoControls(VideoQuality Quality = VideoQuality.Quick, PictureShape Shape = PictureShape.Wide, long? Seed = null, bool Faster = false);
+/// <param name="Model">
+/// The video model chosen in the side panel's Model group (M37 step 4; last, with the 5B as its default, so controls
+/// from before are what they were). The page uses it only while that model's files are on this PC.
+/// </param>
+public sealed record VideoControls(VideoQuality Quality = VideoQuality.Quick, PictureShape Shape = PictureShape.Wide, long? Seed = null, bool Faster = false,
+    VideoModelKind Model = VideoModelKind.Wan22Ti2v5B);
 
 /// <summary>
 /// The Video section's remembered controls (document <see cref="Key"/>; a singleton, loaded at start), as
@@ -572,33 +577,73 @@ public sealed class VideoChoices(Models.IDocumentStore? documents = null)
 
     private VideoControls _controls = new();
 
+    /// <summary>The LoRAs in use per model, by the model's name. Each list is handed out as it is and replaced, never changed.</summary>
+    private Dictionary<string, IReadOnlyList<VideoLoraUse>> _loras = new(StringComparer.Ordinal);
+
     public event Action? Changed;
 
     public VideoControls Controls => _controls;
 
+    /// <summary>
+    /// The LoRAs in use with a model (M37 step 4), in the order they were taken: each by its path inside the video LoRA
+    /// folder and its strength, nothing else. Remembered per model, so choosing the other model never undoes them.
+    /// </summary>
+    public IReadOnlyList<VideoLoraUse> LorasFor(VideoModelKind model) => _loras.GetValueOrDefault(model.ToString()) ?? [];
+
     public async Task LoadAsync(CancellationToken ct = default)
     {
         if (documents is null) return;
-        _controls = Clean(await documents.LoadAsync<VideoDocument>(Key, ct));
+        var doc = await documents.LoadAsync<VideoDocument>(Key, ct);
+        _controls = Clean(doc);
+        _loras = CleanLoras(doc);
         Changed?.Invoke();
     }
 
     /// <summary>
-    /// Remembers the controls. Quality, shape and Faster are written to the document; the seed is held only while
-    /// DOG.ai runs (M28, the owner's decision 2026-11-21: every start begins on New seed).
+    /// Remembers the controls. Quality, shape, Faster and the model are written to the document; the seed is held only
+    /// while DOG.ai runs (M28, the owner's decision 2026-11-21: every start begins on New seed).
     /// </summary>
     public async Task SaveAsync(VideoControls controls, CancellationToken ct = default)
     {
-        var clean = Clean(new VideoDocument { Quality = controls.Quality, Shape = controls.Shape, Faster = controls.Faster }) with
+        var clean = Clean(new VideoDocument { Quality = controls.Quality, Shape = controls.Shape, Faster = controls.Faster, Model = controls.Model.ToString() }) with
         {
             Seed = controls.Seed is >= 0 and <= SeedChoice.Highest ? controls.Seed : null,
         };
         if (clean == _controls) return;
         var written = (clean with { Seed = null }) != (_controls with { Seed = null });
         _controls = clean;
-        if (written && documents is not null)
-            await documents.SaveAsync(Key, new VideoDocument { Quality = clean.Quality, Shape = clean.Shape, Faster = clean.Faster }, ct);
+        if (written) await WriteAsync(ct);
         Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Remembers the LoRAs in use with a model. A path that could leave the LoRA folder, a strength outside what a
+    /// clip takes and a LoRA listed twice are left out.
+    /// </summary>
+    public async Task SetLorasAsync(VideoModelKind model, IReadOnlyList<VideoLoraUse> loras, CancellationToken ct = default)
+    {
+        var clean = CleanUses(loras);
+        if (LorasFor(model).SequenceEqual(clean)) return;
+        var next = new Dictionary<string, IReadOnlyList<VideoLoraUse>>(_loras, StringComparer.Ordinal);
+        if (clean.Count == 0) next.Remove(model.ToString());
+        else next[model.ToString()] = clean;
+        _loras = next;
+        await WriteAsync(ct);
+        Changed?.Invoke();
+    }
+
+    /// <summary>The whole document every time: a save of one part must not drop the other (the controls, the LoRAs of each model).</summary>
+    private async Task WriteAsync(CancellationToken ct)
+    {
+        if (documents is null) return;
+        await documents.SaveAsync(Key, new VideoDocument
+        {
+            Quality = _controls.Quality,
+            Shape = _controls.Shape,
+            Faster = _controls.Faster,
+            Model = _controls.Model.ToString(),
+            Loras = _loras.Count == 0 ? null : _loras.ToDictionary(p => p.Key, p => p.Value.Select(u => new VideoLoraChoice { Path = u.Path, Strength = u.Strength }).ToList()),
+        }, ct);
     }
 
     /// <summary>What was read, with anything this class could not have written left out. Never a seed (see <see cref="SaveAsync"/>).</summary>
@@ -606,17 +651,60 @@ public sealed class VideoChoices(Models.IDocumentStore? documents = null)
         Enum.IsDefined(doc.Quality) ? doc.Quality : VideoQuality.Quick,
         Enum.IsDefined(doc.Shape) ? doc.Shape : PictureShape.Wide,
         null,
-        doc.Faster);
+        doc.Faster,
+        Enum.TryParse<VideoModelKind>(doc.Model, out var model) && Enum.IsDefined(model) ? model : VideoModelKind.Wan22Ti2v5B);
+
+    private static Dictionary<string, IReadOnlyList<VideoLoraUse>> CleanLoras(VideoDocument? doc)
+    {
+        var clean = new Dictionary<string, IReadOnlyList<VideoLoraUse>>(StringComparer.Ordinal);
+        foreach (var (name, list) in doc?.Loras ?? [])
+        {
+            if (!Enum.TryParse<VideoModelKind>(name, out var model) || !Enum.IsDefined(model) || list is null) continue;
+            var uses = CleanUses([.. list.Where(c => c?.Path is not null).Select(c => new VideoLoraUse(c.Path!, c.Strength))]);
+            if (uses.Count > 0) clean[model.ToString()] = uses;
+        }
+        return clean;
+    }
+
+    private static IReadOnlyList<VideoLoraUse> CleanUses(IReadOnlyList<VideoLoraUse> loras)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var clean = new List<VideoLoraUse>();
+        foreach (var use in loras)
+        {
+            var path = ImageModelCatalog.Normalise(use.Path ?? "");
+            // Never a full path: a LoRA is named inside the video LoRA folder, as a kept clip names it.
+            if (!ImageRequest.IsSafeRelativePath(path) || !path.EndsWith(VideoLoras.Extension, StringComparison.OrdinalIgnoreCase)) continue;
+            if (double.IsNaN(use.Strength) || use.Strength <= 0 || use.Strength > VideoLoras.MaxStrength) continue;
+            if (seen.Add(path)) clean.Add(new VideoLoraUse(path, use.Strength));
+        }
+        return clean;
+    }
 
     /// <summary>
-    /// What is saved: three controls, no seed, no sentence and no picture. A document from before M21 has no Faster and
-    /// reads off; one from before M28 may hold a seed, an unknown field now, left out when read and gone at the next save.
+    /// What is saved: the controls and, per model, the LoRAs in use (paths inside the LoRA folder and strengths). No
+    /// seed, no sentence and no picture. A document from before M21 has no Faster and reads off; one from before M28
+    /// may hold a seed, an unknown field now, left out when read and gone at the next save; one from before M37 has
+    /// no model and no LoRAs and reads as the 5B with none.
     /// </summary>
     public sealed class VideoDocument
     {
         public VideoQuality Quality { get; set; }
         public PictureShape Shape { get; set; } = PictureShape.Wide;
         public bool Faster { get; set; }
+
+        /// <summary>The model chosen, by its <see cref="VideoModelKind"/> name.</summary>
+        public string? Model { get; set; }
+
+        /// <summary>The LoRAs in use per model, by the model's name.</summary>
+        public Dictionary<string, List<VideoLoraChoice>>? Loras { get; set; }
+    }
+
+    /// <summary>One LoRA in use as the document keeps it.</summary>
+    public sealed class VideoLoraChoice
+    {
+        public string? Path { get; set; }
+        public double Strength { get; set; } = 1;
     }
 }
 
@@ -678,7 +766,8 @@ public static class VideoPanels
     /// The facts of a kept clip in its large view: "960 × 640 · 5 s · Quick · seed 123 · from a picture · 2.4 MB · kept
     /// 17 Nov 2026, 14:03". <paramref name="keptLocal"/> is when it was kept, in local time.
     /// </summary>
-    public static string KeptMeta(Clip c, DateTime keptLocal)
+    /// <param name="catalog">Where the owner's names for LoRAs are kept; without it a LoRA goes by its file's name.</param>
+    public static string KeptMeta(Clip c, DateTime keptLocal, VideoLoraCatalog? catalog = null)
     {
         var request = c.ToRequest();
         var parts = new List<string>
@@ -687,8 +776,11 @@ public static class VideoPanels
             Length(c.Seconds),
         };
         if (c.Joined) parts.Add(ClipsJoined(c.Parts));
-        if (request.Level is { } level) parts.Add(level.Quality.ToString());
+        // A model with one level is named; the 5B's clips say their quality, which only it has.
+        if (VideoKinds.Of(c.Kind) is { } kind) parts.Add(kind.Title);
+        else if (request.Level is { } level) parts.Add(level.Quality.ToString());
         if (c.Faster) parts.Add(FasterName);
+        if (VideoLoraNames.Facts(request.Loras, catalog) is { } loras) parts.Add(loras);
         parts.Add("seed " + c.Seed.ToString(CultureInfo.InvariantCulture));
         // A joined clip's first frame in the row is its last part's: the end of the clip before, not a picture it began with.
         if (c.HasStartFrame && !c.Joined) parts.Add("from a picture");
@@ -698,22 +790,56 @@ public static class VideoPanels
     }
 
     /// <summary>The note on the Make tab after Make one like this.</summary>
-    public static string PutBack(VideoLike like, bool betterOffered)
+    /// <param name="sameLoras">False when the LoRAs put back are not the clip's own list anymore (one is gone, or its files are matched another way now): Keep then gives the clip's seed, not the same clip.</param>
+    /// <param name="leftOut">The LoRAs of the clip that are not used, by the names shown, each with whether its file is gone (else it was made for the other model).</param>
+    public static string PutBack(VideoLike like, bool betterOffered, bool sameLoras = true, IReadOnlyList<(string Name, bool Gone)>? leftOut = null)
     {
-        var what = like.Frame is null ? "sentence, quality and shape" : "sentence, first frame, quality and shape";
-        var faster = like.Controls.Faster ? ", with **Faster** and a new seed" : ", with a new seed";
-        var quick = like.Controls.Quality == VideoQuality.Better && !betterOffered;
+        var kind = VideoKinds.Of(like.Controls.Model);
+        var things = new List<string> { "sentence" };
+        if (like.Frame is not null) things.Add("first frame");
+        things.Add(kind is null ? "quality" : "model");
+        things.Add("shape");
+        if (like.Loras is { Count: > 0 }) things.Add("LoRAs");
+        var what = VideoDownloads.Join(things);
+        var faster = like.Controls.Faster && kind is null ? ", with **Faster** and a new seed" : ", with a new seed";
+        var quick = kind is null && like.Controls.Quality == VideoQuality.Better && !betterOffered;
         // The seed is not put back (M28): it is offered, one press on Keep away.
         var keep = like.Seed >= 0 ? $" Press **Keep** under **Seed** for its own seed ({like.Seed.ToString(CultureInfo.InvariantCulture)})." : "";
+        var left = LeftOut(leftOut);
         // A joined clip keeps only its last part's request (the owner's decision, 2026-11-18): that is what comes back.
         if (like.Parts > 1)
             return $"The kept video is {ClipsJoined(like.Parts)}, and only its last clip can be made again. That clip’s {what} are back{faster}. " +
                 (quick ? "It was made at **Better**, which this card can’t make, so **Draw** makes a last five seconds like it at **Quick**, not the whole video."
-                    : "**Draw** makes a last five seconds like it, not the whole video.") + keep;
+                    : "**Draw** makes a last five seconds like it, not the whole video.") + keep + left;
         return $"The kept video’s {what} are back{faster}. " +
             (quick ? "It was made at **Better**, which this card can’t make, so **Draw** makes a clip like it at **Quick**." : "**Draw** makes another clip like it.") +
-            (quick || like.Seed < 0 ? keep : $" Press **Keep** under **Seed** for the same clip (seed {like.Seed.ToString(CultureInfo.InvariantCulture)}).");
+            (quick || like.Seed < 0 || !sameLoras || left.Length > 0 ? keep : $" Press **Keep** under **Seed** for the same clip (seed {like.Seed.ToString(CultureInfo.InvariantCulture)}).") + left;
     }
+
+    /// <summary>
+    /// What is said of a clip's LoRAs that are not used after a put-back (M37 step 4): the ones whose file is gone,
+    /// then the ones made for the other model. They stay in the list, shown as such, and are never sent. A name is
+    /// the owner's own, so it is filled in as a value.
+    /// </summary>
+    public static string LeftOut(IReadOnlyList<(string Name, bool Gone)>? leftOut)
+    {
+        if (leftOut is not { Count: > 0 }) return "";
+        var said = "";
+        foreach (var gone in new[] { true, false })
+        {
+            var names = leftOut.Where(l => l.Gone == gone).Select(l => DogAI.Core.Text.ScreenNames.Value(l.Name)).ToList();
+            if (names.Count == 0) continue;
+            var one = names.Count == 1;
+            said += $" The {(one ? "LoRA" : "LoRAs")} {VideoDownloads.Join(names)} " + (gone
+                ? $"{(one ? "isn’t" : "aren’t")} in the video LoRA folder anymore, so DOG.ai leaves {(one ? "it" : "them")} out."
+                : $"{(one ? "was" : "were")} made for the other video model, so DOG.ai leaves {(one ? "it" : "them")} out.");
+        }
+        return said;
+    }
+
+    /// <summary>Why Make one like this cannot put a clip back: the model it was made with is not on this PC.</summary>
+    public static string ModelNotHere(VideoModelKind model) =>
+        $"This video was made with {VideoKinds.TitleOf(model)}, which isn’t on this PC. Get it in {DogAI.Core.Text.ScreenNames.Name(Models.ModelsPlaces.GetVideoName)}.";
 
     // ── Joined clips (M22) ──
 
@@ -737,9 +863,14 @@ public static class VideoPanels
     public static string KeptFrameLabel(int parts) => parts > 1 ? "First frame of its last clip" : "First frame";
 
     /// <summary>The title of Make one like this in a kept clip's large view.</summary>
-    public static string LikeTitle(int parts) => parts > 1
-        ? $"This video is {ClipsJoined(parts)}. Its last clip’s sentence, first frame, quality, shape and Faster go to the Make tab with a new seed, and Draw makes a last five seconds like it (Keep under Seed takes its own)"
-        : "The sentence, first frame, quality, shape and Faster go to the Make tab with a new seed. Draw makes another clip like it (Keep under Seed takes its own)";
+    /// <param name="model">The model the clip was made with: one with a single level has no quality and no Faster to put back, and its LoRAs go too.</param>
+    public static string LikeTitle(int parts, VideoModelKind model = VideoModelKind.Wan22Ti2v5B)
+    {
+        var what = VideoKinds.Of(model) is null ? "sentence, first frame, quality, shape and Faster" : "sentence, first frame, model, shape and LoRAs";
+        return parts > 1
+            ? $"This video is {ClipsJoined(parts)}. Its last clip’s {what} go to the Make tab with a new seed, and Draw makes a last five seconds like it (Keep under Seed takes its own)"
+            : $"The {what} go to the Make tab with a new seed. Draw makes another clip like it (Keep under Seed takes its own)";
+    }
 
     /// <summary>The title of the Join button when it can be pressed.</summary>
     public const string JoinTitle = "Put this clip and the clip before into one video, as a new clip beside them. The two stay as they are.";
@@ -795,11 +926,44 @@ public static class VideoPanels
     /// <summary>Said where the first frame is chosen and shown (the M20 trial: a closed smile became a grin by the middle).</summary>
     public const string FollowsLoosely = "A clip follows its first frame loosely: a face can change as it moves.";
 
-    public const string Quality = "video-quality", Shape = "video-shape", Faster = "video-faster", Seed = "video-seed";
+    public const string Model = "video-model", Loras = "video-uses", Quality = "video-quality", Shape = "video-shape", Faster = "video-faster", Seed = "video-seed";
 
-    /// <summary>Every fold of the side panel in order, and whether it starts open.</summary>
+    /// <summary>
+    /// Every fold of the side panel in order, and whether it starts open. Model and LoRAs since M37 step 4: LoRAs
+    /// only for a model that has some; Quality and Faster only for the 5B, which alone has them.
+    /// </summary>
     public static readonly IReadOnlyList<(string Id, string Title, bool Open)> Folds =
-        [(Quality, "Quality", true), (Shape, "Shape", true), (Faster, FasterName, true), (Seed, "Seed", true)];
+        [(Model, "Model", true), (Loras, "LoRAs", true), (Quality, "Quality", true), (Shape, "Shape", true), (Faster, FasterName, true), (Seed, "Seed", true)];
+
+    /// <summary>The line under the Model list: what the model chosen makes clips from.</summary>
+    public static string ModelAbout(VideoModelKind model) => VideoKinds.Of(model) is null
+        ? "Makes a clip from a sentence, or from a sentence and a first frame."
+        : "Makes a clip from a first frame and a sentence, in four steps.";
+
+    /// <summary>Behind the ⓘ of <see cref="ModelAbout"/>.</summary>
+    public static string ModelMore(VideoModelKind model) => VideoKinds.Of(model) is { } kind
+        ? $"{kind.Title} always works in four steps, so it has no **Quality** and no **Faster**. It takes LoRAs made for the Wan 14B models."
+        : $"{VideoDownloads.Title} draws a clip in 20 steps, at **Quick** or **Better**. It takes LoRAs made for it.";
+
+    /// <summary>Said under the Model list of a model that is not on this PC, before the link to where it is got.</summary>
+    public static string ModelElsewhere(VideoModelKind model) => $"{VideoKinds.TitleOf(model)} isn’t on this PC. Get it in";
+
+    /// <summary>The line at the end of the LoRAs group, and the rest behind its ⓘ.</summary>
+    public const string LorasAbout = "Click trigger words to add them to the sentence.";
+
+    public static readonly string LorasMore =
+        $"Only LoRAs made for the model chosen are listed. Name them, group them and type their trigger words in {DogAI.Core.Text.ScreenNames.Name(Models.ModelsPlaces.VideoLorasName)}.";
+
+    /// <summary>Said in the LoRAs group when LoRAs are in use and none in the folder fits the model chosen.</summary>
+    public static string NoLorasFit(VideoModelKind model) => $"None of your video LoRAs was made for {VideoKinds.TitleOf(model)}.";
+
+    /// <summary>On a LoRA in use that is one half of a pair with no other half here: what a clip gets of it, and where that is changed.</summary>
+    public static string HalfOnly(VideoLoraItem item) =>
+        $"This file is for {VideoLoraWords.RoleName(item.Role)} only, and no other half was found for it. To use it for both, open its **Settings** in {DogAI.Core.Text.ScreenNames.Name(Models.ModelsPlaces.VideoLorasName)}.";
+
+    /// <summary>On a LoRA in use that was made for the other model: shown, and never sent.</summary>
+    public static string OtherModel(VideoLoraKind lora, VideoModelKind model) =>
+        $"This LoRA {VideoLoraKinds.OtherModel(lora, model)}, so DOG.ai leaves it out.";
 
     /// <summary>The Faster fold's summary.</summary>
     public static string FasterSummary(bool on) => on ? "On" : "Off";
@@ -817,6 +981,11 @@ public static class VideoPanels
     /// <summary>The About clips group's line, and the rest behind its ⓘ.</summary>
     public const string AboutClips = "Five seconds at 24 frames a second, without sound.";
 
+    /// <summary>The same for the model chosen: a model with its own length says its own frames a second.</summary>
+    public static string AboutClipsOf(VideoModelKind model) => VideoKinds.Of(model) is { } kind
+        ? $"Five seconds at {kind.Fps.ToString(CultureInfo.InvariantCulture)} frames a second, without sound."
+        : AboutClips;
+
     public const string AboutClipsMore =
         "DOG.ai sets the chat model aside while a clip is made, and it comes back with your next message. Clips aren’t saved until you keep one. Kept clips stay in DOG.ai, locked with the rest of your data when the lock is on.";
 
@@ -827,8 +996,13 @@ public static class VideoPanels
     /// The note on the Make tab after Continue the clip: where the next clip starts, and, for a kept clip made at
     /// Better on a card that cannot make Better, that it is made at Quick.
     /// </summary>
-    public static string Continued(VideoContinue next, bool betterOffered) =>
-        Arrived(next.Frame) + (next.Controls.Quality == VideoQuality.Better && !betterOffered
+    /// <param name="used">The model the next clip is made with, when the clip's own is not on this PC (M37 step 4: a clip is continued across models, since the frame is the clip's size); null when it is the clip's own.</param>
+    public static string Continued(VideoContinue next, bool betterOffered, VideoModelKind? used = null) =>
+        Arrived(next.Frame)
+        + (used is { } other && other != next.Controls.Model
+            ? $" It was made with {VideoKinds.TitleOf(next.Controls.Model)}, which isn’t on this PC, so the next clip is made with {VideoKinds.TitleOf(other)}."
+            : "")
+        + (VideoKinds.Of(used ?? next.Controls.Model) is null && next.Controls.Quality == VideoQuality.Better && !betterOffered
             ? " It was made at **Better**, which this card can’t make, so the next clip is made at **Quick**."
             : "") + (next.Parts >= VideoClips.MaxParts ? ContinuedFull : "");
 
@@ -858,8 +1032,23 @@ public static class VideoPanels
     public static string EstimateLine(VideoEstimate estimate) => "Takes " + estimate.Words();
 
     /// <summary>The status line beside Draw while nothing is made: "Takes about 1½ minutes · Quick · 960 × 640 · Faster".</summary>
-    public static string Ready(VideoEstimate estimate, VideoQuality quality, PictureShape shape, bool faster) =>
-        $"{EstimateLine(estimate)} · {QualitySummary(quality, shape)}" + (faster ? " · " + FasterName : "");
+    /// <param name="loras">How many LoRAs the clip is made with, in words ("1 LoRA"), or null.</param>
+    public static string Ready(VideoEstimate estimate, VideoQuality quality, PictureShape shape, bool faster, string? loras = null) =>
+        $"{EstimateLine(estimate)} · {QualitySummary(quality, shape)}" + (faster ? " · " + FasterName : "") + (loras is null ? "" : " · " + loras);
+
+    /// <summary>The same for a model with one level: "Takes about 1½ minutes · Wan 2.2 I2V 14B · 960 × 640 · 1 LoRA".</summary>
+    public static string Ready(VideoEstimate estimate, VideoKind kind, PictureShape shape, string? loras = null)
+    {
+        var (w, h) = VideoKind.SizeOf(shape);
+        return $"{EstimateLine(estimate)} · {kind.Title} · {w} × {h}" + (loras is null ? "" : " · " + loras);
+    }
+
+    /// <summary>"960 × 640": the size of a clip of this model, quality and shape, as the Shape group says it.</summary>
+    public static string SizeWords(VideoModelKind model, VideoQuality quality, PictureShape shape)
+    {
+        var (w, h) = VideoRequests.SizeOf(model, quality, shape);
+        return $"{w} × {h}";
+    }
 
     /// <summary>How long something took: "48 s", "2 min 29 s".</summary>
     public static string Duration(TimeSpan took)
@@ -869,7 +1058,8 @@ public static class VideoPanels
     }
 
     /// <summary>The facts under the clip shown: "Try 2 · 960 × 640 · 5 s · Quick · seed 123 · from a picture · made in 2 min 29 s · kept".</summary>
-    public static string Meta(VideoTry t)
+    /// <param name="catalog">Where the owner's names for LoRAs are kept; without it a LoRA goes by its file's name.</param>
+    public static string Meta(VideoTry t, VideoLoraCatalog? catalog = null)
     {
         var parts = new List<string>
         {
@@ -878,8 +1068,11 @@ public static class VideoPanels
             Length(t.Seconds),
         };
         if (t.Joined) parts.Add(ClipsJoined(t.Parts));
-        if (t.Request.Level is { } level) parts.Add(level.Quality.ToString());
+        // A model with one level is named; the 5B's clips say their quality, which only it has.
+        if (VideoKinds.Of(t.Request.Kind) is { } kind) parts.Add(kind.Title);
+        else if (t.Request.Level is { } level) parts.Add(level.Quality.ToString());
         if (t.Request.Faster) parts.Add(FasterName);
+        if (VideoLoraNames.Facts(t.Request.Loras, catalog) is { } loras) parts.Add(loras);
         parts.Add("seed " + t.Result.Seed.ToString(CultureInfo.InvariantCulture));
         // A joined clip was not made in one go, and its first frame is its last part's: neither is said of it.
         if (t.FromPicture && !t.Joined) parts.Add("from a picture");
@@ -909,14 +1102,21 @@ public static class VideoPanels
     /// </summary>
     /// <param name="alwaysPlanned">The card is one where every clip is made so (<see cref="VideoMemory.AlwaysPlanned"/>): nothing else need be on it.</param>
     /// <param name="fromDisk">The model is read from the disk (<see cref="CardCoordinator.IsVideoFromDisk"/>, M24): up to twice as slow.</param>
-    public static string Doing(VideoProgress? p, bool crowded, bool alwaysPlanned = false, bool fromDisk = false)
+    /// <param name="oneLevel">The clip is of a model that never shows a clip while it is made (M37): its own line for a crowded card.</param>
+    public static string Doing(VideoProgress? p, bool crowded, bool alwaysPlanned = false, bool fromDisk = false, bool oneLevel = false)
     {
         var doing = Doing(p);
         if (!crowded && !fromDisk) return doing;
         // "Drawing, step 3 of 20" ends without a stop: give it one before a sentence follows (M29 step 5; it ran on).
         if (!doing.EndsWith('…')) doing += ".";
-        return doing + (crowded ? " " + (alwaysPlanned ? SmallCard : Crowded) : "") + (fromDisk ? " " + FromDisk : "");
+        return doing + (crowded ? " " + (oneLevel ? CrowdedOneLevel : alwaysPlanned ? SmallCard : Crowded) : "") + (fromDisk ? " " + FromDisk : "");
     }
+
+    /// <summary>
+    /// The same line for a model that shows nothing of a clip until it is done anyway (M37 step 2: with another
+    /// program on the card a clip took up to twice the time said).
+    /// </summary>
+    public const string CrowdedOneLevel = "Part of the graphics card is in use, so this clip may take up to twice as long as DOG.ai said.";
 
     /// <summary>Added while a clip is made with the model read from the disk (<see cref="VideoModelPlace.Disk"/>).</summary>
     public const string FromDisk = "This takes up to twice as long. The PC has too little memory (RAM) free for the video model, so DOG.ai reads it from the disk.";
@@ -935,6 +1135,10 @@ public static class VideoPanels
         crowded ? "Nothing of it shows until it’s done. The bar below says how far it is."
         : decoder == VideoDecoder.Fast ? "Its frames show here every few steps while it is drawn."
         : "At **Better** nothing of it shows until it’s done. The bar below says how far it is.";
+
+    /// <summary>The same for the clip being made: a model with one level shows nothing until it is done (four steps: there is nothing to show).</summary>
+    public static string WhileMaking(VideoRequest? making, bool crowded = false) =>
+        WhileMaking(making?.Decoder ?? VideoDecoder.Fast, crowded || (making is not null && VideoKinds.Of(making.Kind) is not null));
 
     /// <summary>The note after a clip: how long it took against what was said before.</summary>
     public static string Done(VideoTry t) =>
@@ -955,7 +1159,12 @@ public static class VideoPanels
 /// (<see cref="VideoPanels.PutBack"/>). The frame put back is an ordinary first frame: the clip made from it is not
 /// known to continue anything.
 /// </param>
-public sealed record VideoLike(string Sentence, VideoControls Controls, VideoFrame? Frame, int Parts = 1, long Seed = -1)
+/// <param name="Loras">
+/// The LoRA files the clip was made with (M37 step 4), as its row keeps them; null for none. The page puts them back
+/// as the LoRAs they are now (<see cref="VideoLoraUses.FromRequest"/>): one that is gone or made for the other model
+/// is shown and left out. <see cref="VideoControls.Model"/> is the model the clip was made with.
+/// </param>
+public sealed record VideoLike(string Sentence, VideoControls Controls, VideoFrame? Frame, int Parts = 1, long Seed = -1, IReadOnlyList<VideoLora>? Loras = null)
 {
     /// <summary>The controls after pressing Keep: the clip's own seed, so Draw makes the same clip.</summary>
     public VideoControls Kept => Seed >= 0 ? Controls with { Seed = Seed } : Controls;
@@ -978,7 +1187,8 @@ public sealed record VideoLike(string Sentence, VideoControls Controls, VideoFra
             shape = held.Shape;
         }
         var seed = clip.Seed is >= 0 and <= SeedChoice.Highest ? clip.Seed : -1;
-        return (new VideoLike(clip.Prompt, new VideoControls(quality, shape, null, clip.Faster), frame, Math.Max(1, clip.Parts), seed), null);
+        var loras = request.Loras is { Count: > 0 } kept ? kept : null;
+        return (new VideoLike(clip.Prompt, new VideoControls(quality, shape, null, clip.Faster, clip.Kind), frame, Math.Max(1, clip.Parts), seed, loras), null);
     }
 }
 
@@ -992,7 +1202,8 @@ public sealed record VideoLike(string Sentence, VideoControls Controls, VideoFra
 /// </summary>
 /// <param name="Frame">The clip's last frame, held as the next clip's first (<see cref="VideoFrame.Continues"/>).</param>
 /// <param name="Parts">How many clips the continued video holds (at <see cref="VideoClips.MaxParts"/> the next clip cannot be joined to it).</param>
-public sealed record VideoContinue(string Sentence, VideoControls Controls, VideoFrame Frame, int Parts = 1)
+/// <param name="Loras">The LoRA files the continued clip was made with (M37 step 4); they go on with the next clip, as its model does.</param>
+public sealed record VideoContinue(string Sentence, VideoControls Controls, VideoFrame Frame, int Parts = 1, IReadOnlyList<VideoLora>? Loras = null)
 {
     /// <summary>From a try on the Make tab.</summary>
     public static (VideoContinue? Next, string? Problem) Of(VideoTry made, byte[]? lastFrame) =>
@@ -1019,6 +1230,7 @@ public sealed record VideoContinue(string Sentence, VideoControls Controls, Vide
             return (null, $"The last frame read is {frame.Width} × {frame.Height}, not the clip’s {made.Width} × {made.Height}.");
         var quality = made.Level?.Quality ?? (made.Decoder == VideoDecoder.Own ? VideoQuality.Better : VideoQuality.Quick);
         // A new seed: the clip's own seed would start the same motion over from where it ended.
-        return (new VideoContinue(made.Prompt, new VideoControls(quality, frame.Shape, Seed: null, made.Faster), frame, Math.Max(1, parts)), null);
+        return (new VideoContinue(made.Prompt, new VideoControls(quality, frame.Shape, Seed: null, made.Faster, made.Kind), frame, Math.Max(1, parts),
+            made.Loras is { Count: > 0 } loras ? loras : null), null);
     }
 }

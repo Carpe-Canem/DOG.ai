@@ -1,3 +1,4 @@
+using DogAI.Core.Chat;
 using DogAI.Core.Models;
 
 namespace DogAI.Core.Video;
@@ -18,6 +19,23 @@ public static class VideoKindDownloads
 
     /// <summary>A set's name in the Models section: the kind's <see cref="VideoKind.SetTitle"/>, or the 5B's title.</summary>
     public static string TitleOf(VideoModelKind kind) => VideoKinds.Of(kind)?.SetTitle ?? VideoDownloads.Title;
+
+    /// <summary>
+    /// The line said where a clip would need a video model and none is all here (M37 step 4: the Video page's line
+    /// knows both models). A set that is being downloaded is said first; then every set that is here in part, by its
+    /// name and what it lacks; with nothing of either, that making clips requires one.
+    /// </summary>
+    /// <param name="looks">Each model's set as <c>VideoLibrary.Look</c> found it, none of them ready.</param>
+    public static PlaceLine Missing(IReadOnlyList<VideoLook> looks)
+    {
+        var place = (ModelsPlaces.GetVideoName, ModelsPlaces.Address(ModelsPlaces.GetVideo));
+        if (looks.Where(l => l.State == "arriving").Select(l => VideoKinds.TitleOf(l.Kind)).ToList() is { Count: > 0 } arriving)
+            return new($"{VideoDownloads.Join(arriving)} {(arriving.Count == 1 ? "is" : "are")} being downloaded. {(arriving.Count == 1 ? "Its" : "Their")} progress is in", place.Item1, place.Item2);
+        var partly = looks.Where(l => l.State == "incomplete").ToList();
+        if (partly.Count == 0) return new("Making clips requires a video model. Get one in", place.Item1, place.Item2);
+        var lacks = partly.Select(l => $"{VideoKinds.TitleOf(l.Kind)} is missing {VideoDownloads.Join(l.NotReady.Select(r => VideoDownloads.TitleOf(r, l.Kind).ToLowerInvariant()))}.");
+        return new(string.Join(" ", lacks) + (partly.Sum(l => l.NotReady.Count) == 1 ? " Get it in" : " Get them in"), place.Item1, place.Item2);
+    }
 
     /// <summary>The download list's title for a kind's job, by which a job is known as that kind's (<c>VideoDownloadJobs</c>).</summary>
     public static string JobTitleOf(VideoModelKind kind) => VideoKinds.TitleOf(kind) + " (video)";

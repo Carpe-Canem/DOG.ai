@@ -57,9 +57,10 @@
             return;
         }
         var root = (await SettingsStore.LoadAsync()).VideoFolder();
-        var arriving = VideoDownloadJobs.Arriving(Downloads.Jobs, root);
+        var jobs = Downloads.Jobs;
         // Headers are read once per file (VideoLibrary keeps them by size and date); the files are only looked at here.
-        _available = (await Task.Run(() => VideoLibrary.Look(root, arriving))).Ready;
+        // Any video model will do (M37 step 4): the Video page makes the clip with whichever is on this PC.
+        _available = (await Task.Run(() => VideoSets.Look(root, jobs))).Any(l => l.Ready);
     }
 
     private void OnCompleted(DownloadJob job)

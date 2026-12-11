@@ -136,7 +136,7 @@ public partial class VideoKindTests : IDisposable
         Assert.Empty(Kind.Request("x", PictureShape.Square, 1, KeptPictureTests.Webp(768, 768)).Problems());
 
         // What the kind refuses, in words.
-        Assert.Contains("Wan 2.2 I2V 14B makes a clip from a first frame. Add one first.", Kind.Request(Sentence, PictureShape.Wide).Problems());
+        Assert.Contains("Wan 2.2 I2V 14B requires a first frame. Press **Start from a picture…** to add one.", Kind.Request(Sentence, PictureShape.Wide).Problems());
         Assert.Contains("Wan 2.2 I2V 14B has no Faster.", (Asked() with { Faster = true }).Problems().Select(ScreenNames.Plain));
         Assert.Contains("Wan 2.2 I2V 14B has only its fast decoder.", (Asked() with { Decoder = VideoDecoder.Own }).Problems());
         Assert.Contains((Asked() with { HighNoiseSteps = 0 }).Problems(), p => p.StartsWith("Steps on the high-noise model"));
@@ -1194,20 +1194,29 @@ public partial class VideoKindTests : IDisposable
         Assert.Equal(VideoFiles.Wan22, a.ToKeep().Files);
     }
 
-    // ---- The hooks for checks, and what must not have changed ----
+    // ---- The hooks for checks are gone (M37 step 4), and what must not have changed ----
 
     [Fact]
-    public void Without_the_check_variable_the_video_page_builds_the_5Bs_clip_as_ever()
+    public void The_check_variables_are_gone_and_the_page_builds_its_clip_in_one_place()
     {
-        // The variables are for checks in the app until the Video page has its Model group (step 4): unset, nothing changes.
-        Assert.Equal("DOGAI_TEST_VIDEO_KIND", VideoKinds.TestVariable);
-        Assert.Equal("DOGAI_TEST_VIDEO_LORAS", VideoKinds.TestLorasVariable);
-        if (Environment.GetEnvironmentVariable(VideoKinds.TestVariable) is null) Assert.Null(VideoKinds.ForChecks());
-        if (Environment.GetEnvironmentVariable(VideoKinds.TestLorasVariable) is null) Assert.Null(VideoKinds.LorasForChecks());
-        var page = File.ReadAllText(Path.Combine(SolutionRoot(), "src", "DogAI.UI", "Pages", "VideoMake.razor"));
-        Assert.Contains("VideoKinds.ForChecks()", page);
-        // Only the Models section names the second model yet (M37 step 3); the Video page and its pieces do in step 4.
-        foreach (var file in Directory.GetFiles(Path.Combine(SolutionRoot(), "src", "DogAI.UI"), "*.razor", SearchOption.AllDirectories))
+        // Until step 4 two environment variables made the Video page ask for the 14B's clip. The page has its Model
+        // group now: nothing in the source reads them any more.
+        var src = Path.Combine(SolutionRoot(), "src");
+        foreach (var file in Directory.EnumerateFiles(src, "*.*", SearchOption.AllDirectories)
+                     .Where(f => (f.EndsWith(".cs", StringComparison.Ordinal) || f.EndsWith(".razor", StringComparison.Ordinal))
+                         && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")))
+        {
+            var text = File.ReadAllText(file);
+            Assert.DoesNotContain("DOGAI_TEST_VIDEO_KIND", text);
+            Assert.DoesNotContain("DOGAI_TEST_VIDEO_LORAS", text);
+            Assert.DoesNotContain("ForChecks", text);
+        }
+        var page = File.ReadAllText(Path.Combine(src, "DogAI.UI", "Pages", "VideoMake.razor"));
+        // Draw, Add to queue and the queue's clips are put together by one Core call.
+        Assert.Contains("VideoRequests.For(", page);
+        Assert.DoesNotContain("VideoRequest.For(", page);
+        // A model's name comes from Core, never written into a screen outside the Models section.
+        foreach (var file in Directory.GetFiles(Path.Combine(src, "DogAI.UI"), "*.razor", SearchOption.AllDirectories))
             if (!file.Contains(Path.Combine("Components", "Models"), StringComparison.Ordinal)) Assert.DoesNotContain("I2V 14B", File.ReadAllText(file));
     }
 

@@ -1,16 +1,17 @@
-@* The line said wherever a clip would need the video model (M20 step 3; the Video section of step 4 shows it too):
-   what of the four files is missing, being downloaded or wrong, with a link to Get models › Video, and the picture
-   engine when it is not installed (clips are made by its program). Renders nothing when clips can be made. *@
+@* The line said wherever a clip would need a video model (M20 step 3; the Video section shows it too). Since M37
+   step 4 it knows both models: a set being downloaded, a set here in part and what it lacks, or that a video model is
+   required, with a link to Get models › Video; and the picture engine when it is not installed (clips are made by
+   its program). Renders nothing when clips can be made with any model. *@
 @implements IDisposable
 @inject ISettingsStore SettingsStore
 @inject DownloadManager Downloads
 @inject SdServerLocator PictureLocator
 
-@if (_look is not null && !_look.Ready)
+@if (_looks is not null && !_looks.Any(l => l.Ready))
 {
-    var line = VideoDownloads.Missing(_look.NotReady);
-    <div class="notice" id="video-model-missing" data-state="@_look.State">
-        <span>@(_look.State == "arriving" ? "The video model is being downloaded. Its progress is in" : line.Text) <a class="link-text" href="@line.Address">@line.PlaceName</a>.</span>
+    var line = VideoKindDownloads.Missing(_looks);
+    <div class="notice" id="video-model-missing" data-state="@VideoSets.StateOf(_looks)">
+        <span>@line.Text <a class="link-text" href="@line.Address">@line.PlaceName</a>.</span>
     </div>
 }
 @if (_engineMissing)
@@ -21,10 +22,10 @@
 }
 
 @code {
-    /// <summary>What the caller already looked at, so the folder is not read twice; null reads it here.</summary>
-    [Parameter] public VideoLook? Look { get; set; }
+    /// <summary>What the caller already looked at (every model's set, as <see cref="VideoSets.Look"/> gives them), so the folder is not read twice; null reads it here.</summary>
+    [Parameter] public IReadOnlyList<VideoLook>? Looks { get; set; }
 
-    private VideoLook? _look;
+    private IReadOnlyList<VideoLook>? _looks;
     private bool _engineMissing;
 
     protected override void OnInitialized()
@@ -36,31 +37,34 @@
     protected override async Task OnParametersSetAsync()
     {
         _engineMissing = PictureLocator.Find() is null;
-        _look = Look ?? await ReadAsync();
+        _looks = Looks ?? await ReadAsync();
     }
 
-    private async Task<VideoLook> ReadAsync()
+    private async Task<IReadOnlyList<VideoLook>> ReadAsync()
     {
         var root = (await SettingsStore.LoadAsync()).VideoFolder();
-        var arriving = VideoDownloadJobs.Arriving(Downloads.Jobs, root);
-        return await Task.Run(() => VideoLibrary.Look(root, arriving));
+        _root = root;
+        var jobs = Downloads.Jobs;
+        return await Task.Run(() => VideoSets.Look(root, jobs));
     }
+
+    private string? _root;
 
     private string? _arrivingShown;
 
     private void OnChanged()
     {
-        if (Look is not null) return;
+        if (Looks is not null) return;
         // Only a download starting or ending changes what is said; the progress itself is in the tray.
-        var now = string.Join(",", VideoDownloadJobs.Arriving(Downloads.Jobs, _look?.Root));
+        var now = string.Join(";", VideoSets.Models.Select(m => string.Join(",", VideoDownloadJobs.Arriving(Downloads.Jobs, _root, m))));
         if (now == _arrivingShown) return;
         _arrivingShown = now;
-        _ = InvokeAsync(async () => { _look = await ReadAsync(); StateHasChanged(); });
+        _ = InvokeAsync(async () => { _looks = await ReadAsync(); StateHasChanged(); });
     }
 
     private void OnCompleted(DownloadJob job)
     {
-        if (Look is null && job.UseCase == VideoDownloads.UseCase) _ = InvokeAsync(async () => { _look = await ReadAsync(); StateHasChanged(); });
+        if (Looks is null && job.UseCase == VideoDownloads.UseCase) _ = InvokeAsync(async () => { _looks = await ReadAsync(); StateHasChanged(); });
     }
 
     public void Dispose()

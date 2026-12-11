@@ -1,0 +1,25 @@
+@* A video LoRA's name as the Video page writes it (M37 step 4): one file as every LoRA is named (LoraName); a pair by
+   the owner's name for it, else the name its two files share, with that shared name small under an own name. Never
+   cut: it wraps as LoraName does. *@
+@if (Item.IsPair)
+{
+    var shared = VideoLoraCatalog.FileNameOf(Item);
+    <span class="lora-name"><span class="lora-name-main">@foreach (var piece in LoraNotes.Breaks(Own ?? shared))
+    {@piece<wbr />}</span>@if (Under(shared) is { } under)
+    {<span class="lora-name-file">@foreach (var piece in LoraNotes.Breaks(under))
+    {@piece<wbr />}</span>}</span>
+}
+else
+{
+    <LoraName Path="@Item.Path" Own="@Own" />
+}
+
+@code {
+    [Parameter, EditorRequired] public VideoLoraItem Item { get; set; } = null!;
+
+    /// <summary>The owner's own name for it (VideoLoraCatalog.NoteFor(item).Name), or null.</summary>
+    [Parameter] public string? Own { get; set; }
+
+    /// <summary>The small line of a pair: the shared name under an own name; else which folder it is in, if any.</summary>
+    private string? Under(string shared) => Own is not null ? shared : LoraNotes.Under(Item.Path, false);
+}
