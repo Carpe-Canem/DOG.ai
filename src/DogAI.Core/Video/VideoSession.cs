@@ -143,6 +143,57 @@ public sealed record FrameCut(PictureShape Shape, int X, int Y, int Width, int H
 public enum VideoPart { None, Start, Drawing, Decoding, Encoding }
 
 /// <summary>The progress bar's rule: where a clip is, as a share of the whole estimate.</summary>
+/// <summary>
+/// The steps of a clip whose model has two experts (M37 step 4), as one count. The engine reports each expert by
+/// itself: "preparing" while the first is brought in, its steps "1 of 2", "2 of 2", then "preparing" again and the
+/// second's "1 of 2", "2 of 2" (seen in the app: the line said "step 1 of 2" twice and the bar stood still between).
+/// Here they become "Drawing, step 1 of 4" to "4 of 4", the second expert coming in counts as drawing, and the first
+/// one's coming in, after the first frame was read, as reading the model. The count never goes back.
+/// </summary>
+public sealed class VideoExpertSteps(int highNoiseSteps, int steps)
+{
+    private bool _frameRead, _drew, _second;
+    private int? _last;
+    private int _most;
+
+    /// <summary>The counter for a request, or null for a model with one stage (its reports are passed on as they are).</summary>
+    public static VideoExpertSteps? For(VideoRequest request) => request.HighNoiseSteps > 0 ? new(request.HighNoiseSteps, request.Steps) : null;
+
+    /// <summary>The engine's report as the page shows it.</summary>
+    public VideoProgress Of(VideoProgress raw)
+    {
+        var total = highNoiseSteps + steps;
+        switch (raw.Stage)
+        {
+            case VideoStages.ReadingFrame or VideoStages.ReadingSentence:
+                _frameRead = true;
+                return raw;
+            case VideoStages.Preparing when _drew:
+                // The first expert has drawn; the second is being brought in.
+                _second = true;
+                _last = 0;
+                return Drawing(raw, highNoiseSteps, total);
+            case VideoStages.Preparing when _frameRead:
+                return raw with { Stage = VideoStages.ReadingSentence };
+            case VideoStages.Drawing:
+                var step = Math.Max(0, raw.Step ?? 0);
+                // A count that starts again without a word in between is the second expert's too.
+                if (!_second && _last is { } last && step < last) _second = true;
+                _last = step;
+                if (step > 0) _drew = true;
+                return Drawing(raw, _second ? highNoiseSteps + Math.Min(step, steps) : Math.Min(step, highNoiseSteps), total);
+            default:
+                return raw;
+        }
+    }
+
+    private VideoProgress Drawing(VideoProgress raw, int step, int total)
+    {
+        _most = Math.Max(_most, Math.Min(step, total));
+        return raw with { Stage = VideoStages.Drawing, Step = _most, TotalSteps = total };
+    }
+}
+
 public static class VideoBar
 {
     /// <summary>How far a part that runs on the clock may get before its end is reported.</summary>
@@ -166,14 +217,25 @@ public static class VideoBar
     /// its steps, and a part without a count runs on <paramref name="secondsInPart"/> against its estimate, up to
     /// <see cref="ClockCap"/> of it. A part that is never reported (decoding can go by unseen) is simply passed.
     /// </summary>
-    public static double Share(VideoEstimate estimate, VideoPart part, int? step, int? steps, double secondsInPart)
+    /// <param name="secondsInStep">
+    /// For a model that draws in a handful of steps (M37 step 4: four, each a quarter of a minute or more): how long
+    /// the step being drawn has run. The bar then moves on the clock inside the step too, up to
+    /// <see cref="ClockCap"/> of it. Null counts whole steps only, as for a model with twenty.
+    /// </param>
+    public static double Share(VideoEstimate estimate, VideoPart part, int? step, int? steps, double secondsInPart, double? secondsInStep = null)
     {
         if (part == VideoPart.None || estimate.Total <= 0) return 0;
         double Clock(double length) => length <= 0 ? 0 : length * Math.Clamp(secondsInPart / length, 0, ClockCap);
+        double Steps(int s, int of)
+        {
+            var one = estimate.Drawing / of;
+            var whole = estimate.Drawing * Math.Clamp((double)s / of, 0, 1);
+            return secondsInStep is { } within && s < of && one > 0 ? whole + one * Math.Clamp(within / one, 0, ClockCap) : whole;
+        }
         var done = part switch
         {
             VideoPart.Start => Clock(estimate.Start),
-            VideoPart.Drawing => estimate.Start + (steps is > 0 && step is { } s ? estimate.Drawing * Math.Clamp((double)s / steps.Value, 0, 1) : 0),
+            VideoPart.Drawing => estimate.Start + (steps is > 0 && step is { } s ? Steps(s, steps.Value) : 0),
             VideoPart.Decoding => estimate.Start + estimate.Drawing + Clock(estimate.Decoding),
             _ => estimate.Start + estimate.Drawing + estimate.Decoding + Clock(estimate.Encoding),
         };
@@ -307,6 +369,8 @@ public sealed class VideoSession
 
     private VideoPart _part;
     private DateTime _partSince;
+    // Set only for a model that draws in a handful of steps: when the step being drawn began (VideoBar.Share).
+    private DateTime? _stepSince;
     private double _bar;
 
     /// <summary>
@@ -317,7 +381,8 @@ public sealed class VideoSession
     {
         if (!IsMaking || Estimate is not { } estimate) return 0;
         var p = Progress;
-        var share = VideoBar.Share(estimate, _part, p?.Step, p?.TotalSteps, (now - _partSince).TotalSeconds);
+        var share = VideoBar.Share(estimate, _part, p?.Step, p?.TotalSteps, (now - _partSince).TotalSeconds,
+            _stepSince is { } since ? (now - since).TotalSeconds : null);
         if (share > _bar) _bar = share;
         return _bar;
     }
@@ -391,18 +456,24 @@ public sealed class VideoSession
             Making = request;
             StartedAt = DateTime.UtcNow;
             (_part, _partSince, _bar, Progress, Preview) = (VideoPart.None, StartedAt, 0, null, null);
+            _stepSince = null;
             Changed?.Invoke();
-            var reporter = new Reporter(p =>
+            // A model with two experts reports its steps twice: they are counted as one (M37 step 4).
+            var experts = VideoExpertSteps.For(request);
+            var reporter = new Reporter(raw =>
             {
                 // A late report, after the clip finished or another began, is about something else.
                 if (run != _run || _cts is null) return;
+                var p = experts?.Of(raw) ?? raw;
                 var part = VideoBar.PartOf(p.Stage);
                 if (part != _part)
                 {
                     (_part, _partSince) = (part, DateTime.UtcNow);
                     // Waiting and making room come before the estimate starts: the bar starts again from nothing.
                     if (part == VideoPart.None) _bar = 0;
+                    if (experts is not null) _stepSince = part == VideoPart.Drawing ? DateTime.UtcNow : null;
                 }
+                else if (experts is not null && part == VideoPart.Drawing && p.Step != Progress?.Step) _stepSince = DateTime.UtcNow;
                 Progress = p;
                 if (p.Preview is { } preview) Preview = preview;
                 Changed?.Invoke();

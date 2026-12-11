@@ -445,6 +445,71 @@ public class VideoPageTests : IDisposable
     }
 
     [Fact]
+    public void A_crowded_card_is_said_before_draw_and_a_refusal_comes_first()
+    {
+        static CardMemory Card(double free, double ram = 40, double chat = 0) => new(24 * Gb, (long)(free * Gb), 0, (long)(chat * Gb), (long)(ram * Gb));
+        Assert.Null(VideoKindWords.SlowBefore(Kind, null));
+        Assert.Null(VideoKindWords.SlowBefore(Kind, Card(22.5)));
+        // DOG.ai's own chat model leaves the card for a clip: it does not crowd it.
+        Assert.Null(VideoKindWords.SlowBefore(Kind, Card(14, chat: 8.5)));
+        Assert.Equal("Part of the graphics card is in use, so a clip may take up to twice as long as DOG.ai says.", VideoKindWords.SlowBefore(Kind, Card(21.9)));
+        Assert.Null(VideoKindWords.SlowBefore(Kind, Card(21.9), guestsHoldMemory: true));
+        Assert.InRange(VideoKindWords.CrowdedBefore.Length, 20, 100);
+    }
+
+    [Fact]
+    public void Two_experts_steps_are_counted_as_one_and_the_bar_never_stands_still_between_them()
+    {
+        // What the engine reported in the app for one clip, in order (each expert by itself, "preparing" before each).
+        var request = Kind.Request(Sentence, PictureShape.Wide, 1, Frame());
+        var steps = VideoExpertSteps.For(request)!;
+        string Said(string stage, int? step = null, int? total = null)
+        {
+            var p = steps.Of(new VideoProgress(stage, step, total));
+            return VideoPanels.Doing(p);
+        }
+        Assert.Equal("Getting ready…", Said(VideoStages.Preparing));
+        Assert.Equal("Reading the first frame…", Said(VideoStages.ReadingFrame));
+        // The first expert is brought in and draws its first step: until that is reported, the model is being read.
+        Assert.Equal("Reading the model and the sentence…", Said(VideoStages.Preparing));
+        Assert.Equal("Drawing, step 1 of 4", Said(VideoStages.Drawing, 1, 2));
+        Assert.Equal("Drawing, step 2 of 4", Said(VideoStages.Drawing, 2, 2));
+        // The second expert comes in: still drawing, and the count does not go back.
+        Assert.Equal("Drawing, step 2 of 4", Said(VideoStages.Preparing));
+        Assert.Equal("Drawing, step 3 of 4", Said(VideoStages.Drawing, 1, 2));
+        Assert.Equal("Drawing, step 4 of 4", Said(VideoStages.Drawing, 2, 2));
+        Assert.Equal("Turning it into frames…", Said(VideoStages.Decoding));
+
+        // A count that starts again with no word in between is the second expert's too, and a step 0 is no step drawn.
+        var again = VideoExpertSteps.For(request)!;
+        Assert.Equal((VideoStages.Drawing, 0, 4), Of(again.Of(new(VideoStages.Drawing, 0, 2))));
+        Assert.Equal((VideoStages.Preparing, null, null), Of(again.Of(new(VideoStages.Preparing))));
+        Assert.Equal(1, again.Of(new(VideoStages.Drawing, 1, 2)).Step);
+        Assert.Equal(2, again.Of(new(VideoStages.Drawing, 2, 2)).Step);
+        Assert.Equal(2, again.Of(new(VideoStages.Drawing, 0, 2)).Step);
+        Assert.Equal(3, again.Of(new(VideoStages.Drawing, 1, 2)).Step);
+        static (string, int?, int?) Of(VideoProgress p) => (p.Stage, p.Step, p.TotalSteps);
+
+        // The 5B has one stage: its reports are passed on as they are.
+        Assert.Null(VideoExpertSteps.For(VideoRequest.For(Sentence, VideoQuality.Quick, PictureShape.Wide)));
+
+        // The bar moves with every step of the four.
+        var estimate = VideoEstimate.For(request);
+        double Bar(int step) => VideoBar.Share(estimate, VideoPart.Drawing, step, 4, 0);
+        Assert.True(Bar(1) < Bar(2) && Bar(2) < Bar(3) && Bar(3) < Bar(4));
+
+        // With four steps a step takes a quarter of a minute or more: the bar moves on the clock inside it too, and
+        // never reaches the next step's share before that step is reported. A model with twenty steps counts whole steps.
+        double Inside(int step, double seconds) => VideoBar.Share(estimate, VideoPart.Drawing, step, 4, 0, seconds);
+        Assert.Equal(Bar(1), Inside(1, 0), 6);
+        Assert.True(Inside(1, 5) > Bar(1) && Inside(1, 5) < Inside(1, 10));
+        Assert.True(Inside(1, 100000) < Bar(2));
+        Assert.Equal(Bar(4), Inside(4, 100000), 6);
+        var five = VideoEstimate.For(VideoRequest.For(Sentence, VideoQuality.Quick, PictureShape.Wide));
+        Assert.Equal(VideoBar.Share(five, VideoPart.Drawing, 3, 20, 50), VideoBar.Share(five, VideoPart.Drawing, 3, 20, 50, null), 9);
+    }
+
+    [Fact]
     public void The_missing_line_knows_both_models()
     {
         var video = Path.Combine(_root, "models", VideoFolders.Name);
@@ -605,7 +670,7 @@ public class VideoPageScreenTests
         // The first frame a model requires, the card DOG.ai was not tried on, and the model's own memory lines before Draw.
         Assert.Contains("<Warn Class=\"video-loose\" id=\"video-needs-frame\"><Marked Text=\"@(NeedsFrame)\" /></Warn>", page);
         Assert.Contains("<Warn id=\"video-kind-untried\">@VideoKindDownloads.Untried</Warn>", page);
-        Assert.Contains("return VideoKindWords.BeforeDraw(kind, request, _reading, Coordinator.GuestsHoldMemory);", page);
+        Assert.Contains("return VideoKindWords.BeforeDraw(kind, request, _reading, Coordinator.GuestsHoldMemory) ?? VideoKindWords.SlowBefore(kind, _reading, Coordinator.GuestsHoldMemory);", page);
         Assert.Contains("<Warn id=\"video-slow\" role=\"status\"><Marked Text=\"@(SlowLine)\" /></Warn>", page);
         // The required frame is said once, beside the frame, not again in red under the box.
         Assert.Contains("&& p != NeedsFrame)", page);

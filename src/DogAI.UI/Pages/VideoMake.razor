@@ -539,7 +539,8 @@ else
     /// The line before Draw when the PC's free RAM will cost this clip something, or null: a Quick clip made with the
     /// model read from the disk (up to twice as long), or a clip that will be refused for it. For a model kind (M37)
     /// it is the kind's own lines, by the very checks the coordinator makes before it moves anything: too little of
-    /// the card, or too little memory, for this clip with these LoRAs.
+    /// the card, or too little memory, for this clip with these LoRAs; else, on a card that something else holds part
+    /// of, that the clip may take up to twice as long.
     /// </summary>
     private string? SlowLine
     {
@@ -547,7 +548,8 @@ else
         {
             if (Busy) return null;
             var request = Build();
-            if (VideoKinds.Of(request.Kind) is { } kind) return VideoKindWords.BeforeDraw(kind, request, _reading, Coordinator.GuestsHoldMemory);
+            if (VideoKinds.Of(request.Kind) is { } kind)
+                return VideoKindWords.BeforeDraw(kind, request, _reading, Coordinator.GuestsHoldMemory) ?? VideoKindWords.SlowBefore(kind, _reading, Coordinator.GuestsHoldMemory);
             if (AfterClearing is not { Ram: { } ram } room) return null;
             // A card with too little free for the clip at all is another matter: the card's own check says that one.
             if (!VideoMemory.RoomFor(room.Card, request)) return null;

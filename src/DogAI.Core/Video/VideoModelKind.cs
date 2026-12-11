@@ -297,6 +297,18 @@ public static class VideoKindWords
         return reading.HostAfterClearing() is { } host && host < wants ? TooLittleRam(kind, request, wants, host) : null;
     }
 
+    /// <summary>
+    /// The line before Draw when the clip will be made, and slowly (M37 step 4): with less of the card free than the
+    /// engine places the model in by itself, DOG.ai tells it a plan, and a clip then took up to twice the time said
+    /// (step 2: 111 to 163 s for 93; with LoRAs 154 to 261 s for 109 to 133). Null when the card has the room, was not
+    /// measured, or a guest holds memory the reading does not count.
+    /// </summary>
+    public static string? SlowBefore(VideoKind kind, Images.CardMemory? reading, bool guestsHoldMemory = false) =>
+        reading is not null && !guestsHoldMemory && kind.Memory.Crowded(reading.AfterClearing().Card) ? CrowdedBefore : null;
+
+    /// <summary>Said before Draw on a card that something else holds part of.</summary>
+    public const string CrowdedBefore = "Part of the graphics card is in use, so a clip may take up to twice as long as DOG.ai says.";
+
     /// <summary>What to do when the card has too little free although nothing of DOG.ai's is on it.</summary>
     public const string OtherProgram = " Another program is using the graphics card. Close it, then try again.";
 
