@@ -556,32 +556,68 @@ public class ImageServerTests
 
 public class ImageEngineUpdaterTests
 {
-    private const string Tag = "master-1094-3bad892";
-    private const string ProgramZip = "sd-master-3bad892-bin-win-cuda12-x64.zip";
-    private const string RuntimeZip = "cudart-sd-bin-win-cu12-x64.zip";
+    private const string Listing = "https://api.github.com/repos/leejet/stable-diffusion.cpp/releases/tags/" + PictureEngine.Tag;
+    private const string Url = "https://github.com/leejet/stable-diffusion.cpp/releases/download/" + PictureEngine.Tag + "/";
 
-    private static EngineUpdater.ApiAsset Asset(string name, string? digest = "sha256:aa") => new(name, 100, digest, "https://github.com/leejet/stable-diffusion.cpp/releases/download/" + Tag + "/" + name);
-
-    [Fact]
-    public void Picks_the_cuda12_build_and_its_runtime()
+    /// <summary>The release as GitHub lists it, with the pinned files (or changed ones) among the others.</summary>
+    private static EngineUpdater.ApiRelease Release(string tag = PictureEngine.Tag, Func<DogAI.Core.Voice.PinnedFile, (long Size, string Sha)>? change = null)
     {
-        EngineUpdater.ApiAsset[] assets =
-        [
-            Asset("sd-master-3bad892-bin-win-cpu-x64.zip"), Asset(ProgramZip), Asset("sd-master-3bad892-bin-win-vulkan-x64.zip"),
-            Asset("sd-master-3bad892-bin-win-rocm-10.1.0-x64.zip"), Asset(RuntimeZip), Asset("sd-master-3bad892-bin-Darwin-macOS-26.7.2-arm64.zip"),
-        ];
-        var pick = ImageEngineUpdater.Pick(assets)!;
-        Assert.Equal(ProgramZip, pick.Program.Name);
-        Assert.Equal(RuntimeZip, pick.Runtime?.Name);
-        Assert.Equal("aa", pick.Program.Sha256);
-        Assert.Equal(200, pick.TotalBytes);
+        EngineUpdater.ApiAsset Asset(DogAI.Core.Voice.PinnedFile f)
+        {
+            var (size, sha) = change?.Invoke(f) ?? (f.Bytes, f.Sha256);
+            return new EngineUpdater.ApiAsset(f.Name, size, "sha256:" + sha, Url + f.Name);
+        }
+        return new EngineUpdater.ApiRelease(tag, new DateTime(2026, 12, 10), [
+            new EngineUpdater.ApiAsset("sd-master-9e2415c-bin-win-vulkan-x64.zip", 1, "sha256:" + new string('c', 64), Url + "v.zip"),
+            Asset(PictureEngine.Program), Asset(PictureEngine.Runtime),
+            new EngineUpdater.ApiAsset("sd-master-9e2415c-bin-win-cpu-x64.zip", 1, "sha256:" + new string('c', 64), Url + "c.zip")]);
     }
 
     [Fact]
-    public void A_release_missing_either_file_is_not_offered()
+    public void The_pin_is_the_build_the_owner_chose_on_2026_12_11()
     {
-        Assert.Null(ImageEngineUpdater.Pick([Asset(ProgramZip)]));
-        Assert.Null(ImageEngineUpdater.Pick([Asset(RuntimeZip), Asset("sd-master-3bad892-bin-win-vulkan-x64.zip")]));
+        Assert.Equal("master-1221-9e2415c", PictureEngine.Tag);
+        Assert.Equal(("sd-master-9e2415c-bin-win-cuda12-x64.zip", 441_745_528L, "d1113ee454c9f4304b27096e98c2b276bf3b3b69c7dcc504bd45512fb36e30ad"),
+            (PictureEngine.Program.Name, PictureEngine.Program.Bytes, PictureEngine.Program.Sha256));
+        // The runtime is the same file in the build before (read from GitHub, 2026-12-11).
+        Assert.Equal(("cudart-sd-bin-win-cu12-x64.zip", 563_452_046L, "fe20366827d357c00797eebb58244dddab7fd9a348d70090c3871004c320f38d"),
+            (PictureEngine.Runtime.Name, PictureEngine.Runtime.Bytes, PictureEngine.Runtime.Sha256));
+    }
+
+    [Fact]
+    public void The_picture_engine_is_the_pinned_build_or_nothing()
+    {
+        var picked = ImageEngineUpdater.Pick(Release());
+        Assert.Equal(PictureEngine.Program.Name, picked.Program.Name);
+        Assert.Equal(PictureEngine.Program.Sha256, picked.Program.Sha256);
+        Assert.Equal(PictureEngine.Runtime.Name, picked.Runtime!.Name);
+        Assert.Equal(PictureEngine.Program.Bytes + PictureEngine.Runtime.Bytes, picked.TotalBytes);
+
+        Assert.Throws<HubException>(() => ImageEngineUpdater.Pick(Release(tag: "master-1300-0000000")));
+        Assert.Contains("isn’t the file DOG.ai was tried with", Assert.Throws<HubException>(() =>
+            ImageEngineUpdater.Pick(Release(change: f => f == PictureEngine.Program ? (f.Bytes, new string('d', 64)) : (f.Bytes, f.Sha256)))).Message);
+        Assert.Throws<HubException>(() => ImageEngineUpdater.Pick(Release(change: f => (f.Bytes - 1, f.Sha256))));
+        var missing = new EngineUpdater.ApiRelease(PictureEngine.Tag, null, Release().Assets.Where(a => a.Name != PictureEngine.Runtime.Name).ToList());
+        Assert.Contains("no longer offers", Assert.Throws<HubException>(() => ImageEngineUpdater.Pick(missing)).Message);
+    }
+
+    [Fact]
+    public async Task The_release_is_read_by_its_tag_never_the_newest()
+    {
+        var server = new FileServer();
+        var release = Release();
+        server.Files[Listing] = Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            tag_name = release.TagName,
+            published_at = "2026-12-10T19:54:29Z",
+            assets = release.Assets.Select(a => new { name = a.Name, size = a.Size, digest = a.Digest, browser_download_url = a.BrowserDownloadUrl }),
+        }));
+        var updater = new ImageEngineUpdater(new HttpClient(server), new AppPaths(Path.GetTempPath()));
+        var checkedRelease = await updater.CheckAsync(new Version(12, 4));
+        Assert.Equal(PictureEngine.Tag, checkedRelease.Tag);
+        Assert.Equal(PictureEngine.Program.Sha256, checkedRelease.Program.Sha256);
+        Assert.Equal([Listing], server.Requests.Select(r => r.RequestUri!.ToString()));
+        Assert.DoesNotContain("/latest", File.ReadAllText(Path.Combine(RepoRoot(), "src", "DogAI.Hub", "ImageEngineUpdater.cs")));
     }
 
     [Fact]
@@ -594,7 +630,7 @@ public class ImageEngineUpdaterTests
 
         var server = new FileServer();
         var updater = new ImageEngineUpdater(new HttpClient(server), new AppPaths(Path.GetTempPath()));
-        await Assert.ThrowsAsync<HubException>(() => updater.LatestAsync(null));
+        await Assert.ThrowsAsync<HubException>(() => updater.CheckAsync(null));
         Assert.Empty(server.Requests);
     }
 
@@ -603,8 +639,8 @@ public class ImageEngineUpdaterTests
     {
         foreach (var url in new[]
         {
-            "https://api.github.com/repos/leejet/stable-diffusion.cpp/releases/latest",
-            "https://github.com/leejet/stable-diffusion.cpp/releases/download/master-1094-3bad892/sd-master-3bad892-bin-win-cuda12-x64.zip",
+            Listing,
+            Url + PictureEngine.Program.Name,
             // Where GitHub redirects release downloads.
             "https://release-assets.githubusercontent.com/github-production-release-asset/1/abc",
             "https://objects.githubusercontent.com/github-production-release-asset-2e65be/1/abc",
@@ -612,15 +648,151 @@ public class ImageEngineUpdaterTests
             Assert.True(OriginPolicy.IsAllowedHubUri(new Uri(url)), url);
     }
 
-    private sealed record Fixture(string Root, AppPaths Paths, FileServer Server, byte[] Program, byte[] Runtime) : IDisposable
+    [Fact]
+    public void An_installed_build_that_is_not_the_pin_is_offered_update_with_why()
     {
-        public void Dispose()
+        Assert.Null(PictureEngine.NotThePin(null));
+        Assert.Null(PictureEngine.NotThePin(PictureEngine.Tag));
+        Assert.Equal("DOG.ai’s copy is master-1127-79dc7ca. This version of DOG.ai was tried with master-1221-9e2415c, so Update installs that one.",
+            DogAI.Core.Text.ScreenNames.Plain(PictureEngine.NotThePin("master-1127-79dc7ca")!));
+    }
+
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "DogAI.sln"))) dir = dir.Parent;
+        return dir?.FullName ?? throw new InvalidOperationException("DogAI.sln was not found above the test folder.");
+    }
+
+    private static void Zip(string path, params (string Name, string Text)[] entries)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
+        foreach (var (name, text) in entries)
         {
-            if (Directory.Exists(Root)) Directory.Delete(Root, true);
+            using var w = new StreamWriter(zip.CreateEntry(name).Open());
+            w.Write(text);
         }
     }
 
-    private static byte[] Zip(params (string Name, string Text)[] entries)
+    /// <summary>A data folder whose download folder already holds both pinned zips (an interrupted install goes on): no network.</summary>
+    private static AppPaths Prepared()
+    {
+        var paths = new AppPaths(Path.Combine(Path.GetTempPath(), "dogai-sd-" + Guid.NewGuid().ToString("N")));
+        paths.EnsureCreated();
+        // As in the real archives: the program and its DLLs in the CUDA zip, NVIDIA's DLLs in the runtime zip.
+        Zip(Path.Combine(paths.Root, "image-engine-download", PictureEngine.Program.Name), ("sd-server.exe", "pretend server"), ("ggml.dll", "sd ggml"), ("stable-diffusion.dll", "sd"));
+        Zip(Path.Combine(paths.Root, "image-engine-download", PictureEngine.Runtime.Name), ("cudart64_12.dll", "runtime"), ("cublas64_12.dll", "blas"));
+        return paths;
+    }
+
+    [Fact]
+    public async Task Installs_both_files_into_its_own_folder_beside_llama_cpp()
+    {
+        var paths = Prepared();
+        try
+        {
+            // llama.cpp is already installed; its files must not be touched or mixed with the picture engine's.
+            Directory.CreateDirectory(paths.EngineDirectory);
+            await File.WriteAllTextAsync(Path.Combine(paths.EngineDirectory, "llama-server.exe"), "llama");
+            await File.WriteAllTextAsync(Path.Combine(paths.EngineDirectory, "ggml.dll"), "llama ggml");
+
+            var updater = new ImageEngineUpdater(new HttpClient(new FileServer()), paths);
+            Assert.False(updater.IsInstalled);
+            Assert.False(updater.IsCurrent);
+            var release = ImageEngineUpdater.Pick(Release()) with { Tag = PictureEngine.Tag };
+            long last = 0;
+            await updater.InstallAsync(release, n => last = n);
+
+            Assert.True(updater.IsInstalled);
+            Assert.True(updater.IsCurrent);
+            Assert.Equal(PictureEngine.Tag, updater.InstalledTag);
+            Assert.Equal(release.TotalBytes, last);
+            var dir = paths.ImageEngineDirectory;
+            Assert.Equal("sd ggml", await File.ReadAllTextAsync(Path.Combine(dir, "ggml.dll")));
+            Assert.True(File.Exists(Path.Combine(dir, "cudart64_12.dll")));
+            Assert.Equal("llama ggml", await File.ReadAllTextAsync(Path.Combine(paths.EngineDirectory, "ggml.dll")));
+            Assert.True(File.Exists(Path.Combine(paths.EngineDirectory, "llama-server.exe")));
+            // Nothing left over from the download.
+            Assert.False(Directory.Exists(Path.Combine(paths.Root, "image-engine-download")));
+            Assert.False(Directory.Exists(Path.Combine(paths.Root, "image-engine-new")));
+            Assert.False(Directory.Exists(Path.Combine(paths.Root, "image-engine-old")));
+        }
+        finally
+        {
+            Directory.Delete(paths.Root, true);
+        }
+    }
+
+    [Fact]
+    public async Task An_older_install_is_not_current_and_only_the_pin_is_installed()
+    {
+        var paths = Prepared();
+        try
+        {
+            Directory.CreateDirectory(paths.ImageEngineDirectory);
+            await File.WriteAllTextAsync(Path.Combine(paths.ImageEngineDirectory, "sd-server.exe"), "old");
+            await File.WriteAllTextAsync(Path.Combine(paths.ImageEngineDirectory, "dogai-image-engine.txt"), "master-1127-79dc7ca|CUDA 12");
+            var updater = new ImageEngineUpdater(new HttpClient(new FileServer()), paths);
+            Assert.True(updater.IsInstalled);
+            Assert.False(updater.IsCurrent);
+
+            var other = new EngineRelease("master-1300-0000000", "CUDA 12", new ReleaseAsset("x.zip", "https://x", 1, new string('e', 64)),
+                new ReleaseAsset(PictureEngine.Runtime.Name, "https://x", PictureEngine.Runtime.Bytes, PictureEngine.Runtime.Sha256), null);
+            await Assert.ThrowsAsync<HubException>(() => updater.InstallAsync(other, _ => { }));
+            Assert.Equal("old", await File.ReadAllTextAsync(Path.Combine(paths.ImageEngineDirectory, "sd-server.exe")));
+
+            await updater.InstallAsync(ImageEngineUpdater.Pick(Release()) with { Tag = PictureEngine.Tag }, _ => { });
+            Assert.True(updater.IsCurrent);
+            Assert.Equal("pretend server", await File.ReadAllTextAsync(Path.Combine(paths.ImageEngineDirectory, "sd-server.exe")));
+        }
+        finally
+        {
+            Directory.Delete(paths.Root, true);
+        }
+    }
+
+    [Fact]
+    public async Task Updating_llama_cpp_keeps_the_picture_engine()
+    {
+        var paths = Prepared();
+        try
+        {
+            var server = new FileServer();
+            var pictures = new ImageEngineUpdater(new HttpClient(server), paths);
+            await pictures.InstallAsync(ImageEngineUpdater.Pick(Release()) with { Tag = PictureEngine.Tag }, _ => { });
+
+            var llamaZip = ZipBytes(("llama-server.exe", "new llama"));
+            server.Files["https://api.github.com/repos/ggml-org/llama.cpp/releases/latest"] = Encoding.UTF8.GetBytes($$"""
+                {"tag_name":"b12110","published_at":"2026-11-01T00:00:00Z","assets":[
+                 {"name":"llama-b12110-bin-win-vulkan-x64.zip","size":{{llamaZip.Length}},"digest":"sha256:{{Convert.ToHexStringLower(SHA256.HashData(llamaZip))}}","browser_download_url":"https://github.com/r/v.zip"}]}
+                """);
+            server.Files["https://github.com/r/v.zip"] = llamaZip;
+            var llama = new EngineUpdater(new HttpClient(server), paths);
+            await File.WriteAllTextAsync(Path.Combine(paths.EngineDirectory, "old.txt"), "old llama file");
+            await llama.InstallAsync((await llama.LatestAsync(null))!, _ => { });
+
+            Assert.Equal("b12110", llama.InstalledTag);
+            Assert.False(File.Exists(Path.Combine(paths.EngineDirectory, "old.txt")));
+            Assert.True(pictures.IsInstalled);
+            Assert.Equal(PictureEngine.Tag, pictures.InstalledTag);
+            Assert.Equal("sd ggml", await File.ReadAllTextAsync(Path.Combine(paths.ImageEngineDirectory, "ggml.dll")));
+
+            // And the other way round: installing the picture engine again leaves llama.cpp alone.
+            Zip(Path.Combine(paths.Root, "image-engine-download", PictureEngine.Program.Name), ("sd-server.exe", "pretend server"), ("ggml.dll", "sd ggml"));
+            Zip(Path.Combine(paths.Root, "image-engine-download", PictureEngine.Runtime.Name), ("cudart64_12.dll", "runtime"));
+            await pictures.InstallAsync(ImageEngineUpdater.Pick(Release()) with { Tag = PictureEngine.Tag }, _ => { });
+            Assert.Equal("new llama", await File.ReadAllTextAsync(Path.Combine(paths.EngineDirectory, "llama-server.exe")));
+            Assert.Equal("b12110", llama.InstalledTag);
+            Assert.True(pictures.IsInstalled);
+        }
+        finally
+        {
+            Directory.Delete(paths.Root, true);
+        }
+    }
+
+    private static byte[] ZipBytes(params (string Name, string Text)[] entries)
     {
         using var bytes = new MemoryStream();
         using (var archive = new ZipArchive(bytes, ZipArchiveMode.Create, leaveOpen: true))
@@ -632,112 +804,6 @@ public class ImageEngineUpdaterTests
             }
         }
         return bytes.ToArray();
-    }
-
-    private static string Sha(byte[] data) => Convert.ToHexStringLower(SHA256.HashData(data));
-
-    private static Fixture Release(string? programDigest = null, bool omitDigest = false)
-    {
-        var root = Path.Combine(Path.GetTempPath(), "dogai-sd-" + Guid.NewGuid().ToString("N"));
-        var paths = new AppPaths(root);
-        paths.EnsureCreated();
-        // As in the real archives: the program and its DLLs in the CUDA zip, NVIDIA's DLLs in the runtime zip.
-        var program = Zip(("sd-server.exe", "pretend server"), ("ggml.dll", "sd ggml"), ("stable-diffusion.dll", "sd"));
-        var runtime = Zip(("cudart64_12.dll", "runtime"), ("cublas64_12.dll", "blas"));
-        var server = new FileServer();
-        var digest = omitDigest ? "null" : $"\"sha256:{programDigest ?? Sha(program)}\"";
-        server.Files["https://api.github.com/repos/leejet/stable-diffusion.cpp/releases/latest"] = Encoding.UTF8.GetBytes($$"""
-            {"tag_name":"{{Tag}}","published_at":"2026-11-13T20:08:16Z","assets":[
-             {"name":"{{ProgramZip}}","size":{{program.Length}},"digest":{{digest}},"browser_download_url":"https://github.com/d/{{ProgramZip}}"},
-             {"name":"{{RuntimeZip}}","size":{{runtime.Length}},"digest":"sha256:{{Sha(runtime)}}","browser_download_url":"https://github.com/d/{{RuntimeZip}}"}]}
-            """);
-        server.Files[$"https://github.com/d/{ProgramZip}"] = program;
-        server.Files[$"https://github.com/d/{RuntimeZip}"] = runtime;
-        return new Fixture(root, paths, server, program, runtime);
-    }
-
-    [Fact]
-    public async Task Installs_both_files_into_its_own_folder_beside_llama_cpp()
-    {
-        using var f = Release();
-        // llama.cpp is already installed; its files must not be touched or mixed with the picture engine's.
-        Directory.CreateDirectory(f.Paths.EngineDirectory);
-        await File.WriteAllTextAsync(Path.Combine(f.Paths.EngineDirectory, "llama-server.exe"), "llama");
-        await File.WriteAllTextAsync(Path.Combine(f.Paths.EngineDirectory, "ggml.dll"), "llama ggml");
-
-        var updater = new ImageEngineUpdater(new HttpClient(f.Server), f.Paths);
-        Assert.False(updater.IsInstalled);
-        var release = (await updater.LatestAsync(new Version(13, 0)))!;
-        Assert.Equal(Tag, release.Tag);
-        long last = 0;
-        await updater.InstallAsync(release, n => last = n);
-
-        Assert.True(updater.IsInstalled);
-        Assert.Equal(Tag, updater.InstalledTag);
-        Assert.Equal(release.TotalBytes, last);
-        var dir = f.Paths.ImageEngineDirectory;
-        Assert.Equal("sd ggml", await File.ReadAllTextAsync(Path.Combine(dir, "ggml.dll")));
-        Assert.True(File.Exists(Path.Combine(dir, "cudart64_12.dll")));
-        Assert.Equal("llama ggml", await File.ReadAllTextAsync(Path.Combine(f.Paths.EngineDirectory, "ggml.dll")));
-        Assert.True(File.Exists(Path.Combine(f.Paths.EngineDirectory, "llama-server.exe")));
-        // Nothing left over from the download.
-        Assert.False(Directory.Exists(Path.Combine(f.Root, "image-engine-download")));
-        Assert.False(Directory.Exists(Path.Combine(f.Root, "image-engine-new")));
-        Assert.False(Directory.Exists(Path.Combine(f.Root, "image-engine-old")));
-    }
-
-    [Fact]
-    public async Task A_damaged_download_leaves_the_old_engine()
-    {
-        using var f = Release(programDigest: new string('b', 64));
-        Directory.CreateDirectory(f.Paths.ImageEngineDirectory);
-        await File.WriteAllTextAsync(Path.Combine(f.Paths.ImageEngineDirectory, "sd-server.exe"), "old");
-        var updater = new ImageEngineUpdater(new HttpClient(f.Server), f.Paths);
-
-        var e = await Assert.ThrowsAsync<HubException>(async () => await updater.InstallAsync((await updater.LatestAsync(new Version(12, 4)))!, _ => { }));
-        Assert.Contains("checksum", e.Message);
-        Assert.Equal("old", await File.ReadAllTextAsync(Path.Combine(f.Paths.ImageEngineDirectory, "sd-server.exe")));
-    }
-
-    [Fact]
-    public async Task A_file_without_a_published_checksum_is_refused()
-    {
-        using var f = Release(omitDigest: true);
-        var updater = new ImageEngineUpdater(new HttpClient(f.Server), f.Paths);
-        var e = await Assert.ThrowsAsync<HubException>(async () => await updater.InstallAsync((await updater.LatestAsync(new Version(12, 4)))!, _ => { }));
-        Assert.Contains("no published checksum", e.Message);
-        Assert.DoesNotContain(f.Server.Requests, r => r.RequestUri!.AbsolutePath.EndsWith(".zip", StringComparison.Ordinal));
-        Assert.False(updater.IsInstalled);
-    }
-
-    [Fact]
-    public async Task Updating_llama_cpp_keeps_the_picture_engine()
-    {
-        using var f = Release();
-        var pictures = new ImageEngineUpdater(new HttpClient(f.Server), f.Paths);
-        await pictures.InstallAsync((await pictures.LatestAsync(new Version(12, 4)))!, _ => { });
-
-        var llamaZip = Zip(("llama-server.exe", "new llama"));
-        f.Server.Files["https://api.github.com/repos/ggml-org/llama.cpp/releases/latest"] = Encoding.UTF8.GetBytes($$"""
-            {"tag_name":"b12110","published_at":"2026-11-01T00:00:00Z","assets":[
-             {"name":"llama-b12110-bin-win-vulkan-x64.zip","size":{{llamaZip.Length}},"digest":"sha256:{{Sha(llamaZip)}}","browser_download_url":"https://github.com/r/v.zip"}]}
-            """);
-        f.Server.Files["https://github.com/r/v.zip"] = llamaZip;
-        var llama = new EngineUpdater(new HttpClient(f.Server), f.Paths);
-        await File.WriteAllTextAsync(Path.Combine(f.Paths.EngineDirectory, "old.txt"), "old llama file");
-        await llama.InstallAsync((await llama.LatestAsync(null))!, _ => { });
-
-        Assert.Equal("b12110", llama.InstalledTag);
-        Assert.False(File.Exists(Path.Combine(f.Paths.EngineDirectory, "old.txt")));
-        Assert.True(pictures.IsInstalled);
-        Assert.Equal(Tag, pictures.InstalledTag);
-        Assert.Equal("sd ggml", await File.ReadAllTextAsync(Path.Combine(f.Paths.ImageEngineDirectory, "ggml.dll")));
-
-        // And the other way round: updating the picture engine leaves llama.cpp alone.
-        await pictures.InstallAsync((await pictures.LatestAsync(new Version(12, 4)))!, _ => { });
-        Assert.Equal("new llama", await File.ReadAllTextAsync(Path.Combine(f.Paths.EngineDirectory, "llama-server.exe")));
-        Assert.Equal("b12110", llama.InstalledTag);
-        Assert.True(pictures.IsInstalled);
     }
 }
 

@@ -31,7 +31,7 @@
     </div>
     @if (!Gate.IsOnline)
     {
-        <p class="note"><Marked Text="@(_exe is null ? "**Go online** at the top of this page to install it." : "**Go online** at the top of this page to check for a newer version.")" /></p>
+        <p class="note"><Marked Text="@(_exe is null ? "**Go online** at the top of this page to install it." : "**Go online** at the top of this page to check it.")" /></p>
     }
     else if (!_checked)
     {
@@ -41,7 +41,6 @@
     {
         @if (_release is { } release)
         {
-            var current = ImageUpdater.InstalledTag == release.Tag && ImageUpdater.IsInstalled;
             <div class="model has-fit">
                 <div class="li-text">
                     <div class="model-name">stable-diffusion.cpp @release.Tag (@release.Flavor)</div>
@@ -54,7 +53,7 @@
                         <span>@_step</span>
                     </div>
                 }
-                else if (current)
+                else if (ImageUpdater.IsCurrent)
                 {
                     <span class="chip">Up to date</span>
                     <button class="btn" id="picture-engine-again" disabled="@Blocked" title="Downloads the same version again and replaces DOG.ai’s copy, for when its files are damaged or incomplete" @onclick="InstallAsync">Install again</button>
@@ -64,6 +63,10 @@
                     <button class="btn primary" id="picture-engine-install" disabled="@Blocked" @onclick="InstallAsync">@(ImageUpdater.IsInstalled ? "Update" : "Install")</button>
                 }
             </div>
+            @if (!_installing && ImageUpdater.IsInstalled && PictureEngine.NotThePin(ImageUpdater.InstalledTag) is { } why)
+            {
+                <Hint Class="note" id="picture-engine-why"><Marked Text="@why" /></Hint>
+            }
         }
         else if (_note is not null)
         {
@@ -81,7 +84,7 @@
                       After="Pictures and videos can’t be made until you install it again. Your models and kept pictures stay." Why="@RemoveBlocked" OnRemove="RemoveAsync" />
     }
     <Warn Class="note">Requires an NVIDIA graphics card.</Warn>
-    <Hint Class="note" About="how the picture engine is installed" Tip="Two files from the project’s GitHub releases (about 0.9 GB), the CUDA 12 build and NVIDIA’s runtime for it, both checked against their published checksums. Updating it doesn’t unload the chat model.">stable-diffusion.cpp goes into @Paths.ImageEngineDirectory.</Hint>
+    <Hint Class="note" About="how the picture engine is installed" Tip="@($"It’s build {PictureEngine.Tag}, the one DOG.ai was tried with. Its two files (the CUDA 12 build and NVIDIA’s runtime for it, about 0.9 GB) must match the checksums DOG.ai holds, or nothing is downloaded. A newer DOG.ai brings a newer build. Updating it doesn’t unload the chat model.")">stable-diffusion.cpp goes into @Paths.ImageEngineDirectory.</Hint>
 </section>
 
 @code {
@@ -125,9 +128,7 @@
         _release = null;
         try
         {
-            _release = await ImageUpdater.LatestAsync(Ctx.Hardware.DriverCuda);
-            if (_release is null)
-                _note = "The newest stable-diffusion.cpp release has no Windows CUDA 12 build yet (its files appear a few minutes after a release). Check again later.";
+            _release = await ImageUpdater.CheckAsync(Ctx.Hardware.DriverCuda);
             _checked = true;
         }
         catch (Exception e) when (e is HubException or HttpRequestException or OfflineException or HostNotAllowedException or System.Text.Json.JsonException or OperationCanceledException)
