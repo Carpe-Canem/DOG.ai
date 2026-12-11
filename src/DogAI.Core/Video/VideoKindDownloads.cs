@@ -12,8 +12,8 @@ public static class VideoKindDownloads
 {
     /// <summary>
     /// The smallest graphics card a kind's download is offered on, as the fit line names it. The rule itself is the
-    /// coordinator's (<see cref="VideoKindMemory.CardCanMake"/>): 13 GB of the card free, which a 16 GB card has and a
-    /// 12 GB card does not.
+    /// coordinator's (<see cref="VideoKindMemory.CardCanMake"/>): 15.5 GB of the card free since M38 step 2, which a
+    /// 16 GB card never has (it reports a little under 16 GB, and Windows keeps about 1 GB of it), so the line says "more than".
     /// </summary>
     public const int SmallestCardGb = 16;
 
@@ -52,9 +52,9 @@ public static class VideoKindDownloads
     {
         var m = kind.Memory;
         if (cardBytes is not { } total)
-            return $"Requires an NVIDIA graphics card with {SmallestCardGb} GB or more. No graphics card was found on this PC, so it isn’t offered.";
+            return $"Requires an NVIDIA graphics card with more than {SmallestCardGb} GB. No graphics card was found on this PC, so it isn’t offered.";
         if (!Offered(kind, total))
-            return $"Requires a graphics card with {SmallestCardGb} GB or more. This one has {Sizes.Gb(total)}.";
+            return $"Requires a graphics card with more than {SmallestCardGb} GB. This one has {Sizes.Gb(total)}.";
         var memory = $"A clip also needs about {Sizes.Gb(m.RamNeed)} of free memory (RAM), {Sizes.Gb(m.RamNeed + m.RamFirstLora)} with a LoRA pair.";
         const string aside = "DOG.ai sets the chat model aside while a clip is made.";
         if (!m.CardCanMake(total, loras: true))

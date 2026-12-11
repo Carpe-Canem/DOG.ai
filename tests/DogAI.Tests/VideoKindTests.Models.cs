@@ -181,30 +181,32 @@ public partial class VideoKindTests
     public void The_kind_is_offered_by_the_card_with_the_coordinators_own_rule_and_says_what_a_clip_needs()
     {
         Assert.True(VideoKindDownloads.Offered(Kind, 24_564 * MiB));
-        Assert.True(VideoKindDownloads.Offered(Kind, 16_376 * MiB)); // a 16 GB card, as it reports itself
+        Assert.False(VideoKindDownloads.Offered(Kind, 16_376 * MiB)); // a 16 GB card, as it reports itself: never 15.5 GB free (the owner, 2026-12-11)
+        Assert.True(VideoKindDownloads.Offered(Kind, 17_400 * MiB));
         Assert.False(VideoKindDownloads.Offered(Kind, 12_282 * MiB));
         Assert.False(VideoKindDownloads.Offered(Kind, null));
         // One function for the page and for the refusal before anything is moved.
-        Assert.True(Kind.Memory.CardCanMake(16_376 * MiB) && !Kind.Memory.CardCanMake(16_376 * MiB, loras: true));
+        Assert.True(!Kind.Memory.CardCanMake(16_376 * MiB) && Kind.Memory.CardCanMake(17_400 * MiB) && !Kind.Memory.CardCanMake(17_400 * MiB, loras: true));
         Assert.True(Kind.Memory.CardCanMake(20_470 * MiB, loras: true));
         Assert.True(Kind.Memory.CardCanMake(null));
         Assert.Contains("!memory.CardCanMake(before.TotalBytes, withLoras)", File.ReadAllText(Path.Combine(SolutionRoot(), "src", "DogAI.Core", "Images", "CardCoordinator.cs")));
 
         var whole = VideoKindDownloads.FitText(Kind, 24_564 * MiB);
-        Assert.Equal("Fits this PC. A clip needs about 15.4 GB of graphics memory free, 17.0 GB with a LoRA, and this card has 24.0 GB. " +
+        Assert.Equal("Fits this PC. A clip needs about 15.5 GB of graphics memory free, 17.0 GB with a LoRA, and this card has 24.0 GB. " +
                      "A clip also needs about 21.0 GB of free memory (RAM), 25.0 GB with a LoRA pair. DOG.ai sets the chat model aside while a clip is made.", whole);
         Assert.False(VideoKindDownloads.IsUntriedCard(Kind, 24_564 * MiB));
         var twenty = VideoKindDownloads.FitText(Kind, 20_470 * MiB);
-        Assert.StartsWith("Fits this PC. This card has 20.0 GB, and a clip needs about 15.4 GB of it free, 17.0 GB with a LoRA.", twenty);
+        Assert.StartsWith("Fits this PC. This card has 20.0 GB, and a clip needs about 15.5 GB of it free, 17.0 GB with a LoRA.", twenty);
         Assert.EndsWith(VideoKindDownloads.Untried, twenty);
-        var sixteen = VideoKindDownloads.FitText(Kind, 16_376 * MiB);
-        Assert.StartsWith("Fits this PC for clips without a LoRA. This card has 16.0 GB.", sixteen);
+        Assert.Equal("Requires a graphics card with more than 16 GB. This one has 16.0 GB.", VideoKindDownloads.FitText(Kind, 16_376 * MiB));
+        var sixteen = VideoKindDownloads.FitText(Kind, 17_400 * MiB);
+        Assert.StartsWith("Fits this PC for clips without a LoRA. This card has 17.0 GB.", sixteen);
         Assert.Contains("17.0 GB with a LoRA, which this card doesn’t have", sixteen);
         Assert.Contains("21.0 GB of free memory (RAM)", sixteen);
         Assert.EndsWith(VideoKindDownloads.Untried, sixteen);
         Assert.Contains("hasn’t been tried with this model on a graphics card of this size", VideoKindDownloads.Untried);
-        Assert.Equal("Requires a graphics card with 16 GB or more. This one has 12.0 GB.", VideoKindDownloads.FitText(Kind, 12_282 * MiB));
-        Assert.StartsWith("Requires an NVIDIA graphics card with 16 GB or more. No graphics card was found", VideoKindDownloads.FitText(Kind, null));
+        Assert.Equal("Requires a graphics card with more than 16 GB. This one has 12.0 GB.", VideoKindDownloads.FitText(Kind, 12_282 * MiB));
+        Assert.StartsWith("Requires an NVIDIA graphics card with more than 16 GB. No graphics card was found", VideoKindDownloads.FitText(Kind, null));
 
         // The memory a clip needs is a fact beside the download; a PC that has less in all is warned, visibly.
         Assert.Equal("A clip needs about 21.0 GB of free memory (RAM), and this PC has 15.8 GB in all. This model can’t make a clip on this PC.",
