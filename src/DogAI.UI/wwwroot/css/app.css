@@ -1140,6 +1140,15 @@ div.math[data-math] { margin: .6em 0; text-align: center; }
 .video-file:not([data-status=ready]) .model-name { color: var(--muted); }
 .video-path { font-family: var(--mono); font-size: .78em; }
 @media (max-width: 760px) { .model.video-set { grid-template-columns: 1fr; } }
+/* M37 step 3: a second video model's set under the first, each model's files in On this PC, and the video LoRAs part. */
+.video-set .hint-tail .info-text { display: block; }
+.video-here + .video-here { margin-top: 20px; }
+.video-lent { color: var(--muted); }
+.video-lora-files { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 1px; font-size: .82em; color: var(--muted); }
+.video-lora-files li { overflow-wrap: anywhere; min-width: 0; }
+.video-lora-files b { font-weight: 600; color: var(--text); }
+.video-lora .warn { margin: 4px 0 0; }
+.video-lora-role-file { display: block; font-family: var(--mono); font-size: .78em; overflow-wrap: anywhere; }
 .test-picture { display: block; max-width: min(320px, 100%); border-radius: min(var(--r), 12px); border: 1px solid var(--line); margin-top: 8px; }
 .test-picture.kept-picture { max-width: 72px; margin: 0 12px 0 0; float: left; }
 /* The Looks box of a character or persona, and a checkpoint's style LoRAs. */

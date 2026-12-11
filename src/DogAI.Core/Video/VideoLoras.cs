@@ -244,6 +244,37 @@ public static partial class VideoLoraPairs
         return role == VideoLoraRole.Both ? null : key;
     }
 
+    /// <summary>
+    /// What a pair is called when the owner gave it no name (M37 step 3): the high-noise file's name as written,
+    /// without its folder, its ending and its high or low word ("Kestrel-HighNoise.safetensors" is "Kestrel"). A
+    /// name that is nothing but that word stays as it is.
+    /// </summary>
+    public static string SharedName(string path)
+    {
+        var name = LoraNotes.FileName(path);
+        if (name.EndsWith(VideoLoras.Extension, StringComparison.OrdinalIgnoreCase)) name = name[..^VideoLoras.Extension.Length];
+        var words = Word().Matches(name);
+        var kept = new System.Text.StringBuilder();
+        var at = 0;
+        for (var i = 0; i < words.Count; i++)
+        {
+            var w = words[i].Value.ToLowerInvariant();
+            if (w is not ("high" or "highnoise" or "low" or "lownoise")) continue;
+            var start = words[i].Index;
+            // "high_noise", "HighNoise": the word after belongs to it.
+            if (w.Length <= 4 && i + 1 < words.Count && words[i + 1].Value.Equals("noise", StringComparison.OrdinalIgnoreCase)) i++;
+            kept.Append(name, at, start - at);
+            at = words[i].Index + words[i].Length;
+            // One separator goes with the word when it stood between two.
+            if (kept.Length > 0 && IsSeparator(kept[^1]) && at < name.Length && IsSeparator(name[at])) at++;
+        }
+        kept.Append(name, at, name.Length - at);
+        var shared = kept.ToString().Trim(' ', '_', '-', '.');
+        return shared.Length == 0 ? name : shared;
+    }
+
+    private static bool IsSeparator(char c) => c is ' ' or '_' or '-' or '.';
+
     private static (VideoLoraRole Role, string Key) Parse(string path)
     {
         var normal = ImageModelCatalog.Normalise(path);
@@ -446,6 +477,65 @@ public sealed class VideoLoraCatalog(IDocumentStore? documents = null)
 
     /// <summary>The strength a LoRA starts at when it is taken.</summary>
     public double StrengthOf(string lora) => NoteFor(lora).Strength ?? 1;
+
+    /// <summary>The group labels the owner has given, each once (first spelling kept), by name.</summary>
+    public IReadOnlyList<string> OwnGroups =>
+        _doc.Notes.Values.Select(n => n.Group).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToList();
+
+    /// <summary>
+    /// A LoRA's note as the owner sees it (M37 step 3). A pair is one LoRA: its name, star, group, words and strength
+    /// are written on both files (<see cref="SetItemAsync"/>), so they stay with it when a file's role is changed and
+    /// the pair is listed by its other file. Read back, whichever file has a value gives it, the high-noise file first.
+    /// Role and partner are each file's own and are not in this note.
+    /// </summary>
+    public VideoLoraNote NoteFor(VideoLoraItem item)
+    {
+        var a = NoteFor(item.File.Path);
+        if (item.Low is null) return a with { Role = null, Partner = null };
+        var b = NoteFor(item.Low.Path);
+        return new VideoLoraNote(a.Name ?? b.Name, a.Starred || b.Starred, a.Group ?? b.Group, null, null, a.Words ?? b.Words, a.Strength ?? b.Strength,
+            a.UsedAt is { } x && b.UsedAt is { } y ? (x > y ? x : y) : a.UsedAt ?? b.UsedAt);
+    }
+
+    /// <summary>What a LoRA (a pair or one file) is called on screen: the owner's name, else its (high-noise) file's name.</summary>
+    public string NameOf(VideoLoraItem item) => NoteFor(item).Name ?? FileNameOf(item);
+
+    /// <summary>What a LoRA is called without a name of the owner's: its file's name, and for a pair the name its two files share.</summary>
+    public static string FileNameOf(VideoLoraItem item) => item.IsPair ? VideoLoraPairs.SharedName(item.Path) : LoraNotes.FileName(item.Path);
+
+    public string? GroupOf(VideoLoraItem item) => NoteFor(item).Group ?? LoraNotes.FolderGroup(item.Path);
+
+    /// <summary>What is wrong with what the owner typed for a LoRA, in words, or null. Asked before <see cref="SetItemAsync"/>.</summary>
+    public static string? ItemProblem(string? name, string? group, string? words, double? strength) =>
+        LoraNotes.NameProblem(name) ?? LoraNotes.GroupProblem(group)
+        ?? (LoraNotes.Clean(words) is { Length: > MaxWords } ? $"A LoRA’s words can be at most {MaxWords} characters." : null)
+        ?? (strength is { } s && (double.IsNaN(s) || s <= 0 || s > VideoLoras.MaxStrength) ? $"A LoRA’s strength must be above 0 and at most {VideoLoras.MaxStrength:0}." : null);
+
+    /// <summary>
+    /// The owner's own name, group, words and strength for a LoRA, written on each of its files in one save. An
+    /// existing group label's spelling wins over case, as for picture LoRAs.
+    /// </summary>
+    /// <exception cref="InvalidOperationException"><see cref="ItemProblem"/>'s words, or a file outside the LoRA folder.</exception>
+    public async Task SetItemAsync(VideoLoraItem item, string? name, string? group, string? words, double? strength, CancellationToken ct = default)
+    {
+        if (ItemProblem(name, group, words, strength) is { } problem) throw new InvalidOperationException(problem);
+        var label = LoraNotes.Clean(group);
+        if (label is not null) label = OwnGroups.FirstOrDefault(g => string.Equals(g, label, StringComparison.OrdinalIgnoreCase)) ?? label;
+        var changed = false;
+        foreach (var path in PathsOf(item))
+            changed |= Note(Safe(path), n => n with { Name = LoraNotes.Clean(name), Group = label, Words = LoraNotes.Clean(words), Strength = strength == 1 ? null : strength });
+        if (changed) await PersistAsync(ct);
+    }
+
+    /// <summary>The star of a LoRA, on each of its files.</summary>
+    public async Task SetStarAsync(VideoLoraItem item, bool starred, CancellationToken ct = default)
+    {
+        var changed = false;
+        foreach (var path in PathsOf(item)) changed |= Note(Safe(path), n => n with { Starred = starred });
+        if (changed) await PersistAsync(ct);
+    }
+
+    private static IEnumerable<string> PathsOf(VideoLoraItem item) => item.Low is null ? [item.File.Path] : [item.File.Path, item.Low.Path];
 
     /// <summary>The owner's words for a LoRA, as pieces (split at commas), for chips; none when nothing was typed.</summary>
     public IReadOnlyList<string> WordsOf(string lora) =>

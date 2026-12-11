@@ -339,10 +339,18 @@ public enum VideoFileStatus
 /// <param name="Size">Its size, or 0 when it is missing.</param>
 /// <param name="Note">What it is, or why it cannot be used.</param>
 /// <param name="Unusual">A right file whose size is not the recommended one's: it may work; DOG.ai has not tried it.</param>
+/// <param name="Lent">
+/// True for a file another model names too (the text encoder) while that model has files of its own on this PC (M37
+/// step 3): the file then counts as that model's. It is still needed for this one to be ready, but it does not make
+/// this set "partly here", is not counted in its size, and stays when this set is deleted.
+/// </param>
 public sealed record VideoFileFound(VideoFileRole Role, string FullPath, VideoFileStatus Status, long Size, string Note, bool Unusual = false,
-    VideoModelKind Kind = VideoModelKind.Wan22Ti2v5B)
+    VideoModelKind Kind = VideoModelKind.Wan22Ti2v5B, bool Lent = false)
 {
     public VideoDownload Download => VideoDownloads.For(Role, Kind);
+
+    /// <summary>On disk under its name, right or not.</summary>
+    public bool There => Status is VideoFileStatus.Ready or VideoFileStatus.Wrong;
 }
 
 /// <summary>A file in the video folders that is not one of the four (another model's, a refused format, anything else).</summary>
@@ -373,15 +381,26 @@ public sealed record VideoLook(string? Root, IReadOnlyList<VideoFileFound> Files
     /// <summary>Files there and wrong: a download cannot put the right one in their place.</summary>
     public IReadOnlyList<VideoFileFound> Wrong => [.. Files.Where(f => f.Status == VideoFileStatus.Wrong)];
 
-    /// <summary>Any of the four is on disk (ready, wrong or not).</summary>
-    public bool AnyThere => Files.Any(f => f.Status is VideoFileStatus.Ready or VideoFileStatus.Wrong);
+    /// <summary>
+    /// The files that count as this set's (M37 step 3): all of them, but one another model's set keeps here
+    /// (<see cref="VideoFileFound.Lent"/>). With one model installed, the other's set is "not on this PC", although the
+    /// text encoder both read sentences with is there.
+    /// </summary>
+    public IReadOnlyList<VideoFileFound> Own => [.. Files.Where(f => !f.Lent)];
 
-    public long BytesThere => Files.Where(f => f.Status is VideoFileStatus.Ready or VideoFileStatus.Wrong).Sum(f => f.Size);
+    /// <summary>The files here that stay when this set is deleted, because another model's set uses them.</summary>
+    public IReadOnlyList<VideoFileFound> Stays => [.. Files.Where(f => f.Lent && f.There)];
+
+    /// <summary>Any of the set's own files is on disk (ready, wrong or not).</summary>
+    public bool AnyThere => Own.Any(f => f.There);
+
+    /// <summary>The size of what deleting the set removes.</summary>
+    public long BytesThere => Own.Where(f => f.There).Sum(f => f.Size);
 
     /// <summary>The state in one word, for the page and for checks: ready, incomplete, arriving or none.</summary>
     public string State =>
         Ready ? "ready"
-        : Files.Any(f => f.Status == VideoFileStatus.Arriving) ? "arriving"
+        : Own.Any(f => f.Status == VideoFileStatus.Arriving) ? "arriving"
         : AnyThere ? "incomplete"
         : "none";
 }

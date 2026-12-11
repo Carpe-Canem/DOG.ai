@@ -41,7 +41,8 @@ public static class VideoLibrary
     /// <summary>The same against a given list of files: for tests, whose made-up experts cannot have the real ones' first bytes.</summary>
     internal static VideoLook Look(string root, VideoModelKind kind, IReadOnlyList<VideoDownload> set, IReadOnlyCollection<VideoFileRole>? arriving = null)
     {
-        var found = set.Select(d => Find(d, kind, set, Path.Combine(root, d.PartName), arriving?.Contains(d.Role) == true)).ToList();
+        // A file another model's set keeps here (the text encoder, while that model has files of its own) counts as that set's.
+        var found = set.Select(d => Find(d, kind, set, Path.Combine(root, d.PartName), arriving?.Contains(d.Role) == true) with { Lent = UsedByAnother(root, d, kind) }).ToList();
         // Compared as full paths: the folder may be written another way than Windows spells it (a "/" or a ".." in it).
         return new VideoLook(root, found, Others(root, EverySet(root)), kind);
     }

@@ -1152,7 +1152,7 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
         var wants = memory.RamNeedFor(request);
         var stopped = Interlocked.Exchange(ref _stoppedLoad, 0) == 1;
         var before = await _meter.ReadAsync(ct).ConfigureAwait(false);
-        if (before is not null && before.TotalBytes - VideoMemory.WindowsHolds + VideoMemory.CardSizeSlack < least)
+        if (before is not null && !memory.CardCanMake(before.TotalBytes, withLoras))
             throw new VideoEngineException(VideoKindWords.CardTooSmall(kind, least, before.TotalBytes, withLoras));
         // What the reading already shows is said before anything of DOG.ai's is moved (the chat model keeps its place).
         // Not while a guest is on the card: what the document search or the speech model holds is not in the reading's sums.

@@ -16,7 +16,7 @@ namespace DogAI.Tests;
 /// <c>VideoServerTests</c>); what is pinned here is the kind's, and what a LoRA adds to either. Every LoRA here is
 /// made up: names, ranks and shapes, with weights of zero.
 /// </summary>
-public class VideoKindTests : IDisposable
+public partial class VideoKindTests : IDisposable
 {
     private const long Gb = 1L << 30;
     private const long Mb = 1L << 20;
@@ -1206,9 +1206,9 @@ public class VideoKindTests : IDisposable
         if (Environment.GetEnvironmentVariable(VideoKinds.TestLorasVariable) is null) Assert.Null(VideoKinds.LorasForChecks());
         var page = File.ReadAllText(Path.Combine(SolutionRoot(), "src", "DogAI.UI", "Pages", "VideoMake.razor"));
         Assert.Contains("VideoKinds.ForChecks()", page);
-        // No screen names the second model yet.
+        // Only the Models section names the second model yet (M37 step 3); the Video page and its pieces do in step 4.
         foreach (var file in Directory.GetFiles(Path.Combine(SolutionRoot(), "src", "DogAI.UI"), "*.razor", SearchOption.AllDirectories))
-            Assert.DoesNotContain("I2V 14B", File.ReadAllText(file));
+            if (!file.Contains(Path.Combine("Components", "Models"), StringComparison.Ordinal)) Assert.DoesNotContain("I2V 14B", File.ReadAllText(file));
     }
 
     [Fact]

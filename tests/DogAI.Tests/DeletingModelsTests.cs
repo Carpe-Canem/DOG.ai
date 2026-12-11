@@ -264,7 +264,7 @@ public sealed class DeletingModelsTests : IDisposable
         Assert.Contains("await ScanAsync();", models[models.IndexOf("private void OnContext()")..]);
         Assert.Contains("_scannedFor != Place.Id) _ = ScanAsync();", models);
         // The On this PC tabs that list files read them again too (Chat models did already).
-        foreach (var tab in new[] { "LibraryTab.razor", "ImagesTab.razor", "KindsOnPc.razor", "VideoTab.razor", "GetVideoTab.razor", "PictureDownloads.razor", "KindDownloads.razor", "AnimaShared.razor" })
+        foreach (var tab in new[] { "LibraryTab.razor", "ImagesTab.razor", "KindsOnPc.razor", "VideoTab.razor", "VideoLorasPart.razor", "GetVideoTab.razor", "PictureDownloads.razor", "KindDownloads.razor", "AnimaShared.razor" })
             Assert.Matches(@"Ctx\.Changed \+= On(Context)?;", Ui("Components", "Models", tab).Replace("OnContext;", "On;"));
     }
 
@@ -281,7 +281,12 @@ public sealed class DeletingModelsTests : IDisposable
         Assert.Contains("It doesn’t go to the Recycle Bin.", images);
 
         Assert.Contains("data-act=\"delete\"", Ui("Components", "Models", "LibraryTab.razor"));
-        Assert.Contains("id=\"video-delete\"", Ui("Components", "Models", "VideoTab.razor"));
+        // Each video model's set has its own Delete (the 5B's is still #video-delete; M37 step 3), and so has each video LoRA.
+        var video = Ui("Components", "Models", "VideoTab.razor");
+        Assert.Contains("id=\"@IdOf(kind, \"delete\")\"", video);
+        Assert.Contains("[\"delete\"] = \"video-delete\"", video);
+        Assert.Contains("VideoLibrary.DeleteModel(root, whole.Kind)", video);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(Ui("Components", "Models", "VideoLorasPart.razor"), "data-act=\"delete\"").Count);
         Assert.Contains("DeleteAsync", Ui("Components", "Models", "VoiceTab.razor"));
         Assert.Contains("-delete\"", Ui("Components", "Models", "KindsOnPc.razor"));
         Assert.Contains("id=\"extra-tags-remove\"", Ui("Components", "Images", "ExtraTagsBox.razor"));

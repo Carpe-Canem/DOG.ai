@@ -1,6 +1,8 @@
-@* Models › Get models › Video (M20 step 3): the recommended video model, Wan 2.2 TI2V-5B, four files downloaded together
-   into the video models folder, each checked against its pinned checksum. Offered on a card of 8 GB or more (Quick only up to 16 GB).
-   What is on this PC, and deleting, is On this PC › Video (VideoTab). Opening this reads file headers only. *@
+@* Models › Get models › Video (M20 step 3; M37 step 3): the video models, each a set of files downloaded together into
+   the video models folder and checked against its pinned checksums. Wan 2.2 TI2V-5B first (offered on a card of 8 GB
+   or more), then Wan 2.2 I2V 14B with its four-step models (offered on a card of 16 GB or more). The two share the
+   text encoder, which is downloaded once. What is on this PC, and deleting, is On this PC › Video (VideoTab).
+   Opening this reads file headers only (and the first 4 MiB of a 14B model file, which its header cannot tell apart). *@
 @implements IDisposable
 @inject DownloadManager Downloads
 @inject OnlineGate Gate
@@ -15,106 +17,145 @@
 }
 
 <section class="group">
-    <h3 class="group-title">Recommended download</h3>
-    <Hint Class="note">Four files, downloaded together and checked against their published checksums.</Hint>
+    <h3 class="group-title">Video models</h3>
+    <Hint Class="note">DOG.ai downloads each model’s files together and checks them against their checksums.</Hint>
     <div class="models" id="video-downloads">
-        <div class="model video-set" id="video-set" data-state="@(_look?.State ?? "reading")" data-fit="@FitState">
-            <div class="li-text">
-                <div class="model-name">@VideoDownloads.Title</div>
-                <div class="model-meta">@VideoDownloads.Blurb</div>
-                <div class="model-meta">4 files · @Sizes.Gb(VideoDownloads.TotalBytes) · Apache 2.0 and MIT</div>
-                <div class="small video-fit @(FitState == "no" ? "bad-text" : "")" id="video-fit"><Marked Text="@FitLine" /></div>
-                @if (Job is { } stopped && DownloadProgress.Why(stopped) is { } why)
-                {
-                    <div class="notice @(stopped.Status == DownloadStatus.Failed ? "bad" : "")" id="video-download-why" role="@(stopped.Status == DownloadStatus.Failed ? "alert" : null)"><span><Marked Text="@why" /></span></div>
-                }
-            </div>
-            <div class="actions">
-                @if (Job is { } job)
-                {
-                    <DownloadProgress Job="job" Id="video-download-again" />
-                }
-                else if (_look?.Ready == true)
-                {
-                    <span class="chip" id="video-installed">Installed</span>
-                }
-                else if (FitState == "yes")
-                {
-                    <button class="btn primary" id="video-download" disabled="@(!Gate.IsOnline || _starting || _look is null || _look.Wrong.Count > 0)"
-                            title="@(_look?.Wrong.Count > 0 ? "Delete the file that isn’t the right one first" : Gate.IsOnline ? "" : "Go online to download")" @onclick="DownloadAsync">
-                        @(_starting ? "Starting…" : DownloadLabel)
-                    </button>
-                }
-                else if (FitState == "no")
-                {
-                    <span class="chip" id="video-not-offered">Not offered on this PC</span>
-                }
-            </div>
-            <ul class="video-files" id="video-file-list">
-                @foreach (var d in VideoDownloads.Wan22)
-                {
-                    var found = _look?.Files.FirstOrDefault(f => f.Role == d.Role);
-                    <li data-role="@RoleId(d.Role)" data-status="@(found?.Status.ToString().ToLowerInvariant() ?? "reading")">
-                        <span class="video-file-name"><b>@d.Title</b> · @d.FileName</span>
-                        <span class="video-file-meta">@Sizes.Gb(d.Bytes) · @(d.FromGitHub ? "GitHub" : "Hugging Face") @d.Repo · @d.Licence@(found is null ? "" : " · " + StatusWord(found))</span>
-                    </li>
-                }
-            </ul>
-        </div>
+        @Row(VideoModelKind.Wan22Ti2v5B)
+        @foreach (var k in VideoKinds.All)
+        {
+            @Row(k.Kind)
+        }
     </div>
 </section>
 
-@if (_look?.Wrong is { Count: > 0 } wrong)
-{
-    <div class="notice bad" id="video-wrong"><span>@WrongLine(wrong) Delete it in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Video)">@ModelsPlaces.VideoName</a>, then download again.</span></div>
-}
 @if (_error is not null)
 {
     <div class="notice bad" id="video-download-error"><span><Marked Text="@(_error)" /></span></div>
 }
 
-<Hint Class="note" About="the video model" Tip="The picture engine makes the clips. While one is made, DOG.ai sets the chat model aside and uses the card for nothing else. Wan 2.2 TI2V-5B is made by Alibaba’s Wan team (Apache 2.0), and the fast decoder, taew2_2, by Ollin Boer Bohan (MIT). Wan claims no rights over what you make with it. You answer for how you use it. A clip takes about 2 minutes at Quick and 7 at Better on a 24 GB card.">
+<Hint Class="note" About="the video models" Tip="The picture engine makes the clips. While one is made, DOG.ai sets the chat model aside and uses the card for nothing else. Wan 2.2 TI2V-5B is made by Alibaba’s Wan team (Apache 2.0), and the fast decoder, taew2_2, by Ollin Boer Bohan (MIT). Wan claims no rights over what you make with it. You answer for how you use it. A clip takes about 2 minutes at Quick and 7 at Better on a 24 GB card.">
     Clips are made on this PC. What is installed: <a href="@ModelsPlaces.Address(ModelsPlaces.Video)">On this PC › Video</a>.
 </Hint>
 
 @code {
     private string? _root, _error;
-    private VideoLook? _look;
-    private bool _starting;
+    private readonly Dictionary<VideoModelKind, VideoLook> _looks = [];
+    private readonly HashSet<VideoModelKind> _starting = [];
     private string? _arrivingShown;
 
-    private DownloadJob? Job => VideoDownloadJobs.Unfinished(Downloads.Jobs, _root);
+    private static readonly IReadOnlyList<VideoModelKind> Kinds = [VideoModelKind.Wan22Ti2v5B, .. VideoKinds.All.Select(k => k.Kind)];
+
+    private DownloadJob? JobOf(VideoModelKind kind) => VideoDownloadJobs.Unfinished(Downloads.Jobs, _root, kind);
 
     private long? CardBytes => Ctx.Hardware.MainGpu?.TotalBytes;
 
-    /// <summary>Fit is judged only once this PC is measured: judged against nothing, the model would read "not offered".</summary>
-    private string FitState => !Ctx.Measured ? "measuring" : VideoDownloads.Offered(CardBytes) ? "yes" : "no";
+    /// <summary>Fit is judged only once this PC is measured: judged against nothing, a model would read "not offered".</summary>
+    private string FitState(VideoModelKind kind) => !Ctx.Measured ? "measuring"
+        : (VideoKinds.Of(kind) is { } k ? VideoKindDownloads.Offered(k, CardBytes) : VideoDownloads.Offered(CardBytes)) ? "yes" : "no";
 
-    private string FitLine => !Ctx.Measured ? "Measuring this PC…" : VideoDownloads.FitText(CardBytes);
+    private string FitLine(VideoModelKind kind) => !Ctx.Measured ? "Measuring this PC…"
+        : VideoKinds.Of(kind) is { } k ? VideoKindDownloads.FitText(k, CardBytes) : VideoDownloads.FitText(CardBytes);
 
-    private string DownloadLabel => _look is { AnyThere: true } look && look.ToDownload.Count is > 0 and var n && n < VideoDownloads.Wan22.Count
-        ? $"Download the missing {(n == 1 ? "file" : $"{n} files")}"
-        : "Download";
+    /// <summary>The 5B's ids, the ones the page has had since M20, written out so each can be found by its name.</summary>
+    private static readonly Dictionary<string, string> FiveBIds = new()
+    {
+        [""] = "video-set", ["fit"] = "video-fit", ["download"] = "video-download", ["installed"] = "video-installed", ["not-offered"] = "video-not-offered",
+        ["files"] = "video-file-list", ["why"] = "video-download-why", ["again"] = "video-download-again", ["wrong"] = "video-wrong",
+    };
+
+    /// <summary>An element's id: the 5B's own (<see cref="FiveBIds"/>), or for a kind "video-kind-&lt;its id&gt;-&lt;part&gt;".</summary>
+    private static string IdOf(VideoModelKind kind, string part) => VideoKinds.Of(kind) is { } k
+        ? part.Length == 0 ? $"video-kind-{k.Id}" : $"video-kind-{k.Id}-{part}"
+        : FiveBIds[part];
+
+    private RenderFragment Row(VideoModelKind kind) => __builder =>
+    {
+        var look = _looks.GetValueOrDefault(kind);
+        var entry = VideoKinds.Of(kind);
+        var fit = FitState(kind);
+        var files = VideoDownloads.FilesOf(kind);
+        <div class="model video-set" id="@IdOf(kind, "")" data-kind="@(entry?.Id ?? "wan22-ti2v-5b")" data-state="@(look?.State ?? "reading")" data-fit="@fit">
+            <div class="li-text">
+                <div class="model-name">@VideoKindDownloads.TitleOf(kind)</div>
+                <div class="model-meta">@(entry?.Blurb ?? VideoDownloads.Blurb)</div>
+                @if (entry is null)
+                {
+                    <div class="model-meta">@files.Count files · @Sizes.Gb(VideoDownloads.TotalBytes) · @VideoKindDownloads.Licences(files)</div>
+                }
+                else
+                {
+                    <div class="model-meta">@VideoKindDownloads.SizeLine(entry)</div>
+                    @if (VideoKindDownloads.SharedLine(entry, look) is { } shared)
+                    {
+                        <div class="model-meta" id="@IdOf(kind, "shared")">@shared</div>
+                    }
+                    @if (entry.Source is { } source)
+                    {
+                        <div class="model-meta" id="@IdOf(kind, "source")">@(source)<span class="hint-tail"> <InfoButton About="who made this model">@(entry.Makers ?? "")</InfoButton></span></div>
+                    }
+                    @if (Ctx.Measured && VideoKindDownloads.RamWarning(entry, Ctx.Hardware.RamTotalBytes) is { } ram)
+                    {
+                        <Warn id="@IdOf(kind, "ram")">@ram</Warn>
+                    }
+                }
+                <div class="small video-fit @(fit == "no" ? "bad-text" : "")" id="@IdOf(kind, "fit")"><Marked Text="@FitLine(kind)" /></div>
+                @if (JobOf(kind) is { } stopped && DownloadProgress.Why(stopped) is { } why)
+                {
+                    <div class="notice @(stopped.Status == DownloadStatus.Failed ? "bad" : "")" id="@IdOf(kind, "why")" role="@(stopped.Status == DownloadStatus.Failed ? "alert" : null)"><span><Marked Text="@why" /></span></div>
+                }
+            </div>
+            <div class="actions">
+                @if (JobOf(kind) is { } job)
+                {
+                    <DownloadProgress Job="job" Id="@IdOf(kind, "again")" />
+                }
+                else if (look?.Ready == true)
+                {
+                    <span class="chip" id="@IdOf(kind, "installed")">Installed</span>
+                }
+                else if (fit == "yes")
+                {
+                    <button class="btn primary" id="@IdOf(kind, "download")" disabled="@(!Gate.IsOnline || _starting.Contains(kind) || look is null || look.Wrong.Count > 0 || look.ToDownload.Count == 0)"
+                            title="@DownloadTitle(look)" @onclick="() => DownloadAsync(kind)">
+                        @(_starting.Contains(kind) ? "Starting…" : VideoKindDownloads.DownloadLabel(look))
+                    </button>
+                }
+                else if (fit == "no")
+                {
+                    <span class="chip" id="@IdOf(kind, "not-offered")">Not offered on this PC</span>
+                }
+            </div>
+            <ul class="video-files" id="@IdOf(kind, "files")">
+                @foreach (var d in files)
+                {
+                    var found = look?.Files.FirstOrDefault(f => f.Role == d.Role);
+                    <li data-role="@RoleId(d.Role)" data-status="@(found?.Status.ToString().ToLowerInvariant() ?? "reading")">
+                        <span class="video-file-name"><b>@VideoDownloads.TitleOf(d.Role, kind)</b> · @d.FileName</span>
+                        <span class="video-file-meta">@Sizes.Gb(d.Bytes) · @(d.FromGitHub ? "GitHub" : "Hugging Face") @d.Repo · @d.Licence@(found is null ? "" : " · " + VideoKindDownloads.StatusWord(found))</span>
+                    </li>
+                }
+            </ul>
+            @if (look?.Wrong is { Count: > 0 } wrong)
+            {
+                <div class="notice bad video-wrong" id="@IdOf(kind, "wrong")"><span>@VideoKindDownloads.WrongLine(wrong) Delete @(wrong.Count == 1 ? "it" : "them") in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Video)">@ModelsPlaces.VideoName</a>, then download again.</span></div>
+            }
+        </div>
+    };
+
+    private string DownloadTitle(VideoLook? look) =>
+        look?.Wrong.Count > 1 ? "Delete the files that aren’t the right ones first"
+        : look?.Wrong.Count > 0 ? "Delete the file that isn’t the right one first"
+        : look is { ToDownload.Count: 0 } ? "Its missing file is being downloaded with the other video model"
+        : Gate.IsOnline ? "" : "Go online to download";
 
     internal static string RoleId(VideoFileRole role) => role switch
     {
         VideoFileRole.Model => "model",
+        VideoFileRole.HighNoiseModel => "high-noise-model",
         VideoFileRole.Vae => "vae",
         VideoFileRole.TextEncoder => "text-encoder",
         _ => "fast-decoder",
     };
-
-    private static string StatusWord(VideoFileFound f) => f.Status switch
-    {
-        VideoFileStatus.Ready => "on this PC",
-        VideoFileStatus.Arriving => "downloading",
-        VideoFileStatus.Wrong => "a different file is in its place",
-        _ => "not on this PC",
-    };
-
-    private static string WrongLine(IReadOnlyList<VideoFileFound> wrong) => wrong.Count == 1
-        ? $"{wrong[0].Download.FileName} is in the video folder but isn’t the right file. {wrong[0].Note}"
-        : $"{VideoDownloads.Join(wrong.Select(w => w.Download.FileName))} are in the video folder but aren’t the right files.";
 
     protected override async Task OnInitializedAsync()
     {
@@ -127,11 +168,12 @@
 
     private void Refresh() => InvokeAsync(StateHasChanged);
 
+    private string ArrivingNow(string? root) => string.Join(";", Kinds.Select(k => string.Join(",", VideoDownloadJobs.Arriving(Downloads.Jobs, root, k))));
+
     private void OnDownloadsChanged()
     {
         // Progress redraws the bar; a file starting or arriving changes the list below it.
-        var now = string.Join(",", VideoDownloadJobs.Arriving(Downloads.Jobs, _root));
-        if (now != _arrivingShown) _ = InvokeAsync(ScanAsync);
+        if (ArrivingNow(_root) != _arrivingShown) _ = InvokeAsync(ScanAsync);
         else Refresh();
     }
 
@@ -147,35 +189,36 @@
     {
         _root = (await SettingsStore.LoadAsync()).VideoFolder();
         var root = _root;
-        var arriving = VideoDownloadJobs.Arriving(Downloads.Jobs, root);
-        _arrivingShown = string.Join(",", arriving);
-        _look = await Task.Run(() => VideoLibrary.Look(root, arriving));
+        _arrivingShown = ArrivingNow(root);
+        var arriving = Kinds.ToDictionary(k => k, k => VideoDownloadJobs.Arriving(Downloads.Jobs, root, k));
+        var looks = await Task.Run(() => Kinds.Select(k => VideoLibrary.Look(root, k, arriving[k])).ToList());
+        foreach (var look in looks) _looks[look.Kind] = look;
         StateHasChanged();
     }
 
-    private async Task DownloadAsync()
+    private async Task DownloadAsync(VideoModelKind kind)
     {
         _error = null;
-        if (_root is null || _look is null)
+        if (_root is null || _looks.GetValueOrDefault(kind) is not { } look)
         {
             _error = "No models folder is set.";
             return;
         }
-        if (_look.Wrong.Count > 0)
+        if (look.Wrong.Count > 0)
         {
-            _error = WrongLine(_look.Wrong) + " Delete it in " + ModelsPlaces.VideoName + " first.";
+            _error = VideoKindDownloads.WrongLine(look.Wrong) + " Delete it in " + ScreenNames.Name(ModelsPlaces.VideoName) + " first.";
             return;
         }
-        _starting = true;
+        _starting.Add(kind);
         try
         {
-            var roles = _look.ToDownload;
+            // Only what is missing: a file the other model's download is bringing (the text encoder) is not.
+            var roles = look.ToDownload;
             var listings = new Dictionary<string, IReadOnlyList<RemoteFile>>(StringComparer.OrdinalIgnoreCase);
-            foreach (var repo in VideoDownloadJobs.ReposFor(roles)) listings[repo] = await Hf.FilesAsync(repo);
-            var job = VideoDownloadJobs.Build(_root, roles, listings);
-            // A finished or failed download of the set is cleared from the list, so it can be fetched again.
-            foreach (var old in Downloads.Jobs.Where(j => j.UseCase == VideoDownloads.UseCase && j.Status is DownloadStatus.Done or DownloadStatus.Failed).ToList())
-                await Downloads.RemoveAsync(old.Id);
+            foreach (var repo in VideoDownloadJobs.ReposFor(kind, roles)) listings[repo] = await Hf.FilesAsync(repo);
+            var job = VideoDownloadJobs.Build(_root, kind, roles, listings);
+            // A finished or failed download of this set is cleared from the list, so it can be fetched again.
+            foreach (var old in VideoDownloadJobs.Over(Downloads.Jobs, _root, kind)) await Downloads.RemoveAsync(old.Id);
             VideoLibrary.Ensure(_root);
             await Downloads.EnqueueAsync(job);
             await ScanAsync();
@@ -186,7 +229,7 @@
         }
         finally
         {
-            _starting = false;
+            _starting.Remove(kind);
         }
     }
 

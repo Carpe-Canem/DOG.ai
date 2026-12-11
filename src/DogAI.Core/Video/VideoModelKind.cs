@@ -73,6 +73,15 @@ public sealed record VideoKindMemory(long WholeCardFree, long LeastCardFree, lon
         return Math.Max(entries.Count(e => e.HighNoise), entries.Count(e => !e.HighNoise));
     }
 
+    /// <summary>
+    /// Whether a card of this size can make the kind's clip at all: with everything else gone from it, and what
+    /// Windows keeps aside, the least the clip is made with must fit (within <see cref="VideoMemory.CardSizeSlack"/>).
+    /// A card that could not be measured counts as able. One rule for <see cref="Images.CardCoordinator"/>, which
+    /// refuses before anything is moved, and for the download's fit line (<see cref="VideoKindDownloads"/>).
+    /// </summary>
+    public bool CardCanMake(long? cardTotal, bool loras = false) =>
+        cardTotal is not { } total || total - VideoMemory.WindowsHolds + VideoMemory.CardSizeSlack >= (loras ? LoraLeastCardFree : LeastCardFree);
+
     /// <summary>True when part of the card is in use and the engine is told a plan.</summary>
     public bool Crowded(long? freeBytes) => freeBytes is { } free && free < WholeCardFree;
 
@@ -125,6 +134,15 @@ public sealed record VideoKind(
     VideoKindTimes Times,
     IReadOnlyList<string> Switches)
 {
+    /// <summary>The set's name where it is downloaded and listed (M37 step 3): the title with what sets these files apart. Sentences keep <see cref="Title"/>.</summary>
+    public string SetTitle { get; init; } = Title;
+
+    /// <summary>Where the set's own model files come from, in a line that is always visible beside the download (a third party's copy is said, never hidden).</summary>
+    public string? Source { get; init; }
+
+    /// <summary>Who made what, and under which licence, for the ⓘ beside <see cref="Source"/>.</summary>
+    public string? Makers { get; init; }
+
     public VideoDownload File(VideoFileRole role) => Files.First(f => f.Role == role);
 
     /// <summary>The files that are this kind's alone (the text encoder is the 5B's too).</summary>
@@ -231,7 +249,12 @@ public static class VideoKinds
         // from the files to the card ("--params-backend disk"; step 2, in the app): the same frames at the same
         // speed with 3.6 GB less of the card, which is 3.6 GB less of Windows' commit: with 20 GB free the engine's
         // own placing failed every clip and this one made them.
-        Switches: ["--sage-attn", "--params-backend", "disk"]);
+        Switches: ["--sage-attn", "--params-backend", "disk"])
+    {
+        SetTitle = "Wan 2.2 I2V 14B (four-step)",
+        Source = "The two model files are a third party’s GGUF copy of lightx2v’s four-step models. DOG.ai downloads only the files it was tried with, and checks each against its checksum.",
+        Makers = "Wan 2.2 I2V 14B is made by Alibaba’s Wan team, and lightx2v made it work in four steps. Both are Apache 2.0. jayn7 copied those models to GGUF. Ollin Boer Bohan made the fast decoder, taew2_1 (MIT). A clip takes about 1½ minutes on a 24 GB card.",
+    };
 
     public static IReadOnlyList<VideoKind> All { get; } = [I2vA14B];
 

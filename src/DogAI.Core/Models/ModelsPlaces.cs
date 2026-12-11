@@ -29,6 +29,12 @@ public static class ModelsPlaces
     public static readonly IReadOnlyList<(string Id, string Title)> PictureParts =
         [(Checkpoints, "Checkpoints"), (Loras, "LoRAs"), (Tags, "Tags")];
 
+    /// <summary>The first part of On this PC › Video (M37): the video models. Its LoRAs part is <see cref="Loras"/> (<c>models/video/loras</c>).</summary>
+    public const string VideoModels = "models";
+
+    public static readonly IReadOnlyList<(string Id, string Title)> VideoParts =
+        [(VideoModels, "Models"), (Loras, "LoRAs")];
+
     // The places as messages write them, as constants (a message may be one itself). A test keeps each equal to Name(id).
     public const string RecommendedName = "Models › Get models › Recommended";
     public const string GetPicturesName = "Models › Get models › Pictures";
@@ -38,6 +44,7 @@ public static class ModelsPlaces
     public const string PicturesName = "Models › On this PC › Pictures";
     public const string VideoName = "Models › On this PC › Video";
     public const string LorasName = "Models › On this PC › Pictures › LoRAs";
+    public const string VideoLorasName = "Models › On this PC › Video › LoRAs";
     public const string TagsName = "Models › On this PC › Pictures › Tags";
     public const string VoiceName = "Models › On this PC › Voice";
     public const string EnginesName = "Models › Engines";
@@ -49,14 +56,14 @@ public static class ModelsPlaces
             new(Recommended, Get, "Recommended", "Chat models picked for your PC"),
             new(Browse, Get, "Browse Hugging Face", "Search Hugging Face for GGUF models"),
             new(GetPictures, Get, "Pictures", "Models that draw pictures"),
-            new(GetVideo, Get, "Video", "The model that makes short clips"),
+            new(GetVideo, Get, "Video", "Models that make short clips"),
             new(GetVoice, Get, "Voice", "Models for listening and speaking"),
         ]),
         new(OnThisPc, "On this PC",
         [
             new(Library, OnThisPc, "Chat models", "Chat and document search models on this PC"),
             new(Pictures, OnThisPc, "Pictures", "Checkpoints and LoRAs on this PC"),
-            new(Video, OnThisPc, "Video", "The video model on this PC"),
+            new(Video, OnThisPc, "Video", "Video models and LoRAs on this PC"),
             new(Voice, OnThisPc, "Voice", "Voice models on this PC"),
         ]),
         new(EnginesGroup, "Engines",
@@ -86,11 +93,16 @@ public static class ModelsPlaces
     public static string PicturePart(string? part) =>
         PictureParts.Select(p => p.Id).FirstOrDefault(p => p.Equals(part, StringComparison.OrdinalIgnoreCase)) ?? Checkpoints;
 
+    /// <summary>The part of On this PC › Video an address names; the models when it names none.</summary>
+    public static string VideoPart(string? part) =>
+        VideoParts.Select(p => p.Id).FirstOrDefault(p => p.Equals(part, StringComparison.OrdinalIgnoreCase)) ?? VideoModels;
+
     /// <summary>The address of a place, relative to the app, for links.</summary>
     public static string Address(string id, string? part = null)
     {
         var place = Find(id);
         if (place.Id == Recommended) return "models";
+        if (place.Id == Video && part is not null && VideoPart(part) != VideoModels) return $"models/{place.Id}/{VideoPart(part)}";
         return place.Id == Pictures && part is not null && PicturePart(part) != Checkpoints
             ? $"models/{place.Id}/{PicturePart(part)}"
             : $"models/{place.Id}";
@@ -102,6 +114,7 @@ public static class ModelsPlaces
         var place = Find(id);
         var group = GroupOf(place);
         var name = group.Places.Count == 1 ? $"Models › {group.Title}" : $"Models › {group.Title} › {place.Title}";
+        if (place.Id == Video && part is not null && VideoPart(part) != VideoModels) return $"{name} › {VideoParts.First(p => p.Id == VideoPart(part)).Title}";
         return place.Id == Pictures && part is not null
             ? $"{name} › {PictureParts.First(p => p.Id == PicturePart(part)).Title}"
             : name;

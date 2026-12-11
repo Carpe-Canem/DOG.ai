@@ -14,8 +14,19 @@
     /// <summary>The name shown for it, for a screen reader.</summary>
     [Parameter] public string Name { get; set; } = "";
 
+    /// <summary>
+    /// When set, the press is handed to the host with the new state and nothing is written here: for a LoRA whose
+    /// notes are not the picture catalog's (a video LoRA, kept in <c>VideoLoraCatalog</c>; M37 step 3).
+    /// </summary>
+    [Parameter] public EventCallback<bool> OnToggle { get; set; }
+
     private async Task ToggleAsync()
     {
+        if (OnToggle.HasDelegate)
+        {
+            await OnToggle.InvokeAsync(!Starred);
+            return;
+        }
         try
         {
             await Catalog.SetLoraStarAsync(Path, !Starred);

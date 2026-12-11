@@ -34,7 +34,7 @@ public class HelpLinesTests
         "Components/Models/KindDownloads.razor", "Components/Models/KindsOnPc.razor", "Components/Models/AnimaShared.razor",
         "Components/Models/ImagesTab.razor", "Components/Models/LibraryTab.razor", "Components/Models/PictureDownloads.razor",
         "Components/Models/PictureEngineBox.razor", "Components/Models/VoiceEngineBox.razor", "Components/Models/RecommendedTab.razor", "Components/Models/RepoView.razor",
-        "Components/Models/VideoTab.razor", "Components/Models/VoiceDownloads.razor", "Components/Models/VoiceTab.razor",
+        "Components/Models/VideoTab.razor", "Components/Models/VideoLorasPart.razor", "Components/Models/VoiceDownloads.razor", "Components/Models/VoiceTab.razor",
         // Step 5: chats, characters, stories, the editors, Personas, Assistants and prompts, Documents, Search, Settings.
         "Pages/General.razor", "Pages/Characters.razor", "Pages/GroupChat.razor", "Pages/CharacterEditor.razor",
         "Pages/LoreEditor.razor", "Pages/Personas.razor", "Pages/Library.razor", "Pages/Documents.razor", "Pages/Search.razor",

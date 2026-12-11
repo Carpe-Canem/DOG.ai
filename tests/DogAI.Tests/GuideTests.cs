@@ -51,7 +51,7 @@ public class GuideTests
         None(screens.Where(s => !covered.Contains(s)), "screens no page covers");
         // And nothing is covered that the app does not have.
         var known = screens.Concat(ModelsPlaces.Groups.SelectMany(g => g.Places).Select(p => ModelsPlaces.Address(p.Id)))
-            .Concat(["models/pictures/loras", "models/pictures/tags", "models/downloads", "settings"]).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .Concat(["models/pictures/loras", "models/pictures/tags", "models/video/loras", "models/downloads", "settings"]).ToHashSet(StringComparer.OrdinalIgnoreCase);
         None(covered.Where(c => !known.Contains(c)), "covered addresses the app does not have");
     }
 

@@ -134,6 +134,7 @@ public class ScreenNamesTests
         ["Resume"] = "Models, the downloads tray on a paused download (DownloadsList, the label is built in code)",
         ["Speech"] = "Images › Make, the Bubbles row under Prompt for a checkpoint trained on tags (BubbleRoom.Name, built in code)",
         ["Thought"] = "Images › Make, the Bubbles row under Prompt for a checkpoint trained on tags (BubbleRoom.Name, built in code)",
+        ["Used for"] = "Models › On this PC › Video › LoRAs, in a LoRA's Settings (VideoLorasPart: the label holds its list, and the walk does not open that part)",
     };
 
     public static HashSet<string> Labels()

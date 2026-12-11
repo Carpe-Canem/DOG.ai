@@ -1,0 +1,476 @@
+@* Models › On this PC › Video › LoRAs (M37 step 3): every file in the video LoRA folder with what it is for, read from
+   its header. A pair (one file for each of Wan 2.2 I2V 14B's two models, matched by "high" and "low" in their names) is
+   one row with both file names. Settings keeps the owner's own name, group, star, trigger words and strength beside
+   the files (VideoLoraCatalog), and which model a file is used for and which file is its other half, when the names
+   say it wrong. Files DOG.ai can't use are listed with the reason. Deleting is refused while a clip is made (the
+   video engine reads this folder). Nothing here is sent anywhere: choosing LoRAs for a clip is the Video page's. *@
+@using DogAI.Core.Images
+@implements IDisposable
+@inject ISettingsStore SettingsStore
+@inject VideoLoraCatalog Catalog
+@inject CardCoordinator Card
+@inject IDesktopShell Desktop
+@inject ModelsContext Ctx
+
+<section class="group" id="video-loras-group">
+    <h3 class="group-title">Video LoRAs</h3>
+    <Hint Class="note" About="video LoRAs" Tip="@VideoLoraWords.AboutMore">@VideoLoraWords.About</Hint>
+    @if (_files is null)
+    {
+        <p class="note" id="video-loras-reading">Looking in the video LoRA folder…</p>
+    }
+    else if (_items.Count == 0)
+    {
+        <Hint Class="note" id="video-no-lora">None yet. Put video LoRAs in the folder below, then press <UiName>Look again</UiName>.</Hint>
+    }
+    else
+    {
+        var shelf = ShelfRows();
+        <div class="loras-tools">
+            <input class="field lora-find" id="video-loras-find" type="search" placeholder="@LoraFinder.Placeholder" aria-label="Find a video LoRA in the list" title="Find a LoRA by its name, its group or its trigger words. Escape empties the box."
+                   autocomplete="off" spellcheck="false" data-escape="empties" value="@_typed" @oninput="e => _typed = e.Value?.ToString() ?? string.Empty" @onkeydown="FindKey" />
+            <select class="field" id="video-loras-sort" aria-label="Sort the video LoRAs" @onchange="SortChanged">
+                @foreach (var (sort, title) in LoraFinder.Sorts)
+                {
+                    <option value="@sort" selected="@(sort == _sort)">@title</option>
+                }
+            </select>
+            <span class="small" id="video-loras-count" role="status">@LoraFinder.ShelfCount(shelf.Count, _items.Count, LoraFinder.Typed(_typed).Count > 0)</span>
+        </div>
+        <datalist id="video-lora-groups">
+            @foreach (var g in LoraNotes.GroupsOffered(Catalog.OwnGroups, _items.Select(i => LoraNotes.FolderGroup(i.Path))))
+            {
+                <option value="@g"></option>
+            }
+        </datalist>
+        <div class="models" id="video-loras">
+            @foreach (var row in shelf)
+            {
+                var item = _byPath[row.Entry.Path];
+                var note = Catalog.NoteFor(item);
+                var shown = note.Name ?? VideoLoraCatalog.FileNameOf(item);
+                var open = IsOpen(item);
+                <div class="model image-file lora-item video-lora" data-lora="@item.Path" data-kind="@item.Kind.ToString().ToLowerInvariant()" data-pair="@(item.IsPair ? "true" : "false")" data-role="@item.Role.ToString().ToLowerInvariant()" @key="item.Path">
+                    <div class="lora-item-main">
+                        <LoraStar Path="@item.Path" Starred="@note.Starred" Name="@shown" OnToggle="on => StarAsync(item, on)" />
+                        <div class="li-text">
+                            @if (item.Low is { } low)
+                            {
+                                <div class="model-name"><span class="lora-name"><span class="lora-name-main">@foreach (var piece in LoraNotes.Breaks(shown)) {@piece<wbr />}</span></span></div>
+                                <ul class="video-lora-files">
+                                    <li data-file="@item.File.Path"><b>High-noise model</b> · @item.File.Path</li>
+                                    <li data-file="@low.Path"><b>Low-noise model</b> · @low.Path</li>
+                                </ul>
+                            }
+                            else
+                            {
+                                <div class="model-name"><LoraName Path="@item.Path" Own="@note.Name" /></div>
+                            }
+                            <div class="model-meta lora-meta">@VideoLoraWords.Meta(item, note, Catalog.GroupOf(item))</div>
+                            @if (item.Kind == VideoLoraKind.Wan21I2v)
+                            {
+                                <Warn data-note="in-part">@VideoLoraKinds.AppliedInPart</Warn>
+                            }
+                            @if (item.HalfOnly && TwoModels(item))
+                            {
+                                <Warn data-note="half"><Marked Text="@VideoLoraWords.HalfOnly(item)" /></Warn>
+                            }
+                        </div>
+                    </div>
+                    <div class="actions">
+                        <button class="btn" data-act="settings" aria-expanded="@(open ? "true" : "false")" @onclick="() => Toggle(item)">Settings</button>
+                        <button class="btn danger" data-act="delete" disabled="@(DeleteBlocked is not null)" title="@DeleteBlocked" @onclick="() => _confirm = new Doomed(item, null)">Delete…</button>
+                    </div>
+                    @if (open && _draft is { } d)
+                    {
+                        <div class="settings-card form-grid lora-settings video-lora-settings">
+                            <label>
+                                Your name for it
+                                <input class="field" id="video-lora-own-name" maxlength="@LoraNotes.MaxName" placeholder="@VideoLoraCatalog.FileNameOf(item)" @bind="d.Name" />
+                                <Hint Inline>@(item.IsPair ? "Left empty, the name the two files share is shown." : "Left empty, the file name is shown.")</Hint>
+                            </label>
+                            <label>
+                                Group
+                                <input class="field" id="video-lora-group" list="video-lora-groups" maxlength="@LoraNotes.MaxGroup" placeholder="@(LoraNotes.FolderGroup(item.Path) is { } folder ? $"{folder} (its folder)" : "No group")" @bind="d.Group" />
+                                <Hint Inline>This is only a label in DOG.ai. The file stays where it is.</Hint>
+                            </label>
+                            <div class="field-block wide-field lora-fav">
+                                <LoraStar Path="@item.Path" Starred="@note.Starred" Name="@shown" OnToggle="on => StarAsync(item, on)" />
+                                <Hint Inline>@(note.Starred ? "A favorite, listed first." : "Starred, it’s listed first.")</Hint>
+                            </div>
+                            <label class="wide-field">
+                                Trigger words
+                                <input class="field" id="video-lora-words" maxlength="@VideoLoraCatalog.MaxWords" @bind="d.Words" />
+                                <Hint Inline>@VideoLoraWords.WordsHint</Hint>
+                            </label>
+                            <label>
+                                Default strength
+                                <input class="field" id="video-lora-strength" type="number" step="0.05" min="0.05" max="@VideoLoras.MaxStrength" @bind="d.Strength" />
+                                <Hint Inline>@VideoLoraWords.StrengthHint</Hint>
+                            </label>
+                            @if (TwoModels(item))
+                            {
+                                @foreach (var f in FilesOf(item))
+                                {
+                                    var file = f;
+                                    <label class="wide-field video-lora-role">
+                                        Used for
+                                        @if (item.IsPair)
+                                        {
+                                            <span class="small video-lora-role-file">@file.Path</span>
+                                        }
+                                        <select class="field" data-role-of="@file.Path" @onchange="e => RoleAsync(file, e.Value?.ToString())">
+                                            @foreach (var (value, title) in VideoLoraWords.RoleOptions(file.Path))
+                                            {
+                                                <option value="@value" selected="@(value == RoleValue(file))">@title</option>
+                                            }
+                                        </select>
+                                    </label>
+                                }
+                                @if (item.IsPair || item.Role != VideoLoraRole.Both)
+                                {
+                                    <label class="wide-field">
+                                        Other half
+                                        <select class="field" id="video-lora-partner" @onchange="e => PartnerAsync(item, e.Value?.ToString())">
+                                            <option value="" selected="@(PartnerValue(item) == "")">@VideoLoraWords.ByNames</option>
+                                            <option value="@VideoLoraNote.NoPartner" selected="@(PartnerValue(item) == VideoLoraNote.NoPartner)">@VideoLoraWords.NoOtherHalf</option>
+                                            @foreach (var other in PartnersFor(item))
+                                            {
+                                                <option value="@other.Path" selected="@(string.Equals(PartnerValue(item), other.Path, StringComparison.OrdinalIgnoreCase))">@other.Path</option>
+                                            }
+                                        </select>
+                                        <Hint Inline>Pick the file for the other model here when the two names don’t match.</Hint>
+                                    </label>
+                                }
+                                <Hint Class="wide-field">@VideoLoraWords.RoleHint</Hint>
+                            }
+                            @if (_cardError is not null)
+                            {
+                                <div class="notice bad wide-field" id="video-lora-error" role="alert"><span><Marked Text="@_cardError" /></span></div>
+                            }
+                            <div class="row wide-field">
+                                <button class="btn primary" id="video-lora-save" @onclick="() => SaveAsync(item)">Save</button>
+                                <button class="btn" id="video-lora-close" @onclick="Close">Close</button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+</section>
+
+@if (Unusable.Count > 0)
+{
+    <section class="group" id="video-loras-unusable-group">
+        <h3 class="group-title">Files DOG.ai can’t use</h3>
+        <div class="models" id="video-loras-unusable">
+            @foreach (var u in Unusable)
+            {
+                var file = u;
+                <div class="model image-file unusable video-lora-unusable" data-file="@file.Path">
+                    <div class="li-text">
+                        <div class="model-name">@Path.GetFileName(file.Path)</div>
+                        <div class="model-meta"><Marked Text="@file.Verdict.Note" /></div>
+                        <div class="model-meta">@Sizes.Gb(file.Size)@(LoraNotes.FolderGroup(file.Path) is { } folder ? $" · in {folder}" : "")</div>
+                    </div>
+                    <div class="actions">
+                        <button class="btn danger" data-act="delete" disabled="@(DeleteBlocked is not null)" title="@DeleteBlocked" @onclick="() => _confirm = new Doomed(null, file)">Delete…</button>
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+}
+
+@if (_note is not null)
+{
+    <div class="notice @(_noteBad ? "bad" : "")" id="@(_noteBad ? "video-lora-delete-error" : "video-lora-delete-note")" role="@(_noteBad ? "alert" : "status")"><span><Marked Text="@_note" /></span></div>
+}
+@if (DeleteBlocked is { } why && _files is { Count: > 0 })
+{
+    <p class="small" id="video-lora-delete-why"><Marked Text="@why" /></p>
+}
+
+<section class="group">
+    <h3 class="group-title">Video LoRA folder</h3>
+    <p class="note"><b id="video-lora-folder">@(_root is null ? "No models folder is set" : VideoFolders.LoraFolder(_root))</b></p>
+    <div class="row">
+        <button class="btn" id="open-video-lora-folder" disabled="@(_root is null)" @onclick="OpenFolder">Open folder</button>
+        <button class="btn" id="video-loras-look-again" @onclick="ScanAsync">Look again</button>
+    </div>
+</section>
+
+@if (_confirm is { } doomed)
+{
+    <Modal Title="@(doomed.Item is not null ? "Delete this LoRA?" : "Delete this file?")" OnClose="() => _confirm = null">
+        <div id="video-lora-delete-confirm">
+            @if (doomed.Item is { IsPair: true } pair)
+            {
+                <p>This permanently deletes <b>@Path.GetFileName(pair.File.Path)</b> and <b>@Path.GetFileName(pair.Low!.Path)</b> (@Sizes.Gb(pair.File.Size + pair.Low.Size)) from <b>@Path.GetDirectoryName(pair.File.FullPath)</b>. They don’t go to the Recycle Bin.</p>
+            }
+            else
+            {
+                var one = doomed.Item?.File ?? doomed.File!;
+                <p>This permanently deletes <b>@Path.GetFileName(one.Path)</b> (@Sizes.Gb(one.Size)) from <b>@Path.GetDirectoryName(one.FullPath)</b>. It doesn’t go to the Recycle Bin.</p>
+            }
+            @if (doomed.Item is not null)
+            {
+                <p id="video-lora-delete-keeps">@VideoLoraWords.DeleteKeeps</p>
+            }
+            <div class="row end">
+                <button class="btn" id="video-lora-delete-no" @onclick="() => _confirm = null">@(doomed.Item is { IsPair: true } ? "Keep them" : "Keep it")</button>
+                <button class="btn danger" id="video-lora-delete-yes" @onclick="DeleteAsync">Delete</button>
+            </div>
+        </div>
+    </Modal>
+}
+
+@code {
+    /// <summary>True while this part is the one shown: the folder is read again each time it is opened.</summary>
+    [Parameter] public bool Shown { get; set; }
+
+    /// <summary>What a confirmation is about: a LoRA (one file or a pair), or a file DOG.ai can't use.</summary>
+    private sealed record Doomed(VideoLoraItem? Item, VideoLoraFile? File);
+
+    private sealed class Draft
+    {
+        public string Name { get; set; } = "";
+        public string Group { get; set; } = "";
+        public string Words { get; set; } = "";
+        public double Strength { get; set; } = 1;
+    }
+
+    private string? _root, _note, _cardError;
+    private bool _noteBad, _deleting, _wasShown;
+    private IReadOnlyList<VideoLoraFile>? _files;
+    private IReadOnlyList<VideoLoraItem> _items = [];
+    private Dictionary<string, VideoLoraItem> _byPath = new(StringComparer.OrdinalIgnoreCase);
+    private string _typed = "";
+    private LoraSort _sort = LoraSort.Name;
+
+    /// <summary>The file whose LoRA has its Settings open (either file of a pair), by its path inside the folder.</summary>
+    private string? _open;
+    private Draft? _draft;
+    private Doomed? _confirm;
+
+    private IReadOnlyList<VideoLoraFile> Unusable => _files is null ? [] : [.. _files.Where(f => !f.Verdict.Usable)];
+
+    /// <summary>Why no file may be deleted now, in words, or null: the video engine reads this folder while it makes a clip.</summary>
+    private string? DeleteBlocked =>
+        _deleting ? "Deleting…"
+        : Card.IsMakingVideo ? VideoKindDownloads.DeleteWhileMaking
+        : null;
+
+    /// <summary>True for a LoRA of the model that has two models taking turns: only there does a file have a model to be used for.</summary>
+    private static bool TwoModels(VideoLoraItem item) => VideoLoraKinds.ModelOf(item.Kind) is { } model && VideoKinds.Of(model) is not null;
+
+    private static IEnumerable<VideoLoraFile> FilesOf(VideoLoraItem item) => item.Low is null ? [item.File] : [item.File, item.Low];
+
+    private bool IsOpen(VideoLoraItem item) => _open is not null && FilesOf(item).Any(f => string.Equals(f.Path, _open, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The list as shown: found by the finder's own rule, starred first, in the order chosen here.</summary>
+    private IReadOnlyList<LoraShelfRow> ShelfRows() =>
+        LoraFinder.Shelf(_items.Select(item =>
+        {
+            var note = Catalog.NoteFor(item);
+            var words = (note.Words ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            return new LoraShelfRow(new LoraEntry(item.Path, note.Name, Catalog.GroupOf(item), note.Starred, note.UsedAt, words, VideoLoraWords.ForLine(item.Kind)),
+                item.File.Size + (item.Low?.Size ?? 0), item.Low is { } low && low.Written > item.File.Written ? low.Written : item.File.Written);
+        }), _typed, _sort);
+
+    private string RoleValue(VideoLoraFile file) => Catalog.NoteFor(file.Path).Role?.ToString() ?? "";
+
+    /// <summary>The other half as the owner set it for this LoRA: "" follows the names, <see cref="VideoLoraNote.NoPartner"/> is none, else a file.</summary>
+    private string PartnerValue(VideoLoraItem item) => Catalog.NoteFor(item.File.Path).Partner ?? "";
+
+    /// <summary>The files that could be this one's other half: usable, of its kind, not itself.</summary>
+    private IEnumerable<VideoLoraFile> PartnersFor(VideoLoraItem item) =>
+        (_files ?? []).Where(f => f.Verdict.Usable && f.Verdict.Kind == item.Kind && !string.Equals(f.Path, item.File.Path, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        Catalog.Changed += OnNotes;
+        Card.Changed += Refresh;
+        Ctx.Changed += OnContext;
+        _wasShown = Shown;
+        await ScanAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        // Opened again: files may have been dropped into the folder meanwhile.
+        if (Shown && !_wasShown) _ = ScanAsync();
+        _wasShown = Shown;
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    /// <summary>A note changed (a role, a partner, a name): the pairs are matched again from the files already read.</summary>
+    private void OnNotes() => InvokeAsync(() =>
+    {
+        Match();
+        StateHasChanged();
+    });
+
+    /// <summary>Measured again (Measure again in the side panel): the folder is read again too, for files deleted outside DOG.ai.</summary>
+    private void OnContext() => InvokeAsync(ScanAsync);
+
+    private async Task ScanAsync()
+    {
+        _root = (await SettingsStore.LoadAsync()).VideoFolder();
+        var root = _root;
+        _files = await Task.Run(() => VideoLoraLibrary.Look(root));
+        Match();
+        StateHasChanged();
+    }
+
+    private void Match()
+    {
+        _items = VideoLoraPairs.Match(_files ?? [], Catalog.NoteFor);
+        _byPath = _items.ToDictionary(i => i.Path, StringComparer.OrdinalIgnoreCase);
+        if (_open is not null && !_items.Any(IsOpen)) Close();
+    }
+
+    private void FindKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") _typed = "";
+    }
+
+    private void SortChanged(ChangeEventArgs e) => _sort = Enum.TryParse<LoraSort>(e.Value?.ToString(), out var sort) ? sort : LoraSort.Name;
+
+    private void Toggle(VideoLoraItem item)
+    {
+        _cardError = null;
+        if (IsOpen(item))
+        {
+            Close();
+            return;
+        }
+        var note = Catalog.NoteFor(item);
+        _open = item.File.Path;
+        _draft = new Draft { Name = note.Name ?? "", Group = note.Group ?? "", Words = note.Words ?? "", Strength = note.Strength ?? 1 };
+    }
+
+    private void Close()
+    {
+        _open = null;
+        _draft = null;
+        _cardError = null;
+    }
+
+    private async Task StarAsync(VideoLoraItem item, bool on)
+    {
+        try
+        {
+            await Catalog.SetStarAsync(item, on);
+        }
+        catch (InvalidOperationException)
+        {
+            // A path that is no file inside the folder cannot be starred: the star stays as it was.
+        }
+    }
+
+    private async Task SaveAsync(VideoLoraItem item)
+    {
+        if (_draft is not { } d) return;
+        if (VideoLoraCatalog.ItemProblem(d.Name, d.Group, d.Words, d.Strength) is { } problem)
+        {
+            _cardError = problem;
+            return;
+        }
+        try
+        {
+            await Catalog.SetItemAsync(item, d.Name, d.Group, d.Words, d.Strength);
+            Close();
+        }
+        catch (InvalidOperationException e)
+        {
+            _cardError = e.Message;
+        }
+    }
+
+    /// <summary>Which model a file is used for, saved at once: the list is matched again, and a pair may form or part.</summary>
+    private async Task RoleAsync(VideoLoraFile file, string? value)
+    {
+        _cardError = null;
+        try
+        {
+            await Catalog.SetRoleAsync(file.Path, Enum.TryParse<VideoLoraRole>(value, out var role) && Enum.IsDefined(role) ? role : null);
+        }
+        catch (InvalidOperationException e)
+        {
+            _cardError = e.Message;
+        }
+    }
+
+    private async Task PartnerAsync(VideoLoraItem item, string? value)
+    {
+        _cardError = null;
+        try
+        {
+            await Catalog.SetPartnerAsync(item.File.Path, string.IsNullOrEmpty(value) ? null : value);
+        }
+        catch (InvalidOperationException e)
+        {
+            _cardError = e.Message;
+        }
+    }
+
+    /// <summary>
+    /// Deletes the LoRA's file (both files of a pair) after the confirmation. Its notes stay, as a picture LoRA's do,
+    /// so a file put back is as it was.
+    /// </summary>
+    private async Task DeleteAsync()
+    {
+        if (_confirm is not { } doomed || _root is null) return;
+        _confirm = null;
+        _note = null;
+        if (DeleteBlocked is { } why)
+        {
+            Said(why, bad: true);
+            return;
+        }
+        _deleting = true;
+        try
+        {
+            var root = _root;
+            var files = doomed.Item is { } item ? FilesOf(item).ToList() : [doomed.File!];
+            var problems = await Task.Run(() => files.Select(f => VideoLoraLibrary.Delete(root, f.Path)).OfType<string>().ToList());
+            if (problems.Count > 0) Said(string.Join(" ", problems), bad: true);
+            else Said($"Deleted {VideoDownloads.Join(files.Select(f => ScreenNames.Value(Path.GetFileName(f.Path))))}.");
+        }
+        finally
+        {
+            _deleting = false;
+        }
+        await ScanAsync();
+    }
+
+    private void Said(string text, bool bad = false)
+    {
+        _note = text;
+        _noteBad = bad;
+    }
+
+    private void OpenFolder()
+    {
+        if (_root is null) return;
+        _note = null;
+        try
+        {
+            Desktop.OpenFolder(VideoLoraLibrary.Ensure(_root));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Said("Couldn’t create the video LoRA folder: " + e.Message, bad: true);
+        }
+    }
+
+    public void Dispose()
+    {
+        Catalog.Changed -= OnNotes;
+        Card.Changed -= Refresh;
+        Ctx.Changed -= OnContext;
+    }
+}

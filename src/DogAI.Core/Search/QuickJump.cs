@@ -121,6 +121,8 @@ public static class QuickJump
                     _ => "llama.cpp llama-server stable-diffusion.cpp voice engine chatterbox update install version",
                 },
             });
+            if (place.Id == ModelsPlaces.Video)
+                screens.Add(new JumpTarget(JumpKind.Screen, ModelsPlaces.VideoLorasName, "Video LoRAs on this PC", ModelsPlaces.Address(place.Id, ModelsPlaces.Loras)) { Words = "lora wan high low noise pair trigger clip" });
             if (place.Id != ModelsPlaces.Pictures) continue;
             screens.Add(new JumpTarget(JumpKind.Screen, ModelsPlaces.LorasName, "LoRAs on this PC", ModelsPlaces.Address(place.Id, ModelsPlaces.Loras)) { Words = "lora style character trigger" });
             screens.Add(new JumpTarget(JumpKind.Screen, ModelsPlaces.TagsName, "The tag list DOG.ai checks picture prompts against", ModelsPlaces.Address(place.Id, ModelsPlaces.Tags)) { Words = "tag list danbooru e621 full" });

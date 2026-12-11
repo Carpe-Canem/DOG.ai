@@ -1,4 +1,4 @@
-<!-- covers: models, models/downloads, models/browse, models/get-pictures, models/get-video, models/get-voice, models/library, models/pictures, models/pictures/loras, models/pictures/tags, models/video, models/voice, models/engines -->
+<!-- covers: models, models/downloads, models/browse, models/get-pictures, models/get-video, models/get-voice, models/library, models/pictures, models/pictures/loras, models/pictures/tags, models/video, models/video/loras, models/voice, models/engines -->
 <!-- sources: src/DogAI.UI/Pages/Models.razor, src/DogAI.UI/Components/Models/**, src/DogAI.UI/Components/Images/{ExtraTagsBox,LoraChosen}.razor, src/DogAI.Core/Models/** -->
 # Models
 

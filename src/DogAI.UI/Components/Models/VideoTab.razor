@@ -1,62 +1,98 @@
-@* Models › On this PC › Video (M20 step 3): what of the video model's four files is in the video models folder, what
-   each is by its header, what is missing, other files found there, and deleting. Downloading is Get models › Video
-   (GetVideoTab). Deleting is refused while a clip is made or the model is being downloaded. *@
+@* Models › On this PC › Video, in two parts (M20 step 3; M37 step 3): Models (each video model's set of files: what
+   each is by its header, what is missing, other files found there, and deleting a set) and LoRAs (VideoLorasPart).
+   Both parts stay on the page, the inactive one hidden, so ids keep working whichever is open. Downloading is Get
+   models › Video (GetVideoTab). Deleting is refused while a clip is made or a video model is being downloaded, and
+   the text encoder the two models share stays while the other model's files are here. *@
 @implements IDisposable
 @inject DownloadManager Downloads
 @inject ISettingsStore SettingsStore
 @inject CardCoordinator Card
 @inject IDesktopShell Desktop
 @inject ModelsContext Ctx
+@inject SdServerLocator PictureLocator
 
-<VideoModelMissing Look="_look" />
+<PageTabs Class="sub" Label="Video on this PC" Current="@Part" Items="ModelsPlaces.VideoParts"
+          Href="@(id => ModelsPlaces.Address(ModelsPlaces.Video, id))" />
 
-<section class="group">
-    <h3 class="group-title">@VideoDownloads.Title</h3>
-    @if (_look is null)
-    {
-        <p class="note" id="video-state" data-state="reading">Looking in the video models folder…</p>
-    }
-    else
-    {
-        <p class="note" id="video-state" data-state="@_look.State">@StateLine</p>
-        <div class="models" id="video-files">
-            @foreach (var f in _look.Files)
+<div class="pictures-part video-part" data-part="@ModelsPlaces.VideoModels" hidden="@(Part != ModelsPlaces.VideoModels)">
+@if (_looks.Count > 0 && !_looks.Values.Any(l => l.Ready))
+{
+    <div class="notice" id="video-model-missing" data-state="@(_looks.Values.Any(l => l.State == "arriving") ? "arriving" : "none")">
+        <span>@(_looks.Values.Any(l => l.State == "arriving") ? "A video model is being downloaded. Its progress is in" : "Making clips requires a video model. Get one in") <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.GetVideo)">@ModelsPlaces.GetVideoName</a>.</span>
+    </div>
+}
+@if (PictureLocator.Find() is null)
+{
+    <div class="notice" id="video-engine-missing">
+        <span>Making clips requires the picture engine, which isn’t installed yet. Install it in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Engines)">@ModelsPlaces.EnginesName</a>.</span>
+    </div>
+}
+
+@foreach (var k in Kinds)
+{
+    var kind = k;
+    var look = _looks.GetValueOrDefault(kind);
+    <section class="group video-here" id="@IdOf(kind, "")" data-kind="@(VideoKinds.Of(kind)?.Id ?? "wan22-ti2v-5b")">
+        <h3 class="group-title">@VideoKindDownloads.TitleOf(kind)</h3>
+        @if (look is null)
+        {
+            <p class="note" id="@IdOf(kind, "state")" data-state="reading">Looking in the video models folder…</p>
+        }
+        else
+        {
+            <p class="note" id="@IdOf(kind, "state")" data-state="@look.State">@VideoKindDownloads.StateLine(look)</p>
+            @* A set that isn't here lists no files: the line above says so, and Get models has the list. *@
+            @if (look.State != "none" || look.Wrong.Count > 0)
             {
-                var file = f;
-                <div class="model video-file" data-role="@GetVideoTab.RoleId(file.Role)" data-status="@file.Status.ToString().ToLowerInvariant()">
-                    <div class="li-text">
-                        <div class="model-name">@file.Download.Title<span class="video-file-word">@Word(file)</span></div>
-                        <div class="model-meta"><Marked Text="@VideoDownloads.AboutOf(file.Role)" /></div>
-                        <div class="model-meta video-path">@file.Download.Folder\@file.Download.FileName@(file.Size > 0 ? " · " + Sizes.Gb(file.Size) : "")</div>
-                        @if (file.Status == VideoFileStatus.Wrong || file.Unusual)
-                        {
-                            <div class="small @(file.Status == VideoFileStatus.Wrong ? "bad-text" : "")">@file.Note</div>
-                        }
-                    </div>
+                <div class="models" id="@IdOf(kind, "files")">
+                    @foreach (var f in look.Files)
+                    {
+                        var file = f;
+                        <div class="model video-file" data-role="@GetVideoTab.RoleId(file.Role)" data-status="@file.Status.ToString().ToLowerInvariant()" data-lent="@(file.Lent ? "true" : null)">
+                            <div class="li-text">
+                                <div class="model-name">@VideoDownloads.TitleOf(file.Role, kind)<span class="video-file-word">@Word(file)</span></div>
+                                <div class="model-meta"><Marked Text="@VideoKindDownloads.AboutOf(file.Role, kind)" /></div>
+                                <div class="model-meta video-path">@file.Download.Folder\@file.Download.FileName@(file.Size > 0 ? " · " + Sizes.Gb(file.Size) : "")</div>
+                                @if (file.Status == VideoFileStatus.Wrong || file.Unusual)
+                                {
+                                    <div class="small @(file.Status == VideoFileStatus.Wrong ? "bad-text" : "")" role="@(file.Status == VideoFileStatus.Wrong ? "alert" : null)" data-note="wrong">@file.Note</div>
+                                }
+                                @if (VideoKindDownloads.LentLine(file) is { } lent)
+                                {
+                                    <div class="small video-lent" data-note="lent">@lent</div>
+                                }
+                            </div>
+                            @if (file.Status == VideoFileStatus.Wrong)
+                            {
+                                <div class="actions">
+                                    <button class="btn danger" data-act="delete-wrong" disabled="@(DeleteBlocked is not null || _busy)" @onclick="() => _confirm = new Doomed(file.FullPath, file.Download.FileName, file.Size)">Delete this file…</button>
+                                </div>
+                            }
+                        </div>
+                    }
                 </div>
             }
-        </div>
-        <div class="row">
-            @if (_look.AnyThere)
+            @if (look.AnyThere)
             {
-                <button class="btn danger" id="video-delete" disabled="@(DeleteBlocked is not null || _busy)" @onclick="() => _confirm = Doomed.Model">Delete the video model…</button>
+                <div class="row">
+                    <button class="btn danger" id="@IdOf(kind, "delete")" disabled="@(DeleteBlocked is not null || _busy)" @onclick="() => _confirm = Doomed.Set(look)">Delete…</button>
+                </div>
+                @if (DeleteBlocked is { } why)
+                {
+                    <p class="small" id="@IdOf(kind, "delete-why")"><Marked Text="@(why)" /></p>
+                }
             }
-            <button class="btn" id="open-video-folder" disabled="@(_root is null)" @onclick="OpenFolder">Open folder</button>
-        </div>
-        @if (_look.AnyThere && DeleteBlocked is { } why)
-        {
-            <p class="small" id="video-delete-why"><Marked Text="@(why)" /></p>
         }
-    }
-</section>
+    </section>
+}
 
-@if (_look is { Others.Count: > 0 } look)
+@if (Others is { Count: > 0 } others)
 {
     <section class="group">
         <h3 class="group-title">Other files in the video folder</h3>
-        <Hint Class="note">DOG.ai uses only the four files above, not these.</Hint>
+        <Hint Class="note">DOG.ai doesn’t use these files.</Hint>
         <div class="models" id="video-others">
-            @foreach (var o in look.Others)
+            @foreach (var o in others)
             {
                 var other = o;
                 <div class="model video-other" data-file="@other.RelativePath" data-kind="@other.Verdict.Kind.ToString().ToLowerInvariant()">
@@ -78,25 +114,42 @@
 {
     <div class="notice bad" id="video-error"><span><Marked Text="@(_error)" /></span></div>
 }
-<Hint Class="note" About="the video models folder">
-    <ChildContent>Video models are in <b>@(_root ?? "the models folder")</b>.</ChildContent>
-    <More>They go in the folders the picture engine expects (diffusion_models, text_encoders, vae). Get them in <a href="@ModelsPlaces.Address(ModelsPlaces.GetVideo)">Get models › Video</a>.</More>
-</Hint>
+<section class="group">
+    <h3 class="group-title">Video models folder</h3>
+    <Hint Class="note" About="the video models folder">
+        <ChildContent>Video models are in <b id="video-folder">@(_root ?? "the models folder")</b>.</ChildContent>
+        <More>They go in the folders the picture engine expects (diffusion_models, text_encoders, vae), and LoRAs go in loras. Get the models in <a href="@ModelsPlaces.Address(ModelsPlaces.GetVideo)">Get models › Video</a>.</More>
+    </Hint>
+    <div class="row">
+        <button class="btn" id="open-video-folder" disabled="@(_root is null)" @onclick="OpenFolder">Open folder</button>
+        <button class="btn" id="video-look-again" @onclick="ScanAsync">Look again</button>
+    </div>
+</section>
+</div>
+
+<div class="pictures-part video-part" data-part="@ModelsPlaces.Loras" hidden="@(Part != ModelsPlaces.Loras)">
+    <VideoLorasPart Shown="@(Part == ModelsPlaces.Loras)" />
+</div>
 
 @if (_confirm is { } doomed)
 {
-    <Modal Title="@(doomed.IsModel ? "Delete the video model?" : "Delete this file?")" OnClose="() => _confirm = null">
+    <Modal Title="@(doomed.Look is not null ? $"Delete {VideoKindDownloads.TitleOf(doomed.Look.Kind)}?" : "Delete this file?")" OnClose="() => _confirm = null">
         <div id="video-delete-confirm">
-            @if (doomed.IsModel)
+            @if (doomed.Look is { } gone)
             {
-                <p>This permanently deletes the video model’s files (@Sizes.Gb(_look?.BytesThere ?? 0)) from <b>@_root</b>. They don’t go to the Recycle Bin. Kept clips stay, and making new ones requires the model again. You can download it again later.</p>
+                <p>This permanently deletes @(VideoKindDownloads.TitleOf(gone.Kind))’s files (@Sizes.Gb(gone.BytesThere)) from <b>@_root</b>. They don’t go to the Recycle Bin.</p>
+                @if (VideoKindDownloads.StaysLine(gone) is { } stays)
+                {
+                    <p id="video-delete-stays">@stays</p>
+                }
+                <p>Kept clips stay, and making new ones with this model requires its files again. You can download them again later.</p>
             }
             else
             {
                 <p>This permanently deletes <b>@doomed.Name</b> (@Sizes.Gb(doomed.Size)) from the video models folder. It doesn’t go to the Recycle Bin.</p>
             }
             <div class="row end">
-                <button class="btn" id="video-delete-no" @onclick="() => _confirm = null">Keep it</button>
+                <button class="btn" id="video-delete-no" @onclick="() => _confirm = null">@(doomed.Look is null ? "Keep it" : "Keep them")</button>
                 <button class="btn danger" id="video-delete-yes" @onclick="DeleteAsync">Delete</button>
             </div>
         </div>
@@ -104,31 +157,42 @@
 }
 
 @code {
-    private sealed record Doomed(string? Path, string Name, long Size)
+    /// <summary>The part shown: the models or the LoRAs (ModelsPlaces.VideoParts).</summary>
+    [Parameter] public string Part { get; set; } = ModelsPlaces.VideoModels;
+
+    /// <summary>What a confirmation is about: a model's set (<see cref="Look"/>), or one file by its path.</summary>
+    private sealed record Doomed(string? Path, string Name, long Size, VideoLook? Look = null)
     {
-        public static readonly Doomed Model = new(null, "", 0);
-        public bool IsModel => Path is null;
+        public static Doomed Set(VideoLook look) => new(null, "", look.BytesThere, look);
     }
 
+    private static readonly IReadOnlyList<VideoModelKind> Kinds = [VideoModelKind.Wan22Ti2v5B, .. VideoKinds.All.Select(k => k.Kind)];
+
     private string? _root, _error;
-    private VideoLook? _look;
+    private readonly Dictionary<VideoModelKind, VideoLook> _looks = [];
     private Doomed? _confirm;
     private bool _busy;
     private string? _arrivingShown;
 
+    /// <summary>The 5B's ids, the ones the page has had since M20, written out so each can be found by its name.</summary>
+    private static readonly Dictionary<string, string> FiveBIds = new()
+    {
+        [""] = "video-here", ["state"] = "video-state", ["files"] = "video-files", ["delete"] = "video-delete", ["delete-why"] = "video-delete-why",
+    };
+
+    /// <summary>An element's id: the 5B's own (<see cref="FiveBIds"/>), or for a kind "video-kind-here-&lt;its id&gt;-&lt;part&gt;".</summary>
+    private static string IdOf(VideoModelKind kind, string part) => VideoKinds.Of(kind) is { } k
+        ? part.Length == 0 ? $"video-kind-here-{k.Id}" : $"video-kind-here-{k.Id}-{part}"
+        : FiveBIds[part];
+
+    /// <summary>Files in the video folder that belong to no model's set (the same list whichever set is looked for).</summary>
+    private IReadOnlyList<VideoOtherFile>? Others => _looks.GetValueOrDefault(VideoModelKind.Wan22Ti2v5B)?.Others;
+
     /// <summary>Why nothing may be deleted now, in words, or null.</summary>
     private string? DeleteBlocked =>
-        Card.IsMakingVideo ? "A video is being made. Delete when it has finished."
-        : VideoDownloadJobs.Unfinished(Downloads.Jobs, _root) is not null ? "The video model is in the download list. Cancel it there (the downloads button above) to delete."
+        Card.IsMakingVideo ? VideoKindDownloads.DeleteWhileMaking
+        : VideoDownloadJobs.AnyUnfinished(Downloads.Jobs, _root) ? VideoKindDownloads.DeleteWhileDownloading
         : null;
-
-    private string StateLine => _look!.State switch
-    {
-        "ready" => "Ready: all four files are here and are the right ones.",
-        "arriving" => "Being downloaded. Its progress is in the downloads button above.",
-        "incomplete" => $"Not complete: {VideoDownloads.Join(_look.NotReady.Select(r => VideoDownloads.TitleOf(r).ToLowerInvariant()))} {(_look.NotReady.Count == 1 ? "is" : "are")} missing or not the right file.",
-        _ => "Not on this PC.",
-    };
 
     private static string Word(VideoFileFound f) => f.Status switch
     {
@@ -149,10 +213,12 @@
 
     private void Refresh() => InvokeAsync(StateHasChanged);
 
+    private string Now(string? root) => string.Join(";", Kinds.Select(k => string.Join(",", VideoDownloadJobs.Arriving(Downloads.Jobs, root, k))))
+        + (VideoDownloadJobs.AnyUnfinished(Downloads.Jobs, root) ? "+" : "");
+
     private void OnDownloadsChanged()
     {
-        var now = string.Join(",", VideoDownloadJobs.Arriving(Downloads.Jobs, _root)) + (VideoDownloadJobs.Unfinished(Downloads.Jobs, _root) is null ? "" : "+");
-        if (now != _arrivingShown) _ = InvokeAsync(ScanAsync);
+        if (Now(_root) != _arrivingShown) _ = InvokeAsync(ScanAsync);
     }
 
     private void OnCompleted(DownloadJob job)
@@ -167,9 +233,10 @@
     {
         _root = (await SettingsStore.LoadAsync()).VideoFolder();
         var root = _root;
-        var arriving = VideoDownloadJobs.Arriving(Downloads.Jobs, root);
-        _arrivingShown = string.Join(",", arriving) + (VideoDownloadJobs.Unfinished(Downloads.Jobs, root) is null ? "" : "+");
-        _look = await Task.Run(() => VideoLibrary.Look(root, arriving));
+        _arrivingShown = Now(root);
+        var arriving = Kinds.ToDictionary(k => k, k => VideoDownloadJobs.Arriving(Downloads.Jobs, root, k));
+        var looks = await Task.Run(() => Kinds.Select(k => VideoLibrary.Look(root, k, arriving[k])).ToList());
+        foreach (var look in looks) _looks[look.Kind] = look;
         StateHasChanged();
     }
 
@@ -187,7 +254,7 @@
         try
         {
             var root = _root;
-            _error = await Task.Run(() => doomed.IsModel ? VideoLibrary.DeleteModel(root) : VideoLibrary.DeleteOther(root, doomed.Path!));
+            _error = await Task.Run(() => doomed.Look is { } whole ? VideoLibrary.DeleteModel(root, whole.Kind) : VideoLibrary.DeleteOther(root, doomed.Path!));
         }
         finally
         {

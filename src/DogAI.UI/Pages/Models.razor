@@ -97,7 +97,7 @@ else
             <ImagesTab Part="@PicturePart" />
             break;
         case ModelsPlaces.Video:
-            <VideoTab />
+            <VideoTab Part="@VideoPart" />
             break;
         case ModelsPlaces.Voice:
             <VoiceTab />
@@ -237,6 +237,7 @@ else
     private ModelsPlace Place => ModelsPlaces.Find(Tab);
     private ModelsGroup Group => ModelsPlaces.GroupOf(Place);
     private string PicturePart => ModelsPlaces.PicturePart(Part);
+    private string VideoPart => ModelsPlaces.VideoPart(Part);
 
     // What the side panel shows on this tab: hardware and fit where chat models are judged, graphics memory where a
     // model is loaded or drawn with, the connection where something can be downloaded.
