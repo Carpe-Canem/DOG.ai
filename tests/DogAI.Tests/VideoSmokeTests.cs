@@ -229,7 +229,7 @@ public class VideoSmokeTests(ITestOutputHelper output)
             // And so does the way DOG.ai asks for a clip: nothing is handed on.
             var e = await Assert.ThrowsAsync<VideoEngineException>(() => server.MakeWithAsync(api, request, null, default));
             output.WriteLine("DOG.ai says: " + e.Message);
-            Assert.StartsWith("The video engine made a file DOG.ai does not show or keep.", e.Message);
+            Assert.StartsWith("The video engine made a file DOG.ai doesn’t show or keep.", e.Message);
             Assert.DoesNotContain(Marker, e.Message, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("kite", e.Message, StringComparison.OrdinalIgnoreCase);
         }
@@ -423,7 +423,10 @@ public class VideoSmokeTests(ITestOutputHelper output)
                 output.WriteLine($"{name}: {clock.Elapsed.TotalSeconds:0} s, {clip.Webm.Length:N0} bytes; card peak {Gb(peak)} of {Gb(total)}; shared memory peak {Gb(shared)}");
                 output.WriteLine("  " + string.Join(", ", order.Select(s => $"{s} {Gb(peaks[s])}")));
                 Assert.True(peak < total - (1L << 29), $"{name}: the card was filled to {Gb(peak)} of {Gb(total)}");
-                Assert.True(shared < 1L << 29, $"{name}: the video program borrowed {Gb(shared)} of shared memory");
+                // Not held against it since M38 step 2: the pinned engine (master-1221-9e2415c) keeps the model's weights
+                // resident in RAM, and Windows counts those as the program's shared graphics memory (11.6 GB for a Quick
+                // clip with the card at 20.4 of 24 GB and a normal time). The card's own peak above is the measure.
+                if (shared >= 1L << 29) output.WriteLine($"  shared memory {Gb(shared)}: the engine's weights kept in RAM, not an overflow while the card peak is under its last half gigabyte");
             }
         }
         finally

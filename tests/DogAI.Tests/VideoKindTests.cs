@@ -938,12 +938,16 @@ public partial class VideoKindTests : IDisposable
         var memory = Kind.Memory;
         // The card (step 2, another program on it): the engine refuses a plan under 9.4 GiB, 12 with a LoRA, and takes
         // 1.7 GiB more than it is told, 2.6 with a LoRA.
+        // Since M38 step 2 the least card without a LoRA is 15.4 GiB (13 before): the pinned engine refused every plan
+        // up to 12.1 GiB and made the clip with 12.3.
         Assert.Equal(22 * Gb, memory.WholeCardFree);
-        Assert.Equal(13 * Gb, memory.LeastCardFree);
+        Assert.Equal(15 * Gb + 2 * Gb / 5, memory.LeastCardFree);
         Assert.Equal(17 * Gb, memory.LoraLeastCardFree);
-        Assert.Equal(13 * Gb, memory.LeastCardFreeFor(Asked()));
+        Assert.Equal(15 * Gb + 2 * Gb / 5, memory.LeastCardFreeFor(Asked()));
         Assert.Equal(17 * Gb, memory.LeastCardFreeFor(Asked([new("a.safetensors")])));
+        Assert.Equal("12.3", memory.PlanFor(memory.LeastCardFree));
         Assert.Equal("10.0", memory.PlanFor(13 * Gb));
+        Assert.Equal("12.5", memory.PlanFor(15 * Gb + Gb / 2));
         Assert.Equal("9.8", memory.PlanFor(12 * Gb + 880 * Mb));
         Assert.Equal("17.8", memory.PlanFor(20 * Gb + 880 * Mb));
         Assert.Equal("13.0", memory.PlanFor(17 * Gb, loras: true));

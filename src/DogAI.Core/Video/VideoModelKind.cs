@@ -240,7 +240,11 @@ public static class VideoKinds
         // one from 19.8; with a pair none at 23.4 (short by 36 MB), every one from 23.7. Three and four on one
         // expert go by the same step, not measured with files as large as the owner's.
         // Full speed again and again takes 27 GB of RAM free (at 24.5 both experts came from the disk for every clip).
-        new VideoKindMemory(WholeCardFree: 22 * Gb, LeastCardFree: 13 * Gb, LoraLeastCardFree: 17 * Gb, PlanReserve: 3 * Gb, LoraPlanReserve: Gb,
+        // The least card without a LoRA is 15.4 GB since M38 step 2 (13 before): the pinned engine (master-1221-9e2415c)
+        // checks each block's memory before it is placed and refused every plan up to 12.1 GiB (10.2, 11.3, 11.9 twice,
+        // 12.1 twice: "device memory precheck … need 11,760 MB budget"); 12.3 made the clip in 94 s, and 12.4 twice in 89 and 93 s (at this line the plan is 12.3 or 12.4). A 16 GB card is still offered the model. With a LoRA the
+        // 17 GB line (a plan of 13.0 and more) made it every time.
+        new VideoKindMemory(WholeCardFree: 22 * Gb, LeastCardFree: 15 * Gb + 2 * Gb / 5, LoraLeastCardFree: 17 * Gb, PlanReserve: 3 * Gb, LoraPlanReserve: Gb,
             RamNeed: 21 * Gb, RamFirstLora: 4 * Gb, RamEachMoreLora: Gb, FullSpeedRam: 27 * Gb),
         // In the app's own path (step 2): 93 s without a LoRA, 109 s with a pair, 125 s with a pair and a file for
         // both. With the experts read from the disk again 107 to 137 s (a pair: 127 to 153 s).

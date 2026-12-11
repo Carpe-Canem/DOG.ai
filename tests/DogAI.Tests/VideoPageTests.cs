@@ -423,12 +423,12 @@ public class VideoPageTests : IDisposable
         Assert.Null(VideoKindWords.BeforeDraw(Kind, plain, Card(22, 40)));
         Assert.Null(VideoKindWords.BeforeDraw(Kind, with, Card(22, 40)));
         // What DOG.ai's own chat model holds comes back, on the card and in memory.
-        Assert.Null(VideoKindWords.BeforeDraw(Kind, plain, Card(5, 14, chat: 9)));
+        Assert.Null(VideoKindWords.BeforeDraw(Kind, plain, Card(6, 14, chat: 10)));
 
         // Too little of the card, a LoRA asking more.
         Assert.Equal(VideoKindWords.TooLittleCard(Kind, Kind.Memory.LeastCardFreeFor(plain), 12 * Gb, VideoKindWords.OtherProgram, after: false),
             VideoKindWords.BeforeDraw(Kind, plain, Card(12, 40)));
-        Assert.Null(VideoKindWords.BeforeDraw(Kind, plain, Card(15, 40)));
+        Assert.Null(VideoKindWords.BeforeDraw(Kind, plain, Card(16, 40)));
         var lora = VideoKindWords.BeforeDraw(Kind, with, Card(15, 40))!;
         Assert.Contains("needs about 17.0 GB of graphics memory with a LoRA, and only about 15.0 GB would be free after DOG.ai made room.", lora);
         Assert.EndsWith(" Another program is using the graphics card. Close it, then try again.", lora);

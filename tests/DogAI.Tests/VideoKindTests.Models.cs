@@ -191,11 +191,11 @@ public partial class VideoKindTests
         Assert.Contains("!memory.CardCanMake(before.TotalBytes, withLoras)", File.ReadAllText(Path.Combine(SolutionRoot(), "src", "DogAI.Core", "Images", "CardCoordinator.cs")));
 
         var whole = VideoKindDownloads.FitText(Kind, 24_564 * MiB);
-        Assert.Equal("Fits this PC. A clip needs about 13.0 GB of graphics memory free, 17.0 GB with a LoRA, and this card has 24.0 GB. " +
+        Assert.Equal("Fits this PC. A clip needs about 15.4 GB of graphics memory free, 17.0 GB with a LoRA, and this card has 24.0 GB. " +
                      "A clip also needs about 21.0 GB of free memory (RAM), 25.0 GB with a LoRA pair. DOG.ai sets the chat model aside while a clip is made.", whole);
         Assert.False(VideoKindDownloads.IsUntriedCard(Kind, 24_564 * MiB));
         var twenty = VideoKindDownloads.FitText(Kind, 20_470 * MiB);
-        Assert.StartsWith("Fits this PC. This card has 20.0 GB, and a clip needs about 13.0 GB of it free, 17.0 GB with a LoRA.", twenty);
+        Assert.StartsWith("Fits this PC. This card has 20.0 GB, and a clip needs about 15.4 GB of it free, 17.0 GB with a LoRA.", twenty);
         Assert.EndsWith(VideoKindDownloads.Untried, twenty);
         var sixteen = VideoKindDownloads.FitText(Kind, 16_376 * MiB);
         Assert.StartsWith("Fits this PC for clips without a LoRA. This card has 16.0 GB.", sixteen);
