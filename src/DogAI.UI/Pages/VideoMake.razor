@@ -22,6 +22,8 @@
 @inject VideoQueue Queue
 @inject DogAI.Engine.Voice.SpeechServers Voices
 @inject VideoLoraCatalog Catalog
+@inject VideoCheckpointNames Names
+@inject LtxCopier Copier
 
 @* The Video section (M20 step 4), modelled on the Images section's Make tab: the clip fills the page with the strip of
    tries beside it, the sentence and the first frame sit where the chat box is, and the controls are folds in the
@@ -115,7 +117,7 @@ else
                     {
                         var item = t;
                         <button class="images-try @(ReferenceEquals(item, shown) ? "active" : "") @(item.KeptId is null ? "" : "kept")" role="listitem" data-try="@item.Number"
-                                title="@VideoPanels.Meta(item, Catalog)" @onclick="() => Session.Select(item)">
+                                title="@VideoPanels.Meta(item, Catalog, Names)" @onclick="() => Session.Select(item)">
                             @if (item.StillSrc is { } still)
                             {
                                 <img src="@still" alt="@($"Try {item.Number}")" />
@@ -142,7 +144,7 @@ else
         @if (shown is not null && !busy)
         {
             var joinWhy = JoinWhy(shown);
-            <p class="images-meta small" id="video-meta">@VideoPanels.Meta(shown, Catalog)</p>
+            <p class="images-meta small" id="video-meta">@VideoPanels.Meta(shown, Catalog, Names)</p>
             @if (shown.Joined && _note?.Contains(VideoPanels.JoinLine, StringComparison.Ordinal) != true)
             {
                 <p class="small images-note" id="video-join-line">@VideoPanels.JoinLine</p>
@@ -250,6 +252,19 @@ else
                    said here, the one screen the owner is on meanwhile. *@
                 <p class="small" id="video-guests" role="status">@GuestsLine</p>
             }
+            @if (CopyLine is not null)
+            {
+                @* The checkpoint chosen can't be used yet (M38 step 5): its copy is being made, not made, or made from the
+                   checkpoint as it was. DOG.ai never makes a copy by itself: the place where it is made is linked. *@
+                <Warn id="video-ltx-copy" role="status" data-state="@CopyState"><Marked Text="@CopyLine" />@if (CopyLinked)
+                    {
+                        @(" ")<a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Video)">@ModelsPlaces.VideoName</a>@(".")
+                    }</Warn>
+            }
+            else if (CopyingAnother)
+            {
+                <Hint id="video-ltx-copying" role="status">@LtxWords.CopyingAnother</Hint>
+            }
             @if (SlowLine is not null)
             {
                 @* Too little free RAM for the model on a card that keeps it off the card (M24): said before Draw. A
@@ -273,24 +288,44 @@ else
 
     <AsideRegion Place="video" Hideable="false" Title="Video settings">
         @* The model (M37 step 4): only the sets that are on this PC are listed; one that is not says where it is got. *@
-        <Fold Id="@VideoPanels.Model" IconName="checkpoint" Title="@VideoPanels.Title(VideoPanels.Model)" Summary="@VideoKinds.TitleOf(Model)" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Model)" Level="4" Class="panel images-fold video-fold">
+        <Fold Id="@VideoPanels.Model" IconName="checkpoint" Title="@VideoPanels.Title(VideoPanels.Model)" Summary="@ModelTitle" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Model)" Level="4" Class="panel images-fold video-fold">
             <label class="field-block">
                 <span class="field-label">Model</span>
                 <select class="field" id="video-model-pick" title="The video model DOG.ai makes clips with here" disabled="@Busy" @onchange="ChooseModelAsync">
-                    @foreach (var m in _readyModels)
+                    @foreach (var m in _choosable)
                     {
-                        <option value="@m.ToString()" selected="@(m == Model)">@VideoKinds.TitleOf(m)</option>
+                        @if (VideoKinds.Of(m) is { FromCheckpoint: true } ck)
+                        {
+                            @* Each checkpoint by itself (M38 step 5), by the owner's name for it; one whose copy isn't made says so. *@
+                            <optgroup label="@ck.Title">
+                                @foreach (var c in _listed)
+                                {
+                                    <option value="@ChoiceValue(m, c.Path)" data-checkpoint="@c.Path" selected="@(m == Model && SameCheckpoint(c.Path, Checkpoint))">@CheckpointOption(c)</option>
+                                }
+                            </optgroup>
+                        }
+                        else
+                        {
+                            <option value="@ChoiceValue(m, null)" selected="@(m == Model)">@VideoKinds.TitleOf(m)</option>
+                        }
                     }
                 </select>
             </label>
-            <Hint id="video-model-about" About="this model" Tip="@VideoPanels.ModelMore(Model)">@VideoPanels.ModelAbout(Model)</Hint>
+            <Hint id="video-model-about" About="this model" Tip="@VideoPanels.ModelMore(Model)"><Marked Text="@VideoPanels.ModelAbout(Model)" /></Hint>
             @foreach (var m in ModelsElsewhere)
             {
-                <Hint data-elsewhere="@m.ToString()">@VideoPanels.ModelElsewhere(m) <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.GetVideo)">@ModelsPlaces.GetVideoName</a>.</Hint>
+                @if (VideoKinds.Of(m) is { FromCheckpoint: true } ek && _ltxShared)
+                {
+                    <Hint data-elsewhere="@m.ToString()">@VideoPanels.NoCheckpoint(ek) <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Video)">@ModelsPlaces.VideoName</a>.</Hint>
+                }
+                else
+                {
+                    <Hint data-elsewhere="@m.ToString()">@VideoPanels.ModelElsewhere(m) <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.GetVideo)">@ModelsPlaces.GetVideoName</a>.</Hint>
+                }
             }
             @if (Kind is not null && VideoKindDownloads.IsUntriedCard(Kind, CardTotal))
             {
-                <Warn id="video-kind-untried">@VideoKindDownloads.Untried</Warn>
+                <Warn id="video-kind-untried">@Kind.Untried</Warn>
             }
         </Fold>
 
@@ -470,9 +505,30 @@ else
     private bool _puttingOn;
     private string? _root, _error, _note;
 
-    /// <summary>Each video model's set as it is on this PC (M37 step 4), and the models whose set is all here.</summary>
-    private IReadOnlyList<VideoLook> _looks = [];
+    /// <summary>Each video model's set and the checkpoints folder as they are on this PC (M37 step 4, M38 step 5), and the models that can make a clip now.</summary>
+    private VideoSetsNow _looks = new([], []);
     private IReadOnlyList<VideoModelKind> _readyModels = [];
+
+    /// <summary>
+    /// The models listed under Model (M38 step 5): every one that can make a clip, and LTX-2.3 also while its text
+    /// encoder is here and a checkpoint is listed whose copy isn't made yet (the line before Draw then says so).
+    /// </summary>
+    private IReadOnlyList<VideoModelKind> _choosable = [];
+
+    /// <summary>The usable LTX-2.3 checkpoints, each listed under Model by itself, its copy made or not.</summary>
+    private IReadOnlyList<LtxCheckpointFile> _listed = [];
+
+    /// <summary>True when LTX-2.3's text encoder is here (its set is all here, which for it means only that).</summary>
+    private bool _ltxShared;
+
+    private void Sets(VideoSetsNow now)
+    {
+        _looks = now;
+        _readyModels = VideoSets.Ready(now);
+        _listed = VideoReady.Listed(now.Checkpoints);
+        _ltxShared = now.Looks.Any(l => l.Ready && VideoKinds.Of(l.Kind) is { FromCheckpoint: true });
+        _choosable = [.. VideoSets.Models.Where(m => _readyModels.Contains(m) || (VideoKinds.Of(m) is { FromCheckpoint: true } && _ltxShared && _listed.Count > 0))];
+    }
 
     /// <summary>
     /// The card and the PC's memory as last measured (M24): the card's size says which qualities are offered, and what
@@ -582,15 +638,73 @@ else
 
     // ── The model and its LoRAs (M37 step 4) ──
 
-    /// <summary>The model clips are made with: the one chosen while its set is on this PC, else the first set that is.</summary>
-    private VideoModelKind Model => _readyModels.Contains(_controls.Model) || _readyModels.Count == 0 ? _controls.Model : _readyModels[0];
+    /// <summary>The model clips are made with: the one chosen while it is listed, else the first that can make a clip.</summary>
+    private VideoModelKind Model => _choosable.Contains(_controls.Model) || _readyModels.Count == 0 ? _controls.Model : _readyModels[0];
 
     /// <summary>The model's entry when it is a model kind (one level, its own sizes and memory lines); null for the 5B.</summary>
     private VideoKind? Kind => VideoKinds.Of(Model);
 
+    /// <summary>
+    /// With a checkpoint kind, the checkpoint clips are made with (M38 step 5): the one chosen while it is listed, else
+    /// the first whose copy is made, else the first listed. Null for any other model.
+    /// </summary>
+    private string? Checkpoint => Kind is not { FromCheckpoint: true } ? null
+        : _listed.FirstOrDefault(c => SameCheckpoint(c.Path, _controls.Checkpoint))?.Path
+          ?? _listed.FirstOrDefault(c => c.Copy == LtxCopyState.Ready)?.Path
+          ?? _listed.FirstOrDefault()?.Path;
+
+    private static bool SameCheckpoint(string? a, string? b) =>
+        a is not null && b is not null && string.Equals(ImageModelCatalog.Normalise(a), ImageModelCatalog.Normalise(b), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The checkpoint chosen as the folder was last read, or null.</summary>
+    private LtxCheckpointFile? CheckpointFile => Checkpoint is { } c ? _listed.FirstOrDefault(f => SameCheckpoint(f.Path, c)) : null;
+
+    /// <summary>The model by name, a checkpoint by the owner's name for it: the Model group's summary and the line beside Draw.</summary>
+    private string ModelTitle => Kind is { } kind ? VideoPanels.ModelName(kind, Checkpoint, Names) : VideoKinds.TitleOf(Model);
+
+    /// <summary>A choice's value in the Model list: the model, and with a checkpoint kind the checkpoint after a bar.</summary>
+    private static string ChoiceValue(VideoModelKind model, string? checkpoint) => checkpoint is null ? model.ToString() : model + "|" + checkpoint;
+
+    /// <summary>
+    /// A checkpoint as the Model list names it: the owner's name, else its file's, and its file's path when two are
+    /// called alike; one whose copy isn't made says so.
+    /// </summary>
+    private string CheckpointOption(LtxCheckpointFile file)
+    {
+        var name = Names.NameOf(file.Path);
+        if (_listed.Count(f => string.Equals(Names.NameOf(f.Path), name, StringComparison.OrdinalIgnoreCase)) > 1) name += " · " + file.Path;
+        return Copier.IsCopyingOf(_root, file.Path) ? $"{name} (making its copy)"
+            : file.Copy == LtxCopyState.Ready ? name : $"{name} (copy needed)";
+    }
+
     /// <summary>The models that are not on this PC and could be: each says where it is got. One this card can never run is not named.</summary>
-    private IEnumerable<VideoModelKind> ModelsElsewhere => VideoSets.Models.Where(m => !_readyModels.Contains(m)
+    private IEnumerable<VideoModelKind> ModelsElsewhere => VideoSets.Models.Where(m => !_choosable.Contains(m)
         && (VideoKinds.Of(m) is not { } kind || CardTotal is null || VideoKindDownloads.Offered(kind, CardTotal)));
+
+    // ── The checkpoint's copy (M38 step 5) ──
+
+    /// <summary>True while DOG.ai makes the copy of the checkpoint chosen.</summary>
+    private bool CopyingThis => Checkpoint is { } c && Copier.IsCopyingOf(_root, c);
+
+    /// <summary>The checkpoint's copy in one word for checks: copying, copy, stale or ready.</summary>
+    private string CopyState => CopyingThis ? "copying" : CheckpointFile?.Copy switch
+    {
+        LtxCopyState.Ready => "ready",
+        LtxCopyState.Stale => "stale",
+        _ => "copy",
+    };
+
+    /// <summary>The line before Draw while the checkpoint chosen can't be used yet, or null (its copy is made, or the model runs no checkpoint).</summary>
+    private string? CopyLine => Busy || CheckpointFile is not { } file ? null : LtxWords.BeforeDraw(file.Copy, CopyingThis, Copier.Percent);
+
+    /// <summary>True when <see cref="CopyLine"/> ends where the copy is made, which the page links.</summary>
+    private bool CopyLinked => CopyLine is not null && !CopyingThis;
+
+    /// <summary>The same as a whole sentence, for Draw's title and Add to queue's: the place by name.</summary>
+    private string? CopyWhy => CopyLine is not { } line ? null : CopyLinked ? line + " " + ScreenNames.Name(ModelsPlaces.VideoName) + "." : line;
+
+    /// <summary>True while the copy of another checkpoint is being made: the clip is made all the same, and may take longer.</summary>
+    private bool CopyingAnother => !Busy && Copier.IsCopying && !CopyingThis;
 
     /// <summary>What the model chosen requires and the page does not hold yet (a first frame), in words, or null.</summary>
     private string? NeedsFrame => Kind is { RequiresStartFrame: true } kind && Session.Frame is null ? VideoKindWords.NeedsFrame(kind) : null;
@@ -677,10 +791,16 @@ else
 
     private async Task ChooseModelAsync(ChangeEventArgs e)
     {
-        if (Busy || !Enum.TryParse<VideoModelKind>(Text(e), out var model) || !_readyModels.Contains(model) || model == Model) return;
+        var value = Text(e);
+        var bar = value.IndexOf('|');
+        if (Busy || !Enum.TryParse<VideoModelKind>(bar < 0 ? value : value[..bar], out var model) || !_choosable.Contains(model)) return;
+        // A checkpoint kind's choice names its checkpoint (M38 step 5): one of those listed, never anything else.
+        var checkpoint = VideoKinds.Of(model) is { FromCheckpoint: true } && bar > 0 ? _listed.FirstOrDefault(c => SameCheckpoint(c.Path, value[(bar + 1)..]))?.Path : null;
+        if (VideoKinds.Of(model) is { FromCheckpoint: true } && checkpoint is null) return;
+        if (model == Model && SameCheckpoint(checkpoint, Checkpoint)) return;
         _note = null;
         _loraNote = null;
-        await SetAsync(_controls with { Model = model });
+        await SetAsync(_controls with { Model = model, Checkpoint = checkpoint ?? _controls.Checkpoint });
     }
 
     /// <summary>A name, a star, a role, a partner or the words of a LoRA changed (in Models, or here): the pairs are matched again from the files already read.</summary>
@@ -729,7 +849,11 @@ else
             _kept = kept;
             StateHasChanged();
             // A LoRA may have been put into the folder meanwhile.
-            if (!kept && !Busy) await ScanLorasAsync();
+            if (!kept && !Busy)
+            {
+                await ScanLorasAsync();
+                await LookCheckpointsAsync();
+            }
         });
     }
 
@@ -762,6 +886,9 @@ else
         Engine.Changed += Refresh;
         Downloads.Completed += OnDownloaded;
         Catalog.Changed += OnLoraNotes;
+        Names.Changed += Refresh;
+        Copier.Changed += Refresh;
+        Copier.Finished += OnCopied;
         _controls = Choices.Controls;
         _seed = _controls.Seed is null ? SeedChoice.New : SeedChoice.Keep;
         await LookAsync();
@@ -775,7 +902,7 @@ else
             else if (!_kept && Interlocked.Increment(ref _ticks) % 20 == 0)
             {
                 ReadCardSoon();
-                if (!Queue.IsRunning) _ = InvokeAsync(ScanLorasAsync);
+                if (!Queue.IsRunning) _ = InvokeAsync(async () => { await ScanLorasAsync(); await LookCheckpointsAsync(); });
             }
         }, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
         // Better is not offered on a card too small for it; measured in the background (it can take seconds).
@@ -792,13 +919,31 @@ else
         var root = _root;
         var jobs = Downloads.Jobs;
         // Every model's set (M37 step 4): the 14B's experts are told apart by their first bytes, read once per file.
-        var (looks, files) = await Task.Run(() => (VideoSets.Look(root, jobs), VideoLoraLibrary.Look(root)));
-        _looks = looks;
-        _readyModels = VideoSets.Ready(looks);
+        var (looks, files) = await Task.Run(() => (VideoSets.Read(root, jobs), VideoLoraLibrary.Look(root)));
+        Sets(looks);
         _loraFiles = files;
         _loraItems = VideoLoraPairs.Match(files, Catalog.NoteFor);
         Resolve();
     }
+
+    /// <summary>
+    /// Reads the checkpoints folder again (M38 step 5: headers are kept by size and date), and every set with it only
+    /// when a checkpoint came, went, changed or got its copy, so nothing is worked out again for nothing.
+    /// </summary>
+    private async Task LookCheckpointsAsync()
+    {
+        if (_root is not { } root) return;
+        var found = await Task.Run(() => LtxCheckpointLibrary.Look(root));
+        static IEnumerable<(string, long, DateTime, LtxCopyState, bool)> Key(IReadOnlyList<LtxCheckpointFile> files) =>
+            files.Select(f => (f.Path, f.Size, f.Written, f.Copy, f.Verdict.Usable));
+        if (Key(found).SequenceEqual(Key(_looks.Checkpoints))) return;
+        Sets(_looks with { Checkpoints = found });
+        if (_resolvedFor != Model) Resolve();
+        StateHasChanged();
+    }
+
+    /// <summary>A checkpoint's copy ended (made, canceled or failed): what can be made may have changed.</summary>
+    private void OnCopied(string checkpoint) => _ = InvokeAsync(LookCheckpointsAsync);
 
     private void OnDownloaded(DownloadJob job)
     {
@@ -822,7 +967,7 @@ else
     {
         // The model can change without a press (its set arrived or went): the LoRAs follow it.
         if (_resolvedFor != Model) Resolve();
-        return VideoRequests.For(Model, Session.Sentence, Quality, Shape, _controls.Seed ?? -1, Session.Frame?.Bytes, _controls.Faster, _loras);
+        return VideoRequests.For(Model, Session.Sentence, Quality, Shape, _controls.Seed ?? -1, Session.Frame?.Bytes, _controls.Faster, _loras, Checkpoint);
     }
 
     /// <summary>
@@ -847,29 +992,32 @@ else
         var large = (Engine.IsLoaded ? _reading?.ChatBytes is > 0 and var chat ? chat : 8L << 30 : 0)
             + (Coordinator.IsRunning ? _reading?.PictureBytes is > 0 and var picture ? picture : 7L << 30 : 0);
         // A clip of the other model read other files: the last clip's say nothing about this one's (M37 step 4).
-        return VideoProgram.LastMadeKind == request.Kind
+        return VideoProgram.LastMadeKind == request.Kind && SameOrNone(VideoProgram.LastMadeCheckpoint, request.Checkpoint)
             && VideoEstimate.IsWarm(VideoProgram.LastMadeAt, DateTime.UtcNow, request, Coordinator.VideoFilesStayed, _reading?.FreeRamBytes, large);
     }
+
+    /// <summary>True for two names of one checkpoint, or none on both sides (a model that runs no checkpoint).</summary>
+    private static bool SameOrNone(string? a, string? b) => a is null ? b is null : SameCheckpoint(a, b);
 
     /// <summary>A clip being made, or a queue running (between two of its clips too: it is keeping the one before).</summary>
     private bool Busy => Session.IsMaking || Queue.IsRunning;
 
     /// <summary>Everything that stops a clip, the empty sentence included.</summary>
     private IReadOnlyList<string> Problems =>
-        [.. (_seed.Problem is { } seed ? [seed] : Array.Empty<string>()).Concat(Build().Problems()).Distinct()];
+        [.. (_seed.Problem is { } seed ? [seed] : Array.Empty<string>()).Concat(Build().Problems()).Concat(CopyWhy is { } copy ? [copy] : []).Distinct()];
 
     /// <summary>
     /// The problems worth saying under the box: not the empty sentence, which the empty box says by itself, and not
     /// the first frame a model requires, which has its own line beside the frame.
     /// </summary>
     private IReadOnlyList<string> FieldProblems =>
-        [.. Problems.Where(p => !p.StartsWith("Say in a sentence", StringComparison.Ordinal) && p != NeedsFrame)];
+        [.. Problems.Where(p => !p.StartsWith("Say in a sentence", StringComparison.Ordinal) && p != NeedsFrame && p != CopyWhy)];
 
     private string StatusText =>
         Session.IsMaking ? VideoPanels.Doing(Session.Progress, Coordinator.IsVideoCrowded, VideoMemory.AlwaysPlanned(CardTotal), Coordinator.IsVideoFromDisk,
             oneLevel: VideoKinds.Of(Session.Making?.Kind ?? Model) is not null)
         : Queue.IsRunning ? QueueWords.Between(Queue.KeepEvery)
-        : Kind is { } kind ? VideoPanels.Ready(Estimate(), kind, Shape, VideoLoraNames.Count(_loras, Catalog))
+        : Kind is { } kind ? VideoPanels.Ready(Estimate(), kind, Shape, VideoLoraNames.Count(_loras, Catalog), ModelTitle)
         : VideoPanels.Ready(Estimate(), Quality, Shape, _controls.Faster, VideoLoraNames.Count(_loras, Catalog));
 
     /// <summary>The line beside Draw: "Clip 3 of 12 · " first while a queue runs.</summary>
@@ -892,6 +1040,7 @@ else
 
     /// <summary>Why Add to queue cannot be pressed now (the sentence is empty), or null.</summary>
     private string? AddWhy => Build().Problems() is { Count: > 0 } problems ? string.Join(" ", problems)
+        : CopyWhy is { } copy ? copy
         : Queue.Room == 0 ? QueueWords.NoRoom(0, Queue.DoneCount > 0)
         : null;
 
@@ -908,7 +1057,7 @@ else
         _error = null;
         _note = null;
         if (_resolvedFor != Model) Resolve();
-        var (entry, problem) = Queue.Add(Session.Sentence, Session.Frame, Quality, Shape, _controls.Faster, _addTimes, Model, _loras);
+        var (entry, problem) = Queue.Add(Session.Sentence, Session.Frame, Quality, Shape, _controls.Faster, _addTimes, Model, _loras, Checkpoint);
         _queueNote = problem ?? QueueWords.Added(entry!);
     }
 
@@ -957,7 +1106,8 @@ else
             // _starting stays set until the run ends: until the pool thread has marked the queue running, Busy is still
             // false, and a second Start in between would be refused with "The queue is running" (M29 step 5's review).
             // Each clip is made with the files of its own model (M37 step 4): a queue can hold clips of both.
-            var run = Task.Run(() => Queue.RunAsync(Session, Video, request => VideoFolders.ModelFor(root, VideoFiles.For(request.Kind)),
+            // A checkpoint kind's clip with its own checkpoint (M38 step 5): the entry's request names it.
+            var run = Task.Run(() => Queue.RunAsync(Session, Video, request => VideoFolders.ModelFor(root, request),
                 request => EstimateFor(request), KeepQueuedAsync, _left.Token));
             var ended = await run;
             foreach (var entry in Queue.Entries.Where(e => e.Loras is not null && e.Done.Count(d => d.End != QueueClipEnd.Skipped) > madeBefore.GetValueOrDefault(e.Id)))
@@ -1169,7 +1319,7 @@ else
         _note = null;
         var request = Build();
         var estimate = Estimate();
-        var model = VideoFolders.ModelFor(_root, VideoFiles.For(request.Kind));
+        var model = VideoFolders.ModelFor(_root, request);
         var chatWasIn = Engine.IsLoaded;
         try
         {
@@ -1400,7 +1550,14 @@ else
         var clip = kept.HasStartFrame && kept.StartFrame is null ? await Clips.GetAsync(kept.Id) ?? kept : kept;
         var (like, problem) = VideoLike.Of(clip);
         if (like is null) return problem;
-        if (!_readyModels.Contains(like.Controls.Model)) return VideoPanels.ModelNotHere(like.Controls.Model);
+        // The folders may have changed since the page read them (a checkpoint deleted or copied in Models).
+        await LookCheckpointsAsync();
+        // A checkpoint's clip is put back only with that checkpoint (M38 step 5): DOG.ai can't download one, so a
+        // checkpoint that is gone is said, by the owner's name for it (also when no checkpoint is listed but its text
+        // encoder is here). One whose copy isn't made is put back, and the line before Draw says what to do.
+        if (like.Controls.Checkpoint is { } wanted && (_ltxShared || _choosable.Contains(like.Controls.Model)) && !_listed.Any(c => SameCheckpoint(c.Path, wanted)))
+            return VideoPanels.CheckpointNotHere(Names.NameOf(wanted));
+        if (!_choosable.Contains(like.Controls.Model)) return VideoPanels.ModelNotHere(like.Controls.Model);
         _puttingOn = true;
         try
         {
@@ -1453,14 +1610,17 @@ else
     /// </summary>
     private async Task PutOnAsync(VideoContinue next)
     {
+        await LookCheckpointsAsync();
         var own = next.Controls.Model;
-        var here = _readyModels.Contains(own);
+        // A checkpoint's clip goes on with that checkpoint while it is listed (M38 step 5), as a model goes on with itself.
+        var here = _choosable.Contains(own) && (next.Controls.Checkpoint is not { } wanted || _listed.Any(c => SameCheckpoint(c.Path, wanted)));
+        var ownName = VideoKinds.Of(own) is { FromCheckpoint: true } ownKind && next.Controls.Checkpoint is not null ? VideoPanels.ModelName(ownKind, next.Controls.Checkpoint, Names) : null;
         _puttingOn = true;
         try
         {
             Session.Type(next.Sentence);
             Session.Hold(next.Frame);
-            await SetAsync(here ? next.Controls : next.Controls with { Model = Model });
+            await SetAsync(here ? next.Controls : next.Controls with { Model = Model, Checkpoint = Checkpoint });
             _seed = SeedChoice.New;
             if (here)
             {
@@ -1473,7 +1633,8 @@ else
             _puttingOn = false;
         }
         _error = null;
-        _note = VideoPanels.Continued(next, VideoMemory.CardCanMake(CardTotal, VideoQuality.Better), here ? null : Model);
+        _note = VideoPanels.Continued(next, VideoMemory.CardCanMake(CardTotal, VideoQuality.Better), here ? null : Model,
+            here || Kind is not { FromCheckpoint: true } ? null : ModelTitle, ownName);
     }
 
     /// <summary>"Continue the clip" on the try shown.</summary>
@@ -1640,6 +1801,9 @@ else
         Engine.Changed -= Refresh;
         Downloads.Completed -= OnDownloaded;
         Catalog.Changed -= OnLoraNotes;
+        Names.Changed -= Refresh;
+        Copier.Changed -= Refresh;
+        Copier.Finished -= OnCopied;
         _ticker?.Dispose();
         Engine.Changed -= OnChatModelChanged;
         Voices.Changed -= OnVoicesChanged;

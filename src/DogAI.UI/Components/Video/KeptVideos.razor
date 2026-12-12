@@ -6,6 +6,7 @@
 @inject IDesktopShell Desktop
 @inject IJSRuntime JS
 @inject VideoLoraCatalog LoraCatalog
+@inject VideoCheckpointNames CheckpointNames
 
 @* The Video section's Kept videos tab (M20 step 5), modelled on Images › Kept pictures: the clips kept on the Make tab
    (owner kind Video only), newest first, a page at a time, as their stills. A clip opens large and plays (from a blob:
@@ -83,7 +84,7 @@
     <Modal Title="Kept video" Class="wide picture-view kept-view kept-clip-view" OnClose="CloseAsync">
         <video class="picture-large kept-clip-player" id="kept-clip-player" @ref="_player" loop playsinline controls muted
                style="@($"aspect-ratio:{viewed.Width}/{viewed.Height}")" aria-label="@($"Kept video {viewed.Id}")"></video>
-        <p class="small kept-meta" id="kept-clip-meta">@VideoPanels.KeptMeta(viewed, Local(viewed.CreatedAt), LoraCatalog)</p>
+        <p class="small kept-meta" id="kept-clip-meta">@VideoPanels.KeptMeta(viewed, Local(viewed.CreatedAt), LoraCatalog, CheckpointNames)</p>
         @if (viewed.Joined)
         {
             <Hint id="kept-clip-joined" About="joined clips" Tip="@VideoPanels.JoinLine"><Marked Text="@(VideoPanels.JoinedAbout(viewed.Parts))" /></Hint>

@@ -74,6 +74,9 @@ public sealed class VideoServer : IVideoEngine, IDisposable
     /// <summary>The model that clip was made with (M37 step 4): another model's clip reads other files, so it does not start warm.</summary>
     public VideoModelKind? LastMadeKind { get; private set; }
 
+    /// <summary>The checkpoint that clip was made with (M38 step 5), or null: another checkpoint is other files too. Never logged.</summary>
+    public string? LastMadeCheckpoint { get; private set; }
+
     public event Action? Changed;
 
     /// <summary>Every line the engine prints, unfiltered. For tests; never write these to a log.</summary>
@@ -241,6 +244,7 @@ public sealed class VideoServer : IVideoEngine, IDisposable
                 var result = await MakeWithAsync(api, request, progress, ct).ConfigureAwait(false);
                 LastMadeAt = DateTime.UtcNow;
                 LastMadeKind = request.Kind;
+                LastMadeCheckpoint = request.Checkpoint;
                 return result;
             }
             catch (HttpRequestException)

@@ -163,6 +163,7 @@ public partial class App : Application
             await _services.GetRequiredService<DogAI.Core.Images.SavedPicturePrompts>().LoadAsync();
             await _services.GetRequiredService<DogAI.Core.Video.VideoChoices>().LoadAsync();
             await _services.GetRequiredService<DogAI.Core.Video.VideoLoraCatalog>().LoadAsync();
+            await _services.GetRequiredService<DogAI.Core.Video.VideoCheckpointNames>().LoadAsync();
             await _services.GetRequiredService<InterfaceMemory>().LoadAsync();
             await _services.GetRequiredService<DogAI.Core.Voice.VoiceSpeeds>().LoadAsync();
 
@@ -322,6 +323,7 @@ public partial class App : Application
         // The Video section (M20 step 4): its three remembered controls, and its sentence, frame and tries in memory only.
         services.AddSingleton(sp => new DogAI.Core.Video.VideoChoices(sp.GetRequiredService<IDocumentStore>()));
         services.AddSingleton(sp => new DogAI.Core.Video.VideoLoraCatalog(sp.GetRequiredService<IDocumentStore>()));
+        services.AddSingleton(sp => new DogAI.Core.Video.VideoCheckpointNames(sp.GetRequiredService<IDocumentStore>()));
         services.AddSingleton(sp => new RamSpeed(sp.GetRequiredService<IDocumentStore>()));
         services.AddSingleton<DogAI.Core.Video.VideoSession>();
         services.AddSingleton<DogAI.Core.Video.VideoQueue>();

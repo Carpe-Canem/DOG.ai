@@ -63,10 +63,11 @@ public sealed record QueueEntry(
     int Times,
     IReadOnlyList<QueueOutcome> Done,
     VideoModelKind Model = VideoModelKind.Wan22Ti2v5B,
-    IReadOnlyList<VideoLora>? Loras = null)
+    IReadOnlyList<VideoLora>? Loras = null,
+    string? Checkpoint = null)
 {
     /// <summary>The request for one of its clips (-1: a new seed), put together as Draw's is (<see cref="VideoRequests.For"/>).</summary>
-    public VideoRequest Request(long seed = -1) => VideoRequests.For(Model, Sentence, Quality, Shape, seed, Frame?.Bytes, Faster, Loras);
+    public VideoRequest Request(long seed = -1) => VideoRequests.For(Model, Sentence, Quality, Shape, seed, Frame?.Bytes, Faster, Loras, Checkpoint);
 
     /// <summary>How many of its clips are still to be made.</summary>
     public int Left => Math.Max(0, Times - Done.Count);
@@ -155,10 +156,11 @@ public sealed class VideoQueue
     /// <param name="model">The video model chosen (M37 step 4); a model with one level takes neither the quality nor Faster.</param>
     /// <param name="loras">The LoRA files the Make tab would send now, or null.</param>
     public (QueueEntry? Entry, string? Problem) Add(string sentence, VideoFrame? frame, VideoQuality quality, PictureShape shape, bool faster, int times = 1,
-        VideoModelKind model = VideoModelKind.Wan22Ti2v5B, IReadOnlyList<VideoLora>? loras = null)
+        VideoModelKind model = VideoModelKind.Wan22Ti2v5B, IReadOnlyList<VideoLora>? loras = null, string? checkpoint = null)
     {
         times = Seeds == QueueSeeds.Same ? 1 : Math.Clamp(times, 1, MaxTimes);
-        var entry = new QueueEntry(0, (sentence ?? "").Trim(), frame, quality, frame?.Shape ?? shape, faster, times, [], model, loras is { Count: > 0 } ? [.. loras] : null);
+        var entry = new QueueEntry(0, (sentence ?? "").Trim(), frame, quality, frame?.Shape ?? shape, faster, times, [], model, loras is { Count: > 0 } ? [.. loras] : null,
+            VideoKinds.Of(model) is { FromCheckpoint: true } && checkpoint is not null ? ImageModelCatalog.Normalise(checkpoint) : null);
         if (entry.Request().Problems() is { Count: > 0 } problems) return (null, string.Join(" ", problems));
         lock (_gate)
         {
@@ -533,8 +535,9 @@ public static class QueueWords
     /// One entry's settings in a few words: "Quick · Wide · Faster" for the 5B (its qualities are its own), the model's
     /// name where the model has one level ("Wan 2.2 I2V 14B · Wide"), and how many LoRAs ("· 1 LoRA"; a pair is one).
     /// </summary>
-    public static string Settings(QueueEntry entry, VideoLoraCatalog? catalog = null) =>
-        (VideoKinds.Of(entry.Model) is { } kind ? $"{kind.Title} · {entry.Shape}" : $"{entry.Quality} · {entry.Shape}{(entry.Faster ? " · Faster" : "")}")
+    /// <param name="checkpoints">The owner's names for checkpoints (M38 step 5); without it a checkpoint goes by its file's name.</param>
+    public static string Settings(QueueEntry entry, VideoLoraCatalog? catalog = null, VideoCheckpointNames? checkpoints = null) =>
+        (VideoKinds.Of(entry.Model) is { } kind ? $"{VideoPanels.ModelName(kind, entry.Checkpoint, checkpoints)} · {entry.Shape}" : $"{entry.Quality} · {entry.Shape}{(entry.Faster ? " · Faster" : "")}")
         + (VideoLoraNames.Count(entry.Loras, catalog) is { } loras ? " · " + loras : "");
 
     /// <summary>An entry's sentence cut short at a word, for its line in the list (the whole sentence is its title).</summary>

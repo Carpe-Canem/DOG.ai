@@ -249,10 +249,11 @@ public static class VideoRequests
     /// </summary>
     /// <param name="quality">The 5B's quality; a kind has none.</param>
     /// <param name="faster">The 5B's choice "Faster"; it does nothing for a kind and is not passed on to one.</param>
+    /// <param name="checkpoint">A checkpoint kind's checkpoint (M38 step 5: LTX-2.3), by its path inside the checkpoints folder; ignored for any other model.</param>
     public static VideoRequest For(VideoModelKind model, string sentence, VideoQuality quality, PictureShape shape, long seed = -1,
-        byte[]? startFrame = null, bool faster = false, IReadOnlyList<VideoLora>? loras = null)
+        byte[]? startFrame = null, bool faster = false, IReadOnlyList<VideoLora>? loras = null, string? checkpoint = null)
     {
-        if (VideoKinds.Of(model) is { } kind) return kind.Request(sentence, shape, seed, startFrame, loras);
+        if (VideoKinds.Of(model) is { } kind) return kind.Request(sentence, shape, seed, startFrame, loras, checkpoint);
         var request = VideoRequest.For(sentence, quality, shape, seed, startFrame, faster);
         return loras is { Count: > 0 } ? request with { Loras = [.. loras] } : request;
     }

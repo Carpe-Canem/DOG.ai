@@ -3,6 +3,7 @@
 @inject VideoQueue Queue
 @inject DogAI.Core.Privacy.IAppLock AppLock
 @inject VideoLoraCatalog LoraCatalog
+@inject VideoCheckpointNames CheckpointNames
 
 @* The Video section's queue (M29 step 2), under the composer on the Make tab: the entries Add to queue made, each with
    its first frame, its settings, how many clips of it, a mark for each clip done, and up, down and Remove; the seeds;
@@ -32,7 +33,7 @@
                     </span>
                     <span class="video-queue-text">
                         <span class="video-queue-sentence" title="@entry.Sentence">@QueueWords.Short(entry.Sentence)</span>
-                        <span class="small video-queue-meta">@QueueWords.Settings(entry, LoraCatalog)</span>
+                        <span class="small video-queue-meta">@QueueWords.Settings(entry, LoraCatalog, CheckpointNames)</span>
                         @if (entry.Done.Count > 0 || current)
                         {
                             <span class="video-queue-marks">

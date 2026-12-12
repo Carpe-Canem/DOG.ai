@@ -7,10 +7,10 @@
 @inject DownloadManager Downloads
 @inject SdServerLocator PictureLocator
 
-@if (_looks is not null && !_looks.Any(l => l.Ready))
+@if (_now is not null && !VideoSets.Any(_now))
 {
-    var line = VideoKindDownloads.Missing(_looks);
-    <div class="notice" id="video-model-missing" data-state="@VideoSets.StateOf(_looks)">
+    var line = VideoKindDownloads.Missing(_now.Looks, VideoReady.Listed(_now.Checkpoints).Count);
+    <div class="notice" id="video-model-missing" data-state="@VideoSets.StateOf(_now.Looks)">
         <span>@line.Text <a class="link-text" href="@line.Address">@line.PlaceName</a>.</span>
     </div>
 }
@@ -22,10 +22,10 @@
 }
 
 @code {
-    /// <summary>What the caller already looked at (every model's set, as <see cref="VideoSets.Look"/> gives them), so the folder is not read twice; null reads it here.</summary>
-    [Parameter] public IReadOnlyList<VideoLook>? Looks { get; set; }
+    /// <summary>What the caller already looked at (every model's set and the checkpoints, as <see cref="VideoSets.Read"/> gives them), so the folders are not read twice; null reads them here.</summary>
+    [Parameter] public VideoSetsNow? Looks { get; set; }
 
-    private IReadOnlyList<VideoLook>? _looks;
+    private VideoSetsNow? _now;
     private bool _engineMissing;
 
     protected override void OnInitialized()
@@ -37,15 +37,15 @@
     protected override async Task OnParametersSetAsync()
     {
         _engineMissing = PictureLocator.Find() is null;
-        _looks = Looks ?? await ReadAsync();
+        _now = Looks ?? await ReadAsync();
     }
 
-    private async Task<IReadOnlyList<VideoLook>> ReadAsync()
+    private async Task<VideoSetsNow> ReadAsync()
     {
         var root = (await SettingsStore.LoadAsync()).VideoFolder();
         _root = root;
         var jobs = Downloads.Jobs;
-        return await Task.Run(() => VideoSets.Look(root, jobs));
+        return await Task.Run(() => VideoSets.Read(root, jobs));
     }
 
     private string? _root;
@@ -59,12 +59,12 @@
         var now = string.Join(";", VideoSets.Models.Select(m => string.Join(",", VideoDownloadJobs.Arriving(Downloads.Jobs, _root, m))));
         if (now == _arrivingShown) return;
         _arrivingShown = now;
-        _ = InvokeAsync(async () => { _looks = await ReadAsync(); StateHasChanged(); });
+        _ = InvokeAsync(async () => { _now = await ReadAsync(); StateHasChanged(); });
     }
 
     private void OnCompleted(DownloadJob job)
     {
-        if (Looks is null && job.UseCase == VideoDownloads.UseCase) _ = InvokeAsync(async () => { _looks = await ReadAsync(); StateHasChanged(); });
+        if (Looks is null && job.UseCase == VideoDownloads.UseCase) _ = InvokeAsync(async () => { _now = await ReadAsync(); StateHasChanged(); });
     }
 
     public void Dispose()

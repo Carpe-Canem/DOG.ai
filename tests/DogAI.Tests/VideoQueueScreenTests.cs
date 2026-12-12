@@ -19,7 +19,8 @@ public class VideoQueueScreenTests
         var page = Ui("Pages", "VideoMake.razor");
         // Off the page's thread, as Draw: the run waits minutes on the engine.
         // Each clip with the files of its own model (M37 step 4: a queue can hold clips of both).
-        Assert.Contains("var run = Task.Run(() => Queue.RunAsync(Session, Video, request => VideoFolders.ModelFor(root, VideoFiles.For(request.Kind)),", page);
+        // An LTX-2.3 clip with its own checkpoint (M38 step 5): the entry's request names it.
+        Assert.Contains("var run = Task.Run(() => Queue.RunAsync(Session, Video, request => VideoFolders.ModelFor(root, request),", page);
         // A Start or a Draw still on its way when the page is left starts nothing (M29 step 5's review).
         Assert.Contains("var made = await Task.Run(() => Session.MakeAsync(Video, model, request, estimate, _left.Token));", page);
         Assert.Contains("var ended = await run;", page);
@@ -48,7 +49,7 @@ public class VideoQueueScreenTests
         Assert.Contains("if (Queue.Seeds == QueueSeeds.Same && Queue.Seed is null) Queue.SetSeeds(QueueSeeds.Same, _controls.Seed);", page);
         // A full queue says why Add to queue is off, on screen.
         Assert.Contains("<Warn id=\"video-queue-full\">@QueueWords.NoRoom(0, Queue.DoneCount > 0)</Warn>", Ui("Components", "Video", "VideoQueuePanel.razor"));
-        Assert.Contains("Queue.Add(Session.Sentence, Session.Frame, Quality, Shape, _controls.Faster, _addTimes, Model, _loras)", page);
+        Assert.Contains("Queue.Add(Session.Sentence, Session.Frame, Quality, Shape, _controls.Faster, _addTimes, Model, _loras, Checkpoint)", page);
     }
 
     [Fact]

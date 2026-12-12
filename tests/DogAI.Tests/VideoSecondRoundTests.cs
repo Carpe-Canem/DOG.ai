@@ -199,8 +199,8 @@ public class VideoSecondRoundTests
     public async Task Faster_is_remembered_with_the_other_controls_and_an_older_document_reads_off()
     {
         // What is written: the controls (the model and the LoRAs in use since M37 step 4), never the seed (M28), the sentence, the frame or a clip.
-        Assert.Equal(["Faster", "Loras", "Model", "Quality", "Shape"], typeof(VideoChoices.VideoDocument).GetProperties().Select(p => p.Name).Order());
-        Assert.Equal(["Faster", "Model", "Quality", "Seed", "Shape"], typeof(VideoControls).GetProperties().Select(p => p.Name).Order());
+        Assert.Equal(["Checkpoint", "Faster", "Loras", "Model", "Quality", "Shape"], typeof(VideoChoices.VideoDocument).GetProperties().Select(p => p.Name).Order());
+        Assert.Equal(["Checkpoint", "Faster", "Model", "Quality", "Seed", "Shape"], typeof(VideoControls).GetProperties().Select(p => p.Name).Order());
         Assert.False(new VideoControls().Faster);
 
         var docs = new MemoryDocumentStore();

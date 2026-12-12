@@ -26,11 +26,18 @@ public static class VideoKindDownloads
     /// name and what it lacks; with nothing of either, that making clips requires one.
     /// </summary>
     /// <param name="looks">Each model's set as <c>VideoLibrary.Look</c> found it, none of them ready.</param>
-    public static PlaceLine Missing(IReadOnlyList<VideoLook> looks)
+    /// <param name="checkpoints">
+    /// For a checkpoint kind whose shared files are all here (M38 step 5: LTX-2.3's text encoder): how many usable
+    /// checkpoints are in its folder. Such a kind still makes no clip without one whose copy is made, and that is said
+    /// with a link to On this PC › Video, where checkpoints are listed and copies made.
+    /// </param>
+    public static PlaceLine Missing(IReadOnlyList<VideoLook> looks, int checkpoints = 0)
     {
         var place = (ModelsPlaces.GetVideoName, ModelsPlaces.Address(ModelsPlaces.GetVideo));
         if (looks.Where(l => l.State == "arriving").Select(l => VideoKinds.TitleOf(l.Kind)).ToList() is { Count: > 0 } arriving)
             return new($"{VideoDownloads.Join(arriving)} {(arriving.Count == 1 ? "is" : "are")} being downloaded. {(arriving.Count == 1 ? "Its" : "Their")} progress is in", place.Item1, place.Item2);
+        if (looks.FirstOrDefault(l => l.Ready && VideoKinds.Of(l.Kind) is { FromCheckpoint: true }) is { } shared)
+            return LtxWords.Missing(VideoKinds.Of(shared.Kind)!, checkpoints);
         var partly = looks.Where(l => l.State == "incomplete").ToList();
         if (partly.Count == 0) return new("Making clips requires a video model. Get one in", place.Item1, place.Item2);
         var lacks = partly.Select(l => $"{VideoKinds.TitleOf(l.Kind)} is missing {VideoDownloads.Join(l.NotReady.Select(r => VideoDownloads.TitleOf(r, l.Kind).ToLowerInvariant()))}.");
@@ -329,6 +336,33 @@ public static class LtxWords
 
     /// <summary>Said of an LTX-2.3 checkpoint found among the other files of the video folder.</summary>
     public const string InWrongFolder = "To use it, move it into the checkpoints folder.";
+
+    /// <summary>
+    /// The Video page's line when the text encoder is here and no checkpoint has its copy made (M38 step 5), with a
+    /// link to On this PC › Video: none in the folder, or none copied yet.
+    /// </summary>
+    public static PlaceLine Missing(VideoKind kind, int checkpoints) => checkpoints == 0
+        ? new($"{kind.Title}’s text encoder is here. Making clips with it requires a checkpoint you add. Where to put one is in", ModelsPlaces.VideoName, ModelsPlaces.Address(ModelsPlaces.Video))
+        : checkpoints == 1
+            ? new($"DOG.ai makes clips from its own copy of your {kind.Title} checkpoint, and that copy isn’t made yet. Make it in", ModelsPlaces.VideoName, ModelsPlaces.Address(ModelsPlaces.Video))
+            : new($"DOG.ai makes clips from its own copy of a checkpoint, and none of your {kind.Title} checkpoints has one yet. Make one in", ModelsPlaces.VideoName, ModelsPlaces.Address(ModelsPlaces.Video));
+
+    /// <summary>
+    /// The line before Draw on the Video page while the checkpoint chosen can't be used yet (M38 step 5), or null
+    /// when its copy is made: being made now, not made, or made from the checkpoint as it was. The words of
+    /// <see cref="LtxCheckpoints.CopyProblem"/>, then where the copy is made (the page links that place).
+    /// </summary>
+    public static string? BeforeDraw(LtxCopyState copy, bool copyingThis, int percent) =>
+        copyingThis ? $"DOG.ai is making its copy of this checkpoint ({percent}%). **Draw** can be pressed once it’s made."
+        : copy switch
+        {
+            LtxCopyState.Ready => null,
+            LtxCopyState.Stale => LtxCheckpoints.Stale + " Press **Make the copy** in",
+            _ => LtxCheckpoints.NotCopied + " Press **Make the copy** in",
+        };
+
+    /// <summary>Said before Draw while the copy of another checkpoint is being made: the clip is made, slower perhaps (both read and write the disk).</summary>
+    public const string CopyingAnother = "DOG.ai is making the copy of another checkpoint meanwhile. A clip made now may take longer.";
 
     /// <summary>The ⓘ beside the checkpoints folder's path.</summary>
     public const string FolderMore = "DOG.ai keeps its copies in the folder .running inside it. When a checkpoint is deleted, also outside DOG.ai, DOG.ai deletes its copy too.";

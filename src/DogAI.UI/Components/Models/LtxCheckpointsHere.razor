@@ -7,6 +7,7 @@
 @inject LtxCopier Copier
 @inject CardCoordinator Card
 @inject IDesktopShell Desktop
+@inject VideoCheckpointNames Names
 
 <div class="part-label ltx-head" id="ltx-checkpoints-head">Checkpoints</div>
 <Hint Class="note" About="the checkpoints folder" Tip="@LtxWords.FolderMore">
@@ -26,7 +27,24 @@ else
             var copyWhy = CopyWhy(file);
             <div class="model ltx-checkpoint" data-checkpoint="@file.Path" data-state="@state">
                 <div class="li-text">
-                    <div class="model-name">@Path.GetFileName(file.Path)<span class="video-file-word">@LtxWords.Word(state)</span></div>
+                    <div class="model-name">
+                        @* The owner's own name for it first (M38 step 5: the Video page's Model list goes by it), its file's name under it. *@
+                        <span class="ltx-name">@Names.NameOf(file.Path)</span><span class="video-file-word">@LtxWords.Word(state)</span>
+                        @if (Names.Own(file.Path) is not null)
+                        {
+                            <span class="small ltx-file">@Path.GetFileName(file.Path)</span>
+                        }
+                    </div>
+                    @if (_naming is { } naming && string.Equals(naming, file.Path, StringComparison.OrdinalIgnoreCase))
+                    {
+                        <div class="row ltx-naming">
+                            <input class="field" id="ltx-own-name" maxlength="@VideoCheckpointNames.MaxName" aria-label="Your name for this checkpoint"
+                                   placeholder="@VideoCheckpointNames.FileTitle(file.Path)" @bind="_newName" @bind:event="oninput" />
+                            <button class="btn primary" id="ltx-name-save" disabled="@(VideoCheckpointNames.NameProblem(_newName) is not null)" @onclick="() => NameAsync(file)">Save</button>
+                            <button class="btn" id="ltx-name-cancel" @onclick="() => _naming = null">Cancel</button>
+                        </div>
+                        <Hint id="ltx-name-about">The <UiName>Model</UiName> list in <UiName>Video</UiName> goes by this name. Leave it empty for the file’s name.</Hint>
+                    }
                     <div class="model-meta video-path">checkpoints\@file.Path.Replace('/', '\\') · @Sizes.Gb(file.Size)</div>
                     <div class="small ltx-state" data-note="state"><Marked Text="@LtxWords.Line(state, file.Verdict.Note, Copier.Percent)" /></div>
                     @if (state is "copying" or "checking")
@@ -66,6 +84,10 @@ else
                     {
                         <button class="btn" data-act="cancel-copy" @onclick="Copier.Cancel">Cancel</button>
                     }
+                    @if (file.Verdict.Usable)
+                    {
+                        <button class="btn" data-act="name" @onclick="() => StartNaming(file)">Name…</button>
+                    }
                     <button class="btn danger" data-act="delete" disabled="@(DeleteWhy(file) is not null || _busy)" @onclick="() => _confirm = file">Delete…</button>
                 </div>
             </div>
@@ -84,7 +106,10 @@ else
 {
     <Modal Title="Delete this checkpoint?" OnClose="() => _confirm = null">
         <div id="ltx-delete-confirm">
-            <p><b>@Path.GetFileName(doomed.Path)</b></p>
+            <p><b>@Names.NameOf(doomed.Path)</b>@if (Names.Own(doomed.Path) is not null)
+                {
+                    <span class="ltx-file-inline"> (@Path.GetFileName(doomed.Path))</span>
+                }</p>
             <p>@LtxWords.DeleteCheckpoint(doomed.Size, CopySizeOf(doomed))</p>
             <p id="ltx-delete-not-back">@LtxWords.DeleteNotBack</p>
             <div class="row end">
@@ -142,6 +167,7 @@ else
     {
         Copier.Changed += Refresh;
         Card.Changed += Refresh;
+        Names.Changed += Refresh;
     }
 
     private void Refresh() => InvokeAsync(StateHasChanged);
@@ -156,6 +182,29 @@ else
         var read = await Task.Run(() => wanted.ToDictionary(f => f.Path, f => (LtxCheckpointLibrary.CopyBytes(new FileInfo(f.FullPath)), LtxCheckpointLibrary.RoomFor(root, f.Path)), StringComparer.OrdinalIgnoreCase));
         _sizes.Clear();
         foreach (var (path, sizes) in read) _sizes[path] = sizes;
+    }
+
+    /// <summary>The checkpoint being named, and what is typed for it.</summary>
+    private string? _naming, _newName;
+
+    private void StartNaming(LtxCheckpointFile file)
+    {
+        _error = null;
+        _naming = file.Path;
+        _newName = Names.Own(file.Path) ?? "";
+    }
+
+    private async Task NameAsync(LtxCheckpointFile file)
+    {
+        try
+        {
+            await Names.SetAsync(file.Path, _newName);
+            _naming = null;
+        }
+        catch (InvalidOperationException e)
+        {
+            _error = e.Message;
+        }
     }
 
     private void StartCopy(LtxCheckpointFile file)
@@ -207,5 +256,6 @@ else
     {
         Copier.Changed -= Refresh;
         Card.Changed -= Refresh;
+        Names.Changed -= Refresh;
     }
 }

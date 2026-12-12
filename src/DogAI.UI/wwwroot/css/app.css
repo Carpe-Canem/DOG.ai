@@ -1155,6 +1155,12 @@ div.math[data-math] { margin: .6em 0; text-align: center; }
 .ltx-checkpoint[data-state=ready] .video-file-word { border-color: var(--ok); color: var(--ok); }
 .ltx-checkpoint[data-state=copying] .video-file-word, .ltx-checkpoint[data-state=checking] .video-file-word { border-color: var(--accent); color: var(--text); }
 .ltx-checkpoint[data-state=unusable] .model-name { color: var(--muted); }
+/* M38 step 5: a checkpoint's own name, its file's name under it, and the box to name it. */
+.ltx-file { display: block; font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
+.ltx-name { overflow-wrap: anywhere; }
+.ltx-file-inline { color: var(--muted); overflow-wrap: anywhere; }
+.ltx-naming { margin-top: 6px; flex-wrap: wrap; gap: 8px; }
+.ltx-naming .field { flex: 1 1 200px; min-width: 0; }
 .video-lora-role-file { display: block; font-family: var(--mono); font-size: .78em; overflow-wrap: anywhere; }
 .test-picture { display: block; max-width: min(320px, 100%); border-radius: min(var(--r), 12px); border: 1px solid var(--line); margin-top: 8px; }
 .test-picture.kept-picture { max-width: 72px; margin: 0 12px 0 0; float: left; }

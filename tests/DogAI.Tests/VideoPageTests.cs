@@ -45,9 +45,9 @@ public class VideoPageTests : IDisposable
     [Fact]
     public void The_document_holds_the_model_and_the_loras_in_use_and_still_no_sentence()
     {
-        Assert.Equal(["Faster", "Loras", "Model", "Quality", "Shape"], typeof(VideoChoices.VideoDocument).GetProperties().Select(p => p.Name).Order());
+        Assert.Equal(["Checkpoint", "Faster", "Loras", "Model", "Quality", "Shape"], typeof(VideoChoices.VideoDocument).GetProperties().Select(p => p.Name).Order());
         Assert.Equal(["Path", "Strength"], typeof(VideoChoices.VideoLoraChoice).GetProperties().Select(p => p.Name).Order());
-        Assert.Equal(["Faster", "Model", "Quality", "Seed", "Shape"], typeof(VideoControls).GetProperties().Select(p => p.Name).Order());
+        Assert.Equal(["Checkpoint", "Faster", "Model", "Quality", "Seed", "Shape"], typeof(VideoControls).GetProperties().Select(p => p.Name).Order());
         // A document from before M37 reads as the 5B.
         Assert.Equal(FiveB, new VideoControls().Model);
     }
@@ -340,7 +340,7 @@ public class VideoPageTests : IDisposable
         Assert.Equal("The kept video’s sentence, first frame, model, shape and LoRAs are back, with a new seed. **Draw** makes another clip like it. Press **Keep** under **Seed** for its own seed (31).",
             VideoPanels.PutBack(kindLike, true, sameLoras: false));
         var left = VideoPanels.PutBack(kindLike, true, sameLoras: false, [("Salt*", true), ("Thistle", false), ("Oak", false)]);
-        Assert.EndsWith(" The LoRA Salt\\* isn’t in the video LoRA folder anymore, so DOG.ai leaves it out. The LoRAs Thistle and Oak were made for the other video model, so DOG.ai leaves them out.", left);
+        Assert.EndsWith(" The LoRA Salt\\* isn’t in the video LoRA folder anymore, so DOG.ai leaves it out. The LoRAs Thistle and Oak were made for another video model, so DOG.ai leaves them out.", left);
         Assert.DoesNotContain("the same clip", left);
         Assert.Equal(["Draw", "Keep", "Seed"], ScreenNames.Names(left));
         // The 5B's note is the one it had.
@@ -638,8 +638,10 @@ public class VideoPageScreenTests
             Assert.Contains($"id=\"{id}\"", page);
         Assert.Contains("<Fold Id=\"@VideoPanels.Model\"", page);
         Assert.Contains("<Fold Id=\"@VideoPanels.Loras\"", page);
-        // Only the sets that are on this PC are listed, and the model cannot change under a clip being made.
-        Assert.Contains("@foreach (var m in _readyModels)", page);
+        // Only the sets that are on this PC are listed (with LTX-2.3 each checkpoint by itself, M38 step 5), and the
+        // model cannot change under a clip being made.
+        Assert.Contains("@foreach (var m in _choosable)", page);
+        Assert.Contains("@foreach (var c in _listed)", page);
         Assert.Contains("id=\"video-model-pick\" title=\"The video model DOG.ai makes clips with here\" disabled=\"@Busy\"", page);
         // The finder is handed only the LoRAs that fit the model, and the ones in use.
         Assert.Contains("<VideoLoraFinderBox Id=\"video-finder\" Items=\"@_fitting\" InUse=\"@_inUse\" OnPick=\"UseLoraAsync\" />", page);
@@ -654,7 +656,7 @@ public class VideoPageScreenTests
         build = build[..build.IndexOf("private VideoEstimate Estimate()", StringComparison.Ordinal)];
         Assert.Contains("if (_resolvedFor != Model) Resolve();", build);
         Assert.DoesNotContain("VideoLoraUses.Rows(", build);
-        Assert.Contains("VideoRequests.For(Model, Session.Sentence, Quality, Shape, _controls.Seed ?? -1, Session.Frame?.Bytes, _controls.Faster, _loras)", build);
+        Assert.Contains("VideoRequests.For(Model, Session.Sentence, Quality, Shape, _controls.Seed ?? -1, Session.Frame?.Bytes, _controls.Faster, _loras, Checkpoint)", build);
     }
 
     [Fact]
@@ -669,14 +671,14 @@ public class VideoPageScreenTests
         Assert.Contains("<Warn id=\"video-uses-full\" role=\"status\">@_loraNote</Warn>", page);
         // The first frame a model requires, the card DOG.ai was not tried on, and the model's own memory lines before Draw.
         Assert.Contains("<Warn Class=\"video-loose\" id=\"video-needs-frame\"><Marked Text=\"@(NeedsFrame)\" /></Warn>", page);
-        Assert.Contains("<Warn id=\"video-kind-untried\">@VideoKindDownloads.Untried</Warn>", page);
+        Assert.Contains("<Warn id=\"video-kind-untried\">@Kind.Untried</Warn>", page);
         Assert.Contains("return VideoKindWords.BeforeDraw(kind, request, _reading, Coordinator.GuestsHoldMemory) ?? VideoKindWords.SlowBefore(kind, _reading, Coordinator.GuestsHoldMemory);", page);
         // A clip's LoRAs are matched to the files as they are at that moment: the folder is read again before a
         // put-back, or a LoRA deleted since the page opened would be called "back" in the note (seen in the app).
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(page, @"await ScanLorasAsync\(\);\s+await SetUsesAsync\(VideoLoraUses\.FromRequest\(").Count);
         Assert.Contains("<Warn id=\"video-slow\" role=\"status\"><Marked Text=\"@(SlowLine)\" /></Warn>", page);
-        // The required frame is said once, beside the frame, not again in red under the box.
-        Assert.Contains("&& p != NeedsFrame)", page);
+        // The required frame is said once, beside the frame, not again in red under the box; so is a checkpoint's copy (M38 step 5).
+        Assert.Contains("&& p != NeedsFrame && p != CopyWhy)", page);
     }
 
     [Fact]
@@ -702,19 +704,26 @@ public class VideoPageScreenTests
     public void Every_place_that_asks_whether_clips_can_be_made_knows_both_models()
     {
         var page = Ui("Pages", "VideoMake.razor");
-        Assert.Contains("VideoSets.Look(root, jobs)", page);
+        // Since M38 step 5 they read the checkpoints folder too (VideoSets.Read), and LTX-2.3 counts only with a
+        // checkpoint whose copy is made (VideoReady.CanMake, through VideoSets.Ready and VideoSets.Any).
+        Assert.Contains("VideoSets.Read(root, jobs)", page);
         Assert.Contains("<VideoModelMissing Looks=\"_looks\" />", page);
         Assert.Contains("private bool CanMake => _readyModels.Count > 0 && _engine is not null && _root is not null;", page);
+        Assert.Contains("_readyModels = VideoSets.Ready(now);", page);
         var missing = Ui("Components", "Video", "VideoModelMissing.razor");
-        Assert.Contains("VideoKindDownloads.Missing(_looks)", missing);
+        Assert.Contains("VideoKindDownloads.Missing(_now.Looks, VideoReady.Listed(_now.Checkpoints).Count)", missing);
+        Assert.Contains("!VideoSets.Any(_now)", missing);
         Assert.DoesNotContain("VideoDownloads.Missing(", missing);
-        Assert.Contains("VideoSets.Look(root, jobs))).Any(l => l.Ready)", Ui("Components", "Video", "AnimateButton.razor"));
-        // Make one like this refuses a clip of a model that is not here; Continue the clip goes on with the one that is.
-        Assert.Contains("if (!_readyModels.Contains(like.Controls.Model)) return VideoPanels.ModelNotHere(like.Controls.Model);", page);
-        Assert.Contains("VideoPanels.Continued(next, VideoMemory.CardCanMake(CardTotal, VideoQuality.Better), here ? null : Model)", page);
-        // Kept videos and the queue name a clip's model and LoRAs by the owner's names.
-        Assert.Contains("VideoPanels.KeptMeta(viewed, Local(viewed.CreatedAt), LoraCatalog)", Ui("Components", "Video", "KeptVideos.razor"));
-        Assert.Contains("QueueWords.Settings(entry, LoraCatalog)", Ui("Components", "Video", "VideoQueuePanel.razor"));
+        Assert.Contains("VideoSets.Any(await Task.Run(() => VideoSets.Read(root, jobs)))", Ui("Components", "Video", "AnimateButton.razor"));
+        Assert.Contains("now.Looks.Where(l => VideoReady.CanMake(l, now.Checkpoints))", Ui("Components", "Video", "VideoSets.cs"));
+        // Make one like this refuses a clip of a model that is not here, and a checkpoint's clip whose checkpoint is
+        // gone; Continue the clip goes on with the one that is.
+        Assert.Contains("if (!_choosable.Contains(like.Controls.Model)) return VideoPanels.ModelNotHere(like.Controls.Model);", page);
+        Assert.Contains("return VideoPanels.CheckpointNotHere(Names.NameOf(wanted));", page);
+        Assert.Contains("VideoPanels.Continued(next, VideoMemory.CardCanMake(CardTotal, VideoQuality.Better), here ? null : Model,", page);
+        // Kept videos and the queue name a clip's model, checkpoint and LoRAs by the owner's names.
+        Assert.Contains("VideoPanels.KeptMeta(viewed, Local(viewed.CreatedAt), LoraCatalog, CheckpointNames)", Ui("Components", "Video", "KeptVideos.razor"));
+        Assert.Contains("QueueWords.Settings(entry, LoraCatalog, CheckpointNames)", Ui("Components", "Video", "VideoQueuePanel.razor"));
         Assert.Contains("[VideoModelKind.Wan22Ti2v5B, .. VideoKinds.All.Select(k => k.Kind)]", Ui("Components", "Video", "VideoSets.cs"));
     }
 

@@ -15,15 +15,16 @@ public partial class VideoKindTests
     // ---- Which kinds the screens list ----
 
     [Fact]
-    public void The_models_section_lists_ltx_and_the_video_page_does_not_yet()
+    public void The_models_section_and_the_video_page_list_ltx()
     {
         Assert.Equal([VideoKinds.I2vA14B, Ltx], VideoKinds.InModels);
-        // The Video page, its missing line and the Animate… buttons go by All: LTX-2.3 joins them in step 5.
-        Assert.Equal([VideoKinds.I2vA14B], VideoKinds.All);
+        // The Video page, its missing line and the Animate… buttons go by All: LTX-2.3 joined them in step 5.
+        Assert.Equal([VideoKinds.I2vA14B, Ltx], VideoKinds.All);
         Assert.Contains("VideoKinds.InModels.Select(k => k.Kind)", ModelsUi("GetVideoTab.razor"));
         Assert.Contains("VideoKinds.InModels.Select(k => k.Kind)", ModelsUi("VideoTab.razor"));
-        // On this PC › Video's "requires a video model" line counts the models the Video page offers, so the two agree until step 5.
-        Assert.Contains("private bool AnyReady => _looks.Values.Any(l => l.Ready && (l.Kind == VideoModelKind.Wan22Ti2v5B || VideoKinds.All.Any(k => k.Kind == l.Kind)));", ModelsUi("VideoTab.razor"));
+        // On this PC › Video's "requires a video model" line asks the Video page's own rule (step 5): LTX-2.3 counts only
+        // with a checkpoint whose copy is made, so the two screens agree.
+        Assert.Contains("private bool AnyReady => _looks.Values.Any(l => VideoReady.CanMake(l, _checkpoints));", ModelsUi("VideoTab.razor"));
 
         // A download of Gemma is LTX-2.3's by its title, never the 5B's (whose row would show its progress and clear it).
         var job = new DownloadJob { Repo = VideoKinds.GemmaRepo, Title = VideoDownloadJobs.TitleOf(VideoModelKind.Ltx23), UseCase = VideoDownloads.UseCase, Folder = Video,

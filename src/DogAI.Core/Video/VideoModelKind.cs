@@ -178,6 +178,12 @@ public sealed record VideoKind(
     /// <summary>Said of a request that gives a one-model kind (or the 5B) steps for a high-noise expert it does not have.</summary>
     public const string OneModelSteps = "Only a video model with two experts has steps of its own for the high-noise one.";
 
+    /// <summary>True for a checkpoint named as a clip names it: a .safetensors file's path inside the checkpoints folder, never a full path, and never DOG.ai's own copies' folder.</summary>
+    public static bool IsCheckpointName(string? checkpoint) =>
+        checkpoint is { Length: > 0 } c && ImageRequest.IsSafeRelativePath(ImageModelCatalog.Normalise(c))
+        && c.EndsWith(".safetensors", StringComparison.OrdinalIgnoreCase)
+        && !ImageModelCatalog.Normalise(c).Split('/').Any(part => part.StartsWith('.'));
+
     /// <summary>True for a kind that is sent no flow shift (the engine takes the model's own): its <see cref="FlowShift"/> is 0.</summary>
     public bool NoFlowShift => FlowShift == 0;
 
@@ -195,13 +201,21 @@ public sealed record VideoKind(
     /// The clip the owner asks for with this kind: one level, so only the sentence, the shape, the seed, the first
     /// frame and the LoRAs are the owner's.
     /// </summary>
-    public VideoRequest Request(string sentence, PictureShape shape, long seed = -1, byte[]? startFrame = null, IReadOnlyList<VideoLora>? loras = null)
+    /// <param name="checkpoint">A checkpoint kind's checkpoint, by its path inside the checkpoints folder (M38 step 5); null for any other kind.</param>
+    public VideoRequest Request(string sentence, PictureShape shape, long seed = -1, byte[]? startFrame = null, IReadOnlyList<VideoLora>? loras = null, string? checkpoint = null)
     {
         var (width, height) = SizeOf(shape);
         return new VideoRequest(sentence.Trim(), width, height, seed, VideoDecoder.Fast, startFrame,
             Frames: Frames, Fps: Fps, Steps: Steps, Guidance: Guidance, FlowShift: FlowShift,
-            Kind: Kind, HighNoiseSteps: HighNoiseSteps, Loras: loras is { Count: > 0 } ? [.. loras] : null);
+            Kind: Kind, HighNoiseSteps: HighNoiseSteps, Loras: loras is { Count: > 0 } ? [.. loras] : null,
+            Checkpoint: FromCheckpoint && checkpoint is not null ? ImageModelCatalog.Normalise(checkpoint) : null);
     }
+
+    /// <summary>Said of a request that names a checkpoint for a model that runs none.</summary>
+    public const string NoCheckpoint = "Only an LTX-2.3 clip is made from a checkpoint.";
+
+    /// <summary>Said of a checkpoint kind's request that names no checkpoint, or one outside its folder.</summary>
+    public string PickCheckpoint => $"Choose a checkpoint for {Title} under **Model**.";
 
     /// <summary>What the kind refuses in a request, in plain words, or nothing. Asked with the request's own problems.</summary>
     public IReadOnlyList<string> Problems(VideoRequest request)
@@ -211,6 +225,8 @@ public sealed record VideoKind(
         if (NoFlowShift && request.FlowShift != 0) problems.Add($"{Title} takes no flow shift.");
         if (request.Faster) problems.Add($"{Title} has no **Faster**.");
         if (request.Decoder != VideoDecoder.Fast) problems.Add($"{Title} has only its fast decoder.");
+        // The checkpoint is optional to the engine (it is given the model's files); one that is named is a path inside its folder.
+        if (FromCheckpoint && request.Checkpoint is not null && !IsCheckpointName(request.Checkpoint)) problems.Add(PickCheckpoint);
         if (!TwoExperts) { if (request.HighNoiseSteps != 0) problems.Add(OneModelSteps); }
         else if (request.HighNoiseSteps is < 1 or > VideoRequest.MaxSteps) problems.Add($"Steps on the high-noise model must be between 1 and {VideoRequest.MaxSteps}.");
         return problems;
@@ -370,11 +386,11 @@ public static class VideoKinds
     };
 
     /// <summary>
-    /// The kinds the Video page offers (M37: chosen in Video's Model group, and the Animate… buttons). LTX-2.3 is not
-    /// among them until the Video page knows its checkpoints (M38 step 5); <see cref="InModels"/> and <see cref="Of"/>
-    /// find it already.
+    /// The kinds the Video page offers (M37: chosen in Video's Model group, and the Animate… buttons). LTX-2.3 since
+    /// M38 step 5, each of its checkpoints listed by itself; it makes clips only with a checkpoint whose copy DOG.ai
+    /// has made (<c>VideoReady.CanMake</c>).
     /// </summary>
-    public static IReadOnlyList<VideoKind> All { get; } = [I2vA14B];
+    public static IReadOnlyList<VideoKind> All { get; } = [I2vA14B, Ltx23];
 
     /// <summary>
     /// The kinds the Models section lists besides the 5B (M38 step 4): downloaded in Get models › Video, listed and

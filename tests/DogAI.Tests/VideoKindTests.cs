@@ -50,7 +50,7 @@ public partial class VideoKindTests : IDisposable
         Assert.Equal(["Both", "High", "Low"], Enum.GetNames<VideoLoraRole>());
         Assert.Equal("HighNoiseModel", Enum.GetNames<VideoFileRole>()[^1]);
 
-        Assert.Equal([Kind], VideoKinds.All);
+        Assert.Equal([Kind, VideoKinds.Ltx23], VideoKinds.All);
         Assert.Null(VideoKinds.Of(VideoModelKind.Wan22Ti2v5B));
         Assert.Same(Kind, VideoKinds.Of(VideoModelKind.Wan22I2vA14B));
         Assert.Same(Kind, VideoKinds.ById("wan22-i2v-14b"));

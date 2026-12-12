@@ -183,6 +183,8 @@ public sealed class Clip
             Kind = Kind,
             HighNoiseSteps = HighNoiseSteps,
             Loras = VideoLoras.Read(Loras),
+            // A checkpoint kind's clip names its checkpoint in Model (M38 step 3).
+            Checkpoint = VideoKinds.Of(Kind) is { FromCheckpoint: true } && Model.Length > 0 ? Model : null,
         };
 
     /// <summary>The model to make it again with. <paramref name="videoRoot"/> is the video models folder as it is now.</summary>

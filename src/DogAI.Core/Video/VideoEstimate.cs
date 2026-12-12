@@ -686,6 +686,9 @@ public static class VideoFolders
     /// <summary>A kind's own files under <paramref name="root"/>.</summary>
     public static VideoModel ModelFor(string root, VideoModelKind kind) => ModelFor(root, VideoFiles.For(kind));
 
+    /// <summary>The model a request is made with (its checkpoint's, for a checkpoint kind): what Draw and the queue give the engine.</summary>
+    public static VideoModel ModelFor(string root, VideoRequest request) => ModelFor(root, VideoFiles.For(request));
+
     private static string In(string root, string folder, string file) =>
         Path.Combine(root, folder, file.Replace('/', Path.DirectorySeparatorChar));
 }
@@ -708,6 +711,10 @@ public sealed record VideoFiles(string Model, string Vae, string TextEncoder, st
 
     /// <summary>A checkpoint kind's files for one checkpoint (M38), named by its path inside <see cref="VideoFolders.Checkpoints"/>.</summary>
     public static VideoFiles ForCheckpoint(VideoModelKind kind, string checkpoint) => For(kind) with { Model = checkpoint };
+
+    /// <summary>The files a request is made with: its kind's, and for a checkpoint kind the checkpoint it names (M38 step 5).</summary>
+    public static VideoFiles For(VideoRequest request) =>
+        request.Checkpoint is { } checkpoint && VideoKinds.Of(request.Kind) is { FromCheckpoint: true } ? ForCheckpoint(request.Kind, checkpoint) : For(request.Kind);
 
     /// <summary>Wan 2.2 TI2V-5B as the M20 trial used it: the one family of the first version.</summary>
     public static VideoFiles Wan22 { get; } = new(

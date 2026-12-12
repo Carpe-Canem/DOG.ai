@@ -115,6 +115,11 @@ public sealed record VideoModel(string DiffusionPath, string VaePath, string Tex
 /// </param>
 /// <param name="HighNoiseSteps">A two-expert kind's steps on its high-noise expert, done before <paramref name="Steps"/>; 0 for the 5B.</param>
 /// <param name="Loras">The LoRA files applied, in order, each by its path inside the video LoRA folder; null for none.</param>
+/// <param name="Checkpoint">
+/// A checkpoint kind's checkpoint (M38 step 5: LTX-2.3), by its path inside <c>&lt;models&gt;\video\checkpoints</c>, never
+/// a full path; null for every other kind. Never sent to the engine (it is given DOG.ai's copy, named by a hash): it
+/// says which files the clip is made with, kept with the clip (<see cref="Clip.Model"/>), and which clips join.
+/// </param>
 public sealed record VideoRequest(
     string Prompt,
     int Width = 960,
@@ -135,7 +140,8 @@ public sealed record VideoRequest(
     bool Faster = false,
     VideoModelKind Kind = VideoModelKind.Wan22Ti2v5B,
     int HighNoiseSteps = 0,
-    IReadOnlyList<VideoLora>? Loras = null)
+    IReadOnlyList<VideoLora>? Loras = null,
+    string? Checkpoint = null)
 {
     /// <summary>121 frames at 24 a second.</summary>
     public const int FiveSeconds = 121;
@@ -235,6 +241,8 @@ public sealed record VideoRequest(
         if (VideoKinds.Of(Kind) is { } kind) problems.AddRange(kind.Problems(this));
         else if (!Enum.IsDefined(Kind)) problems.Add("The video model isn’t one DOG.ai knows.");
         else if (HighNoiseSteps != 0) problems.Add(VideoKind.OneModelSteps);
+        // A checkpoint is named only by a kind that runs one, and only inside its folder (M38 step 5).
+        if (Checkpoint is not null && VideoKinds.Of(Kind) is not { FromCheckpoint: true }) problems.Add(VideoKind.NoCheckpoint);
         problems.AddRange(VideoLoras.Problems(Loras, Kind));
         return problems;
     }

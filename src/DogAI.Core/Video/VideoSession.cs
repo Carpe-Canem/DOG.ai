@@ -34,7 +34,7 @@ public sealed record VideoTry(
     int Parts = 1)
 {
     /// <summary>The row to keep: this clip as it was made, with its still when there is one. A joined try keeps its last part's request and says how many clips its video holds.</summary>
-    public Clip ToKeep() => Clip.Of(ClipOwners.Video, ClipOwners.VideoOwner, VideoFiles.For(Request.Kind), Request, Result, Still, Parts);
+    public Clip ToKeep() => Clip.Of(ClipOwners.Video, ClipOwners.VideoOwner, VideoFiles.For(Request), Request, Result, Still, Parts);
 
     /// <summary>True for a clip joined from two or three.</summary>
     public bool Joined => Parts > 1;
@@ -545,12 +545,14 @@ public sealed class VideoSession
         byte[]? still;
         VideoBefore? earlier;
         VideoModelKind model;
+        string? checkpoint;
         if (before.Try is { } number)
         {
             if (_shown.FirstOrDefault(t => t.Number == number) is not { } held) return (VideoPanels.JoinBeforeGone, null, default);
             (video, width, height, frames, fps, parts, still, earlier) =
                 (held.Result.Webm, held.Result.Width, held.Result.Height, held.Request.Frames, held.Result.Fps, held.Parts, held.Still, held.Continues);
             model = held.Request.Kind;
+            checkpoint = held.Request.Checkpoint;
         }
         else
         {
@@ -558,9 +560,13 @@ public sealed class VideoSession
             // A kept row does not remember what it continued.
             (video, width, height, frames, fps, parts, still, earlier) = (kept.Video, kept.Width, kept.Height, kept.Frames, kept.Fps, kept.Parts, kept.Still, null);
             model = kept.Kind;
+            checkpoint = kept.ToRequest().Checkpoint;
         }
         // Two models' clips run at different frames a second (M37): said by name before the size or the length.
         if (model != made.Request.Kind) return (VideoPanels.JoinOtherModel(model, made.Request.Kind), null, default);
+        // Two checkpoints of one kind are two models of one length (M38 step 5): joined clips are of one checkpoint.
+        if (!string.Equals(checkpoint is null ? null : ImageModelCatalog.Normalise(checkpoint), made.Request.Checkpoint is { } c ? ImageModelCatalog.Normalise(c) : null, StringComparison.OrdinalIgnoreCase))
+            return (VideoPanels.JoinOtherCheckpoint, null, default);
         if (width != made.Result.Width || height != made.Result.Height)
             return (VideoPanels.JoinOtherSize(width, height, made.Result.Width, made.Result.Height), null, default);
         if (frames != made.Request.Frames || fps != made.Result.Fps) return (VideoPanels.JoinOtherLength, null, default);
@@ -635,8 +641,12 @@ public sealed class VideoSession
 /// The video model chosen in the side panel's Model group (M37 step 4; last, with the 5B as its default, so controls
 /// from before are what they were). The page uses it only while that model's files are on this PC.
 /// </param>
+/// <param name="Checkpoint">
+/// With a checkpoint kind (M38 step 5: LTX-2.3), the checkpoint chosen, by its path inside the checkpoints folder;
+/// null otherwise. Each checkpoint is listed under Model by itself.
+/// </param>
 public sealed record VideoControls(VideoQuality Quality = VideoQuality.Quick, PictureShape Shape = PictureShape.Wide, long? Seed = null, bool Faster = false,
-    VideoModelKind Model = VideoModelKind.Wan22Ti2v5B);
+    VideoModelKind Model = VideoModelKind.Wan22Ti2v5B, string? Checkpoint = null);
 
 /// <summary>
 /// The Video section's remembered controls (document <see cref="Key"/>; a singleton, loaded at start), as
@@ -676,7 +686,7 @@ public sealed class VideoChoices(Models.IDocumentStore? documents = null)
     /// </summary>
     public async Task SaveAsync(VideoControls controls, CancellationToken ct = default)
     {
-        var clean = Clean(new VideoDocument { Quality = controls.Quality, Shape = controls.Shape, Faster = controls.Faster, Model = controls.Model.ToString() }) with
+        var clean = Clean(new VideoDocument { Quality = controls.Quality, Shape = controls.Shape, Faster = controls.Faster, Model = controls.Model.ToString(), Checkpoint = controls.Checkpoint }) with
         {
             Seed = controls.Seed is >= 0 and <= SeedChoice.Highest ? controls.Seed : null,
         };
@@ -713,17 +723,27 @@ public sealed class VideoChoices(Models.IDocumentStore? documents = null)
             Shape = _controls.Shape,
             Faster = _controls.Faster,
             Model = _controls.Model.ToString(),
+            Checkpoint = _controls.Checkpoint,
             Loras = _loras.Count == 0 ? null : _loras.ToDictionary(p => p.Key, p => p.Value.Select(u => new VideoLoraChoice { Path = u.Path, Strength = u.Strength }).ToList()),
         }, ct);
     }
 
     /// <summary>What was read, with anything this class could not have written left out. Never a seed (see <see cref="SaveAsync"/>).</summary>
-    private static VideoControls Clean(VideoDocument? doc) => doc is null ? new() : new(
-        Enum.IsDefined(doc.Quality) ? doc.Quality : VideoQuality.Quick,
-        Enum.IsDefined(doc.Shape) ? doc.Shape : PictureShape.Wide,
-        null,
-        doc.Faster,
-        Enum.TryParse<VideoModelKind>(doc.Model, out var model) && Enum.IsDefined(model) ? model : VideoModelKind.Wan22Ti2v5B);
+    private static VideoControls Clean(VideoDocument? doc)
+    {
+        if (doc is null) return new();
+        var model = Enum.TryParse<VideoModelKind>(doc.Model, out var m) && Enum.IsDefined(m) ? m : VideoModelKind.Wan22Ti2v5B;
+        // A checkpoint is kept only as a path inside its folder (M38 step 5), and also while another model is chosen,
+        // so going back to LTX-2.3 goes back to that checkpoint. A request of another model never names it.
+        var checkpoint = VideoKind.IsCheckpointName(doc.Checkpoint) ? ImageModelCatalog.Normalise(doc.Checkpoint!) : null;
+        return new(
+            Enum.IsDefined(doc.Quality) ? doc.Quality : VideoQuality.Quick,
+            Enum.IsDefined(doc.Shape) ? doc.Shape : PictureShape.Wide,
+            null,
+            doc.Faster,
+            model,
+            checkpoint);
+    }
 
     private static Dictionary<string, IReadOnlyList<VideoLoraUse>> CleanLoras(VideoDocument? doc)
     {
@@ -766,6 +786,9 @@ public sealed class VideoChoices(Models.IDocumentStore? documents = null)
 
         /// <summary>The model chosen, by its <see cref="VideoModelKind"/> name.</summary>
         public string? Model { get; set; }
+
+        /// <summary>With a checkpoint kind (M38 step 5), the checkpoint chosen, by its path inside the checkpoints folder.</summary>
+        public string? Checkpoint { get; set; }
 
         /// <summary>The LoRAs in use per model, by the model's name.</summary>
         public Dictionary<string, List<VideoLoraChoice>>? Loras { get; set; }
@@ -838,7 +861,8 @@ public static class VideoPanels
     /// 17 Nov 2026, 14:03". <paramref name="keptLocal"/> is when it was kept, in local time.
     /// </summary>
     /// <param name="catalog">Where the owner's names for LoRAs are kept; without it a LoRA goes by its file's name.</param>
-    public static string KeptMeta(Clip c, DateTime keptLocal, VideoLoraCatalog? catalog = null)
+    /// <param name="checkpoints">The owner's names for checkpoints (M38 step 5); without it a checkpoint goes by its file's name.</param>
+    public static string KeptMeta(Clip c, DateTime keptLocal, VideoLoraCatalog? catalog = null, VideoCheckpointNames? checkpoints = null)
     {
         var request = c.ToRequest();
         var parts = new List<string>
@@ -848,7 +872,7 @@ public static class VideoPanels
         };
         if (c.Joined) parts.Add(ClipsJoined(c.Parts));
         // A model with one level is named; the 5B's clips say their quality, which only it has.
-        if (VideoKinds.Of(c.Kind) is { } kind) parts.Add(kind.Title);
+        if (VideoKinds.Of(c.Kind) is { } kind) parts.Add(ModelName(kind, request.Checkpoint, checkpoints));
         else if (request.Level is { } level) parts.Add(level.Quality.ToString());
         if (c.Faster) parts.Add(FasterName);
         if (VideoLoraNames.Facts(request.Loras, catalog) is { } loras) parts.Add(loras);
@@ -903,7 +927,7 @@ public static class VideoPanels
             var one = names.Count == 1;
             said += $" The {(one ? "LoRA" : "LoRAs")} {VideoDownloads.Join(names)} " + (gone
                 ? $"{(one ? "isn’t" : "aren’t")} in the video LoRA folder anymore, so DOG.ai leaves {(one ? "it" : "them")} out."
-                : $"{(one ? "was" : "were")} made for the other video model, so DOG.ai leaves {(one ? "it" : "them")} out.");
+                : $"{(one ? "was" : "were")} made for another video model, so DOG.ai leaves {(one ? "it" : "them")} out.");
         }
         return said;
     }
@@ -911,6 +935,10 @@ public static class VideoPanels
     /// <summary>Why Make one like this cannot put a clip back: the model it was made with is not on this PC.</summary>
     public static string ModelNotHere(VideoModelKind model) =>
         $"This video was made with {VideoKinds.TitleOf(model)}, which isn’t on this PC. Get it in {DogAI.Core.Text.ScreenNames.Name(Models.ModelsPlaces.GetVideoName)}.";
+
+    /// <summary>Why Make one like this cannot put back a clip of a checkpoint that is not in the folder anymore (M38 step 5). The name is the owner's.</summary>
+    public static string CheckpointNotHere(string name) =>
+        $"This video was made with the checkpoint {DogAI.Core.Text.ScreenNames.Value(name)}, which isn’t in the video checkpoints folder anymore. DOG.ai can’t download a checkpoint, so it can’t make one like it.";
 
     // ── Joined clips (M22) ──
 
@@ -980,6 +1008,9 @@ public static class VideoPanels
     public static string JoinOtherModel(VideoModelKind before, VideoModelKind made) =>
         $"The clip before was made with {VideoKinds.TitleOf(before)} and this one with {VideoKinds.TitleOf(made)}. Only clips of the same model can be joined.";
 
+    /// <summary>Clips of two checkpoints of one kind are never joined (M38 step 5): two models, although the same length.</summary>
+    public const string JoinOtherCheckpoint = "The clip before was made with another checkpoint. Only clips of the same checkpoint can be joined.";
+
     public static string JoinOtherSize(int beforeWidth, int beforeHeight, int width, int height) =>
         $"The clip before is {beforeWidth} × {beforeHeight} and this one {width} × {height}. Only clips of the same size can be joined.";
 
@@ -1007,17 +1038,47 @@ public static class VideoPanels
         [(Model, "Model", true), (Loras, "LoRAs", true), (Quality, "Quality", true), (Shape, "Shape", true), (Faster, FasterName, true), (Seed, "Seed", true)];
 
     /// <summary>The line under the Model list: what the model chosen makes clips from.</summary>
-    public static string ModelAbout(VideoModelKind model) => VideoKinds.Of(model) is null
-        ? "Makes a clip from a sentence, or from a sentence and a first frame."
-        : "Makes a clip from a first frame and a sentence, in four steps.";
+    public static string ModelAbout(VideoModelKind model) => VideoKinds.Of(model) switch
+    {
+        { RequiresStartFrame: true } kind => $"Makes a clip from a first frame and a sentence, in {Steps(kind)} steps.",
+        { FromCheckpoint: true } => "Makes a clip from a sentence, or from a sentence and a first frame, with the checkpoint chosen.",
+        _ => "Makes a clip from a sentence, or from a sentence and a first frame.",
+    };
+
+    /// <summary>A kind's steps in words: "four" for the 14B (two on each expert), "eight" for LTX-2.3.</summary>
+    private static string Steps(VideoKind kind) => (kind.Steps + kind.HighNoiseSteps) switch
+    {
+        4 => "four",
+        8 => "eight",
+        var n => n.ToString(CultureInfo.InvariantCulture),
+    };
 
     /// <summary>Behind the ⓘ of <see cref="ModelAbout"/>.</summary>
-    public static string ModelMore(VideoModelKind model) => VideoKinds.Of(model) is { } kind
-        ? $"{kind.Title} always works in four steps, so it has no **Quality** and no **Faster**. It takes LoRAs made for the Wan 14B models."
-        : $"{VideoDownloads.Title} draws a clip in 20 steps, at **Quick** or **Better**. It takes LoRAs made for it.";
+    public static string ModelMore(VideoModelKind model) => VideoKinds.Of(model) switch
+    {
+        { FromCheckpoint: true } kind =>
+            $"{kind.Title} always works in {Steps(kind)} steps, so it has no **Quality** and no **Faster**. Each checkpoint you add is listed by itself, by the name you give it in {DogAI.Core.Text.ScreenNames.Name(Models.ModelsPlaces.VideoName)}. It takes LoRAs made for LTX-2.",
+        { } kind => $"{kind.Title} always works in {Steps(kind)} steps, so it has no **Quality** and no **Faster**. It takes LoRAs made for the Wan 14B models.",
+        null => $"{VideoDownloads.Title} draws a clip in 20 steps, at **Quick** or **Better**. It takes LoRAs made for it.",
+    };
 
     /// <summary>Said under the Model list of a model that is not on this PC, before the link to where it is got.</summary>
     public static string ModelElsewhere(VideoModelKind model) => $"{VideoKinds.TitleOf(model)} isn’t on this PC. Get it in";
+
+    /// <summary>
+    /// Said under the Model list for LTX-2.3 when its text encoder is here but no checkpoint can be listed (M38 step
+    /// 5), before the link to On this PC › Video, where the folder is named.
+    /// </summary>
+    public static string NoCheckpoint(VideoKind kind) => $"{kind.Title} requires a checkpoint you add. Where to put one is in";
+
+    /// <summary>
+    /// A checkpoint kind's model by name, for a clip's facts and the queue (M38 step 5): "LTX-2.3 (Sulphur)", the
+    /// checkpoint by the owner's name, else its file's. Any other kind is its title.
+    /// </summary>
+    public static string ModelName(VideoKind kind, string? checkpoint, VideoCheckpointNames? names) =>
+        kind.FromCheckpoint && checkpoint is not null
+            ? $"{kind.Title} ({names?.NameOf(checkpoint) ?? VideoCheckpointNames.FileTitle(checkpoint)})"
+            : kind.Title;
 
     /// <summary>The line at the end of the LoRAs group, and the rest behind its ⓘ.</summary>
     public const string LorasAbout = "Click trigger words to add them to the sentence.";
@@ -1068,10 +1129,12 @@ public static class VideoPanels
     /// Better on a card that cannot make Better, that it is made at Quick.
     /// </summary>
     /// <param name="used">The model the next clip is made with, when the clip's own is not on this PC (M37 step 4: a clip is continued across models, since the frame is the clip's size); null when it is the clip's own.</param>
-    public static string Continued(VideoContinue next, bool betterOffered, VideoModelKind? used = null) =>
+    /// <param name="usedName">What the next clip is made with, by name (a checkpoint's own: <see cref="ModelName"/>), when <paramref name="used"/> is given; else its title.</param>
+    /// <param name="ownName">What the clip was made with, by name, when it was a checkpoint; else its title.</param>
+    public static string Continued(VideoContinue next, bool betterOffered, VideoModelKind? used = null, string? usedName = null, string? ownName = null) =>
         Arrived(next.Frame)
-        + (used is { } other && other != next.Controls.Model
-            ? $" It was made with {VideoKinds.TitleOf(next.Controls.Model)}, which isn’t on this PC, so the next clip is made with {VideoKinds.TitleOf(other)}."
+        + (used is { } other && (other != next.Controls.Model || usedName is not null)
+            ? $" It was made with {DogAI.Core.Text.ScreenNames.Value(ownName ?? VideoKinds.TitleOf(next.Controls.Model))}, which isn’t on this PC, so the next clip is made with {DogAI.Core.Text.ScreenNames.Value(usedName ?? VideoKinds.TitleOf(other))}."
             : "")
         + (VideoKinds.Of(used ?? next.Controls.Model) is null && next.Controls.Quality == VideoQuality.Better && !betterOffered
             ? " It was made at **Better**, which this card can’t make, so the next clip is made at **Quick**."
@@ -1108,10 +1171,11 @@ public static class VideoPanels
         $"{EstimateLine(estimate)} · {QualitySummary(quality, shape)}" + (faster ? " · " + FasterName : "") + (loras is null ? "" : " · " + loras);
 
     /// <summary>The same for a model with one level: "Takes about 1½ minutes · Wan 2.2 I2V 14B · 960 × 640 · 1 LoRA".</summary>
-    public static string Ready(VideoEstimate estimate, VideoKind kind, PictureShape shape, string? loras = null)
+    /// <param name="model">The model by name when it is a checkpoint (<see cref="ModelName"/>); else the kind's title.</param>
+    public static string Ready(VideoEstimate estimate, VideoKind kind, PictureShape shape, string? loras = null, string? model = null)
     {
         var (w, h) = VideoKind.SizeOf(shape);
-        return $"{EstimateLine(estimate)} · {kind.Title} · {w} × {h}" + (loras is null ? "" : " · " + loras);
+        return $"{EstimateLine(estimate)} · {model ?? kind.Title} · {w} × {h}" + (loras is null ? "" : " · " + loras);
     }
 
     /// <summary>"960 × 640": the size of a clip of this model, quality and shape, as the Shape group says it.</summary>
@@ -1130,7 +1194,8 @@ public static class VideoPanels
 
     /// <summary>The facts under the clip shown: "Try 2 · 960 × 640 · 5 s · Quick · seed 123 · from a picture · made in 2 min 29 s · kept".</summary>
     /// <param name="catalog">Where the owner's names for LoRAs are kept; without it a LoRA goes by its file's name.</param>
-    public static string Meta(VideoTry t, VideoLoraCatalog? catalog = null)
+    /// <param name="checkpoints">The owner's names for checkpoints (M38 step 5); without it a checkpoint goes by its file's name.</param>
+    public static string Meta(VideoTry t, VideoLoraCatalog? catalog = null, VideoCheckpointNames? checkpoints = null)
     {
         var parts = new List<string>
         {
@@ -1140,7 +1205,7 @@ public static class VideoPanels
         };
         if (t.Joined) parts.Add(ClipsJoined(t.Parts));
         // A model with one level is named; the 5B's clips say their quality, which only it has.
-        if (VideoKinds.Of(t.Request.Kind) is { } kind) parts.Add(kind.Title);
+        if (VideoKinds.Of(t.Request.Kind) is { } kind) parts.Add(ModelName(kind, t.Request.Checkpoint, checkpoints));
         else if (t.Request.Level is { } level) parts.Add(level.Quality.ToString());
         if (t.Request.Faster) parts.Add(FasterName);
         if (VideoLoraNames.Facts(t.Request.Loras, catalog) is { } loras) parts.Add(loras);
@@ -1259,7 +1324,7 @@ public sealed record VideoLike(string Sentence, VideoControls Controls, VideoFra
         }
         var seed = clip.Seed is >= 0 and <= SeedChoice.Highest ? clip.Seed : -1;
         var loras = request.Loras is { Count: > 0 } kept ? kept : null;
-        return (new VideoLike(clip.Prompt, new VideoControls(quality, shape, null, clip.Faster, clip.Kind), frame, Math.Max(1, clip.Parts), seed, loras), null);
+        return (new VideoLike(clip.Prompt, new VideoControls(quality, shape, null, clip.Faster, clip.Kind, request.Checkpoint), frame, Math.Max(1, clip.Parts), seed, loras), null);
     }
 }
 
@@ -1301,7 +1366,7 @@ public sealed record VideoContinue(string Sentence, VideoControls Controls, Vide
             return (null, $"The last frame read is {frame.Width} × {frame.Height}, not the clip’s {made.Width} × {made.Height}.");
         var quality = made.Level?.Quality ?? (made.Decoder == VideoDecoder.Own ? VideoQuality.Better : VideoQuality.Quick);
         // A new seed: the clip's own seed would start the same motion over from where it ended.
-        return (new VideoContinue(made.Prompt, new VideoControls(quality, frame.Shape, Seed: null, made.Faster, made.Kind), frame, Math.Max(1, parts),
+        return (new VideoContinue(made.Prompt, new VideoControls(quality, frame.Shape, Seed: null, made.Faster, made.Kind, made.Checkpoint), frame, Math.Max(1, parts),
             made.Loras is { Count: > 0 } loras ? loras : null), null);
     }
 }

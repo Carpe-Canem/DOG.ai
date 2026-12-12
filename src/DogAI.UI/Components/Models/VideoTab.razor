@@ -18,7 +18,7 @@
           Href="@(id => ModelsPlaces.Address(ModelsPlaces.Video, id))" />
 
 <div class="pictures-part video-part" data-part="@ModelsPlaces.VideoModels" hidden="@(Part != ModelsPlaces.VideoModels)">
-@if (_looks.Count > 0 && !AnyReady)
+@if (_looks.Count > 0 && !AnyReady && !LtxEncoderHere)
 {
     <div class="notice" id="video-model-missing" data-state="@(_looks.Values.Any(l => l.State == "arriving") ? "arriving" : "none")">
         <span>@(_looks.Values.Any(l => l.State == "arriving") ? "A video model is being downloaded. Its progress is in" : "Making clips requires a video model. Get one in") <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.GetVideo)">@ModelsPlaces.GetVideoName</a>.</span>
@@ -190,7 +190,13 @@
     /// Whether any video model can make clips, as the Video page counts them: LTX-2.3 is not among them until the
     /// Video page offers it (M38 step 5), so this line and that page say the same.
     /// </summary>
-    private bool AnyReady => _looks.Values.Any(l => l.Ready && (l.Kind == VideoModelKind.Wan22Ti2v5B || VideoKinds.All.Any(k => k.Kind == l.Kind)));
+    private bool AnyReady => _looks.Values.Any(l => VideoReady.CanMake(l, _checkpoints));
+
+    /// <summary>
+    /// True when LTX-2.3's text encoder is here: its checkpoint rows then say what is still needed (a checkpoint, or
+    /// DOG.ai's copy of one), so the line above is not said as well. The Video page says it with a link to here.
+    /// </summary>
+    private bool LtxEncoderHere => _looks.Values.Any(l => l.Ready && VideoKinds.Of(l.Kind) is { FromCheckpoint: true });
 
     private string? _root, _error;
     private readonly Dictionary<VideoModelKind, VideoLook> _looks = [];

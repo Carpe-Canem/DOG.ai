@@ -13,6 +13,7 @@
 @inject SdServerLocator PictureLocator
 @inject NavigationManager Nav
 @inject IJSRuntime JS
+@inject LtxCopier Copier
 
 @if (_available)
 {
@@ -46,6 +47,8 @@
     protected override async Task OnInitializedAsync()
     {
         Downloads.Completed += OnCompleted;
+        // A checkpoint's copy made meanwhile (M38 step 5) can make LTX-2.3 the first model that makes clips here.
+        Copier.Finished += OnCopied;
         await LookAsync();
     }
 
@@ -60,13 +63,19 @@
         var jobs = Downloads.Jobs;
         // Headers are read once per file (VideoLibrary keeps them by size and date); the files are only looked at here.
         // Any video model will do (M37 step 4): the Video page makes the clip with whichever is on this PC.
-        _available = (await Task.Run(() => VideoSets.Look(root, jobs))).Any(l => l.Ready);
+        // LTX-2.3 only with a checkpoint whose copy is made (M38 step 5): the rule of the Video page itself.
+        _available = VideoSets.Any(await Task.Run(() => VideoSets.Read(root, jobs)));
     }
 
     private void OnCompleted(DownloadJob job)
     {
         if (job.UseCase != VideoDownloads.UseCase || _disposed) return;
         _ = InvokeAsync(async () => { await LookAsync(); StateHasChanged(); });
+    }
+
+    private void OnCopied(string checkpoint)
+    {
+        if (!_disposed) _ = InvokeAsync(async () => { await LookAsync(); StateHasChanged(); });
     }
 
     private async Task AnimateAsync()
@@ -127,6 +136,7 @@
     {
         _disposed = true;
         Downloads.Completed -= OnCompleted;
+        Copier.Finished -= OnCopied;
         if (_attach is not null) _ = DropAsync(_attach);
     }
 
