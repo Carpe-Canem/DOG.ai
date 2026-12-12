@@ -235,9 +235,10 @@
             try
             {
                 if (await Clips.VideoAsync(c.Id) is not { } webm) continue;
+                if (VideoClips.FrameBytes(webm, last: false) is not { } first) { _failed.Add(c.Id); continue; }
                 var (w, h) = PicturePreview.SizeFor(c.Width, c.Height);
                 var module = await VideoAsync();
-                var still = PicturePreview.Plain(await module.InvokeAsync<byte[]>("still", webm, w, h));
+                var still = PicturePreview.Plain(await module.InvokeAsync<byte[]>("still", first, c.Width, c.Height, w, h));
                 if (PicturePreview.Problem(still, c.Width, c.Height) is not null) { _failed.Add(c.Id); continue; }
                 if (await Clips.SetStillAsync(c.Id, still)) _src[c.Id] = "data:image/webp;base64," + Convert.ToBase64String(still);
             }

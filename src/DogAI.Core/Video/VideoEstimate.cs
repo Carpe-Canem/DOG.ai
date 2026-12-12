@@ -831,10 +831,20 @@ public static class VideoClips
     public static double SecondsOf(int frames, int fps, int parts = 1) => fps > 0 ? FramesOf(frames, parts) / (double)fps : 0;
 
     /// <summary>
-    /// When such a file's last frame shows, in seconds. The page reads a clip's last frame by setting the player's
-    /// time to the file's own length; this is what it uses when the file does not say one.
+    /// When such a file's last frame shows, in seconds.
     /// </summary>
     public static double LastFrameSeconds(int frames, int fps, int parts = 1) => fps > 0 ? Math.Max(0, FramesOf(frames, parts) - 1) / (double)fps : 0;
+
+    /// <summary>
+    /// The first or last frame's own bytes, which the page decodes into a picture (<c>video.js</c>): the engine writes
+    /// every frame as a whole picture. Null for a file that is no clip of DOG.ai's, or a frame that is not whole.
+    /// </summary>
+    public static byte[]? FrameBytes(byte[]? webm, bool last)
+    {
+        if (webm is null || WebmInfo.Parts(webm, out _) is not { Frames.Count: > 0 } parts) return null;
+        var frame = parts.Frames[last ? parts.Frames.Count - 1 : 0];
+        return frame.Key ? webm.AsSpan(frame.At, frame.Length).ToArray() : null;
+    }
 
     /// <summary>The same for a request's clip.</summary>
     public static string? Problem(byte[]? webm, VideoRequest request) => Problem(webm, request.Width, request.Height, request.Frames);

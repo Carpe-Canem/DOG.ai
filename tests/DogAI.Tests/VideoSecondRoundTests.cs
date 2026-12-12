@@ -450,8 +450,15 @@ public class VideoSecondRoundTests
         // The size drawn is the clip's (r.Width, clip.Width), never the element's.
         Assert.Contains("LastFrameAsync(r.Webm, r.Width, r.Height", page);
         Assert.Contains("LastFrameAsync(webm, clip.Width, clip.Height", page);
-        Assert.Contains("export async function lastFrame(bytes, width, height, quality, lastTime)", js);
+        Assert.Contains("export function lastFrame(vp8, width, height, quality)", js);
         Assert.DoesNotContain("videoWidth", js);
+        // Neither the last frame nor the still waits for a player: a hidden page never loads one (M41: in the tray a
+        // video in pieces stood still for ever). The only element named is the one the clip shown plays in.
+        Assert.DoesNotContain("createElement('video')", js);
+        Assert.DoesNotContain("onloadeddata", js);
+        // Drawn the same whether the window shows or not, or the same seed would give another second piece.
+        Assert.Contains("willReadFrequently: true", js);
+        Assert.DoesNotContain("onseeked", js);
         // No end picture and no loop.
         Assert.DoesNotContain("end_image", page + kept + js, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Loop", page.Replace("loop playsinline", ""), StringComparison.Ordinal);

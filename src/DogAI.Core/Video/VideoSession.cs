@@ -478,6 +478,7 @@ public sealed class VideoSession
             _selected = null;
             _shown = [];
         }
+        Unfinished = null;
         Changed?.Invoke();
     }
 
@@ -503,6 +504,8 @@ public sealed class VideoSession
     {
         if (request.Problems() is { Count: > 0 } problems) throw new InvalidOperationException(string.Join(" ", problems));
         var count = pieces?.Count ?? 1;
+        // Whatever was left of the video before is in the strip, or was let go there: not held here any longer.
+        Unfinished = null;
         if (count is < 1 or > VideoClips.MaxParts) throw new InvalidOperationException(VideoClips.TooManyParts);
         if (count > 1 && pieces?.LastFrame is null) throw new InvalidOperationException(VideoPanels.LastFrameUnread);
         // A clip that starts from the last frame held continues the clip that frame ended.
@@ -515,7 +518,6 @@ public sealed class VideoSession
         VideoTry? done = null;
         try
         {
-            Unfinished = null;
             Estimate = estimate.Pieces is null ? estimate.InPieces(request, count) : estimate;
             StartedAt = DateTime.UtcNow;
             _bar = 0;
@@ -534,7 +536,14 @@ public sealed class VideoSession
         // Whatever stopped a later piece (Cancel, a refusal, the engine, a join): what was finished is not lost.
         catch (Exception) when (done is not null)
         {
-            Unfinished = Finish();
+            try
+            {
+                Finish(stopped: true);
+            }
+            catch (Exception)
+            {
+                // A listener that fails over the strip's change: what stopped the video is what must come out.
+            }
             throw;
         }
         finally
@@ -546,10 +555,11 @@ public sealed class VideoSession
         }
 
         // Into the strip, once: from here it is not "finished and not yet shown" any more, whatever a listener does.
-        VideoTry Finish()
+        VideoTry Finish(bool stopped = false)
         {
             var shown = done! with { Number = Interlocked.Increment(ref _number), Took = clock.Elapsed, Expected = Estimate?.Total ?? estimate.Total };
             done = null;
+            if (stopped) Unfinished = shown;
             Add(shown);
             return shown;
         }

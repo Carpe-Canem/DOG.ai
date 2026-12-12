@@ -88,15 +88,19 @@ public sealed class VideoLengthTests
     {
         var session = new VideoSession();
         var engine = Engine();
+        engine.Waits = true;
         var read = new List<VideoResult>();
         VideoLora[] loras = [new("made-up.safetensors", 0.7)];
         var request = Asked(12, loras: loras);
         var seen = new List<(int, int)>();
         var shares = new List<double>();
+        var starts = new Dictionary<int, double>();
         session.Changed += () =>
         {
             if (session.Piece is { } p && (seen.Count == 0 || seen[^1] != p)) seen.Add(p);
-            if (session.IsMaking) shares.Add(session.BarAt(DateTime.UtcNow));
+            if (!session.IsMaking) return;
+            shares.Add(session.BarAt(DateTime.UtcNow));
+            if (session.Progress is { Stage: VideoStages.Waiting }) starts[session.Piece!.Value.Number] = shares[^1];
         };
 
         var made = await Make(session, engine, request, 3, read);
@@ -126,6 +130,10 @@ public sealed class VideoLengthTests
         Assert.Equal((true, 3, 65, 193, 700L), (row.InPieces, row.Parts, row.Frames, row.TotalFrames, row.Seed));
         Assert.Equal([(1, 3), (2, 3), (3, 3)], seen);
         Assert.Equal(shares.Order(), shares);
+        // Each piece begins where the ones before it end, also while it waits for the card.
+        var whole = VideoEstimate.For(request).InPieces(request, 3);
+        Assert.InRange(starts[2], (whole.Pieces![0].Total / whole.Total) - 0.001, (whole.Pieces[0].Total / whole.Total) + 0.02);
+        Assert.InRange(starts[3], ((whole.Pieces[0].Total + whole.Pieces[1].Total) / whole.Total) - 0.001, ((whole.Pieces[0].Total + whole.Pieces[1].Total) / whole.Total) + 0.02);
         Assert.Equal("Piece 2 of 3", VideoPanels.PieceOf((2, 3)));
     }
 
@@ -162,6 +170,19 @@ public sealed class VideoLengthTests
         Assert.Empty(none.Made);
     }
 
+    [Fact]
+    public void The_first_and_last_frames_own_bytes_are_what_the_page_is_given()
+    {
+        var joined = WebmJoin.Join(TestWebm.Engine("A", 960, 640, 49), TestWebm.Engine("B", 960, 640, 49, 2), out _)!;
+        static string Mark(byte[]? frame) => System.Text.Encoding.ASCII.GetString(frame!, 0, 7);
+        Assert.Equal(("[A:000]", "[B:048]"), (Mark(VideoClips.FrameBytes(joined, last: false)), Mark(VideoClips.FrameBytes(joined, last: true))));
+        var last = JoinedFiles.Parts(joined).Frames[^1];
+        Assert.Equal(last.Length, VideoClips.FrameBytes(joined, last: true)!.Length);
+        Assert.Null(VideoClips.FrameBytes(null, last: true));
+        Assert.Null(VideoClips.FrameBytes([1, 2, 3], last: true));
+        Assert.Null(VideoClips.FrameBytes(TestWebm.Make(blockFlags: 0), last: true));
+    }
+
     // ── Cancel and failure ──
 
     [Fact]
@@ -188,6 +209,9 @@ public sealed class VideoLengthTests
         making = Task.Run(() => Make(session, second, Asked(15), 3));
         await second.HeldOr(making).WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal((2, 3), session.Piece);
+        // A report of the first piece that arrives late is about something else.
+        second.Reporters[0]!.Report(new VideoProgress(VideoStages.Encoding));
+        Assert.Equal(VideoStages.Drawing, session.Progress!.Stage);
         session.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => making);
         var part = Assert.Single(session.Tries);
@@ -203,8 +227,25 @@ public sealed class VideoLengthTests
         Assert.False(part.ToKeep().InPieces);
         Assert.False(session.IsMaking);
 
-        // The next clip asked for forgets it.
-        await Make(session, Engine(), Asked(5), 1);
+        // The next clip asked for forgets it, one that is refused at once too.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.MakeAsync(second, ModelOf(Asked(6)), Asked(6), VideoEstimate.For(Asked(6)), default, new VideoPieces(2, null)));
+        Assert.Null(session.Unfinished);
+    }
+
+    [Fact]
+    public async Task A_listener_that_fails_never_hides_what_stopped_the_video()
+    {
+        var session = new VideoSession();
+        var engine = Engine();
+        engine.FailFor = r => r.Seed == 701 ? "the engine ended" : null;
+        session.Changed += () =>
+        {
+            if (session.Tries.Count > 0 && session.IsMaking) throw new InvalidOperationException("a listener");
+        };
+        var e = await Assert.ThrowsAsync<VideoEngineException>(() => Make(session, engine, Asked(6), 2));
+        Assert.Equal("the engine ended", e.Message);
+        Assert.Same(Assert.Single(session.Tries), session.Unfinished);
+        session.Clear();
         Assert.Null(session.Unfinished);
     }
 
@@ -398,7 +439,7 @@ public sealed class VideoLengthTests
         Assert.Equal([3, 1], kept.Select(k => k.Parts));
         var done = queue.Entries[0].Done;
         Assert.Equal([QueueClipEnd.Kept, QueueClipEnd.Skipped], done.Select(d => d.End));
-        Assert.Equal("The engine ended. The first 5 of the 15 seconds were finished.", done[1].Why);
+        Assert.Equal("The engine ended. The first 5 of the 15 seconds were finished. They’re in the strip as a clip.", done[1].Why);
         // Every video of the queue, and the finished part of the one that failed, is in the strip.
         Assert.Equal(3, session.Tries.Count);
         Assert.Equal(done[1].Try, session.Tries.Single(t => t.Unfinished).Number);
@@ -413,14 +454,18 @@ public sealed class VideoLengthTests
         var page = Source("DogAI.UI", "Pages", "VideoMake.razor");
         Assert.Contains("private int Seconds => VideoLengths.Held(Model, Model == _controls.Model ? _controls.Seconds : Choices.SecondsFor(Model));", page);
         Assert.Contains("var pieces = new VideoPieces(Pieces, PieceLastFrameAsync);", page);
+        // A finished part is said wherever a video can stop: Cancel, a failure, a paused queue; with the clip the strip let go for it.
+        Assert.Contains("_note = \"Canceled.\" + FinishedPart();", page);
+        Assert.Contains("QueueWords.Paused(Queue.DoneCount + 1, Queue.Count) + FinishedPart();", page);
+        Assert.Contains("VideoPanels.FinishedNote(part) + OldestGone", page);
         Assert.Contains("Seconds = Choices.SecondsFor(model) });", page);
         // The page's dispatcher hands InvokeAsync back at the first await inside: the read's own end is what is waited for.
         var read = page[page.IndexOf("private async Task<byte[]?> PieceLastFrameAsync", StringComparison.Ordinal)..];
         read = read[..read.IndexOf("\n    }\n", StringComparison.Ordinal)];
-        Assert.Contains("read.SetResult(await LastFrameAsync(piece.Webm, piece.Width, piece.Height, piece.Frames, piece.Fps));", read);
+        Assert.Contains("read.SetResult(await LastFrameAsync(piece.Webm, piece.Width, piece.Height));", read);
         Assert.Contains("read.SetException(e);", read);
         Assert.Contains("return await read.Task;", read);
-        // The idle lock waits for the whole video, the moment between two pieces included.
+        // A video counts as busy for the idle lock in the moment between two pieces too.
         Assert.Contains("_video.IsMaking", Source("DogAI.App", "AppLock.cs"));
     }
 }

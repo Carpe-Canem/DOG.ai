@@ -994,6 +994,12 @@ internal sealed class FakeVideoEngine : IVideoEngine
     /// <summary>The file a clip is, by its request and its number (from 1); by default a made-up one of its size and length.</summary>
     public Func<VideoRequest, int, byte[]>? File { get; set; }
 
+    /// <summary>Each clip waits for the card first, as with the coordinator in front.</summary>
+    public bool Waits { get; set; }
+
+    /// <summary>Where each clip reports to, so a test can report late.</summary>
+    public List<IProgress<VideoProgress>?> Reporters { get; } = [];
+
     /// <summary>When set, every clip stops after its first step until this completes.</summary>
     public TaskCompletionSource? Hold { get; set; }
     public TaskCompletionSource Held { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1039,7 +1045,9 @@ internal sealed class FakeVideoEngine : IVideoEngine
         Changed?.Invoke();
         try
         {
+            if (Waits) progress?.Report(new VideoProgress(VideoStages.Waiting));
             progress?.Report(new VideoProgress(VideoStages.Starting));
+            Reporters.Add(progress);
             if (FailWith is { } why) throw new VideoEngineException(why);
             if (FailFor?.Invoke(request) is { } reason) throw new VideoEngineException(reason);
             for (var step = 1; step <= 3; step++)

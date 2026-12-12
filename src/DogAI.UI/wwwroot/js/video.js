@@ -51,74 +51,51 @@ export function releaseGone() {
   setTimeout(sweep, 1000);
 }
 
-// The still a clip is listed with: its first frame as a small WebP of the clip's own shape (PicturePreview's rules).
-// The canvas writes the picture alone, with no metadata; C# checks that before keeping it.
-export async function still(bytes, width, height) {
-  const url = URL.createObjectURL(new Blob([bytes], { type: 'video/webm' }));
-  const v = document.createElement('video');
-  v.muted = true;
-  v.preload = 'auto';
+// One frame of a clip, decoded from its own bytes (every frame of the engine's files is a whole picture, a VP8 key
+// frame; C# cuts it out of the file) and drawn at the size asked for. No <video> element: a hidden page never loads one
+// until it is shown again, so with DOG.ai in the tray a video in pieces stood still between two of them and a queue at
+// its first keep (M41). The colours are the player's own: the files do not say theirs, and the browser then reads a
+// clip under 720 pixels high as standard definition and any other as high definition, so the frame is told the same
+// (compared pixel for pixel with the player's last frame in M41).
+async function drawn(vp8, width, height, outWidth, outHeight, type, quality) {
+  const sd = { primaries: 'smpte170m', transfer: 'smpte170m', matrix: 'smpte170m', fullRange: false };
+  const hd = { primaries: 'bt709', transfer: 'bt709', matrix: 'bt709', fullRange: false };
+  let frame = null;
+  let failed = null;
+  const decoder = new VideoDecoder({
+    output: f => { if (frame) f.close(); else frame = f; },
+    error: e => { failed = e; },
+  });
   try {
-    await new Promise((resolve, reject) => {
-      v.onloadeddata = resolve;
-      v.onerror = () => reject(new Error('The video couldn’t be read.'));
-      v.src = url;
-    });
-    if (v.currentTime !== 0) {
-      await new Promise(resolve => { v.onseeked = resolve; v.currentTime = 0; });
-    }
+    decoder.configure({ codec: 'vp8', codedWidth: width, codedHeight: height, colorSpace: height < 720 ? sd : hd });
+    decoder.decode(new EncodedVideoChunk({ type: 'key', timestamp: 0, data: vp8 }));
+    await decoder.flush();
+    if (failed || !frame) throw failed ?? new Error('The frame couldn’t be read.');
     const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const g = canvas.getContext('2d', { alpha: false });
+    canvas.width = outWidth;
+    canvas.height = outHeight;
+    // Drawn by the processor, so the same frame is the same picture whether the window shows or not: the next piece
+    // is made from it, and the same seed must give the same video again.
+    const g = canvas.getContext('2d', { alpha: false, willReadFrequently: true });
     g.imageSmoothingQuality = 'high';
-    g.drawImage(v, 0, 0, width, height);
+    g.drawImage(frame, 0, 0, outWidth, outHeight);
     const blob = await new Promise((resolve, reject) =>
-      canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The still couldn’t be made.'))), 'image/webp', 0.82));
+      canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The picture couldn’t be made.'))), type, quality));
     return new Uint8Array(await blob.arrayBuffer());
   } finally {
-    v.removeAttribute('src');
-    v.load();
-    URL.revokeObjectURL(url);
+    if (frame) frame.close();
+    if (decoder.state !== 'closed') decoder.close();
   }
 }
 
-// Continue the clip (M21): the clip's last frame as a JPEG at the clip's own size (width and height come from C#, never
-// from the element), for the next clip's first frame. The time is set to the clip's length: every frame of the engine's
-// files is a key frame of its own, so the seek lands on the last one. lastTime is the last frame's time, used only when
-// the file does not say its length. Nothing is written to a file; the address is let go at once.
-export async function lastFrame(bytes, width, height, quality, lastTime) {
-  const url = URL.createObjectURL(new Blob([bytes], { type: 'video/webm' }));
-  const v = document.createElement('video');
-  v.muted = true;
-  v.preload = 'auto';
-  try {
-    await new Promise((resolve, reject) => {
-      v.onloadeddata = resolve;
-      v.onerror = () => reject(new Error('The video couldn’t be read.'));
-      v.src = url;
-    });
-    const end = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : lastTime;
-    // A player that is already there gets no "seeked" (a clip of one frame): nothing to wait for then.
-    if (Number.isFinite(end) && Math.abs(v.currentTime - end) > 1e-6) {
-      await new Promise((resolve, reject) => {
-        v.onseeked = resolve;
-        v.onerror = () => reject(new Error('The video couldn’t be read.'));
-        v.currentTime = end;
-      });
-    }
-    const canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    const g = canvas.getContext('2d', { alpha: false });
-    g.imageSmoothingQuality = 'high';
-    g.drawImage(v, 0, 0, width, height);
-    const blob = await new Promise((resolve, reject) =>
-      canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The last frame couldn’t be made.'))), 'image/jpeg', quality / 100));
-    return new Uint8Array(await blob.arrayBuffer());
-  } finally {
-    v.removeAttribute('src');
-    v.load();
-    URL.revokeObjectURL(url);
-  }
+// The still a clip is listed with: its first frame as a small WebP of the clip's own shape (PicturePreview's rules).
+// The canvas writes the picture alone, with no metadata; C# checks that before keeping it.
+export function still(vp8, width, height, outWidth, outHeight) {
+  return drawn(vp8, width, height, outWidth, outHeight, 'image/webp', 0.82);
+}
+
+// Continue the clip (M21) and a video made in pieces (M41): the clip's last frame as a JPEG at the clip's own size
+// (width and height come from C#), for the next clip's first frame. Nothing is written to a file.
+export function lastFrame(vp8, width, height, quality) {
+  return drawn(vp8, width, height, width, height, 'image/jpeg', quality / 100);
 }

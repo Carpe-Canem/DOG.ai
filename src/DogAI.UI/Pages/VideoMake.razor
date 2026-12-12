@@ -1155,7 +1155,7 @@ else
                 await LorasUsedAsync(entry.Loras);
             var (made, kept, skipped) = Queue.Ends();
             _queueNote = ended == QueueState.Idle ? QueueWords.Ended(made, kept, skipped) + Afterwards(chatWasIn)
-                : Queue.Note ?? QueueWords.Paused(Queue.DoneCount + 1, Queue.Count);
+                : Queue.Note ?? QueueWords.Paused(Queue.DoneCount + 1, Queue.Count) + FinishedPart();
         }
         catch (InvalidOperationException e)
         {
@@ -1373,14 +1373,14 @@ else
         }
         catch (OperationCanceledException)
         {
-            _note = "Canceled." + (Session.Unfinished is { } part ? " " + VideoPanels.FinishedNote(part) : "");
+            _note = "Canceled." + FinishedPart();
             await ResumeAsync();
         }
         catch (Exception e) when (e is VideoEngineException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             _error = e.Message;
             // A video in pieces that stopped part way leaves what was finished in the strip (M41).
-            _note = Session.Unfinished is { } part ? VideoPanels.FinishedNote(part) : null;
+            _note = FinishedPart() is { Length: > 0 } part ? part.TrimStart() : null;
             await ResumeAsync();
         }
         finally
@@ -1408,7 +1408,13 @@ else
     private string Afterwards(bool chatWasIn) =>
         (chatWasIn && (Coordinator.LastDecision?.Choice == CardChoice.SetChatAside || Engine.State == EngineState.Resting)
             ? " DOG.ai set the chat model aside to make room. It loads again with your next message." : "") +
-        (Session.Dropped ? $" The strip keeps only the last {VideoSession.Max} clips, so the oldest one is gone." : "");
+        OldestGone;
+
+    /// <summary>Added to what a clip that arrived says, when the strip had to let its oldest go for it.</summary>
+    private string OldestGone => Session.Dropped ? $" The strip keeps only the last {VideoSession.Max} clips, so the oldest one is gone." : "";
+
+    /// <summary>Where the finished pieces of a video that was canceled, paused or failed are (M41); nothing when none was finished.</summary>
+    private string FinishedPart() => Session.Unfinished is { } part ? " " + VideoPanels.FinishedNote(part) + OldestGone : "";
 
     /// <summary>The still for the strip and for Keep: the clip's first frame, made in the page, checked here. None when it cannot be made.</summary>
     private async Task<VideoTry> StillAsync(VideoTry made)
@@ -1437,7 +1443,8 @@ else
             _video ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/DogAI.UI/js/video.js");
             var (w, h) = PicturePreview.SizeFor(made.Result.Width, made.Result.Height);
             // The browser may add a colour profile beside the picture: only the picture part is kept.
-            var still = PicturePreview.Plain(await _video.InvokeAsync<byte[]>("still", made.Result.Webm, w, h));
+            if (VideoClips.FrameBytes(made.Result.Webm, last: false) is not { } first) return made;
+            var still = PicturePreview.Plain(await _video.InvokeAsync<byte[]>("still", first, made.Result.Width, made.Result.Height, w, h));
             return PicturePreview.Problem(still, made.Result.Width, made.Result.Height) is null ? Session.WithStill(made, still) : made;
         }
         catch (JSException)
@@ -1554,7 +1561,7 @@ else
             }
             var joined = await Task.Run(() => Session.Join(shown, kept));
             kept = null;
-            _note = VideoPanels.JoinedNote(joined) + (Session.Dropped ? $" The strip keeps only the last {VideoSession.Max} clips, so the oldest one is gone." : "");
+            _note = VideoPanels.JoinedNote(joined) + OldestGone;
             await StillAsync(joined);
         }
         catch (InvalidOperationException e)
@@ -1630,16 +1637,16 @@ else
     // ── Continue the clip (M21) ──
 
     /// <summary>
-    /// The clip's last frame as a JPEG at the clip's own size, read in the page from the clip's bytes (a player of its
-    /// own, its time set to the clip's length), or null when it could not be read. Held in memory only.
+    /// The clip's last frame as a JPEG at the clip's own size, decoded in the page from the frame's own bytes (so also
+    /// while DOG.ai is in the tray), or null when it could not be read. Held in memory only.
     /// </summary>
-    private async Task<byte[]?> LastFrameAsync(byte[] webm, int width, int height, int frames, int fps)
+    private async Task<byte[]?> LastFrameAsync(byte[] webm, int width, int height)
     {
+        if (VideoClips.FrameBytes(webm, last: true) is not { } last) return null;
         try
         {
             _video ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/DogAI.UI/js/video.js");
-            var lastTime = fps > 0 ? Math.Max(0, frames - 1) / (double)fps : 0;
-            return await _video.InvokeAsync<byte[]?>("lastFrame", webm, width, height, AttachedPictures.Quality, lastTime);
+            return await _video.InvokeAsync<byte[]?>("lastFrame", last, width, height, AttachedPictures.Quality);
         }
         catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException)
         {
@@ -1659,7 +1666,7 @@ else
         {
             try
             {
-                read.SetResult(await LastFrameAsync(piece.Webm, piece.Width, piece.Height, piece.Frames, piece.Fps));
+                read.SetResult(await LastFrameAsync(piece.Webm, piece.Width, piece.Height));
             }
             catch (Exception e)
             {
@@ -1713,7 +1720,7 @@ else
         try
         {
             var r = shown.Result;
-            var jpeg = await LastFrameAsync(r.Webm, r.Width, r.Height, r.Frames, r.Fps);
+            var jpeg = await LastFrameAsync(r.Webm, r.Width, r.Height);
             // Draw may have been pressed while the page read the frame: nothing is changed under a clip being made.
             if (LikeBlocked is not null) return;
             var (next, problem) = VideoContinue.Of(shown, jpeg);
@@ -1739,8 +1746,7 @@ else
         if (LikeBlocked is { } blocked) return blocked;
         var clip = kept.Video is null ? await Clips.GetAsync(kept.Id) ?? kept : kept;
         if (clip.Video is not { } webm) return "That video isn’t there anymore.";
-        // All of its frames: a joined clip holds two or three clips' worth.
-        var jpeg = await LastFrameAsync(webm, clip.Width, clip.Height, clip.TotalFrames, clip.Fps);
+        var jpeg = await LastFrameAsync(webm, clip.Width, clip.Height);
         var (next, problem) = VideoContinue.Of(clip, jpeg);
         if (next is null) return problem;
         await PutOnAsync(next);

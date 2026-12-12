@@ -380,7 +380,7 @@ public sealed class VideoQueue
                 {
                     // A video in pieces that failed part way leaves what was finished in the strip (M41): said with the reason.
                     outcome = session.Unfinished is { } part
-                        ? new QueueOutcome(QueueClipEnd.Skipped, part.Number, Why: e.Message + " " + VideoPanels.FinishedPart(part))
+                        ? new QueueOutcome(QueueClipEnd.Skipped, part.Number, Why: e.Message + " " + VideoPanels.FinishedNote(part))
                         : new QueueOutcome(QueueClipEnd.Skipped, Why: e.Message);
                 }
                 Record(next.Id, outcome);

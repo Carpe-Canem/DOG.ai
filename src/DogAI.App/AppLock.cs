@@ -94,6 +94,7 @@ public sealed class AppLock : IAppLock, IDisposable
         // A download cut by the lock is kept and paused; Resume in Models carries on from where it stopped.
         // A picture counts from the moment it is asked for: waiting for its turn, making room, drawing.
         // A video made in pieces is busy between two of them too (M41): the card is free for a moment, the video is not done.
+        // It holds the lock off for at most one more period, as every clip made with Draw does; only a queue holds it to its end.
         var busy = _chat.IsBusy || _engine.IsBusy || _pictures.IsBusy || _video.IsMaking || _reader.IsSpeaking || _dictation.IsOn || _downloads.HasPending;
         // A running video queue holds the idle lock off until it ends (M29); a paused or ended one does not.
         if (IdleLock.Due(_limit, idle, busy, _queue.IsRunning) && CanLock) Lock($"nobody used the PC for {(int)idle.TotalSeconds} seconds");
