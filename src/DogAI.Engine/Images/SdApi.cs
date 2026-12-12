@@ -515,6 +515,7 @@ public sealed class SdApi(HttpClient http, int port)
         var id = await StartVideoAsync(VideoBody(request, seed, planned), ct).ConfigureAwait(false);
         VideoProgress? last = null;
         (int? Step, int Chars)? lastPreview = null;
+        var stages = new VideoStageNames();
         // One buffer for all this clip's answers (see VideoJobAsync).
         var buffer = new AnswerBuffer();
         try
@@ -525,7 +526,7 @@ public sealed class SdApi(HttpClient http, int port)
                 var job = await VideoJobAsync(id, buffer, lastPreview, ct).ConfigureAwait(false);
                 if (progress is not null && job.Progress is not null)
                 {
-                    var now = job.Progress;
+                    var now = stages.Of(job.Progress);
                     var preview = job.Preview;
                     if (preview is not null) lastPreview = (job.PreviewStep, job.PreviewChars);
                     if (preview is not null || last is null || last.Stage != now.Stage || last.Step != now.Step || last.TotalSteps != now.TotalSteps)
@@ -551,6 +552,51 @@ public sealed class SdApi(HttpClient http, int port)
         {
             await CancelAndWaitAsync(id, VideoCancelWait).ConfigureAwait(false);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// The engine's stages as DOG.ai's screens know them (M41). Since the pinned build of M38 (master-1221) it also says
+    /// "executing" and "waiting" (its own queue, not the graphics card's), "loading" (files being read: before a
+    /// model draws, but also while the model is brought to the card piece by piece as it draws, and for the decoder after)
+    /// and "tiling" (the first frame being read, or the clip being turned into frames, in pieces). Shown as they are, the
+    /// page said "Working…" for most of a clip and its bar began again each time. Each is told by what came before it
+    /// and by the engine's pass; every stage the earlier builds sent is passed on as it is.
+    /// </summary>
+    internal sealed class VideoStageNames
+    {
+        private VideoProgress? _drawn;
+        private bool _reading, _decoding;
+
+        public VideoProgress Of(VideoProgress now)
+        {
+            switch (now.Stage)
+            {
+                case VideoStages.Drawing:
+                    _drawn = now with { Preview = null };
+                    return now;
+                case VideoStages.Decoding:
+                    _decoding = true;
+                    return now;
+                case "executing" or "waiting":
+                    return _drawn ?? new VideoProgress(VideoStages.Preparing, Pass: now.Pass);
+                case "tiling":
+                    _decoding |= now.Pass >= 1;
+                    return new VideoProgress(_decoding ? VideoStages.Decoding : VideoStages.ReadingFrame, Pass: now.Pass);
+                case "loading" when _decoding:
+                    return new VideoProgress(VideoStages.Decoding, Pass: now.Pass);
+                case "loading" when now.Pass >= 2 && (_drawn?.Pass ?? 1) < now.Pass:
+                    // The second expert of a model with two.
+                    return new VideoProgress(VideoStages.Preparing, Pass: now.Pass);
+                case "loading":
+                    _reading = true;
+                    return _drawn ?? new VideoProgress(VideoStages.ReadingSentence, Pass: now.Pass);
+                case VideoStages.Preparing when _reading && _drawn is null && now.Pass is null or < 2:
+                    // Between the text encoder's files and the model's: it goes on reading.
+                    return new VideoProgress(VideoStages.ReadingSentence, Pass: now.Pass);
+                default:
+                    return now;
+            }
         }
     }
 
@@ -586,17 +632,18 @@ public sealed class SdApi(HttpClient http, int port)
                     reader.Read();
                     if (reader.TokenType != JsonTokenType.StartObject) { reader.Skip(); continue; }
                     string? stage = null, unit = null;
-                    int? completed = null, total = null;
+                    int? completed = null, total = null, pass = null;
                     while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
                     {
                         if (reader.ValueTextEquals("stage"u8)) { reader.Read(); stage = Str(ref reader); }
                         else if (reader.ValueTextEquals("unit"u8)) { reader.Read(); unit = Str(ref reader); }
                         else if (reader.ValueTextEquals("completed"u8)) { reader.Read(); completed = Num(ref reader); }
                         else if (reader.ValueTextEquals("total"u8)) { reader.Read(); total = Num(ref reader); }
+                        else if (reader.ValueTextEquals("pass"u8)) { reader.Read(); pass = Num(ref reader); }
                         else { reader.Read(); reader.Skip(); }
                     }
                     var steps = unit == "steps";
-                    progress = new VideoProgress(stage ?? "", steps ? completed : null, steps ? total : null);
+                    progress = new VideoProgress(stage ?? "", steps ? completed : null, steps ? total : null, Pass: pass);
                 }
                 else if (reader.ValueTextEquals("preview"u8))
                 {

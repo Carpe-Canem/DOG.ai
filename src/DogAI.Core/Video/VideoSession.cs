@@ -185,8 +185,9 @@ public sealed class VideoExpertSteps(int highNoiseSteps, int steps)
             case VideoStages.ReadingFrame or VideoStages.ReadingSentence:
                 _frameRead = true;
                 return raw;
-            case VideoStages.Preparing when _drew:
-                // The first expert has drawn; the second is being brought in.
+            case VideoStages.Preparing when _drew || raw.Pass >= 2:
+                // The first expert has drawn; the second is being brought in. (With the model read piece by piece no step
+                // of the first may ever have been reported: then the pass says it.)
                 _second = true;
                 _last = 0;
                 return Drawing(raw, highNoiseSteps, total);

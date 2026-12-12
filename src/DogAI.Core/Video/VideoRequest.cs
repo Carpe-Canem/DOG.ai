@@ -311,7 +311,8 @@ public static class VideoStartFrame
 /// counts steps; decoding and encoding report none.
 /// </param>
 /// <param name="Preview">The newest frame as a PNG, when previews were asked for and a new one arrived.</param>
-public sealed record VideoProgress(string Stage, int? Step = null, int? TotalSteps = null, byte[]? Preview = null);
+/// <param name="Pass">Which of the engine's passes a report is about, when it says so: 0 while it reads the first frame and the sentence, then one a model (two with two experts).</param>
+public sealed record VideoProgress(string Stage, int? Step = null, int? TotalSteps = null, byte[]? Preview = null, int? Pass = null);
 
 /// <summary>The stage names a clip reports.</summary>
 public static class VideoStages

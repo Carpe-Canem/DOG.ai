@@ -129,6 +129,58 @@ public partial class VideoKindTests
         Assert.Empty((OfKind(VideoModelKind.Wan22I2vA14B, 5, Frame()) with { Frames = 57 }).Problems());
     }
 
+    // ---- What the pinned engine says while it works ----
+
+    /// <summary>What the page says for a run of the engine's reports ("stage/pass" or "stage/pass/step/steps"), each thing once.</summary>
+    private static List<string> Said(VideoRequest request, string reports, out List<double> bar)
+    {
+        var names = new SdApi.VideoStageNames();
+        var experts = VideoExpertSteps.For(request);
+        var estimate = VideoEstimate.For(request);
+        var said = new List<string>();
+        bar = [];
+        foreach (var report in reports.Split(' '))
+        {
+            var p = report.Split('/');
+            int? N(int i) => p.Length > i ? int.Parse(p[i]) : null;
+            var now = names.Of(new VideoProgress(p[0], N(2), N(3), Pass: N(1)));
+            now = experts?.Of(now) ?? now;
+            if (said.Count == 0 || said[^1] != VideoPanels.Doing(now)) said.Add(VideoPanels.Doing(now));
+            bar.Add(VideoBar.Share(estimate, VideoBar.PartOf(now.Stage), now.Step, now.TotalSteps, 0));
+        }
+        return said;
+    }
+
+    [Fact]
+    public void The_pinned_engines_new_stages_are_said_in_the_words_there_are_and_the_bar_does_not_go_back()
+    {
+        // As master-1221 reported them in the app (M38 step 6's recordings): a 5B clip,
+        Assert.Equal(["Getting ready…", "Reading the model and the sentence…", "Drawing, step 1 of 20", "Drawing, step 2 of 20", "Turning it into frames…", "Writing the video…"],
+            Said(FiveB(), "executing/0 loading/0 preparing/1 loading/1 sampling/1/1/20 sampling/1/2/20 vae_decode/1 loading/1 encoding/1", out var bar));
+        Assert.Equal(bar.Order(), bar);
+        // a 14B clip whose experts are on the card,
+        var two = OfKind(VideoModelKind.Wan22I2vA14B, 5, Frame());
+        Assert.Equal(["Getting ready…", "Reading the first frame…", "Reading the model and the sentence…", "Drawing, step 1 of 4", "Drawing, step 2 of 4", "Drawing, step 3 of 4", "Turning it into frames…", "Writing the video…"],
+            Said(two, "waiting/0 vae_encode/0 tiling/0 loading/0 preparing/1 loading/1 sampling/1/1/2 loading/2 sampling/2/1/2 tiling/2 encoding/2", out bar));
+        Assert.Equal(bar.Order(), bar);
+        // and one whose experts are brought to the card piece by piece, whose steps are never reported.
+        Assert.Equal(["Getting ready…", "Reading the first frame…", "Reading the model and the sentence…", "Drawing, step 2 of 4", "Turning it into frames…", "Writing the video…"],
+            Said(two, "waiting/0 preparing/0 tiling/0 loading/0 loading/1 loading/1 loading/2 loading/2 tiling/2 encoding/2", out bar));
+        Assert.Equal(bar.Order(), bar);
+        // LTX-2.3, and pieces of the model read between two steps: the step stays.
+        Assert.Equal(["Getting ready…", "Reading the model and the sentence…", "Drawing, step 1 of 8", "Drawing, step 2 of 8", "Turning it into frames…", "Writing the video…"],
+            Said(OfKind(VideoModelKind.Ltx23, 5), "waiting/0 loading/0 loading/1 sampling/1/1/8 loading/1 sampling/1/2/8 loading/1 vae_decode/1 loading/1 encoding/1", out bar));
+        Assert.Equal(bar.Order(), bar);
+        Assert.DoesNotContain("Working…", Said(two, "executing/0 tiling/0 loading/0 loading/1 tiling/2", out _));
+        // The earlier build's stages are passed on as they came.
+        var names = new SdApi.VideoStageNames();
+        foreach (var stage in new[] { VideoStages.Preparing, VideoStages.ReadingFrame, VideoStages.ReadingSentence, VideoStages.Drawing, VideoStages.Preparing, VideoStages.Drawing, VideoStages.Decoding, VideoStages.Encoding })
+        {
+            var p = new VideoProgress(stage, stage == VideoStages.Drawing ? 1 : null, stage == VideoStages.Drawing ? 2 : null);
+            Assert.Same(p, names.Of(p));
+        }
+    }
+
     // ---- The estimate (a first rule; step 3 measures) ----
 
     [Fact]
