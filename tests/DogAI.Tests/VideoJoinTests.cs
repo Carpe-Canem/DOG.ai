@@ -596,15 +596,15 @@ public class JoinedClipCheckTests
     }
 
     [Fact]
-    public void The_page_reads_a_kept_clips_last_frame_at_the_time_all_of_its_parts_give()
+    public void The_page_reads_a_kept_clips_last_frame_from_the_whole_file()
     {
         var root = AppContext.BaseDirectory;
         while (!File.Exists(Path.Combine(root, "DogAI.sln"))) root = Path.GetDirectoryName(root) ?? throw new InvalidOperationException("DogAI.sln not found");
         var page = File.ReadAllText(Path.Combine(root, "src", "DogAI.UI", "Pages", "VideoMake.razor"));
 
-        // A kept row's Frames is one part's; the time the player is set to when the file gives no length counts them all.
-        Assert.Contains("LastFrameAsync(webm, clip.Width, clip.Height, clip.TotalFrames, clip.Fps)", page);
-        Assert.DoesNotContain("clip.Frames, clip.Fps", page);
+        // The frame is the file's last, found in the file itself (M41): a kept row's Frames is one part's.
+        Assert.Contains("LastFrameAsync(webm, clip.Width, clip.Height)", page);
+        Assert.Contains("VideoClips.FrameBytes(webm, last: true)", page);
         // Joining sends nothing anywhere: the writer and the session name no engine and no address.
         var core = Path.Combine(root, "src", "DogAI.Core", "Video");
         foreach (var file in new[] { "WebmJoin.cs", "WebmParts.cs" })
