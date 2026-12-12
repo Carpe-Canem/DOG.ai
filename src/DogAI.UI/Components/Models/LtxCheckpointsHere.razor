@@ -1,0 +1,211 @@
+@* The LTX-2.3 checkpoints in On this PC › Video (M38 step 4), under the text encoder they share: each checkpoint the
+   owner added to <models>\video\checkpoints with what its header says and where DOG.ai's copy of it without the sound
+   parts stands; Make the copy (the disk's room said beside it first), its progress while it is made (by LtxCopier,
+   which goes on when this page is left), Cancel, and Delete… (the checkpoint and its copy). VideoTab reads the folder
+   and hands the files over, and reads it again when a copy has ended; this asks it to after a delete. *@
+@implements IDisposable
+@inject LtxCopier Copier
+@inject CardCoordinator Card
+@inject IDesktopShell Desktop
+
+<div class="part-label ltx-head" id="ltx-checkpoints-head">Checkpoints</div>
+<Hint Class="note" About="the checkpoints folder" Tip="@LtxWords.FolderMore">
+    Checkpoints are in <b class="video-path" id="ltx-folder">@(Root is null ? "the models folder" : VideoFolders.CheckpointFolder(Root))</b>.
+</Hint>
+@if (Files.Count == 0)
+{
+    <p class="note" id="ltx-none">No checkpoint is in the folder yet. Put an LTX-2.3 checkpoint you have there, then press <UiName>Look again</UiName>.</p>
+}
+else
+{
+    <div class="models" id="ltx-checkpoints">
+        @foreach (var f in Files)
+        {
+            var file = f;
+            var state = StateOf(file);
+            var copyWhy = CopyWhy(file);
+            <div class="model ltx-checkpoint" data-checkpoint="@file.Path" data-state="@state">
+                <div class="li-text">
+                    <div class="model-name">@Path.GetFileName(file.Path)<span class="video-file-word">@LtxWords.Word(state)</span></div>
+                    <div class="model-meta video-path">checkpoints\@file.Path.Replace('/', '\\') · @Sizes.Gb(file.Size)</div>
+                    <div class="small ltx-state" data-note="state"><Marked Text="@LtxWords.Line(state, file.Verdict.Note, Copier.Percent)" /></div>
+                    @if (state is "copying" or "checking")
+                    {
+                        <div class="progress ltx-progress" data-note="progress"><div class="meter"><i style="width:@(Copier.Percent)%"></i></div></div>
+                    }
+                    @if (state is "copy" or "stale" && _sizes.GetValueOrDefault(file.Path) is { Copy: { } copy, Room: { } room })
+                    {
+                        @if (LtxWords.DiskEnough(copy, room))
+                        {
+                            <Hint data-note="disk">@LtxWords.DiskLine(copy, room)</Hint>
+                        }
+                        else
+                        {
+                            <Warn data-note="disk">@LtxWords.DiskLine(copy, room)</Warn>
+                        }
+                    }
+                    @if (state is "copy" or "stale" && copyWhy is not null && copyWhy != DiskFull)
+                    {
+                        <div class="small ltx-why" data-note="copy-why"><Marked Text="@copyWhy" /></div>
+                    }
+                    @if (Copier.ProblemOf(file.Path) is { } problem && state is not ("copying" or "checking"))
+                    {
+                        <div class="notice bad" role="alert" data-note="problem"><span><Marked Text="@ScreenNames.Value(problem)" /></span></div>
+                    }
+                    @if (DeleteWhy(file) is { } deleteWhy && state is not ("copying" or "checking"))
+                    {
+                        <div class="small ltx-why" data-note="delete-why"><Marked Text="@deleteWhy" /></div>
+                    }
+                </div>
+                <div class="actions">
+                    @if (state is "copy" or "stale")
+                    {
+                        <button class="btn primary" data-act="copy" disabled="@(copyWhy is not null)" @onclick="() => StartCopy(file)">Make the copy</button>
+                    }
+                    else if (state is "copying" or "checking")
+                    {
+                        <button class="btn" data-act="cancel-copy" @onclick="Copier.Cancel">Cancel</button>
+                    }
+                    <button class="btn danger" data-act="delete" disabled="@(DeleteWhy(file) is not null || _busy)" @onclick="() => _confirm = file">Delete…</button>
+                </div>
+            </div>
+        }
+    </div>
+}
+<div class="row">
+    <button class="btn" id="open-ltx-folder" disabled="@(Root is null)" @onclick="OpenFolder">Open the checkpoints folder</button>
+</div>
+@if (_error is not null)
+{
+    <div class="notice bad" id="ltx-error" role="alert"><span><Marked Text="@(_error)" /></span></div>
+}
+
+@if (_confirm is { } doomed)
+{
+    <Modal Title="Delete this checkpoint?" OnClose="() => _confirm = null">
+        <div id="ltx-delete-confirm">
+            <p><b>@Path.GetFileName(doomed.Path)</b></p>
+            <p>@LtxWords.DeleteCheckpoint(doomed.Size, CopySizeOf(doomed))</p>
+            <p id="ltx-delete-not-back">@LtxWords.DeleteNotBack</p>
+            <div class="row end">
+                <button class="btn" id="ltx-delete-no" @onclick="() => _confirm = null">Keep it</button>
+                <button class="btn danger" id="ltx-delete-yes" @onclick="DeleteAsync">Delete</button>
+            </div>
+        </div>
+    </Modal>
+}
+
+@code {
+    /// <summary>The video models folder.</summary>
+    [Parameter] public string? Root { get; set; }
+
+    /// <summary>The checkpoints folder's files as <see cref="LtxCheckpointLibrary.Look"/> found them.</summary>
+    [Parameter] public IReadOnlyList<LtxCheckpointFile> Files { get; set; } = [];
+
+    /// <summary>Asked when the folder should be read again: a copy has ended, a file was deleted.</summary>
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    /// <summary>Each copy's size, from the checkpoint's header, and what the disk has free for it (a copy of it already there counted as coming back).</summary>
+    private readonly Dictionary<string, (long? Copy, long? Room)> _sizes = new(StringComparer.OrdinalIgnoreCase);
+    private IReadOnlyList<LtxCheckpointFile>? _sized;
+    private LtxCheckpointFile? _confirm;
+    private string? _error;
+    private bool _busy;
+
+    /// <summary>Stands for "the disk has too little room", which the disk line says itself.</summary>
+    private const string DiskFull = "disk";
+
+    private string StateOf(LtxCheckpointFile file)
+    {
+        var copying = Copier.IsCopyingOf(Root, file.Path);
+        return LtxWords.StateOf(file.Verdict.Usable, file.Copy, copying, copying && Copier.Progress?.Checking == true);
+    }
+
+    /// <summary>Why this checkpoint's copy cannot be started now, or null.</summary>
+    private string? CopyWhy(LtxCheckpointFile file) =>
+        Copier.Blocked ?? (_sizes.GetValueOrDefault(file.Path) is { Copy: { } copy, Room: { } room } && !LtxWords.DiskEnough(copy, room) ? DiskFull : null);
+
+    /// <summary>Why this checkpoint cannot be deleted now, or null.</summary>
+    private string? DeleteWhy(LtxCheckpointFile file) =>
+        Card.IsMakingVideo ? VideoKindDownloads.DeleteWhileMaking
+        : Copier.IsCopyingOf(Root, file.Path) ? LtxWords.DeleteWhileCopying
+        : null;
+
+    private long? CopySizeOf(LtxCheckpointFile file)
+    {
+        if (Root is null) return null;
+        var copy = new FileInfo(LtxCheckpoints.CopyPath(Root, file.Path));
+        return copy.Exists ? copy.Length : null;
+    }
+
+    protected override void OnInitialized()
+    {
+        Copier.Changed += Refresh;
+        Card.Changed += Refresh;
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    /// <summary>The copies' sizes and the disk's room, read again whenever the files are read again (off the page's thread).</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        if (ReferenceEquals(_sized, Files) || Root is null) return;
+        _sized = Files;
+        var root = Root;
+        var wanted = Files.Where(f => f.Verdict.Usable && f.Copy != LtxCopyState.Ready).ToList();
+        var read = await Task.Run(() => wanted.ToDictionary(f => f.Path, f => (LtxCheckpointLibrary.CopyBytes(new FileInfo(f.FullPath)), LtxCheckpointLibrary.RoomFor(root, f.Path)), StringComparer.OrdinalIgnoreCase));
+        _sizes.Clear();
+        foreach (var (path, sizes) in read) _sizes[path] = sizes;
+    }
+
+    private void StartCopy(LtxCheckpointFile file)
+    {
+        _error = null;
+        if (Root is null) return;
+        if (Copier.Start(Root, file.Path) is { } why) _error = why;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_confirm is not { } doomed || Root is null) return;
+        _confirm = null;
+        _error = null;
+        if (DeleteWhy(doomed) is { } why)
+        {
+            _error = why;
+            return;
+        }
+        _busy = true;
+        try
+        {
+            var root = Root;
+            _error = await Task.Run(() => LtxCheckpointLibrary.Delete(root, doomed.Path));
+            Copier.Forget(doomed.Path);
+        }
+        finally
+        {
+            _busy = false;
+        }
+        await OnChanged.InvokeAsync();
+    }
+
+    private void OpenFolder()
+    {
+        if (Root is null) return;
+        _error = null;
+        try
+        {
+            Desktop.OpenFolder(Directory.CreateDirectory(VideoFolders.CheckpointFolder(Root)).FullName);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _error = "Couldn’t create the checkpoints folder: " + e.Message;
+        }
+    }
+
+    public void Dispose()
+    {
+        Copier.Changed -= Refresh;
+        Card.Changed -= Refresh;
+    }
+}

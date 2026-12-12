@@ -396,7 +396,7 @@ public partial class VideoKindTests
     {
         var page = ModelsUi("GetVideoTab.razor");
         Assert.Contains("@Row(VideoModelKind.Wan22Ti2v5B)", page);
-        Assert.Contains("@foreach (var k in VideoKinds.All)", page);
+        Assert.Contains("@foreach (var k in VideoKinds.InModels)", page);
         // The 5B's ids since M20; a kind's start with its own id.
         foreach (var id in new[] { "video-set", "video-fit", "video-download", "video-installed", "video-not-offered", "video-file-list", "video-download-why", "video-download-again", "video-wrong" })
             Assert.Contains($"\"{id}\"", page);

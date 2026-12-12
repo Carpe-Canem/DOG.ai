@@ -1148,6 +1148,13 @@ div.math[data-math] { margin: .6em 0; text-align: center; }
 .video-lora-files li { overflow-wrap: anywhere; min-width: 0; }
 .video-lora-files b { font-weight: 600; color: var(--text); }
 .video-lora .warn { margin: 4px 0 0; }
+/* M38 step 4: LTX-2.3's checkpoints under its text encoder in On this PC › Video. */
+.ltx-head { display: block; margin-top: 16px; }
+.ltx-checkpoint .warn, .ltx-checkpoint .hint, .ltx-why { margin: 4px 0 0; }
+.ltx-progress { width: min(320px, 100%); margin-top: 4px; }
+.ltx-checkpoint[data-state=ready] .video-file-word { border-color: var(--ok); color: var(--ok); }
+.ltx-checkpoint[data-state=copying] .video-file-word, .ltx-checkpoint[data-state=checking] .video-file-word { border-color: var(--accent); color: var(--text); }
+.ltx-checkpoint[data-state=unusable] .model-name { color: var(--muted); }
 .video-lora-role-file { display: block; font-family: var(--mono); font-size: .78em; overflow-wrap: anywhere; }
 .test-picture { display: block; max-width: min(320px, 100%); border-radius: min(var(--r), 12px); border: 1px solid var(--line); margin-top: 8px; }
 .test-picture.kept-picture { max-width: 72px; margin: 0 12px 0 0; float: left; }

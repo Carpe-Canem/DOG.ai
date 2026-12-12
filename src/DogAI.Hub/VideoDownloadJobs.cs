@@ -76,7 +76,7 @@ public static class VideoDownloadJobs
     /// the 5B's: it was the only video model then.
     /// </summary>
     public static VideoModelKind KindOf(DownloadJob job) =>
-        VideoKinds.All.FirstOrDefault(k => string.Equals(job.Title, TitleOf(k.Kind), StringComparison.Ordinal))?.Kind ?? VideoModelKind.Wan22Ti2v5B;
+        VideoKinds.Known.FirstOrDefault(k => string.Equals(job.Title, TitleOf(k.Kind), StringComparison.Ordinal))?.Kind ?? VideoModelKind.Wan22Ti2v5B;
 
     /// <summary>The 5B's download in the list that has not finished (queued, running, paused or failed), or null.</summary>
     public static DownloadJob? Unfinished(IEnumerable<DownloadJob> jobs, string? root) => Unfinished(jobs, root, VideoModelKind.Wan22Ti2v5B);

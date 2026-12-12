@@ -2,7 +2,9 @@
    each is by its header, what is missing, other files found there, and deleting a set) and LoRAs (VideoLorasPart).
    Both parts stay on the page, the inactive one hidden, so ids keep working whichever is open. Downloading is Get
    models › Video (GetVideoTab). Deleting is refused while a clip is made or a video model is being downloaded, and
-   the text encoder the two models share stays while the other model's files are here. *@
+   the text encoder the two models share stays while the other model's files are here. LTX-2.3 (M38 step 4) is its text
+   encoder and the checkpoints the owner added, listed by LtxCheckpointsHere; reading the folder also deletes DOG.ai's
+   copies whose checkpoint is gone (not while a copy or a clip is being made). *@
 @implements IDisposable
 @inject DownloadManager Downloads
 @inject ISettingsStore SettingsStore
@@ -10,12 +12,13 @@
 @inject IDesktopShell Desktop
 @inject ModelsContext Ctx
 @inject SdServerLocator PictureLocator
+@inject LtxCopier Copier
 
 <PageTabs Class="sub" Label="Video on this PC" Current="@Part" Items="ModelsPlaces.VideoParts"
           Href="@(id => ModelsPlaces.Address(ModelsPlaces.Video, id))" />
 
 <div class="pictures-part video-part" data-part="@ModelsPlaces.VideoModels" hidden="@(Part != ModelsPlaces.VideoModels)">
-@if (_looks.Count > 0 && !_looks.Values.Any(l => l.Ready))
+@if (_looks.Count > 0 && !AnyReady)
 {
     <div class="notice" id="video-model-missing" data-state="@(_looks.Values.Any(l => l.State == "arriving") ? "arriving" : "none")">
         <span>@(_looks.Values.Any(l => l.State == "arriving") ? "A video model is being downloaded. Its progress is in" : "Making clips requires a video model. Get one in") <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.GetVideo)">@ModelsPlaces.GetVideoName</a>.</span>
@@ -40,7 +43,7 @@
         }
         else
         {
-            <p class="note" id="@IdOf(kind, "state")" data-state="@look.State">@VideoKindDownloads.StateLine(look)</p>
+            <p class="note" id="@IdOf(kind, "state")" data-state="@look.State"><Marked Text="@VideoKindDownloads.StateLine(look)" /></p>
             @* A set that isn't here lists no files: the line above says so, and Get models has the list. *@
             @if (look.State != "none" || look.Wrong.Count > 0)
             {
@@ -75,13 +78,17 @@
             @if (look.AnyThere)
             {
                 <div class="row">
-                    <button class="btn danger" id="@IdOf(kind, "delete")" disabled="@(DeleteBlocked is not null || _busy)" @onclick="() => _confirm = Doomed.Set(look)">Delete…</button>
+                    <button class="btn danger" id="@IdOf(kind, "delete")" disabled="@(DeleteBlocked is not null || _busy)" @onclick="() => _confirm = Doomed.Set(look)">@(VideoKinds.Of(kind)?.FromCheckpoint == true ? "Delete the text encoder…" : "Delete…")</button>
                 </div>
                 @if (DeleteBlocked is { } why)
                 {
                     <p class="small" id="@IdOf(kind, "delete-why")"><Marked Text="@(why)" /></p>
                 }
             }
+        }
+        @if (VideoKinds.Of(kind)?.FromCheckpoint == true)
+        {
+            <LtxCheckpointsHere Root="@_root" Files="@_checkpoints" OnChanged="ScanAsync" />
         }
     </section>
 }
@@ -100,6 +107,10 @@
                         <div class="model-name">@Path.GetFileName(other.RelativePath)</div>
                         <div class="model-meta">@(other.Folder.Length == 0 ? "video" : other.Folder) · @Sizes.Gb(other.Size)</div>
                         <div class="small model-fact"><Marked Text="@other.Verdict.Note" /></div>
+                        @if (other.Verdict.Kind == VideoFileKind.LtxCheckpoint)
+                        {
+                            <div class="small model-fact" data-note="move">@LtxWords.InWrongFolder</div>
+                        }
                     </div>
                     <div class="actions">
                         <button class="btn danger" data-act="delete" disabled="@(DeleteBlocked is not null || _busy)" @onclick="() => _confirm = new Doomed(other.FullPath, Path.GetFileName(other.RelativePath), other.Size)">Delete</button>
@@ -118,7 +129,7 @@
     <h3 class="group-title">Video models folder</h3>
     <Hint Class="note" About="the video models folder">
         <ChildContent>Video models are in <b id="video-folder">@(_root ?? "the models folder")</b>.</ChildContent>
-        <More>They go in the folders the picture engine expects (diffusion_models, text_encoders, vae), and LoRAs go in loras. Get the models in <a href="@ModelsPlaces.Address(ModelsPlaces.GetVideo)">Get models › Video</a>.</More>
+        <More>They go in the folders the picture engine expects (diffusion_models, text_encoders, vae), LoRAs go in loras, and LTX-2.3 checkpoints you add go in checkpoints. Get the models in <a href="@ModelsPlaces.Address(ModelsPlaces.GetVideo)">Get models › Video</a>.</More>
     </Hint>
     <div class="row">
         <button class="btn" id="open-video-folder" disabled="@(_root is null)" @onclick="OpenFolder">Open folder</button>
@@ -133,9 +144,13 @@
 
 @if (_confirm is { } doomed)
 {
-    <Modal Title="@(doomed.Look is not null ? $"Delete {VideoKindDownloads.TitleOf(doomed.Look.Kind)}?" : "Delete this file?")" OnClose="() => _confirm = null">
+    <Modal Title="@(doomed.Look is { } set ? VideoKinds.Of(set.Kind)?.FromCheckpoint == true ? "Delete the text encoder?" : $"Delete {VideoKindDownloads.TitleOf(set.Kind)}?" : "Delete this file?")" OnClose="() => _confirm = null">
         <div id="video-delete-confirm">
-            @if (doomed.Look is { } gone)
+            @if (doomed.Look is { } encoder && VideoKinds.Of(encoder.Kind)?.FromCheckpoint == true)
+            {
+                <p>@LtxWords.DeleteEncoder(encoder.BytesThere)</p>
+            }
+            else if (doomed.Look is { } gone)
             {
                 <p>This permanently deletes @(VideoKindDownloads.TitleOf(gone.Kind))’s files (@Sizes.Gb(gone.BytesThere)) from <b>@_root</b>. They don’t go to the Recycle Bin.</p>
                 @if (VideoKindDownloads.StaysLine(gone) is { } stays)
@@ -149,7 +164,7 @@
                 <p>This permanently deletes <b>@doomed.Name</b> (@Sizes.Gb(doomed.Size)) from the video models folder. It doesn’t go to the Recycle Bin.</p>
             }
             <div class="row end">
-                <button class="btn" id="video-delete-no" @onclick="() => _confirm = null">@(doomed.Look is null ? "Keep it" : "Keep them")</button>
+                <button class="btn" id="video-delete-no" @onclick="() => _confirm = null">@(doomed.Look is null || VideoKinds.Of(doomed.Look.Kind)?.FromCheckpoint == true ? "Keep it" : "Keep them")</button>
                 <button class="btn danger" id="video-delete-yes" @onclick="DeleteAsync">Delete</button>
             </div>
         </div>
@@ -166,7 +181,16 @@
         public static Doomed Set(VideoLook look) => new(null, "", look.BytesThere, look);
     }
 
-    private static readonly IReadOnlyList<VideoModelKind> Kinds = [VideoModelKind.Wan22Ti2v5B, .. VideoKinds.All.Select(k => k.Kind)];
+    private static readonly IReadOnlyList<VideoModelKind> Kinds = [VideoModelKind.Wan22Ti2v5B, .. VideoKinds.InModels.Select(k => k.Kind)];
+
+    /// <summary>The checkpoints folder's files (LTX-2.3), read with the rest of the folder.</summary>
+    private IReadOnlyList<LtxCheckpointFile> _checkpoints = [];
+
+    /// <summary>
+    /// Whether any video model can make clips: a set all here, and for LTX-2.3 also a checkpoint whose copy is made
+    /// (its text encoder alone makes nothing).
+    /// </summary>
+    private bool AnyReady => _looks.Values.Any(l => l.Ready && (VideoKinds.Of(l.Kind)?.FromCheckpoint != true || _checkpoints.Any(c => c.Verdict.Usable && c.Copy == LtxCopyState.Ready)));
 
     private string? _root, _error;
     private readonly Dictionary<VideoModelKind, VideoLook> _looks = [];
@@ -208,6 +232,7 @@
         Downloads.Completed += OnCompleted;
         Card.Changed += Refresh;
         Ctx.Changed += OnContext;
+        Copier.Finished += OnCopied;
         await ScanAsync();
     }
 
@@ -229,14 +254,23 @@
     /// <summary>Measured again (Measure again in the side panel): the folder is read again too, for files deleted outside DOG.ai.</summary>
     private void OnContext() => InvokeAsync(ScanAsync);
 
+    private void OnCopied(string checkpoint) => InvokeAsync(ScanAsync);
+
     private async Task ScanAsync()
     {
         _root = (await SettingsStore.LoadAsync()).VideoFolder();
         var root = _root;
         _arrivingShown = Now(root);
         var arriving = Kinds.ToDictionary(k => k, k => VideoDownloadJobs.Arriving(Downloads.Jobs, root, k));
-        var looks = await Task.Run(() => Kinds.Select(k => VideoLibrary.Look(root, k, arriving[k])).ToList());
+        // A copy whose checkpoint was deleted outside DOG.ai goes first, but never while a copy or a clip is being made.
+        var tidy = root is not null && !Copier.IsCopying && !Card.IsMakingVideo;
+        var (looks, checkpoints) = await Task.Run(() =>
+        {
+            if (tidy) LtxCheckpointLibrary.DeleteOrphans(root!);
+            return (Kinds.Select(k => VideoLibrary.Look(root, k, arriving[k])).ToList(), LtxCheckpointLibrary.Look(root));
+        });
         foreach (var look in looks) _looks[look.Kind] = look;
+        _checkpoints = checkpoints;
         StateHasChanged();
     }
 
@@ -284,5 +318,6 @@
         Downloads.Completed -= OnCompleted;
         Card.Changed -= Refresh;
         Ctx.Changed -= OnContext;
+        Copier.Finished -= OnCopied;
     }
 }

@@ -52,15 +52,15 @@ public static class VideoKindDownloads
     {
         var m = kind.Memory;
         if (cardBytes is not { } total)
-            return $"Requires an NVIDIA graphics card with more than {SmallestCardGb} GB. No graphics card was found on this PC, so it isn’t offered.";
+            return $"Requires an NVIDIA graphics card with {kind.SmallestCard}. No graphics card was found on this PC, so it isn’t offered.";
         if (!Offered(kind, total))
-            return $"Requires a graphics card with more than {SmallestCardGb} GB. This one has {Sizes.Gb(total)}.";
-        var memory = $"A clip also needs about {Sizes.Gb(m.RamNeed)} of free memory (RAM), {Sizes.Gb(m.RamNeed + m.RamFirstLora)} with a LoRA pair.";
+            return $"Requires a graphics card with {kind.SmallestCard}. This one has {Sizes.Gb(total)}.";
+        var memory = $"A clip also needs about {Sizes.Gb(m.RamNeed)} of free memory (RAM), {Sizes.Gb(m.RamNeed + m.RamFirstLora)} with {(kind.TwoExperts ? "a LoRA pair" : "a LoRA")}.";
         const string aside = "DOG.ai sets the chat model aside while a clip is made.";
         if (!m.CardCanMake(total, loras: true))
-            return $"Fits this PC for clips without a LoRA. This card has {Sizes.Gb(total)}. A clip needs about {Sizes.Gb(m.LeastCardFree)} of it free, and {Sizes.Gb(m.LoraLeastCardFree)} with a LoRA, which this card doesn’t have. {memory} {aside} {Untried}";
+            return $"Fits this PC for clips without a LoRA. This card has {Sizes.Gb(total)}. A clip needs about {Sizes.Gb(m.LeastCardFree)} of it free, and {Sizes.Gb(m.LoraLeastCardFree)} with a LoRA, which this card doesn’t have. {memory} {aside} {kind.Untried}";
         return IsUntriedCard(kind, total)
-            ? $"Fits this PC. This card has {Sizes.Gb(total)}, and a clip needs about {Sizes.Gb(m.LeastCardFree)} of it free, {Sizes.Gb(m.LoraLeastCardFree)} with a LoRA. {memory} {aside} {Untried}"
+            ? $"Fits this PC. This card has {Sizes.Gb(total)}, and a clip needs about {Sizes.Gb(m.LeastCardFree)} of it free, {Sizes.Gb(m.LoraLeastCardFree)} with a LoRA. {memory} {aside} {kind.Untried}"
             : $"Fits this PC. A clip needs about {Sizes.Gb(m.LeastCardFree)} of graphics memory free, {Sizes.Gb(m.LoraLeastCardFree)} with a LoRA, and this card has {Sizes.Gb(total)}. {memory} {aside}";
     }
 
@@ -87,7 +87,7 @@ public static class VideoKindDownloads
     public static string Licences(IEnumerable<VideoDownload> files) => VideoDownloads.Join(files.Select(f => f.Licence).Distinct(StringComparer.Ordinal));
 
     /// <summary>The kind's own files in a line: "3 files · 18.0 GB · Apache 2.0 and MIT".</summary>
-    public static string SizeLine(VideoKind kind) => $"{kind.Own.Count} files · {Sizes.Gb(kind.OwnBytes)} · {Licences(kind.Own)}";
+    public static string SizeLine(VideoKind kind) => $"{kind.Own.Count} {(kind.Own.Count == 1 ? "file" : "files")} · {Sizes.Gb(kind.OwnBytes)} · {Licences(kind.Own)}";
 
     /// <summary>
     /// What is said of the file a kind shares with the 5B (the text encoder): that it is here already, or that it
@@ -114,7 +114,7 @@ public static class VideoKindDownloads
             : "Download";
 
     /// <summary>Where a set stands, in one line, for On this PC › Video.</summary>
-    public static string StateLine(VideoLook look) => look.State switch
+    public static string StateLine(VideoLook look) => VideoKinds.Of(look.Kind) is { FromCheckpoint: true } ? LtxWords.EncoderState(look) : look.State switch
     {
         "ready" => $"Ready: all {(look.Files.Count == 4 ? "four" : look.Files.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))} files are here and are the right ones.",
         "arriving" => "Being downloaded. Its progress is in the downloads button above.",
@@ -127,7 +127,7 @@ public static class VideoKindDownloads
     {
         VideoFileRole.HighNoiseModel => $"Draws the clip’s first {k.HighNoiseSteps} steps.",
         VideoFileRole.Model => $"Draws the clip’s last {k.Steps} steps.",
-        VideoFileRole.TextEncoder => "Reads the sentence.",
+        VideoFileRole.TextEncoder => k.FromCheckpoint ? $"Reads the sentence, for every {k.Title} checkpoint." : "Reads the sentence.",
         _ => "Reads the first frame and turns the clip into frames.",
     };
 
@@ -183,6 +183,7 @@ public static class VideoLoraWords
         VideoLoraKind.Wan14B => "For " + VideoKinds.I2vA14B.Title,
         VideoLoraKind.Wan21I2v => "Made for Wan 2.1 I2V 14B, used with " + VideoKinds.I2vA14B.Title,
         VideoLoraKind.Wan5B => "For " + VideoDownloads.Title,
+        VideoLoraKind.Ltx => "Made for " + VideoKinds.Ltx23.Title,
         _ => "Not usable",
     };
 
@@ -240,4 +241,95 @@ public static class VideoLoraWords
         if (note.Words is { Length: > 0 } words) parts.Add(words);
         return string.Join(" · ", parts);
     }
+}
+
+/// <summary>
+/// The words about LTX-2.3 checkpoints in the Models section (M38 step 4): the row in Get models › Video, and each
+/// checkpoint's state in On this PC › Video. Pure: the pages hand over what <c>LtxCheckpointLibrary</c> found.
+/// </summary>
+public static class LtxWords
+{
+    /// <summary>The state of the text encoder every checkpoint reads sentences with, under the set's heading.</summary>
+    public static string EncoderState(VideoLook look) => look.State switch
+    {
+        "ready" => "Its text encoder, Gemma 3 12B, is here and is the right file.",
+        "arriving" => "Its text encoder is being downloaded. Its progress is in the downloads button above.",
+        "incomplete" => "Its text encoder isn’t the right file. Delete it, then download it again in " + Text.ScreenNames.Name(ModelsPlaces.GetVideoName) + ".",
+        _ => "Its text encoder, Gemma 3 12B, isn’t on this PC. Get it in " + Text.ScreenNames.Name(ModelsPlaces.GetVideoName) + ".",
+    };
+
+    /// <summary>Said before the checkpoints folder's path, in Get models › Video.</summary>
+    public const string AddLine = "Add a checkpoint you have by putting its .safetensors file in this folder:";
+
+    /// <summary>What happens to a checkpoint once it is added, with the copy's usual size.</summary>
+    public static string CopyLine(VideoKind kind) =>
+        $"Before a checkpoint is used, DOG.ai makes its own copy of it without the sound parts, and runs that. The copy is almost as large as the checkpoint (about {Sizes.Gb(kind.CheckpointBytes)} for a usual one). It’s made when you press **Make the copy** in {Text.ScreenNames.Name(ModelsPlaces.VideoName)}.";
+
+    /// <summary>How many checkpoints are in the folder and how many have their copy, in Get models › Video.</summary>
+    public static string CountLine(int usable, int ready, int other) =>
+        usable == 0 ? other == 0 ? "No checkpoint is in the folder yet." : "No LTX-2.3 checkpoint is in the folder yet."
+        : ready == usable ? usable == 1 ? "1 checkpoint is here, with DOG.ai’s copy made." : $"{usable} checkpoints are here, each with DOG.ai’s copy made."
+        : usable == 1 ? "1 checkpoint is here. DOG.ai’s copy of it isn’t made yet."
+        : $"{usable} checkpoints are here, {ready} of them with DOG.ai’s copy made.";
+
+    /// <summary>A checkpoint's state in one word, for the page and for checks: ready, copy, stale, copying, checking or unusable.</summary>
+    public static string StateOf(bool usable, LtxCopyState copy, bool copying, bool checking) =>
+        !usable ? "unusable" : copying ? checking ? "checking" : "copying" : copy switch
+        {
+            LtxCopyState.Ready => "ready",
+            LtxCopyState.Stale => "stale",
+            _ => "copy",
+        };
+
+    /// <summary>The word beside a checkpoint's name.</summary>
+    public static string Word(string state) => state switch
+    {
+        "ready" => "Ready",
+        "copying" or "checking" => "Making its copy",
+        "unusable" => "Not usable",
+        _ => "Copy needed",
+    };
+
+    /// <summary>The line under a checkpoint's name: what its state means, or why it isn't used (<paramref name="note"/>, the header's verdict).</summary>
+    public static string Line(string state, string note, int percent) => state switch
+    {
+        "ready" => "DOG.ai’s copy of it without the sound parts is made and checked.",
+        "copying" => $"Making DOG.ai’s copy without the sound parts: {percent}%. You can leave this page meanwhile.",
+        "checking" => $"Checking DOG.ai’s copy: {percent}%.",
+        "stale" => "The checkpoint has changed since DOG.ai made its copy, so the copy has to be made again. Press **Make the copy** to make it.",
+        "unusable" => note,
+        _ => "DOG.ai runs a copy of this checkpoint without its sound parts. Press **Make the copy** to make it. For a usual checkpoint it takes about two minutes.",
+    };
+
+    /// <summary>True when the disk has room for the copy (its size and <see cref="LtxCheckpoints.DiskMargin"/>).</summary>
+    public static bool DiskEnough(long copyBytes, long free) => free >= copyBytes + LtxCheckpoints.DiskMargin;
+
+    /// <summary>Said before a copy is started: what it takes of the disk, and what the disk has.</summary>
+    public static string DiskLine(long copyBytes, long free) => DiskEnough(copyBytes, free)
+        ? $"The copy needs about {Sizes.Gb(copyBytes)} on the disk, and {Sizes.Gb(free)} is free there."
+        : LtxCheckpoints.TooLittleDisk(copyBytes, free) + " Make room on that disk first.";
+
+    public const string CopyWhileMaking = "A video is being made. Make the copy when it has finished.";
+
+    public const string CopyWhileCopying = "DOG.ai is making the copy of another checkpoint. It makes one at a time.";
+
+    public const string DeleteWhileCopying = "DOG.ai is making the copy of this checkpoint. Press **Cancel** to stop it first.";
+
+    /// <summary>What deleting a checkpoint does, for the confirmation (its name is shown above it).</summary>
+    public static string DeleteCheckpoint(long size, long? copyBytes) => copyBytes is { } copy
+        ? $"This permanently deletes the checkpoint ({Sizes.Gb(size)}) and DOG.ai’s copy of it ({Sizes.Gb(copy)}) from the checkpoints folder. They don’t go to the Recycle Bin."
+        : $"This permanently deletes the checkpoint ({Sizes.Gb(size)}) from the checkpoints folder. It doesn’t go to the Recycle Bin.";
+
+    /// <summary>Said under that: the owner's own file cannot be fetched again by DOG.ai.</summary>
+    public const string DeleteNotBack = "DOG.ai can’t download this checkpoint again. Keep a copy somewhere else if you want it back. Kept clips stay.";
+
+    /// <summary>What deleting LTX-2.3's set deletes: only the text encoder.</summary>
+    public static string DeleteEncoder(long bytes) =>
+        $"This permanently deletes the text encoder, Gemma 3 12B ({Sizes.Gb(bytes)}). It doesn’t go to the Recycle Bin. Your checkpoints and DOG.ai’s copies of them stay. Making clips with them requires the text encoder again, and you can download it again later.";
+
+    /// <summary>Said of an LTX-2.3 checkpoint found among the other files of the video folder.</summary>
+    public const string InWrongFolder = "To use it, move it into the checkpoints folder.";
+
+    /// <summary>The ⓘ beside the checkpoints folder's path.</summary>
+    public const string FolderMore = "DOG.ai keeps its copies in the folder .running inside it. When a checkpoint is deleted, also outside DOG.ai, DOG.ai deletes its copy too.";
 }

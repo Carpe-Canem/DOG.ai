@@ -1,7 +1,9 @@
 @* Models › Get models › Video (M20 step 3; M37 step 3): the video models, each a set of files downloaded together into
    the video models folder and checked against its pinned checksums. Wan 2.2 TI2V-5B first (offered on a card of 8 GB
    or more), then Wan 2.2 I2V 14B with its four-step models (offered on a card of more than 16 GB). The two share the
-   text encoder, which is downloaded once. What is on this PC, and deleting, is On this PC › Video (VideoTab).
+   text encoder, which is downloaded once. Then LTX-2.3 checkpoints (M38 step 4): DOG.ai downloads no checkpoint, only
+   the text encoder they all read sentences with; the row says where the owner puts a checkpoint and that DOG.ai makes
+   its own copy of it without the sound parts. What is on this PC, and deleting, is On this PC › Video (VideoTab).
    Opening this reads file headers only (and the first 4 MiB of a 14B model file, which its header cannot tell apart). *@
 @implements IDisposable
 @inject DownloadManager Downloads
@@ -10,6 +12,7 @@
 @inject ISettingsStore SettingsStore
 @inject SdServerLocator PictureLocator
 @inject ModelsContext Ctx
+@inject IDesktopShell Desktop
 
 @if (PictureLocator.Find() is null)
 {
@@ -21,7 +24,7 @@
     <Hint Class="note">DOG.ai downloads each model’s files together and checks them against their checksums.</Hint>
     <div class="models" id="video-downloads">
         @Row(VideoModelKind.Wan22Ti2v5B)
-        @foreach (var k in VideoKinds.All)
+        @foreach (var k in VideoKinds.InModels)
         {
             @Row(k.Kind)
         }
@@ -43,7 +46,10 @@
     private readonly HashSet<VideoModelKind> _starting = [];
     private string? _arrivingShown;
 
-    private static readonly IReadOnlyList<VideoModelKind> Kinds = [VideoModelKind.Wan22Ti2v5B, .. VideoKinds.All.Select(k => k.Kind)];
+    private static readonly IReadOnlyList<VideoModelKind> Kinds = [VideoModelKind.Wan22Ti2v5B, .. VideoKinds.InModels.Select(k => k.Kind)];
+
+    /// <summary>The LTX-2.3 checkpoints in the checkpoints folder, as their headers say (read with the folder).</summary>
+    private IReadOnlyList<LtxCheckpointFile> _checkpoints = [];
 
     private DownloadJob? JobOf(VideoModelKind kind) => VideoDownloadJobs.Unfinished(Downloads.Jobs, _root, kind);
 
@@ -93,12 +99,22 @@
                     {
                         <div class="model-meta" id="@IdOf(kind, "source")">@(source)<span class="hint-tail"> <InfoButton About="who made this model">@(entry.Makers ?? "")</InfoButton></span></div>
                     }
+                    @if (entry.FromCheckpoint)
+                    {
+                        <div class="model-meta" id="@IdOf(kind, "add")">@LtxWords.AddLine <b class="video-path">@(_root is null ? "the models folder" : VideoFolders.CheckpointFolder(_root))</b></div>
+                        <div class="model-meta" id="@IdOf(kind, "copy")"><Marked Text="@LtxWords.CopyLine(entry)" /></div>
+                        <div class="model-meta" id="@IdOf(kind, "count")" data-checkpoints="@_checkpoints.Count(c => c.Verdict.Usable)">@LtxWords.CountLine(_checkpoints.Count(c => c.Verdict.Usable), _checkpoints.Count(c => c.Verdict.Usable && c.Copy == LtxCopyState.Ready), _checkpoints.Count(c => !c.Verdict.Usable)) <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Video)">On this PC › Video</a></div>
+                    }
                     @if (Ctx.Measured && VideoKindDownloads.RamWarning(entry, Ctx.Hardware.RamTotalBytes) is { } ram)
                     {
                         <Warn id="@IdOf(kind, "ram")">@ram</Warn>
                     }
                 }
                 <div class="small video-fit @(fit == "no" ? "bad-text" : "")" id="@IdOf(kind, "fit")"><Marked Text="@FitLine(kind)" /></div>
+                @if (entry?.FromCheckpoint == true)
+                {
+                    <div class="row"><button class="btn" id="@IdOf(kind, "open")" disabled="@(_root is null)" @onclick="OpenCheckpointFolder">Open the checkpoints folder</button></div>
+                }
                 @if (JobOf(kind) is { } stopped && DownloadProgress.Why(stopped) is { } why)
                 {
                     <div class="notice @(stopped.Status == DownloadStatus.Failed ? "bad" : "")" id="@IdOf(kind, "why")" role="@(stopped.Status == DownloadStatus.Failed ? "alert" : null)"><span><Marked Text="@why" /></span></div>
@@ -111,13 +127,13 @@
                 }
                 else if (look?.Ready == true)
                 {
-                    <span class="chip" id="@IdOf(kind, "installed")">Installed</span>
+                    <span class="chip" id="@IdOf(kind, "installed")">@(entry?.FromCheckpoint == true ? "Text encoder installed" : "Installed")</span>
                 }
                 else if (fit == "yes")
                 {
                     <button class="btn primary" id="@IdOf(kind, "download")" disabled="@(!Gate.IsOnline || _starting.Contains(kind) || look is null || look.Wrong.Count > 0 || look.ToDownload.Count == 0)"
                             title="@DownloadTitle(look)" @onclick="() => DownloadAsync(kind)">
-                        @(_starting.Contains(kind) ? "Starting…" : VideoKindDownloads.DownloadLabel(look))
+                        @(_starting.Contains(kind) ? "Starting…" : entry?.FromCheckpoint == true ? "Download the text encoder" : VideoKindDownloads.DownloadLabel(look))
                     </button>
                 }
                 else if (fit == "no")
@@ -191,9 +207,24 @@
         var root = _root;
         _arrivingShown = ArrivingNow(root);
         var arriving = Kinds.ToDictionary(k => k, k => VideoDownloadJobs.Arriving(Downloads.Jobs, root, k));
-        var looks = await Task.Run(() => Kinds.Select(k => VideoLibrary.Look(root, k, arriving[k])).ToList());
+        var (looks, checkpoints) = await Task.Run(() => (Kinds.Select(k => VideoLibrary.Look(root, k, arriving[k])).ToList(), LtxCheckpointLibrary.Look(root)));
         foreach (var look in looks) _looks[look.Kind] = look;
+        _checkpoints = checkpoints;
         StateHasChanged();
+    }
+
+    private void OpenCheckpointFolder()
+    {
+        if (_root is null) return;
+        _error = null;
+        try
+        {
+            Desktop.OpenFolder(Directory.CreateDirectory(VideoFolders.CheckpointFolder(_root)).FullName);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            _error = "Couldn’t create the checkpoints folder: " + e.Message;
+        }
     }
 
     private async Task DownloadAsync(VideoModelKind kind)

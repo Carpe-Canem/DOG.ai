@@ -39,13 +39,7 @@ public static class LtxCheckpointLibrary
         List<string> paths;
         try
         {
-            paths = [.. Directory.EnumerateFiles(folder, "*", new EnumerationOptions
-            {
-                RecurseSubdirectories = true,
-                IgnoreInaccessible = true,
-                AttributesToSkip = FileAttributes.Hidden | FileAttributes.System,
-                MaxRecursionDepth = 4,
-            }).Where(f => VideoModel.IsOpenable(f) || ImageFileRecognizer.RefusedExtensions.Contains(System.IO.Path.GetExtension(f)))];
+            paths = Checkpoints(folder);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -57,13 +51,29 @@ public static class LtxCheckpointLibrary
             var relative = System.IO.Path.GetRelativePath(folder, path).Replace('\\', '/');
             // DOG.ai's copies (and any folder whose name starts with a dot) are never checkpoints: a copy would be copied again.
             if (relative.Split('/').Any(part => part.StartsWith('.'))) continue;
-            var info = new FileInfo(path);
-            var verdict = Recognise(info);
-            var copy = verdict.Usable ? LtxCheckpoints.StateOf(path, LtxCheckpoints.CopyPath(root, relative)) : LtxCopyState.Missing;
-            files.Add(new LtxCheckpointFile(relative, path, info.Length, info.LastWriteTimeUtc, verdict, copy));
+            try
+            {
+                var info = new FileInfo(path);
+                var verdict = Recognise(info);
+                var copy = verdict.Usable ? LtxCheckpoints.StateOf(path, LtxCheckpoints.CopyPath(root, relative)) : LtxCopyState.Missing;
+                files.Add(new LtxCheckpointFile(relative, path, info.Length, info.LastWriteTimeUtc, verdict, copy));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Gone between the folder's listing and its reading (deleted or moved meanwhile): not listed.
+            }
         }
         return [.. files.OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase)];
     }
+
+    /// <summary>The checkpoint-like files in the folder, by full path; throws when the folder cannot be read.</summary>
+    private static List<string> Checkpoints(string folder) => [.. Directory.EnumerateFiles(folder, "*", new EnumerationOptions
+    {
+        RecurseSubdirectories = true,
+        IgnoreInaccessible = true,
+        AttributesToSkip = FileAttributes.Hidden | FileAttributes.System,
+        MaxRecursionDepth = 4,
+    }).Where(f => VideoModel.IsOpenable(f) || ImageFileRecognizer.RefusedExtensions.Contains(System.IO.Path.GetExtension(f)))];
 
     /// <summary>What the file is, by its header. Never throws, and never opens a refused format.</summary>
     public static LtxCheckpointVerdict Recognise(FileInfo file)
@@ -87,6 +97,63 @@ public static class LtxCheckpointLibrary
         }
         Known[file.FullName] = (file.Length, file.LastWriteTimeUtc, verdict);
         return verdict;
+    }
+
+    private static readonly ConcurrentDictionary<string, (long Size, DateTime Written, long? Bytes)> CopySizes = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// How large DOG.ai's copy of this checkpoint will be (M38 step 4: said before a copy starts), worked out from its
+    /// header alone, as the copy is: the header written anew and every tensor but the sound parts. Null for a file that
+    /// is not a readable checkpoint. Kept per file until its size or date changes.
+    /// </summary>
+    public static long? CopyBytes(FileInfo file)
+    {
+        // Read afresh: the file may have gone since the page listed it (deleted a moment ago), and a gone file has no length.
+        file.Refresh();
+        if (!file.Exists) return null;
+        if (CopySizes.TryGetValue(file.FullName, out var known) && known.Size == file.Length && known.Written == file.LastWriteTimeUtc) return known.Bytes;
+        long? bytes;
+        try
+        {
+            using var stream = Open(file.FullName);
+            bytes = ReadPlan(stream, stream.Length, keep: name => !LtxCheckpoints.IsSound(name)).CopyBytes;
+        }
+        catch (Exception e) when (e is InvalidDataException or EndOfStreamException or JsonException or OverflowException or InvalidOperationException)
+        {
+            bytes = null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+        try
+        {
+            CopySizes[file.FullName] = (file.Length, file.LastWriteTimeUtc, bytes);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+        }
+        return bytes;
+    }
+
+    /// <summary>
+    /// What the disk has free for a copy of this checkpoint: its free space, and what a copy of it already holds there
+    /// (stale, or cut short), which goes before a new one is written. Null when the disk cannot be read.
+    /// </summary>
+    public static long? RoomFor(string root, string checkpoint, Func<string, long>? freeSpace = null)
+    {
+        try
+        {
+            var copy = LtxCheckpoints.CopyPath(root, ImageModelCatalog.Normalise(checkpoint));
+            var free = freeSpace?.Invoke(copy) ?? new DriveInfo(System.IO.Path.GetPathRoot(System.IO.Path.GetFullPath(copy))!).AvailableFreeSpace;
+            return free + SizeOf(copy) + SizeOf(copy + ".part");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
+
+        static long SizeOf(string path) => File.Exists(path) ? new FileInfo(path).Length : 0;
     }
 
     /// <summary>
@@ -339,13 +406,29 @@ public static class LtxCheckpointLibrary
 
     /// <summary>
     /// Deletes every copy (and half-made copy) in DOG.ai's folder whose checkpoint is no longer in the folder, and says
-    /// how many files went.
+    /// how many files went. A checkpoint that is there keeps its copy whatever its header says now (M38 step 4): a file
+    /// another program has open reads as not usable for a moment, and its copy took two minutes to make.
     /// </summary>
     public static int DeleteOrphans(string root)
     {
         var running = System.IO.Path.Combine(VideoFolders.CheckpointFolder(root), LtxCheckpoints.RunningFolder);
         if (!Directory.Exists(running)) return 0;
-        var wanted = Look(root).Where(f => f.Verdict.Usable).Select(f => System.IO.Path.GetFileNameWithoutExtension(LtxCheckpoints.CopyName(f.Path))).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // The folder is read here and not through Look, which reads a folder it cannot open as empty: that would take
+        // every copy with it.
+        var folder = VideoFolders.CheckpointFolder(root);
+        HashSet<string> wanted;
+        try
+        {
+            wanted = Checkpoints(folder)
+                .Select(f => System.IO.Path.GetRelativePath(folder, f).Replace('\\', '/'))
+                .Where(relative => !relative.Split('/').Any(part => part.StartsWith('.')))
+                .Select(relative => System.IO.Path.GetFileNameWithoutExtension(LtxCheckpoints.CopyName(relative)))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
         var gone = 0;
         foreach (var file in Directory.EnumerateFiles(running))
         {

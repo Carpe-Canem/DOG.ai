@@ -150,6 +150,15 @@ public sealed record VideoKind(
     public string? Makers { get; init; }
 
     /// <summary>
+    /// The smallest graphics card the download is offered on, as the fit line says it (M38 step 4): words, because a
+    /// card reports a little under its size and Windows keeps about 1 GB of it. The rule is <see cref="VideoKindMemory.CardCanMake"/>.
+    /// </summary>
+    public string SmallestCard { get; init; } = $"more than {VideoKindDownloads.SmallestCardGb} GB";
+
+    /// <summary>Said on a card under 24 GB, where DOG.ai was never run with this model: how long a clip took with part of a 24 GB card in use.</summary>
+    public string Untried { get; init; } = VideoKindDownloads.Untried;
+
+    /// <summary>
     /// True for a model of two experts that take turns (a high-noise and a low-noise one): its LoRAs come in pairs and
     /// its request carries the high-noise expert's steps. False for a one-model kind (M38: LTX-2.3), whose LoRAs all
     /// go to its one model, as the 5B's do.
@@ -351,14 +360,27 @@ public static class VideoKinds
         FromCheckpoint = true,
         // DOG.ai's copy of the trial's checkpoint, without its sound parts.
         CheckpointBytes = 29_000_000_000,
+        SetTitle = "LTX-2.3 checkpoints",
+        Source = "DOG.ai doesn’t download LTX-2.3 checkpoints. It runs the ones you add, and downloads only the text encoder they all read sentences with.",
+        Makers = "LTX-2.3 is made by Lightricks, under the LTX-2 Community License. A checkpoint made from it comes with its maker’s own terms too. Gemma 3 12B, the text encoder, is made by Google, under the Gemma Terms of Use. Unsloth made the copy of it DOG.ai downloads. A clip takes about 1½ minutes from a sentence and 2½ from a first frame on a 24 GB card.",
+        // 13.5 GB of the card free at least: a 16 GB card has that once DOG.ai has made room (not tried on one).
+        SmallestCard = "16 GB or more",
+        // M38 step 3, in the app, at a plan of 10.5 (11.5 with a LoRA) beside another program on a 24 GB card.
+        Untried = "DOG.ai hasn’t been tried with this model on a graphics card of this size. On a 24 GB card with another program holding part of it, a clip from a first frame took about 2½ minutes, and nearly 3 with a LoRA.",
     };
 
     /// <summary>
-    /// The kinds the screens offer (M37: downloaded in Get models › Video, listed in On this PC › Video, chosen in
-    /// Video's Model group). LTX-2.3 is not among them until its screens are built (M38 steps 4 and 5); <see cref="Of"/>
-    /// finds it already.
+    /// The kinds the Video page offers (M37: chosen in Video's Model group, and the Animate… buttons). LTX-2.3 is not
+    /// among them until the Video page knows its checkpoints (M38 step 5); <see cref="InModels"/> and <see cref="Of"/>
+    /// find it already.
     /// </summary>
     public static IReadOnlyList<VideoKind> All { get; } = [I2vA14B];
+
+    /// <summary>
+    /// The kinds the Models section lists besides the 5B (M38 step 4): downloaded in Get models › Video, listed and
+    /// deleted in On this PC › Video. LTX-2.3's row there is its checkpoints and the text encoder they share.
+    /// </summary>
+    public static IReadOnlyList<VideoKind> InModels { get; } = [I2vA14B, Ltx23];
 
     /// <summary>Every kind DOG.ai knows besides the 5B, offered on a screen or not yet.</summary>
     public static IReadOnlyList<VideoKind> Known { get; } = [I2vA14B, Ltx23];

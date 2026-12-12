@@ -305,6 +305,8 @@ public partial class App : Application
         // Video (M20): the picture engine's program started with a video model. A clip takes the whole card, so
         // everything that makes one gets the coordinator, never the server itself.
         services.AddSingleton<DogAI.Engine.Video.VideoServer>();
+        // LTX-2.3 (M38 step 4): DOG.ai's copies of the owner's checkpoints, made when asked, one at a time, never while a clip is made.
+        services.AddSingleton(sp => new DogAI.Engine.Video.LtxCopier(sp.GetRequiredService<DogAI.Core.Images.CardCoordinator>()));
         services.AddSingleton<DogAI.Core.Video.IVideoEngine>(sp => sp.GetRequiredService<DogAI.Core.Images.CardCoordinator>());
         services.AddSingleton<DogAI.Core.Documents.DocumentLibrary>();
         services.AddSingleton<WindowsIntegration>();
@@ -444,6 +446,20 @@ public partial class App : Application
             else log.LogInformation("Extra tags: {State}", extraTags.IsOn ? $"on, {extraTags.Count} extra {(extraTags.Count == 1 ? "tag" : "tags")}" : "off");
         };
         _ = extraTags.LoadAsync(settings.ImageFolder());
+        // A copy of an LTX-2.3 checkpoint whose checkpoint was deleted outside DOG.ai (about 29 GB) goes at the start
+        // (M38 step 4). Counted only: no checkpoint's name reaches the log.
+        var videoRoot = settings.VideoFolder();
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                if (videoRoot is not null && DogAI.Engine.Video.LtxCheckpointLibrary.DeleteOrphans(videoRoot) is var gone and > 0)
+                    log.LogInformation("Video checkpoints: {Count} file(s) of DOG.ai's copies deleted, their checkpoints are gone", gone);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
+        });
         downloads.Completed += job =>
         {
             log.LogInformation("Downloaded {Repo} {Title} to {Path}", job.Repo, job.Title, job.MainPath);
