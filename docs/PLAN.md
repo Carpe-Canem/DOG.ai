@@ -1583,7 +1583,7 @@ Possible later additions, not planned: **sound in clips** (after M38, the owner'
 | 2 ✅ | **The picture engine, pinned** (done 2026-12-11: "Step 2: results" below) | The engine install reads one pinned, checksummed build (master-1221-9e2415c); DOG.ai's start lists made right for it; every picture and clip path, kept pictures and clips, and the memory lines checked again on it. | Fable 5.2, high |
 | 3 ✅ | **LTX-2.3: Core, storage and engine** (done 2026-12-11: "Step 3: results" below) | Checkpoints recognised by header, DOG.ai's copy without sound, Gemma pinned, the kind's request and start list, LTX LoRAs by header, memory lines measured in the app. No screen. | Fable 5.2, high |
 | 4 ✅ | **Models** (done 2026-12-11: "Step 4: results" below) | Gemma in Get models › Video; LTX checkpoints, their copies and LoRAs in On this PC › Video. | Fable 5.2, high |
-| 5 | **The Video page** | LTX checkpoints in **Model**, a first frame optional, LoRAs, lines before Draw, kept clips. | Fable 5.2, high |
+| 5 ✅ | **The Video page** (done 2026-12-11: "Step 5: results" below) | LTX checkpoints in **Model**, a first frame optional, LoRAs, lines before Draw, kept clips. | Fable 5.2, high |
 | 6 | **Finish** | Review, recording, leak check, upgrade from M37's build, CLAUDE.md, guide lines. | Fable 5.2, high |
 
 ### Step 1, first part: results (2026-12-10). **Sulphur 2 runs on the installed engine from an exact copy of its file; both of the owner's LoRAs apply whole and change the clip. The verdict and the rest of the trial are open.**
