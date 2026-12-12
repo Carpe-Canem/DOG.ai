@@ -311,13 +311,14 @@ public static class VideoKinds
     //    free, as the 14B (the engine alone peaked at 22.4 GB of 24).
     //  - Memory: the engine keeps the weights in RAM and the card's memory is charged to commit, so a clip takes free
     //    commit down to under a gigabyte at every point below about 50 GB free, and is made at every point tried, down
-    //    to 10 GB free, the same frames, slower. 31 GB free is the least at which it was made at full speed in the app
-    //    (twice, also beside another program on the card); at 25 GB it took 1.4 times as long, at 10 GB (the engine
-    //    alone) twice. A LoRA took about 1 GB more. Where between 50 and 10 GB this line sits is the owner's to choose.
+    //    to 10 GB free, the same frames, slower. In the app, at a plan of 10.5 with another program on the card, 33.6 GB
+    //    of free commit made it at full speed (twice) and 31.2 GB took 1.4 times as long (twice); on the whole card
+    //    31 GB of RAM (with 33.8 of commit) was full speed. So 33.5 GB, the smaller of free RAM and free commit. A LoRA
+    //    took about 1 GB more. Where between 50 and 10 GB this line sits is the owner's to choose.
     //  - FullSpeedRam: the copy and Gemma are 36 GB of files; with less free than this Windows may not keep them for
     //    the next clip (not measured; a clip from them cold took 18 s more).
     private static readonly VideoKindMemory LtxMemory = new(WholeCardFree: 22 * Gb, LeastCardFree: 13 * Gb + Gb / 2, LoraLeastCardFree: 14 * Gb + Gb / 2,
-        PlanReserve: 3 * Gb, LoraPlanReserve: 0, RamNeed: 31 * Gb, RamFirstLora: Gb, RamEachMoreLora: Gb, FullSpeedRam: 37 * Gb);
+        PlanReserve: 3 * Gb, LoraPlanReserve: 0, RamNeed: 33 * Gb + Gb / 2, RamFirstLora: Gb, RamEachMoreLora: Gb, FullSpeedRam: 37 * Gb);
 
     // From words a step takes 3.0 s, from a first frame 9.7 s: the frame's cost is in drawing (VideoEstimate.ForKind).
     // "EachExpert" is the one model's eight steps; "FirstFrame" what a first frame adds to them; a LoRA about 1.5 s a step.

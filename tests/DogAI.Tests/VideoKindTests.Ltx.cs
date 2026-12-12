@@ -422,6 +422,16 @@ public partial class VideoKindTests
         Assert.Equal(LtxCheckpoints.CopyPath(Video, Checkpoint), asked);
         Assert.True(!Directory.Exists(running) || Directory.GetFiles(running).Length == 0);
         Assert.Null(await LtxCheckpointLibrary.MakeCopyAsync(Video, Checkpoint, freeSpace: _ => size + LtxCheckpoints.DiskMargin));
+        // A stale copy is deleted before the room is judged: it is of no use, and as large as the copy that replaces it.
+        var copyPath = LtxCheckpoints.CopyPath(Video, Checkpoint);
+        File.SetLastWriteTimeUtc(Path.Combine(LtxCheckpoints_, Checkpoint), DateTime.UtcNow.AddMinutes(7));
+        Assert.Equal(LtxCopyState.Stale, LtxCheckpoints.StateOf(Path.Combine(LtxCheckpoints_, Checkpoint), copyPath));
+        long? seen = null;
+        Assert.StartsWith("DOG.ai’s copy of this checkpoint needs about ", await LtxCheckpointLibrary.MakeCopyAsync(Video, Checkpoint,
+            freeSpace: path => { seen = File.Exists(path) ? new FileInfo(path).Length : 0; return LtxCheckpoints.DiskMargin; }));
+        Assert.Equal(0, seen);
+        Assert.False(File.Exists(copyPath));
+        Assert.False(File.Exists(LtxCheckpoints.StampPath(copyPath)));
     }
 
     // ---- LoRAs ----
@@ -509,11 +519,11 @@ public partial class VideoKindTests
         Assert.Equal("11.5", memory.PlanFor(memory.LoraLeastCardFree, LtxAsked(loras: [new("a.safetensors")])));
         Assert.Equal("18.9", memory.PlanFor(21 * Gb + 940 * (1L << 20), LtxAsked(loras: [new("a.safetensors")])));
         Assert.Equal("-3", memory.PlanFor(22 * Gb));
-        // Memory: the least free (the smaller of RAM and what Windows can still commit) at which a clip was made at
-        // full speed in the app; a LoRA about a gigabyte more.
-        Assert.Equal(31 * Gb, memory.RamNeedFor(LtxAsked()));
-        Assert.Equal(32 * Gb, memory.RamNeedFor(LtxAsked(loras: [new("a.safetensors")])));
-        Assert.Equal(33 * Gb, memory.RamNeedFor(LtxAsked(loras: [new("a.safetensors"), new("b.safetensors")])));
+        // Memory: the smaller of free RAM and what Windows can still commit, between 33.6 GB (full speed in the app, at
+        // a plan of 10.5, twice) and 31.2 (1.4 times as long, twice); a LoRA about a gigabyte more.
+        Assert.Equal(33 * Gb + Gb / 2, memory.RamNeedFor(LtxAsked()));
+        Assert.Equal(34 * Gb + Gb / 2, memory.RamNeedFor(LtxAsked(loras: [new("a.safetensors")])));
+        Assert.Equal(35 * Gb + Gb / 2, memory.RamNeedFor(LtxAsked(loras: [new("a.safetensors"), new("b.safetensors")])));
         Assert.Equal(37 * Gb, memory.FullSpeedRam);
         // A 16 GB card can make a clip (untried); the line for the screens is the coordinator's own.
         Assert.True(memory.CardCanMake(16_376L << 20));

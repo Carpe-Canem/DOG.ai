@@ -114,8 +114,10 @@ public static class LtxCheckpointLibrary
             source.Refresh();
             if (LtxCheckpoints.StateOf(source.FullName, copy) == LtxCopyState.Ready) return null;
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(copy)!);
-            // A stamp goes first: a copy whose stamp is gone is never taken for a good one.
+            // A stamp goes first: a copy whose stamp is gone is never taken for a good one. The old copy (stale, or
+            // cut short) goes too, before the disk's room is judged: it is of no use, and it is as large as the new one.
             DeleteQuietly(LtxCheckpoints.StampPath(copy));
+            DeleteQuietly(copy);
             var (size, written) = (source.Length, source.LastWriteTimeUtc);
 
             Plan plan;
