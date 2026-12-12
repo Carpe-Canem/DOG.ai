@@ -45,9 +45,9 @@ public class VideoPageTests : IDisposable
     [Fact]
     public void The_document_holds_the_model_and_the_loras_in_use_and_still_no_sentence()
     {
-        Assert.Equal(["Checkpoint", "Faster", "Loras", "Model", "Quality", "Shape"], typeof(VideoChoices.VideoDocument).GetProperties().Select(p => p.Name).Order());
+        Assert.Equal(["Checkpoint", "Faster", "Lengths", "Loras", "Model", "Quality", "Shape"], typeof(VideoChoices.VideoDocument).GetProperties().Select(p => p.Name).Order());
         Assert.Equal(["Path", "Strength"], typeof(VideoChoices.VideoLoraChoice).GetProperties().Select(p => p.Name).Order());
-        Assert.Equal(["Checkpoint", "Faster", "Model", "Quality", "Seed", "Shape"], typeof(VideoControls).GetProperties().Select(p => p.Name).Order());
+        Assert.Equal(["Checkpoint", "Faster", "Model", "Quality", "Seconds", "Seed", "Shape"], typeof(VideoControls).GetProperties().Select(p => p.Name).Order());
         // A document from before M37 reads as the 5B.
         Assert.Equal(FiveB, new VideoControls().Model);
     }
@@ -656,7 +656,7 @@ public class VideoPageScreenTests
         build = build[..build.IndexOf("private VideoEstimate Estimate()", StringComparison.Ordinal)];
         Assert.Contains("if (_resolvedFor != Model) Resolve();", build);
         Assert.DoesNotContain("VideoLoraUses.Rows(", build);
-        Assert.Contains("VideoRequests.For(Model, Session.Sentence, Quality, Shape, _controls.Seed ?? -1, Session.Frame?.Bytes, _controls.Faster, _loras, Checkpoint)", build);
+        Assert.Contains("VideoRequests.For(Model, Session.Sentence, Quality, Shape, _controls.Seed ?? -1, Session.Frame?.Bytes, _controls.Faster, _loras, Checkpoint, Seconds)", build);
     }
 
     [Fact]

@@ -72,6 +72,14 @@ public sealed class Clip
     public int Parts { get; set; } = 1;
 
     /// <summary>
+    /// True for a video DOG.ai made in pieces as one clip asked for (M41): <see cref="Parts"/> equal pieces, each
+    /// continued from the last frame of the one before. The row's sentence, seed, settings and first frame are then the
+    /// <b>first</b> piece's, so the whole video can be made again (<see cref="VideoLike"/>). False on every clip kept
+    /// before M41 and on clips joined by hand, whose row is their last part's.
+    /// </summary>
+    public bool InPieces { get; set; }
+
+    /// <summary>
     /// Which model made it (M37), saved by name. <see cref="VideoModelKind.Wan22Ti2v5B"/> on every clip kept before.
     /// </summary>
     public VideoModelKind Kind { get; set; }
@@ -116,8 +124,8 @@ public sealed class Clip
 
     public bool HasStartFrame => StartFrameBytes > 0;
 
-    /// <summary>True for a clip joined from two or three.</summary>
-    public bool Joined => Parts > 1;
+    /// <summary>True for a clip joined by hand from two or three (not for a video DOG.ai made in pieces).</summary>
+    public bool Joined => Parts > 1 && !InPieces;
 
     /// <summary>How many frames the video holds: <see cref="Frames"/> for a single clip, 241 or 361 for a joined one.</summary>
     public int TotalFrames => VideoClips.FramesOf(Frames, Parts);
@@ -133,8 +141,10 @@ public sealed class Clip
     /// <summary>
     /// A finished clip, ready to keep. <paramref name="files"/> names the model it was made with. For a joined clip
     /// <paramref name="request"/> is its last part's and <paramref name="parts"/> says how many clips the video holds.
+    /// With <paramref name="inPieces"/> (M41) the video is one DOG.ai made in that many pieces, and
+    /// <paramref name="request"/> and the result's seed are the first one's.
     /// </summary>
-    public static Clip Of(string ownerKind, long ownerId, VideoFiles files, VideoRequest request, VideoResult result, byte[]? still = null, int parts = 1)
+    public static Clip Of(string ownerKind, long ownerId, VideoFiles files, VideoRequest request, VideoResult result, byte[]? still = null, int parts = 1, bool inPieces = false)
     {
         var named = files.Normalised();
         return new Clip
@@ -156,6 +166,7 @@ public sealed class Clip
             Compression = request.Compression,
             Faster = request.Faster,
             Parts = parts,
+            InPieces = inPieces,
             Kind = request.Kind,
             HighNoise = named.HighNoise,
             HighNoiseSteps = request.HighNoiseSteps,
@@ -174,7 +185,8 @@ public sealed class Clip
 
     /// <summary>
     /// The request that makes this clip again: same seed, settings and first frame. Needs <see cref="StartFrame"/>
-    /// read when the clip had one. For a joined clip it makes the <b>last part</b> again, never the whole video.
+    /// read when the clip had one. For a joined clip it makes the <b>last part</b> again, never the whole video; for one
+    /// made in pieces it is the <b>first</b> piece's, from which the session makes the rest.
     /// </summary>
     public VideoRequest ToRequest() =>
         new(Prompt, Width, Height, Seed, Decoder, StartFrame, NegativePrompt, Frames, Fps, Steps, Sampler, Guidance, FlowShift, Compression)
@@ -197,6 +209,7 @@ public sealed class Clip
         if (string.IsNullOrWhiteSpace(OwnerKind) || OwnerKind.Length > ClipOwners.MaxKindLength)
             problems.Add("The video doesn’t say what it belongs to.");
         if (VideoClips.Problem(Video, Width, Height, Frames, Parts) is { } video) problems.Add(video);
+        if (InPieces && Parts < 2) problems.Add("A video made in pieces has at least two.");
         // The same rules as a kept picture's preview: a small WebP of the clip's shape with nothing in it but the picture.
         if (Still is not null && PicturePreview.Problem(Still, Width, Height) is not null)
             problems.Add("The still isn’t a small WebP of the video’s first frame.");

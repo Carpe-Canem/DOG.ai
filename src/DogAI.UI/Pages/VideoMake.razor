@@ -818,7 +818,8 @@ else
         if (model == Model && SameCheckpoint(checkpoint, Checkpoint)) return;
         _note = null;
         _loraNote = null;
-        await SetAsync(_controls with { Model = model, Checkpoint = checkpoint ?? _controls.Checkpoint });
+        // Each model remembers its own length (M41), as it does its LoRAs.
+        await SetAsync(_controls with { Model = model, Checkpoint = checkpoint ?? _controls.Checkpoint, Seconds = Choices.SecondsFor(model) });
     }
 
     /// <summary>A name, a star, a role, a partner or the words of a LoRA changed (in Models, or here): the pairs are matched again from the files already read.</summary>
@@ -992,14 +993,26 @@ else
     {
         // The model can change without a press (its set arrived or went): the LoRAs follow it.
         if (_resolvedFor != Model) Resolve();
-        return VideoRequests.For(Model, Session.Sentence, Quality, Shape, _controls.Seed ?? -1, Session.Frame?.Bytes, _controls.Faster, _loras, Checkpoint);
+        return VideoRequests.For(Model, Session.Sentence, Quality, Shape, _controls.Seed ?? -1, Session.Frame?.Bytes, _controls.Faster, _loras, Checkpoint, Seconds);
     }
+
+    /// <summary>
+    /// How long the video is (M41): the length remembered for the model clips are made with, one it offers. Longer than
+    /// the model makes in one go, <see cref="Build"/> is the first piece's request and <see cref="Pieces"/> says how many there are.
+    /// </summary>
+    private int Seconds => VideoLengths.Held(Model, Model == _controls.Model ? _controls.Seconds : Choices.SecondsFor(Model));
+
+    private int Pieces => VideoLengths.Of(Model, Seconds).Pieces;
 
     /// <summary>
     /// How long the clip will take: warm only when Windows can still have the model's files (M24: by the free RAM,
     /// beside the chat model and the picture model read since), and longer when the model will be read from the disk.
     /// </summary>
-    private VideoEstimate Estimate() => EstimateFor(Build());
+    private VideoEstimate Estimate()
+    {
+        var request = Build();
+        return EstimateFor(request).InPieces(request, Pieces);
+    }
 
     /// <summary>
     /// What one clip asked for by <paramref name="request"/> will take, warm when <paramref name="warmGiven"/> says so
@@ -1039,7 +1052,7 @@ else
         [.. Problems.Where(p => !p.StartsWith("Say in a sentence", StringComparison.Ordinal) && p != NeedsFrame && p != CopyWhy && p != EngineWhy)];
 
     private string StatusText =>
-        Session.IsMaking ? VideoPanels.Doing(Session.Progress, Coordinator.IsVideoCrowded, VideoMemory.AlwaysPlanned(CardTotal), Coordinator.IsVideoFromDisk,
+        Session.IsMaking ? (Session.Piece is { } piece ? VideoPanels.PieceOf(piece) + " · " : "") + VideoPanels.Doing(Session.Progress, Coordinator.IsVideoCrowded, VideoMemory.AlwaysPlanned(CardTotal), Coordinator.IsVideoFromDisk,
             oneLevel: VideoKinds.Of(Session.Making?.Kind ?? Model) is not null)
         : Queue.IsRunning ? QueueWords.Between(Queue.KeepEvery)
         : Kind is { } kind ? VideoPanels.Ready(Estimate(), kind, Shape, VideoLoraNames.Count(_loras, Catalog), ScreenNames.Value(ModelTitle))
@@ -1085,7 +1098,7 @@ else
         if (_resolvedFor != Model) Resolve();
         // The button is off then, but a press can come between a render and the copy's state changing (M38 step 6).
         if ((CopyWhy ?? EngineWhy) is { } blocked) { _queueNote = blocked; return; }
-        var (entry, problem) = Queue.Add(Session.Sentence, Session.Frame, Quality, Shape, _controls.Faster, _addTimes, Model, _loras, Checkpoint);
+        var (entry, problem) = Queue.Add(Session.Sentence, Session.Frame, Quality, Shape, _controls.Faster, _addTimes, Model, _loras, Checkpoint, Seconds);
         _queueNote = problem ?? QueueWords.Added(entry!);
     }
 
@@ -1136,7 +1149,7 @@ else
             // Each clip is made with the files of its own model (M37 step 4): a queue can hold clips of both.
             // A checkpoint kind's clip with its own checkpoint (M38 step 5): the entry's request names it.
             var run = Task.Run(() => Queue.RunAsync(Session, Video, request => VideoFolders.ModelFor(root, request),
-                request => EstimateFor(request), KeepQueuedAsync, _left.Token));
+                request => EstimateFor(request), KeepQueuedAsync, _left.Token, PieceLastFrameAsync));
             var ended = await run;
             foreach (var entry in Queue.Entries.Where(e => e.Loras is not null && e.Done.Count(d => d.End != QueueClipEnd.Skipped) > madeBefore.GetValueOrDefault(e.Id)))
                 await LorasUsedAsync(entry.Loras);
@@ -1347,24 +1360,27 @@ else
         _note = null;
         var request = Build();
         var estimate = Estimate();
+        var pieces = new VideoPieces(Pieces, PieceLastFrameAsync);
         var model = VideoFolders.ModelFor(_root, request);
         var chatWasIn = Engine.IsLoaded;
         try
         {
             await PauseAsync();
-            var made = await Task.Run(() => Session.MakeAsync(Video, model, request, estimate, _left.Token));
+            var made = await Task.Run(() => Session.MakeAsync(Video, model, request, estimate, _left.Token, pieces));
             _note = VideoPanels.Done(made) + Afterwards(chatWasIn);
             await StillAsync(made);
             await LorasUsedAsync(made.Request.Loras);
         }
         catch (OperationCanceledException)
         {
-            _note = "Canceled.";
+            _note = "Canceled." + (Session.Unfinished is { } part ? " " + VideoPanels.FinishedNote(part) : "");
             await ResumeAsync();
         }
         catch (Exception e) when (e is VideoEngineException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             _error = e.Message;
+            // A video in pieces that stopped part way leaves what was finished in the strip (M41).
+            _note = Session.Unfinished is { } part ? VideoPanels.FinishedNote(part) : null;
             await ResumeAsync();
         }
         finally
@@ -1632,6 +1648,28 @@ else
     }
 
     /// <summary>
+    /// A finished piece's last frame, for the piece that continues it (M41: <see cref="VideoPieces.LastFrame"/>). Asked
+    /// from the thread that makes the video, read on the page's. The window's dispatcher hands InvokeAsync back at the
+    /// first await inside the work (as for the queue's keep), so the read's own end is waited for, its failure included.
+    /// </summary>
+    private async Task<byte[]?> PieceLastFrameAsync(VideoResult piece)
+    {
+        var read = new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await InvokeAsync(async () =>
+        {
+            try
+            {
+                read.SetResult(await LastFrameAsync(piece.Webm, piece.Width, piece.Height, piece.Frames, piece.Fps));
+            }
+            catch (Exception e)
+            {
+                read.SetException(e);
+            }
+        });
+        return await read.Task;
+    }
+
+    /// <summary>
     /// Puts what continues a clip on the Make tab: its sentence, its last frame shown large, its controls (the model
     /// and its LoRAs too) and a new seed. A clip of a model that is not on this PC is continued with the one that is
     /// (the frame is the clip's size, and both models take it), with that model's own LoRAs in use left as they are.
@@ -1648,7 +1686,7 @@ else
         {
             Session.Type(next.Sentence);
             Session.Hold(next.Frame);
-            await SetAsync(here ? next.Controls : next.Controls with { Model = Model, Checkpoint = Checkpoint });
+            await SetAsync(here ? next.Controls : next.Controls with { Model = Model, Checkpoint = Checkpoint, Seconds = VideoLengths.Held(Model, next.Controls.Seconds) });
             _seed = SeedChoice.New;
             if (here)
             {

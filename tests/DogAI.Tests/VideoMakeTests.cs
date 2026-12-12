@@ -203,8 +203,8 @@ public class VideoMakeTests : IDisposable
         Assert.All(typeof(VideoSession).GetConstructors(), c => Assert.Empty(c.GetParameters()));
         // What is written: the controls (Faster since M21; the seed no more since M28; the model and the LoRAs in use
         // since M37 step 4), never the sentence, the frame or a clip.
-        Assert.Equal(["Checkpoint", "Faster", "Loras", "Model", "Quality", "Shape"], typeof(VideoChoices.VideoDocument).GetProperties().Select(p => p.Name).Order());
-        Assert.Equal(["Checkpoint", "Faster", "Model", "Quality", "Seed", "Shape"], typeof(VideoControls).GetProperties().Select(p => p.Name).Order());
+        Assert.Equal(["Checkpoint", "Faster", "Lengths", "Loras", "Model", "Quality", "Shape"], typeof(VideoChoices.VideoDocument).GetProperties().Select(p => p.Name).Order());
+        Assert.Equal(["Checkpoint", "Faster", "Model", "Quality", "Seconds", "Seed", "Shape"], typeof(VideoControls).GetProperties().Select(p => p.Name).Order());
     }
 
     [Fact]

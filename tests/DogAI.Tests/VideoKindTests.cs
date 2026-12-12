@@ -153,13 +153,16 @@ public partial class VideoKindTests : IDisposable
 
     private const string Negative = VideoRequest.FixedNegative;
 
-    /// <summary>The kind's body, written out: the request that passed the M37 trial, field for field and in its order.</summary>
+    /// <summary>
+    /// The kind's body, written out: the request that passed the M37 trial, field for field and in its order, but for one
+    /// value since M41 (the owner's decision): the frames are cut in space only, so the picture no longer jumps.
+    /// </summary>
     private static string KindBody(string frame, string loras = "") =>
         "{\"prompt\":\"A fox runs through the snow.\",\"negative_prompt\":\"" + Negative + "\",\"width\":960,\"height\":640,\"seed\":4000000123," +
         "\"video_frames\":81,\"fps\":16,\"sample_params\":{\"sample_method\":\"euler\",\"sample_steps\":2,\"guidance\":{\"txt_cfg\":1},\"flow_shift\":5}," +
         "\"output_format\":\"webm\",\"output_compression\":70,\"preview\":\"none\",\"preview_interval\":4," +
         "\"high_noise_sample_params\":{\"sample_steps\":2},\"init_image\":\"" + frame + "\"," +
-        "\"vae_tiling_params\":{\"enabled\":true,\"temporal_tiling\":true,\"tile_size_w\":0,\"tile_size_h\":0,\"target_overlap\":0.5,\"rel_size_w\":0,\"rel_size_h\":0,\"extra_tiling_args\":\"\"}" +
+        "\"vae_tiling_params\":{\"enabled\":true,\"temporal_tiling\":false,\"tile_size_w\":0,\"tile_size_h\":0,\"target_overlap\":0.5,\"rel_size_w\":0,\"rel_size_h\":0,\"extra_tiling_args\":\"\"}" +
         loras + "}";
 
     private static string Base64(byte[] bytes) => Convert.ToBase64String(bytes).Replace("+", "\\u002B");

@@ -37,6 +37,7 @@ public sealed class SqliteClipStore(IDbContextFactory<DogDbContext> factory, Dat
         Compression = c.Compression,
         Faster = c.Faster,
         Parts = c.Parts,
+        InPieces = c.InPieces,
         Kind = c.Kind,
         HighNoise = c.HighNoise,
         HighNoiseSteps = c.HighNoiseSteps,

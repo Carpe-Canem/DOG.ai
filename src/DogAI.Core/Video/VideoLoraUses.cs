@@ -250,11 +250,17 @@ public static class VideoRequests
     /// <param name="quality">The 5B's quality; a kind has none.</param>
     /// <param name="faster">The 5B's choice "Faster"; it does nothing for a kind and is not passed on to one.</param>
     /// <param name="checkpoint">A checkpoint kind's checkpoint (M38 step 5: LTX-2.3), by its path inside the checkpoints folder; ignored for any other model.</param>
+    /// <param name="seconds">
+    /// How long the video is (M41), one of the model's <see cref="VideoLengths"/> (else its nearest shorter). For a
+    /// length made in pieces this is the <b>first</b> piece's request, and <see cref="VideoLength.Pieces"/> says how many
+    /// there are: <see cref="VideoSession.MakeAsync"/> makes the rest and joins them.
+    /// </param>
     public static VideoRequest For(VideoModelKind model, string sentence, VideoQuality quality, PictureShape shape, long seed = -1,
-        byte[]? startFrame = null, bool faster = false, IReadOnlyList<VideoLora>? loras = null, string? checkpoint = null)
+        byte[]? startFrame = null, bool faster = false, IReadOnlyList<VideoLora>? loras = null, string? checkpoint = null, int seconds = VideoLengths.Default)
     {
-        if (VideoKinds.Of(model) is { } kind) return kind.Request(sentence, shape, seed, startFrame, loras, checkpoint);
-        var request = VideoRequest.For(sentence, quality, shape, seed, startFrame, faster);
+        var frames = VideoLengths.Of(model, seconds).Frames;
+        if (VideoKinds.Of(model) is { } kind) return kind.Request(sentence, shape, seed, startFrame, loras, checkpoint) with { Frames = frames };
+        var request = VideoRequest.For(sentence, quality, shape, seed, startFrame, faster) with { Frames = frames };
         return loras is { Count: > 0 } ? request with { Loras = [.. loras] } : request;
     }
 

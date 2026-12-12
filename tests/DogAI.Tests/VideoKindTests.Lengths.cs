@@ -1,0 +1,181 @@
+using DogAI.Core;
+using DogAI.Core.Images;
+using DogAI.Core.Video;
+using DogAI.Engine.Images;
+using DogAI.Engine.Video;
+
+namespace DogAI.Tests;
+
+/// <summary>
+/// What the engine is asked for at another length than five seconds (M41 step 2), and how the fast decoder is told to
+/// cut a clip it cannot turn into frames at once: in space, never in time.
+/// </summary>
+public partial class VideoKindTests
+{
+    private const string Tiles =
+        "\"vae_tiling_params\":{\"enabled\":true,\"temporal_tiling\":false,\"tile_size_w\":0,\"tile_size_h\":0,\"target_overlap\":0.5,\"rel_size_w\":0,\"rel_size_h\":0,\"extra_tiling_args\":\"\"}";
+
+    private static VideoRequest FiveB(int seconds = 5, VideoQuality quality = VideoQuality.Quick, byte[]? frame = null, bool faster = false, IReadOnlyList<VideoLora>? loras = null) =>
+        VideoRequests.For(VideoModelKind.Wan22Ti2v5B, Sentence, quality, PictureShape.Wide, Seed, frame, faster, loras, seconds: seconds);
+
+    private static VideoRequest OfKind(VideoModelKind model, int seconds, byte[]? frame = null) =>
+        VideoRequests.For(model, Sentence, VideoQuality.Quick, PictureShape.Wide, Seed, frame, checkpoint: model == VideoModelKind.Ltx23 ? "made-up.safetensors" : null, seconds: seconds);
+
+    /// <summary>The 5B's two-second clip, written out: the five-second body of M20 with 49 frames.</summary>
+    private static string FiveBTwoSeconds =>
+        "{\"prompt\":\"A fox runs through the snow.\",\"negative_prompt\":\"" + Negative + "\",\"width\":960,\"height\":640,\"seed\":4000000123," +
+        "\"video_frames\":49,\"fps\":24,\"sample_params\":{\"sample_method\":\"euler\",\"sample_steps\":20,\"guidance\":{\"txt_cfg\":5},\"flow_shift\":5}," +
+        "\"output_format\":\"webm\",\"output_compression\":70,\"preview\":\"none\",\"preview_interval\":4}";
+
+    [Fact]
+    public void Another_length_changes_the_number_of_frames_in_a_body_and_nothing_else()
+    {
+        Assert.Equal(FiveBTwoSeconds, SdApi.VideoBody(FiveB(2), Seed).ToJsonString());
+        // Every length of every model: the five-second body (pinned whole where it always was), with its own frames.
+        var frame = Frame();
+        foreach (var (model, at, was) in new[]
+        {
+            (VideoModelKind.Wan22Ti2v5B, FiveB(), 121), (VideoModelKind.Wan22I2vA14B, OfKind(VideoModelKind.Wan22I2vA14B, 5, frame), 81), (VideoModelKind.Ltx23, OfKind(VideoModelKind.Ltx23, 5), 121),
+        })
+            foreach (var length in VideoLengths.For(model))
+            {
+                var request = model == VideoModelKind.Wan22Ti2v5B ? FiveB(length.Seconds) : OfKind(model, length.Seconds, at.StartFrame);
+                Assert.Empty(request.Problems());
+                Assert.Equal(SdApi.VideoBody(at, Seed).ToJsonString().Replace($"\"video_frames\":{was},", $"\"video_frames\":{length.Frames},"), SdApi.VideoBody(request, Seed).ToJsonString());
+            }
+        // The 14B's piece of 65 frames (eight seconds is two of them) and LTX-2.3's longest, whole.
+        Assert.Equal(KindBody(Base64(frame)).Replace("\"video_frames\":81", "\"video_frames\":65"), SdApi.VideoBody(OfKind(VideoModelKind.Wan22I2vA14B, 8, frame), Seed).ToJsonString());
+        Assert.Equal(LtxBody().Replace("\"video_frames\":121", "\"video_frames\":193"), SdApi.VideoBody(OfKind(VideoModelKind.Ltx23, 8), Seed).ToJsonString());
+        // Five seconds said or not said are one request.
+        Assert.Equal(VideoRequest.For(Sentence, VideoQuality.Quick, PictureShape.Wide, Seed), FiveB());
+        Assert.Equal(LtxAsked() with { Checkpoint = "made-up.safetensors" }, OfKind(VideoModelKind.Ltx23, 5));
+    }
+
+    [Fact]
+    public void Another_length_changes_no_start_list()
+    {
+        const string root = @"D:\m\video";
+        var five = VideoFolders.ModelFor(root, VideoFiles.Wan22);
+        Assert.Equal(VideoServer.Arguments(five, FiveB(), 1, "b.html"), VideoServer.Arguments(five, FiveB(2), 1, "b.html"));
+        foreach (var kind in new[] { VideoModelKind.Wan22I2vA14B, VideoModelKind.Ltx23 })
+        {
+            string[] List(int seconds) => [.. VideoServer.Arguments(VideoFolders.ModelFor(root, OfKind(kind, seconds, Frame())), OfKind(kind, seconds, Frame()), 1, "b.html", "16")];
+            foreach (var length in VideoLengths.For(kind)) Assert.Equal(List(5), List(length.Seconds));
+        }
+    }
+
+    [Fact]
+    public void A_5B_clip_given_a_plan_asks_for_its_frames_to_be_cut_in_space_and_on_the_whole_card_asks_for_nothing_new()
+    {
+        string Body(VideoRequest r, bool planned) => SdApi.VideoBody(r, Seed, planned).ToJsonString();
+        var frame = Frame();
+        VideoLora[] lora = [new("Fernwick five.safetensors", 0.6)];
+
+        // On the whole card: the bodies of before, pinned in VideoSecondRoundTests and above.
+        foreach (var r in new[] { FiveB(), FiveB(2), FiveB(frame: frame), FiveB(faster: true), FiveB(loras: lora), FiveB(quality: VideoQuality.Better) })
+        {
+            Assert.DoesNotContain("tiling", Body(r, false));
+            Assert.Equal(SdApi.VideoBody(r, Seed).ToJsonString(), Body(r, false));
+        }
+        // By a plan: one part more, after the first frame and before what Faster and a LoRA add.
+        Assert.Equal(Body(FiveB(), false)[..^1] + "," + Tiles + "}", Body(FiveB(), true));
+        Assert.Equal(FiveBTwoSeconds[..^1] + "," + Tiles + "}", Body(FiveB(2), true));
+        Assert.Equal(Body(FiveB(frame: frame), false)[..^1] + "," + Tiles + "}", Body(FiveB(frame: frame), true));
+        Assert.Equal(Body(FiveB(), false)[..^1] + "," + Tiles + ",\"cache_mode\":\"dbcache\",\"cache_option\":\"Fn=8,Bn=0,threshold=0.08,warmup=8\"," +
+            "\"lora\":[{\"path\":\"Fernwick five.safetensors\",\"multiplier\":0.6,\"is_high_noise\":false}]}", Body(FiveB(faster: true, loras: lora), true));
+        // Better's decoder works in pieces by itself; the 14B always says it; LTX-2.3 cuts in time without a jump.
+        foreach (var r in new[] { FiveB(quality: VideoQuality.Better), OfKind(VideoModelKind.Wan22I2vA14B, 5, frame), OfKind(VideoModelKind.Ltx23, 8) })
+            Assert.Equal(Body(r, false), Body(r, true));
+    }
+
+    [Fact]
+    public async Task The_video_engine_is_told_so_by_the_plan_it_was_started_with()
+    {
+        var paths = new AppPaths(Path.Combine(_root, "data"));
+        using var http = new DogAI.Engine.LoopbackHttp();
+        using var server = new VideoServer(http, new SdServerLocator(paths), paths);
+        var small = new VideoRequest(Sentence, 832, 480, Seed: 5, Frames: 33, Steps: 2);
+        var (free, planned) = (new FakeVideoSd(), new FakeVideoSd());
+        await server.MakeWithAsync(VideoApiTests.Api(free), small, null, default);
+        await server.MakeWithAsync(VideoApiTests.Api(planned), small, null, default, planned: true);
+        Assert.Null(free.Started[0]["vae_tiling_params"]);
+        Assert.False((bool)planned.Started[0]["vae_tiling_params"]!["temporal_tiling"]!);
+
+        // What makes it so: any plan but the whole card's, the one the program itself is started with.
+        Assert.Equal("-3", VideoMemory.WholeCardPlan);
+        Assert.Equal("-3", VideoMemory.EnginePlan(23 * Gb, FiveB()));
+        Assert.Equal("-3", VideoMemory.EnginePlan(null, FiveB()));
+        Assert.NotEqual("-3", VideoMemory.EnginePlan(15 * Gb, FiveB()));
+        var source = File.ReadAllText(Path.Combine(TestPaths.Repo, "src", "DogAI.Engine", "Video", "VideoServer.cs"));
+        Assert.Contains("var plan = VideoMemory.EnginePlan(cardFreeBytes, request, freeRamBytes);", source);
+        Assert.Contains("StartAsync(model, request, plan, ct)", source);
+        Assert.Contains("planned: plan != VideoMemory.WholeCardPlan)", source);
+    }
+
+    [Fact]
+    public void A_model_is_asked_for_no_more_frames_than_its_longest_piece_and_the_refusal_says_how_many()
+    {
+        Assert.Equal((121, 81, 193), (VideoLengths.MaxFrames(VideoModelKind.Wan22Ti2v5B), VideoLengths.MaxFrames(VideoModelKind.Wan22I2vA14B), VideoLengths.MaxFrames(VideoModelKind.Ltx23)));
+        foreach (var (request, most, over) in new[]
+        {
+            (FiveB(), 121, 125), (OfKind(VideoModelKind.Wan22I2vA14B, 5, Frame()), 81, 85), (OfKind(VideoModelKind.Ltx23, 5), 193, 201),
+        })
+        {
+            Assert.Empty((request with { Frames = most }).Problems());
+            Assert.Contains($"A video has between 5 and {most} frames.", (request with { Frames = over }).Problems());
+        }
+        // LTX-2.3 takes one more than a multiple of eight; the two Wan models one more than a multiple of four.
+        Assert.Contains("For LTX-2.3 the number of frames must be one more than a multiple of 8.", (OfKind(VideoModelKind.Ltx23, 5) with { Frames = 125 }).Problems());
+        Assert.Empty((OfKind(VideoModelKind.Wan22I2vA14B, 5, Frame()) with { Frames = 57 }).Problems());
+    }
+
+    // ---- The estimate (a first rule; step 3 measures) ----
+
+    [Fact]
+    public void The_estimate_goes_by_the_length_and_at_five_seconds_is_the_measured_one()
+    {
+        foreach (var (kind, request) in new[] { (Kind, OfKind(VideoModelKind.Wan22I2vA14B, 5, Frame())), (VideoKinds.Ltx23, OfKind(VideoModelKind.Ltx23, 5)) })
+        {
+            var t = kind.Times;
+            var five = VideoEstimate.For(request, warm: true);
+            Assert.Equal((t.Decoding, t.Encoding), (five.Decoding, five.Encoding));
+            Assert.Equal(kind.TwoExperts ? 2 * t.EachExpert : t.EachExpert, five.Drawing, 6);
+            // Shorter is quicker, longer slower, and reading the model takes what it takes.
+            double before = 0;
+            foreach (var length in VideoLengths.For(kind.Kind).Where(l => !l.InPieces))
+            {
+                var one = VideoEstimate.For(request with { Frames = length.Frames }, warm: true);
+                Assert.True(one.Total > before, length.ToString());
+                Assert.Equal(five.Start, one.Start, 6);
+                before = one.Total;
+            }
+        }
+        // The 5B's own rule knew the frames already.
+        Assert.True(VideoEstimate.For(FiveB(2)).Total < VideoEstimate.For(FiveB()).Total);
+    }
+
+    [Fact]
+    public void A_video_in_pieces_is_estimated_piece_by_piece_the_later_ones_warm_and_from_a_frame()
+    {
+        var first = OfKind(VideoModelKind.Ltx23, 15);
+        var cold = VideoEstimate.For(first);
+        var whole = cold.InPieces(first, 3);
+        var later = VideoEstimate.For(first with { StartFrame = [] }, warm: true);
+        Assert.Equal([cold, later, later], whole.Pieces!);
+        Assert.Equal(cold.Total + 2 * later.Total, whole.Total, 6);
+        // LTX-2.3 draws slower from a first frame.
+        Assert.True(later.Drawing > cold.Drawing);
+        Assert.Same(cold, cold.InPieces(first, 1));
+        Assert.Null(cold.Pieces);
+
+        // The bar runs over the whole: each piece begins where the one before ended, and it never reaches the end by itself.
+        double Share(int piece, VideoPart part, int step) => VideoBar.ShareOf(whole, piece, part, step, 8, 0);
+        Assert.Equal(0, Share(1, VideoPart.None, 0));
+        Assert.Equal(cold.Total / whole.Total, Share(2, VideoPart.None, 0), 6);
+        Assert.Equal((cold.Total + later.Total) / whole.Total, Share(3, VideoPart.None, 0), 6);
+        Assert.InRange(Share(2, VideoPart.Drawing, 4), Share(2, VideoPart.Drawing, 3), Share(3, VideoPart.None, 0));
+        Assert.InRange(Share(3, VideoPart.Encoding, 8), Share(3, VideoPart.Drawing, 8), 0.99);
+        // A clip in one go has the bar it always had.
+        Assert.Equal(VideoBar.Share(cold, VideoPart.Drawing, 3, 8, 0), VideoBar.ShareOf(cold, 1, VideoPart.Drawing, 3, 8, 0));
+    }
+}

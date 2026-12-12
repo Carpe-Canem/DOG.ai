@@ -333,7 +333,7 @@ public sealed class ClipStoreTests : IDisposable
         Assert.Equal(
         [
             "Id", "OwnerKind", "OwnerId", "Prompt", "NegativePrompt", "Width", "Height", "Frames", "Fps", "Seed", "Steps", "Sampler", "Guidance",
-            "FlowShift", "Decoder", "Compression", "Faster", "Parts", "Kind", "HighNoise", "HighNoiseSteps", "Loras",
+            "FlowShift", "Decoder", "Compression", "Faster", "Parts", "InPieces", "Kind", "HighNoise", "HighNoiseSteps", "Loras",
             "Model", "Vae", "TextEncoder", "FastDecoder", "VideoBytes", "StartFrameBytes", "CreatedAt",
             "Still", "StartFrame", "Video",
         ], columns);
@@ -628,7 +628,7 @@ public sealed class ClipStoreTests : IDisposable
     private static readonly string[] M22Columns = [.. M20Columns[..16], "Faster", "Parts", .. M20Columns[16..]];
 
     /// <summary>The table as it is now (M37: the model kind, a two-expert kind's high-noise file and steps, the LoRAs).</summary>
-    private static readonly string[] NowColumns = [.. M20Columns[..16], "Faster", "Parts", "Kind", "HighNoise", "HighNoiseSteps", "Loras", .. M20Columns[16..]];
+    private static readonly string[] NowColumns = [.. M20Columns[..16], "Faster", "Parts", "InPieces", "Kind", "HighNoise", "HighNoiseSteps", "Loras", .. M20Columns[16..]];
 
     /// <summary>Writes a clip the way M21's build did: its 26 columns, and nothing about parts.</summary>
     private static long InsertM21(AppPaths paths, byte[]? key, Clip c) => (long)Run(paths, key,
@@ -833,16 +833,19 @@ public sealed class ClipStoreTests : IDisposable
     private const string M36 = "20261130191545_Letterings";
 
     /// <summary>Writes a clip the way the builds from M22 to M36 did: their 27 columns, and nothing about a model kind or LoRAs.</summary>
-    private static long InsertM22(AppPaths paths, byte[]? key, Clip c) => (long)Run(paths, key,
+    private static long InsertM22(AppPaths paths, byte[]? key, Clip c) => InsertM22On(paths, key, c, "", "");
+
+    /// <summary>The same with more columns after Parts (a later build's), each with its value.</summary>
+    private static long InsertM22On(AppPaths paths, byte[]? key, Clip c, string more, string values, params (string, object?)[] extra) => (long)Run(paths, key,
         "INSERT INTO Clips (OwnerKind, OwnerId, Prompt, NegativePrompt, Width, Height, Frames, Fps, Seed, Steps, Sampler, Guidance, FlowShift, Decoder, " +
-        "Compression, Faster, Parts, Model, Vae, TextEncoder, FastDecoder, VideoBytes, StartFrameBytes, CreatedAt, Still, StartFrame, Video) VALUES " +
+        "Compression, Faster, Parts, " + more + "Model, Vae, TextEncoder, FastDecoder, VideoBytes, StartFrameBytes, CreatedAt, Still, StartFrame, Video) VALUES " +
         "($kind, $owner, $prompt, $negative, $width, $height, $frames, $fps, $seed, $steps, $sampler, $guidance, $shift, $decoder, " +
-        "$compression, $faster, $parts, $model, $vae, $text, $fast, $videoBytes, $frameBytes, '2026-12-01 09:30:00', $still, $frame, $video); SELECT last_insert_rowid();",
-        ("$kind", c.OwnerKind), ("$owner", c.OwnerId), ("$prompt", c.Prompt), ("$negative", c.NegativePrompt), ("$width", c.Width), ("$height", c.Height),
+        "$compression, $faster, $parts, " + values + "$model, $vae, $text, $fast, $videoBytes, $frameBytes, '2026-12-01 09:30:00', $still, $frame, $video); SELECT last_insert_rowid();",
+        [("$kind", c.OwnerKind), ("$owner", c.OwnerId), ("$prompt", c.Prompt), ("$negative", c.NegativePrompt), ("$width", c.Width), ("$height", c.Height),
         ("$frames", c.Frames), ("$fps", c.Fps), ("$seed", c.Seed), ("$steps", c.Steps), ("$sampler", c.Sampler), ("$guidance", c.Guidance),
         ("$shift", c.FlowShift), ("$decoder", (int)c.Decoder), ("$compression", c.Compression), ("$faster", c.Faster ? 1 : 0), ("$parts", c.Parts), ("$model", c.Model), ("$vae", c.Vae),
         ("$text", c.TextEncoder), ("$fast", c.FastDecoder), ("$videoBytes", c.Video!.Length), ("$frameBytes", c.StartFrame?.Length ?? 0),
-        ("$still", c.Still), ("$frame", c.StartFrame), ("$video", c.Video))!;
+        ("$still", c.Still), ("$frame", c.StartFrame), ("$video", c.Video), .. extra])!;
 
     /// <summary>A clip of the second video model (M37): from a first frame, with a LoRA pair and a file for both experts.</summary>
     private static Clip KindSample(int seed = 1, int filler = 400)
@@ -883,7 +886,7 @@ public sealed class ClipStoreTests : IDisposable
             // The table was rebuilt: the four new columns sit after Parts, before the large values, which are still last.
             var columns = Columns(paths, key);
             Assert.Equal(NowColumns, columns);
-            Assert.Equal(["Faster", "Parts", "Kind", "HighNoise", "HighNoiseSteps", "Loras"], columns[16..22]);
+            Assert.Equal(["Faster", "Parts", "InPieces", "Kind", "HighNoise", "HighNoiseSteps", "Loras"], columns[16..23]);
             Assert.Equal(["Still", "StartFrame", "Video"], columns[^3..]);
 
             // Every clip there was is a 5B clip with nothing of the new model's, and is byte for byte what it was.
@@ -994,6 +997,139 @@ public sealed class ClipStoreTests : IDisposable
         var back = (await Store(services).FactsAsync(1))!;
         Assert.Equal((true, 1, VideoModelKind.Wan22Ti2v5B), (back.Faster, back.Parts, back.Kind));
         Assert.Equal(3, (await Store(services).AddAsync(KindSample(3))).Id);
+    }
+
+    // ---- From M38's table to M41's (the ClipsInPieces migration rebuilds it a fourth time) ----
+
+    /// <summary>The last migration of the build before M41 (M37's; M38 had none).</summary>
+    private const string M38 = "20261210180328_ClipsModelKind";
+
+    private static readonly string[] M38Columns = [.. M20Columns[..16], "Faster", "Parts", "Kind", "HighNoise", "HighNoiseSteps", "Loras", .. M20Columns[16..]];
+
+    /// <summary>Writes a clip the way the builds of M37 and M38 did: their 31 columns, and nothing about pieces.</summary>
+    private static long InsertM38(AppPaths paths, byte[]? key, Clip c)
+    {
+        var id = InsertM22On(paths, key, c, "Kind, HighNoise, HighNoiseSteps, Loras, ", "$model_kind, $high, $highSteps, $loras, ",
+            ("$model_kind", c.Kind.ToString()), ("$high", c.HighNoise), ("$highSteps", c.HighNoiseSteps), ("$loras", c.Loras));
+        return id;
+    }
+
+    /// <summary>A video the 14B made in pieces: the row its try would be kept as.</summary>
+    private static Clip PiecesSample(int seed = 1, int parts = 2, int filler = 400)
+    {
+        var kind = VideoKinds.I2vA14B;
+        var request = kind.Request($"The fox looks up, {Word}", PictureShape.Wide, startFrame: KeptPictureTests.Webp(960, 640, seed: seed, marker: FrameMarker)) with { Frames = 49 };
+        var file = TestWebm.Make(960, 640, 49, seed, filler);
+        for (var part = 1; part < parts; part++)
+        {
+            file = WebmJoin.Join(file, TestWebm.Make(960, 640, 49, seed + part, filler), out var problem);
+            Assert.True(file is not null, problem);
+        }
+        return Clip.Of(ClipOwners.Video, ClipOwners.VideoOwner, VideoFiles.For(kind.Kind), request,
+            new VideoResult(file!, 960, 640, VideoClips.FramesOf(49, parts), 16, 3_000_000_000 + seed), KeptPictureTests.Webp(384, 256, 2000, seed, StillMarker), parts, inPieces: true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Clips_kept_before_m41_come_through_the_rebuild_as_they_were_and_a_video_in_pieces_is_kept_beside_them(bool locked)
+    {
+        var (paths, key) = locked ? LockedInstall("a", "pw") : (Install("a"), (byte[]?)null);
+        await To(paths, key, M38);
+        Run(paths, key,
+            "INSERT INTO Conversations (Mode, Title, SystemPrompt, PresetId, AuthorsNote, AuthorsNoteDepth, Summary, MemoryEnabled, RecallEnabled, TurnOrder, Pinned, CreatedAt, UpdatedAt) " +
+            "VALUES ('general', 'Old chat', '', 'balanced', '', 4, '', 1, 1, 0, 0, '2026-12-12 09:00:00', '2026-12-12 09:00:00')");
+        Run(paths, key, "INSERT INTO Messages (ConversationId, Role, Content, CreatedAt) VALUES (1, 1, 'An old reply', '2026-12-12 09:00:00')");
+        // A Faster clip (megabytes), one joined by hand, a 14B clip with LoRAs, one of a message's, one kept and removed.
+        var (first, joined, kind) = (Sample(1, filler: 20_000, faster: true), Joined(2), KindSample(3));
+        Clip[] old = [first, joined, kind, Sample(4, kind: ClipOwners.Message, owner: 1), Sample(5)];
+        Assert.Equal([1L, 2L, 3L, 4L, 5L], old.Select(c => InsertM38(paths, key, c)));
+        Run(paths, key, "DELETE FROM Clips WHERE Id = 5");
+        Assert.Equal(M38Columns, Columns(paths, key));
+        if (locked) Assert.False(HoldsClip(paths.Root));
+
+        await Use(paths, key, async s =>
+        {
+            Assert.Equal(NowColumns, Columns(paths, key));
+            Assert.Equal(["Still", "StartFrame", "Video"], Columns(paths, key)[^3..]);
+            // No clip there was is one made in pieces; each is byte for byte what it was and asks for the same again.
+            Assert.Equal(0L, Run(paths, key, "SELECT COUNT(*) FROM Clips WHERE InPieces <> 0"));
+            foreach (var (was, id) in new[] { (first, 1L), (joined, 2L), (kind, 3L) })
+            {
+                var now = (await Store(s).GetAsync(id))!;
+                Assert.Equal(was.Video, now.Video);
+                Assert.Equal(was.Still, now.Still);
+                Assert.Equal(was.StartFrame, now.StartFrame);
+                Assert.Equal((was.Prompt, was.Seed, was.Frames, was.Parts, was.Faster, was.Kind, was.HighNoise, was.Loras, false),
+                    (now.Prompt, now.Seed, now.Frames, now.Parts, now.Faster, now.Kind, now.HighNoise, now.Loras, now.InPieces));
+                Assert.Empty(now.Problems());
+                Assert.Equal(SdApi.VideoBody(was.ToRequest(), was.Seed).ToJsonString(), SdApi.VideoBody(now.ToRequest(), now.Seed).ToJsonString());
+            }
+            Assert.True((await Store(s).FactsAsync(2))!.Joined);
+
+            // The ids go on, and a video made in pieces is kept as one, its first piece's seed and first frame in its row.
+            var sample = PiecesSample(9);
+            var kept = await Store(s).AddAsync(sample);
+            Assert.Equal(6, kept.Id);
+            var read = (await Store(s).GetAsync(6))!;
+            Assert.Equal((true, 2, 49, 97, 3_000_000_009L, false), (read.InPieces, read.Parts, read.Frames, read.TotalFrames, read.Seed, read.Joined));
+            Assert.Equal(sample.Video, read.Video);
+            Assert.Equal(sample.StartFrame, read.StartFrame);
+            Assert.Empty(read.Problems());
+            // A list knows it without the video: it is read column by column, so a new one is easily forgotten there.
+            Assert.True((await Store(s).PageAsync(ClipOwners.Video, 0)).Clips[0].InPieces);
+            Assert.True((await Store(s).FactsAsync(6))!.InPieces);
+            // One part is not "in pieces".
+            var wrong = Sample(11);
+            wrong.InPieces = true;
+            Assert.Contains("at least two", (await Assert.ThrowsAsync<InvalidOperationException>(() => Store(s).AddAsync(wrong))).Message);
+
+            Assert.Equal(4L, Run(paths, key,
+                "SELECT COUNT(*) FROM sqlite_master WHERE name IN ('IX_Clips_OwnerKind_OwnerId', 'Clips_message_ad', 'Clips_character_ad', 'Clips_persona_ad')"));
+            Assert.Equal(0L, Run(paths, key, "SELECT COUNT(*) FROM sqlite_master WHERE name LIKE '%Clips_new%'"));
+            await s.GetRequiredService<IChatStore>().DeleteAsync(1);
+            Assert.Null(await Store(s).FactsAsync(4));
+            if (locked) Assert.False(HoldsClip(paths.Root));
+        });
+        if (!locked) return;
+        Assert.False(HoldsClip(paths.Root));
+        Assert.Equal(DatabaseFileKind.Encrypted, DatabaseLock.KindOf(paths.DatabaseFile));
+    }
+
+    [Fact]
+    public async Task The_rebuild_from_m38_leaves_one_copy_of_a_clip_and_going_back_and_forward_keeps_every_clip()
+    {
+        var paths = Install("a");
+        await To(paths, null, M38);
+        var old = Sample(1, filler: 25_000, faster: true);
+        InsertM38(paths, null, old);
+
+        await using var services = Open(paths, null);
+        await services.MigrateDogDatabaseAsync();
+        await services.GetRequiredService<DatabaseTidy>().SettledAsync();
+        Assert.Equal(1, Count(paths.Root, TestWebm.Marker));
+        Assert.Equal(1, Count(paths.Root, StillMarker));
+        Assert.Equal(1, Count(paths.Root, FrameMarker));
+
+        var made = await Store(services).AddAsync(PiecesSample(2));
+        var video = (await Store(services).VideoAsync(made.Id))!;
+        var factory = services.GetRequiredService<IDbContextFactory<DogDbContext>>();
+        await using (var db = await factory.CreateDbContextAsync())
+            await db.GetService<IMigrator>().MigrateAsync(M38);
+        // The build before's own table, column for column, with both rows and their videos whole.
+        Assert.Equal(M38Columns, Columns(paths));
+        Assert.Equal(old.Video, (byte[])Run(paths, null, "SELECT Video FROM Clips WHERE Id = 1")!);
+        Assert.Equal(video, (byte[])Run(paths, null, "SELECT Video FROM Clips WHERE Id = 2")!);
+        Assert.Equal(4L, Run(paths, null,
+            "SELECT COUNT(*) FROM sqlite_master WHERE name IN ('IX_Clips_OwnerKind_OwnerId', 'Clips_message_ad', 'Clips_character_ad', 'Clips_persona_ad')"));
+
+        await using (var db = await factory.CreateDbContextAsync())
+            await db.GetService<IMigrator>().MigrateAsync();
+        Assert.Equal(NowColumns, Columns(paths));
+        Assert.Equal(old.Video, await Store(services).VideoAsync(1));
+        // M38's table has no place for it: the video plays, and reads as one joined by hand.
+        Assert.Equal((2, false), ((await Store(services).FactsAsync(2))!.Parts, (await Store(services).FactsAsync(2))!.InPieces));
+        Assert.Equal(3, (await Store(services).AddAsync(PiecesSample(3, parts: 3))).Id);
     }
 
     [Theory]

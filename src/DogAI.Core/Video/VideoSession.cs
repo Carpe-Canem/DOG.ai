@@ -22,6 +22,12 @@ namespace DogAI.Core.Video;
 /// How many clips <see cref="Result"/> holds: 1 as made, 2 or 3 once joined (<see cref="VideoSession.Join"/>). A
 /// joined try's <see cref="Request"/> is its last part's; its result has all the frames (241 or 361).
 /// </param>
+/// <param name="LastPiece">
+/// Only for a video DOG.ai made in pieces (M41): the request of its last piece (its own seed and first frame). Its
+/// <see cref="Request"/> and its result's seed are then the <b>first</b> piece's, from which the whole video is made
+/// again. Joined by hand with the clip before, the new try is an ordinary joined one, so it takes this last part's.
+/// </param>
+/// <param name="Asked">How many pieces were asked for (M41): more than <see cref="Parts"/> when the rest was canceled or failed.</param>
 public sealed record VideoTry(
     int Number,
     VideoRequest Request,
@@ -31,13 +37,24 @@ public sealed record VideoTry(
     long? KeptId = null,
     byte[]? Still = null,
     VideoBefore? Continues = null,
-    int Parts = 1)
+    int Parts = 1,
+    VideoRequest? LastPiece = null,
+    int Asked = 1)
 {
-    /// <summary>The row to keep: this clip as it was made, with its still when there is one. A joined try keeps its last part's request and says how many clips its video holds.</summary>
-    public Clip ToKeep() => Clip.Of(ClipOwners.Video, ClipOwners.VideoOwner, VideoFiles.For(Request), Request, Result, Still, Parts);
+    /// <summary>The row to keep: this clip as it was made, with its still when there is one. A joined try keeps its last part's request and says how many clips its video holds; one made in pieces keeps its first piece's and says so.</summary>
+    public Clip ToKeep() => Clip.Of(ClipOwners.Video, ClipOwners.VideoOwner, VideoFiles.For(Request), Request, Result, Still, Parts, InPieces);
 
-    /// <summary>True for a clip joined from two or three.</summary>
-    public bool Joined => Parts > 1;
+    /// <summary>True for a video DOG.ai made in pieces as one clip asked for (M41).</summary>
+    public bool InPieces => Parts > 1 && LastPiece is not null;
+
+    /// <summary>True for a clip joined by hand from two or three.</summary>
+    public bool Joined => Parts > 1 && !InPieces;
+
+    /// <summary>True for the finished pieces of a video whose other pieces were canceled or failed.</summary>
+    public bool Unfinished => Asked > Parts;
+
+    /// <summary>The last part's request: what a hand-joined clip's row says.</summary>
+    public VideoRequest LastPart => LastPiece ?? Request;
 
     /// <summary>How long it plays, in seconds (all of its parts).</summary>
     public double Seconds => Result.Fps > 0 ? Result.Frames / (double)Result.Fps : 0;
@@ -241,7 +258,29 @@ public static class VideoBar
         };
         return Math.Clamp(done / estimate.Total, 0, Highest);
     }
+
+    /// <summary>
+    /// The same for a video made in pieces (M41): the bar runs over the whole, with every piece before this one done.
+    /// Between two pieces, and while the next one waits or makes room, it stands at the finished pieces' share.
+    /// </summary>
+    /// <param name="piece">Which piece is being made, from 1.</param>
+    public static double ShareOf(VideoEstimate whole, int piece, VideoPart part, int? step, int? steps, double secondsInPart, double? secondsInStep = null)
+    {
+        if (whole.Pieces is not { } pieces || whole.Total <= 0) return Share(whole, part, step, steps, secondsInPart, secondsInStep);
+        piece = Math.Clamp(piece, 1, pieces.Count);
+        var one = pieces[piece - 1];
+        var before = pieces.Take(piece - 1).Sum(p => p.Total);
+        return Math.Clamp((before + Share(one, part, step, steps, secondsInPart, secondsInStep) * one.Total) / whole.Total, 0, Highest);
+    }
 }
+
+/// <summary>
+/// How a video longer than its model makes in one go is made (M41): so many equal pieces, and the way to read a
+/// finished piece's last frame, which only the page can (<c>video.js</c> <c>lastFrame</c>).
+/// </summary>
+/// <param name="Count">The pieces, 1 to <see cref="VideoClips.MaxParts"/>.</param>
+/// <param name="LastFrame">The last frame of a piece as the JPEG Continue the clip uses, at the clip's own size, or null when it could not be read.</param>
+public sealed record VideoPieces(int Count, Func<VideoResult, Task<byte[]?>>? LastFrame);
 
 /// <summary>
 /// The Video section's Make tab while DOG.ai is open: the sentence, the first frame, the strip of tries and a clip
@@ -361,8 +400,17 @@ public sealed class VideoSession
     /// <summary>What the clip being made is expected to take, part by part; null when nothing is made.</summary>
     public VideoEstimate? Estimate { get; private set; }
 
-    /// <summary>The request of the clip being made; null when nothing is made.</summary>
+    /// <summary>The request of the clip being made (of the piece, for a video made in pieces); null when nothing is made.</summary>
     public VideoRequest? Making { get; private set; }
+
+    /// <summary>Which piece of how many is being made, for a video made in pieces (M41); null otherwise.</summary>
+    public (int Number, int Of)? Piece { get; private set; }
+
+    /// <summary>
+    /// After a video in pieces was canceled or failed with at least one piece finished: the try that holds what was
+    /// finished, joined. Null after anything else, and from the moment the next clip is asked for.
+    /// </summary>
+    public VideoTry? Unfinished { get; private set; }
 
     /// <summary>When the clip being made was asked for (UTC).</summary>
     public DateTime StartedAt { get; private set; }
@@ -381,7 +429,7 @@ public sealed class VideoSession
     {
         if (!IsMaking || Estimate is not { } estimate) return 0;
         var p = Progress;
-        var share = VideoBar.Share(estimate, _part, p?.Step, p?.TotalSteps, (now - _partSince).TotalSeconds,
+        var share = VideoBar.ShareOf(estimate, Piece?.Number ?? 1, _part, p?.Step, p?.TotalSteps, (now - _partSince).TotalSeconds,
             _stepSince is { } since ? (now - since).TotalSeconds : null);
         if (share > _bar) _bar = share;
         return _bar;
@@ -440,58 +488,140 @@ public sealed class VideoSession
     /// with previews, and puts it into the strip as soon as it is done. Returns the new try. Cancel throws
     /// <see cref="OperationCanceledException"/>; a refusal or failure <see cref="VideoEngineException"/>.
     /// </summary>
-    /// <param name="estimate">What the page said before it started (the bar runs on it).</param>
+    /// <remarks>
+    /// <b>In pieces</b> (M41): <paramref name="request"/> is then the first piece's. Each later one starts from the last
+    /// frame of the one before, with the same sentence, settings and LoRAs and the next seed up, and is joined to what
+    /// is finished (<see cref="WebmJoin"/>) as soon as it is made; the strip gets one try. Every piece is its own call to
+    /// the engine, so its own turn at the card, as a queue's clips are. When a later piece is canceled or fails, what
+    /// was finished goes into the strip by itself (<see cref="Unfinished"/>) and the exception still comes out.
+    /// </remarks>
+    /// <param name="estimate">What the page said before it started (the bar runs on it). For a video in pieces the first piece's is enough: the others are worked out from it.</param>
+    /// <param name="pieces">How a video longer than the model makes in one go is made; null, or a count of 1, for a clip in one go.</param>
     /// <exception cref="InvalidOperationException">Another clip is being made, or the request has a problem.</exception>
-    public async Task<VideoTry> MakeAsync(IVideoEngine engine, VideoModel model, VideoRequest request, VideoEstimate estimate, CancellationToken ct = default)
+    public async Task<VideoTry> MakeAsync(IVideoEngine engine, VideoModel model, VideoRequest request, VideoEstimate estimate, CancellationToken ct = default, VideoPieces? pieces = null)
     {
         if (request.Problems() is { Count: > 0 } problems) throw new InvalidOperationException(string.Join(" ", problems));
+        var count = pieces?.Count ?? 1;
+        if (count is < 1 or > VideoClips.MaxParts) throw new InvalidOperationException(VideoClips.TooManyParts);
+        if (count > 1 && pieces?.LastFrame is null) throw new InvalidOperationException(VideoPanels.LastFrameUnread);
         // A clip that starts from the last frame held continues the clip that frame ended.
         var continues = Frame is { Ended: { } ended } held && request.StartFrame is { } start
             && (ReferenceEquals(start, held.Bytes) || start.AsSpan().SequenceEqual(held.Bytes)) ? ended : null;
         var cts = Take(ct);
         var run = ++_run;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        // What is finished of the video: the one clip, or the pieces so far as one file.
+        VideoTry? done = null;
         try
         {
-            Estimate = estimate;
-            Making = request;
+            Unfinished = null;
+            Estimate = estimate.Pieces is null ? estimate.InPieces(request, count) : estimate;
             StartedAt = DateTime.UtcNow;
-            (_part, _partSince, _bar, Progress, Preview) = (VideoPart.None, StartedAt, 0, null, null);
-            _stepSince = null;
-            Changed?.Invoke();
-            // A model with two experts reports its steps twice: they are counted as one (M37 step 4).
-            var experts = VideoExpertSteps.For(request);
-            var reporter = new Reporter(raw =>
+            _bar = 0;
+            var next = request;
+            for (var number = 1; ; number++)
             {
-                // A late report, after the clip finished or another began, is about something else.
-                if (run != _run || _cts is null) return;
-                var p = experts?.Of(raw) ?? raw;
-                var part = VideoBar.PartOf(p.Stage);
-                if (part != _part)
-                {
-                    (_part, _partSince) = (part, DateTime.UtcNow);
-                    // Waiting and making room come before the estimate starts: the bar starts again from nothing.
-                    if (part == VideoPart.None) _bar = 0;
-                    if (experts is not null) _stepSince = part == VideoPart.Drawing ? DateTime.UtcNow : null;
-                }
-                else if (experts is not null && part == VideoPart.Drawing && p.Step != Progress?.Step) _stepSince = DateTime.UtcNow;
-                Progress = p;
-                if (p.Preview is { } preview) Preview = preview;
-                Changed?.Invoke();
-            });
-            var clock = System.Diagnostics.Stopwatch.StartNew();
-            var result = await engine.MakeAsync(model, request with { Preview = true }, reporter, cts.Token).ConfigureAwait(false);
-            var made = new VideoTry(Interlocked.Increment(ref _number), request with { Seed = result.Seed, Preview = false }, result, clock.Elapsed, estimate.Total,
-                Continues: continues);
-            Add(made);
-            return made;
+                Piece = count > 1 ? (number, count) : null;
+                var result = await MakePieceAsync(engine, model, next, run, number, cts.Token).ConfigureAwait(false);
+                var made = next with { Seed = result.Seed, Preview = false };
+                done = done is null ? new VideoTry(0, made, result, default, 0, Continues: continues, Asked: count) : Append(done, made, result);
+                if (number == count) break;
+                next = await NextPieceAsync(made, result, pieces!.LastFrame!, cts.Token).ConfigureAwait(false);
+            }
+            return Finish();
+        }
+        // Whatever stopped a later piece (Cancel, a refusal, the engine, a join): what was finished is not lost.
+        catch (Exception) when (done is not null)
+        {
+            Unfinished = Finish();
+            throw;
         }
         finally
         {
             Interlocked.CompareExchange(ref _cts, null, cts);
             cts.Dispose();
-            (Progress, Preview, Estimate, Making, _part) = (null, null, null, null, VideoPart.None);
+            (Progress, Preview, Estimate, Making, Piece, _part) = (null, null, null, null, null, VideoPart.None);
             Changed?.Invoke();
         }
+
+        // Into the strip, once: from here it is not "finished and not yet shown" any more, whatever a listener does.
+        VideoTry Finish()
+        {
+            var shown = done! with { Number = Interlocked.Increment(ref _number), Took = clock.Elapsed, Expected = Estimate?.Total ?? estimate.Total };
+            done = null;
+            Add(shown);
+            return shown;
+        }
+    }
+
+    /// <summary>One call to the engine: a whole clip, or one piece of a video.</summary>
+    private async Task<VideoResult> MakePieceAsync(IVideoEngine engine, VideoModel model, VideoRequest request, int run, int number, CancellationToken ct)
+    {
+        Making = request;
+        (_part, _partSince, Progress, Preview) = (VideoPart.None, DateTime.UtcNow, null, null);
+        _stepSince = null;
+        Changed?.Invoke();
+        // A model with two experts reports its steps twice: they are counted as one (M37 step 4).
+        var experts = VideoExpertSteps.For(request);
+        var reporter = new Reporter(raw =>
+        {
+            // A late report, after the clip finished or another began, is about something else.
+            if (run != _run || _cts is null || (Piece?.Number ?? 1) != number) return;
+            var p = experts?.Of(raw) ?? raw;
+            var part = VideoBar.PartOf(p.Stage);
+            if (part != _part)
+            {
+                (_part, _partSince) = (part, DateTime.UtcNow);
+                // Waiting and making room come before the estimate starts: the bar starts again from nothing. (A later
+                // piece waits with the pieces before it done: the bar stands there.)
+                if (part == VideoPart.None && number == 1) _bar = 0;
+                if (experts is not null) _stepSince = part == VideoPart.Drawing ? DateTime.UtcNow : null;
+            }
+            else if (experts is not null && part == VideoPart.Drawing && p.Step != Progress?.Step) _stepSince = DateTime.UtcNow;
+            Progress = p;
+            if (p.Preview is { } preview) Preview = preview;
+            Changed?.Invoke();
+        });
+        return await engine.MakeAsync(model, request with { Preview = true }, reporter, ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The request of the piece after this one: the same clip from this one's last frame, with the next seed up. The
+    /// frame is read in the page and checked as Continue the clip's is (<see cref="VideoContinue"/>).
+    /// </summary>
+    private async Task<VideoRequest> NextPieceAsync(VideoRequest made, VideoResult result, Func<VideoResult, Task<byte[]?>> lastFrame, CancellationToken ct)
+    {
+        (_part, _partSince, Progress, Preview) = (VideoPart.None, DateTime.UtcNow, new VideoProgress(VideoStages.NextPiece), null);
+        _stepSince = null;
+        Changed?.Invoke();
+        ct.ThrowIfCancellationRequested();
+        // The page may be gone before it answers: a cancel (leaving it is one) does not wait for it.
+        var frame = await lastFrame(result).WaitAsync(ct).ConfigureAwait(false);
+        var (next, problem) = VideoContinue.Of(made, frame, VideoPanels.FromTryEnd);
+        if (next is null) throw new InvalidOperationException(problem);
+        return made with { StartFrame = next.Frame.Bytes, Seed = NextSeed(made.Seed) };
+    }
+
+    /// <summary>The seed a video's next piece is made from: one up, and after the highest the first again.</summary>
+    public static long NextSeed(long seed) => seed >= SeedChoice.Highest || seed < 0 ? 0 : seed + 1;
+
+    /// <summary>The finished pieces and one more, as one file, checked as a joined clip is before it is shown.</summary>
+    private static VideoTry Append(VideoTry done, VideoRequest made, VideoResult result)
+    {
+        var parts = done.Parts + 1;
+        return done with { Result = JoinedFile(done.Result.Webm, result, made.Frames, parts) with { Seed = done.Result.Seed }, Parts = parts, LastPiece = made };
+    }
+
+    /// <summary>A file and the clip that continues it as one, with what a kept joined clip must be asked of it first.</summary>
+    /// <param name="frames">The frames of one part.</param>
+    /// <param name="parts">How many parts the two hold together.</param>
+    /// <exception cref="InvalidOperationException">They cannot be joined; the message says why, in words.</exception>
+    private static VideoResult JoinedFile(byte[] first, VideoResult second, int frames, int parts)
+    {
+        var joined = WebmJoin.Join(first, second.Webm, out var why) ?? throw new InvalidOperationException(why);
+        if (VideoClips.Problem(joined, second.Width, second.Height, frames, parts) is { } wrong) throw new InvalidOperationException(wrong);
+        // The check above has said it: the joined file is the clips' size and holds exactly their frames.
+        return second with { Webm = joined, Frames = VideoClips.FramesOf(frames, parts) };
     }
 
     // ── "Join with the clip before" (M22): two clips in one file, a new try beside them ──
@@ -511,7 +641,8 @@ public sealed class VideoSession
     /// <summary>
     /// Joins <paramref name="made"/> with the clip it continues into one file (<see cref="WebmJoin"/>: nothing is
     /// decoded, nothing is sent anywhere) and puts the result into the strip as <b>a new try beside the two</b>, which
-    /// stay as they are. The new try is shown; its request is <paramref name="made"/>'s (the last part's), it holds
+    /// stay as they are. The new try is shown; its request is <paramref name="made"/>'s (the last part's: the last
+    /// piece's, when <paramref name="made"/> is a video made in pieces), it holds
     /// both clips' parts, and it remembers what the clip before continued. The joined file is checked as a kept one
     /// is before it gets there.
     /// </summary>
@@ -521,14 +652,11 @@ public sealed class VideoSession
     {
         var (problem, first, before) = Before(made, kept, needVideo: true);
         if (problem is not null || first is null) throw new InvalidOperationException(problem ?? VideoPanels.JoinKeptGone);
-        var joined = WebmJoin.Join(first, made.Result.Webm, out var why) ?? throw new InvalidOperationException(why);
         var parts = before.Parts + made.Parts;
+        var last = made.LastPart;
         // What a kept clip must be, asked before it is shown.
-        if (VideoClips.Problem(joined, made.Result.Width, made.Result.Height, made.Request.Frames, parts) is { } wrong)
-            throw new InvalidOperationException(wrong);
-        // The check above has said it: the joined file is the clips' size and holds exactly their frames.
-        var next = new VideoTry(Interlocked.Increment(ref _number), made.Request,
-            new VideoResult(joined, made.Result.Width, made.Result.Height, VideoClips.FramesOf(made.Request.Frames, parts), made.Result.Fps, made.Result.Seed),
+        var joined = JoinedFile(first, made.Result, last.Frames, parts) with { Seed = made.InPieces ? last.Seed : made.Result.Seed };
+        var next = new VideoTry(Interlocked.Increment(ref _number), last, joined,
             TimeSpan.Zero, 0, KeptId: null, Still: before.Still, Continues: before.Continues, Parts: parts);
         // Draw may have been pressed meanwhile: nothing is put into the strip under a clip being made.
         if (!Add(next, unlessMaking: true)) throw new InvalidOperationException(VideoPanels.JoinWhileMaking);
@@ -645,8 +773,9 @@ public sealed class VideoSession
 /// With a checkpoint kind (M38 step 5: LTX-2.3), the checkpoint chosen, by its path inside the checkpoints folder;
 /// null otherwise. Each checkpoint is listed under Model by itself.
 /// </param>
+/// <param name="Seconds">How long the video is (M41), one of the lengths <paramref name="Model"/> offers (<see cref="VideoLengths"/>). Remembered per model.</param>
 public sealed record VideoControls(VideoQuality Quality = VideoQuality.Quick, PictureShape Shape = PictureShape.Wide, long? Seed = null, bool Faster = false,
-    VideoModelKind Model = VideoModelKind.Wan22Ti2v5B, string? Checkpoint = null);
+    VideoModelKind Model = VideoModelKind.Wan22Ti2v5B, string? Checkpoint = null, int Seconds = VideoLengths.Default);
 
 /// <summary>
 /// The Video section's remembered controls (document <see cref="Key"/>; a singleton, loaded at start), as
@@ -661,6 +790,9 @@ public sealed class VideoChoices(Models.IDocumentStore? documents = null)
     /// <summary>The LoRAs in use per model, by the model's name. Each list is handed out as it is and replaced, never changed.</summary>
     private Dictionary<string, IReadOnlyList<VideoLoraUse>> _loras = new(StringComparer.Ordinal);
 
+    /// <summary>The length chosen per model, by the model's name: only the ones that are not five seconds. Replaced, never changed.</summary>
+    private Dictionary<string, int> _lengths = new(StringComparer.Ordinal);
+
     public event Action? Changed;
 
     public VideoControls Controls => _controls;
@@ -671,17 +803,22 @@ public sealed class VideoChoices(Models.IDocumentStore? documents = null)
     /// </summary>
     public IReadOnlyList<VideoLoraUse> LorasFor(VideoModelKind model) => _loras.GetValueOrDefault(model.ToString()) ?? [];
 
+    /// <summary>The length chosen with a model (M41), in seconds; five when none was. Remembered per model, as its LoRAs are: each has its own lengths.</summary>
+    public int SecondsFor(VideoModelKind model) => _lengths.TryGetValue(model.ToString(), out var seconds) ? VideoLengths.Held(model, seconds) : VideoLengths.Default;
+
     public async Task LoadAsync(CancellationToken ct = default)
     {
         if (documents is null) return;
         var doc = await documents.LoadAsync<VideoDocument>(Key, ct);
+        _lengths = CleanLengths(doc);
         _controls = Clean(doc);
+        _controls = _controls with { Seconds = SecondsFor(_controls.Model) };
         _loras = CleanLoras(doc);
         Changed?.Invoke();
     }
 
     /// <summary>
-    /// Remembers the controls. Quality, shape, Faster and the model are written to the document; the seed is held only
+    /// Remembers the controls. Quality, shape, Faster, the model and its length are written to the document; the seed is held only
     /// while DOG.ai runs (M28, the owner's decision 2026-11-21: every start begins on New seed).
     /// </summary>
     public async Task SaveAsync(VideoControls controls, CancellationToken ct = default)
@@ -690,9 +827,17 @@ public sealed class VideoChoices(Models.IDocumentStore? documents = null)
         {
             Seed = controls.Seed is >= 0 and <= SeedChoice.Highest ? controls.Seed : null,
         };
+        clean = clean with { Seconds = VideoLengths.Held(clean.Model, controls.Seconds) };
         if (clean == _controls) return;
         var written = (clean with { Seed = null }) != (_controls with { Seed = null });
         _controls = clean;
+        if (SecondsFor(clean.Model) != clean.Seconds)
+        {
+            var lengths = new Dictionary<string, int>(_lengths, StringComparer.Ordinal);
+            if (clean.Seconds == VideoLengths.Default) lengths.Remove(clean.Model.ToString());
+            else lengths[clean.Model.ToString()] = clean.Seconds;
+            _lengths = lengths;
+        }
         if (written) await WriteAsync(ct);
         Changed?.Invoke();
     }
@@ -724,6 +869,7 @@ public sealed class VideoChoices(Models.IDocumentStore? documents = null)
             Faster = _controls.Faster,
             Model = _controls.Model.ToString(),
             Checkpoint = _controls.Checkpoint,
+            Lengths = _lengths.Count == 0 ? null : new(_lengths),
             Loras = _loras.Count == 0 ? null : _loras.ToDictionary(p => p.Key, p => p.Value.Select(u => new VideoLoraChoice { Path = u.Path, Strength = u.Strength }).ToList()),
         }, ct);
     }
@@ -743,6 +889,17 @@ public sealed class VideoChoices(Models.IDocumentStore? documents = null)
             doc.Faster,
             model,
             checkpoint);
+    }
+
+    private static Dictionary<string, int> CleanLengths(VideoDocument? doc)
+    {
+        var clean = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var (name, seconds) in doc?.Lengths ?? [])
+        {
+            if (!Enum.TryParse<VideoModelKind>(name, out var model) || !Enum.IsDefined(model)) continue;
+            if (VideoLengths.Held(model, seconds) is var held and not VideoLengths.Default) clean[model.ToString()] = held;
+        }
+        return clean;
     }
 
     private static Dictionary<string, IReadOnlyList<VideoLoraUse>> CleanLoras(VideoDocument? doc)
@@ -776,7 +933,7 @@ public sealed class VideoChoices(Models.IDocumentStore? documents = null)
     /// What is saved: the controls and, per model, the LoRAs in use (paths inside the LoRA folder and strengths). No
     /// seed, no sentence and no picture. A document from before M21 has no Faster and reads off; one from before M28
     /// may hold a seed, an unknown field now, left out when read and gone at the next save; one from before M37 has
-    /// no model and no LoRAs and reads as the 5B with none.
+    /// no model and no LoRAs and reads as the 5B with none; one from before M41 has no lengths and reads five seconds.
     /// </summary>
     public sealed class VideoDocument
     {
@@ -789,6 +946,9 @@ public sealed class VideoChoices(Models.IDocumentStore? documents = null)
 
         /// <summary>With a checkpoint kind (M38 step 5), the checkpoint chosen, by its path inside the checkpoints folder.</summary>
         public string? Checkpoint { get; set; }
+
+        /// <summary>The length chosen per model, by the model's name (M41); a model at five seconds is not listed.</summary>
+        public Dictionary<string, int>? Lengths { get; set; }
 
         /// <summary>The LoRAs in use per model, by the model's name.</summary>
         public Dictionary<string, List<VideoLoraChoice>>? Loras { get; set; }
@@ -902,13 +1062,14 @@ public static class VideoPanels
         var keep = like.Seed >= 0 ? $" Press **Keep** under **Seed** for its own seed ({like.Seed.ToString(CultureInfo.InvariantCulture)})." : "";
         var left = LeftOut(leftOut);
         // A joined clip keeps only its last part's request (the owner's decision, 2026-11-18): that is what comes back.
-        if (like.Parts > 1)
+        // A video DOG.ai made in pieces comes back whole (M41), so it is said like any clip.
+        if (like.Joined)
             return $"The kept video is {ClipsJoined(like.Parts)}, and only its last clip can be made again. That clip’s {what} are back{faster}. " +
                 (quick ? "It was made at **Better**, which this card can’t make, so **Draw** makes a last five seconds like it at **Quick**, not the whole video."
                     : "**Draw** makes a last five seconds like it, not the whole video.") + keep + left;
         return $"The kept video’s {what} are back{faster}. " +
             (quick ? "It was made at **Better**, which this card can’t make, so **Draw** makes a clip like it at **Quick**." : "**Draw** makes another clip like it.") +
-            (quick || like.Seed < 0 || !sameLoras || left.Length > 0 ? keep : $" Press **Keep** under **Seed** for the same clip (seed {like.Seed.ToString(CultureInfo.InvariantCulture)}).") + left;
+            (quick || like.Seed < 0 || !sameLoras || !like.SameLength || left.Length > 0 ? keep : $" Press **Keep** under **Seed** for the same clip (seed {like.Seed.ToString(CultureInfo.InvariantCulture)}).") + left;
     }
 
     /// <summary>
@@ -939,6 +1100,28 @@ public static class VideoPanels
     /// <summary>Why Make one like this cannot put back a clip of a checkpoint that is not in the folder anymore (M38 step 5). The name is the owner's.</summary>
     public static string CheckpointNotHere(string name) =>
         $"This video was made with the checkpoint {DogAI.Core.Text.ScreenNames.Value(name)}, which isn’t in the video checkpoints folder anymore. DOG.ai can’t download a checkpoint, so it can’t make one like it.";
+
+    // ── A video made in pieces (M41) ──
+
+    /// <summary>"Piece 2 of 3", before what that piece is doing.</summary>
+    public static string PieceOf((int Number, int Of) piece) =>
+        $"Piece {piece.Number.ToString(CultureInfo.InvariantCulture)} of {piece.Of.ToString(CultureInfo.InvariantCulture)}";
+
+    /// <summary>How much of a video in pieces was finished: "5 of the 15 seconds".</summary>
+    public static string FinishedOf(VideoTry t)
+    {
+        string Played(int pieces) => VideoLengths.PlayedSeconds(t.Request.Frames, t.Request.Fps, pieces).ToString("0.#", CultureInfo.InvariantCulture);
+        return $"{Played(t.Parts)} of the {Played(t.Asked)} seconds";
+    }
+
+    /// <summary>Added to why a video in pieces ended early: what there is of it.</summary>
+    public static string FinishedPart(VideoTry t) => $"The first {FinishedOf(t)} were finished.";
+
+    /// <summary>The note on the Make tab beside it: where that part is.</summary>
+    public static string FinishedNote(VideoTry t) => FinishedPart(t) + " They’re in the strip as a clip.";
+
+    /// <summary>Why the next piece can't be made: nothing reads the last frame, or it could not be read.</summary>
+    public const string LastFrameUnread = "The clip’s last frame couldn’t be read.";
 
     // ── Joined clips (M22) ──
 
@@ -1201,7 +1384,7 @@ public static class VideoPanels
         {
             $"Try {t.Number}",
             $"{t.Result.Width} × {t.Result.Height}",
-            Length(t.Seconds),
+            t.Unfinished ? FinishedOf(t) : Length(t.Seconds),
         };
         if (t.Joined) parts.Add(ClipsJoined(t.Parts));
         // A model with one level is named; the 5B's clips say their quality, which only it has.
@@ -1229,6 +1412,7 @@ public static class VideoPanels
         VideoStages.Drawing => p.Step is { } s && p.TotalSteps is { } t ? $"Drawing, step {s} of {t}" : "Drawing…",
         VideoStages.Decoding => "Turning it into frames…",
         VideoStages.Encoding => "Writing the video…",
+        VideoStages.NextPiece => "Starting the next piece from the last frame…",
         _ => "Working…",
     };
 
@@ -1300,8 +1484,17 @@ public static class VideoPanels
 /// as the LoRAs they are now (<see cref="VideoLoraUses.FromRequest"/>): one that is gone or made for the other model
 /// is shown and left out. <see cref="VideoControls.Model"/> is the model the clip was made with.
 /// </param>
-public sealed record VideoLike(string Sentence, VideoControls Controls, VideoFrame? Frame, int Parts = 1, long Seed = -1, IReadOnlyList<VideoLora>? Loras = null)
+/// <param name="InPieces">
+/// True for a video DOG.ai made in pieces (M41): what goes back is the whole video's request (its length, first seed and
+/// first frame), and Draw makes the whole video, not its last part.
+/// </param>
+/// <param name="SameLength">False when no length of the model is exactly the kept video's (its last piece was canceled): the nearest shorter goes back, and the same video is not promised.</param>
+public sealed record VideoLike(string Sentence, VideoControls Controls, VideoFrame? Frame, int Parts = 1, long Seed = -1, IReadOnlyList<VideoLora>? Loras = null,
+    bool InPieces = false, bool SameLength = true)
 {
+    /// <summary>True for a clip joined by hand, of which only the last part comes back.</summary>
+    public bool Joined => Parts > 1 && !InPieces;
+
     /// <summary>The controls after pressing Keep: the clip's own seed, so Draw makes the same clip.</summary>
     public VideoControls Kept => Seed >= 0 ? Controls with { Seed = Seed } : Controls;
 
@@ -1324,7 +1517,11 @@ public sealed record VideoLike(string Sentence, VideoControls Controls, VideoFra
         }
         var seed = clip.Seed is >= 0 and <= SeedChoice.Highest ? clip.Seed : -1;
         var loras = request.Loras is { Count: > 0 } kept ? kept : null;
-        return (new VideoLike(clip.Prompt, new VideoControls(quality, shape, null, clip.Faster, clip.Kind, request.Checkpoint), frame, Math.Max(1, clip.Parts), seed, loras), null);
+        // The length of what comes back: the whole video's when DOG.ai made it in pieces, else of its one (or last) part.
+        var pieces = clip.InPieces ? clip.Parts : 1;
+        var seconds = VideoLengths.Nearest(clip.Kind, clip.Frames, pieces).Seconds;
+        return (new VideoLike(clip.Prompt, new VideoControls(quality, shape, null, clip.Faster, clip.Kind, request.Checkpoint, seconds), frame, Math.Max(1, clip.Parts), seed, loras,
+            clip.InPieces, VideoLengths.Match(clip.Kind, clip.Frames, pieces) is not null), null);
     }
 }
 
@@ -1343,11 +1540,11 @@ public sealed record VideoContinue(string Sentence, VideoControls Controls, Vide
 {
     /// <summary>From a try on the Make tab.</summary>
     public static (VideoContinue? Next, string? Problem) Of(VideoTry made, byte[]? lastFrame) =>
-        Of(made.Request, lastFrame, VideoPanels.FromTryEnd, new VideoBefore(Try: made.Number), made.Parts);
+        Of(made.Request, lastFrame, VideoPanels.FromTryEnd, new VideoBefore(Try: made.Number), made.Parts, made.InPieces);
 
     /// <summary>From a kept clip (read with or without its video and first frame: neither is needed).</summary>
     public static (VideoContinue? Next, string? Problem) Of(Clip kept, byte[]? lastFrame) =>
-        Of(kept.ToRequest() with { StartFrame = null }, lastFrame, VideoPanels.FromKeptVideoEnd, kept.Id > 0 ? new VideoBefore(Kept: kept.Id) : null, kept.Parts);
+        Of(kept.ToRequest() with { StartFrame = null }, lastFrame, VideoPanels.FromKeptVideoEnd, kept.Id > 0 ? new VideoBefore(Kept: kept.Id) : null, kept.Parts, kept.InPieces);
 
     /// <summary>
     /// What continues the clip <paramref name="made"/> asked for, or why it cannot be continued.
@@ -1357,16 +1554,18 @@ public sealed record VideoContinue(string Sentence, VideoControls Controls, Vide
     /// </summary>
     /// <param name="ended">The clip the frame ended, when it is one DOG.ai can find again (a try, a kept clip).</param>
     /// <param name="parts">How many clips that video holds.</param>
-    public static (VideoContinue? Next, string? Problem) Of(VideoRequest made, byte[]? lastFrame, string from, VideoBefore? ended = null, int parts = 1)
+    /// <param name="inPieces">DOG.ai made it in that many pieces (M41): the next clip is then as long as the whole video, else as its one (or last) part.</param>
+    public static (VideoContinue? Next, string? Problem) Of(VideoRequest made, byte[]? lastFrame, string from, VideoBefore? ended = null, int parts = 1, bool inPieces = false)
     {
-        if (lastFrame is null || lastFrame.Length == 0) return (null, "The clip’s last frame couldn’t be read.");
+        if (lastFrame is null || lastFrame.Length == 0) return (null, VideoPanels.LastFrameUnread);
         var (frame, problem) = VideoFrame.Of(lastFrame, from, continues: true, ended);
         if (frame is null) return (null, "The clip’s last frame can’t start a clip: " + problem);
         if (frame.Width != made.Width || frame.Height != made.Height)
             return (null, $"The last frame read is {frame.Width} × {frame.Height}, not the clip’s {made.Width} × {made.Height}.");
         var quality = made.Level?.Quality ?? (made.Decoder == VideoDecoder.Own ? VideoQuality.Better : VideoQuality.Quick);
         // A new seed: the clip's own seed would start the same motion over from where it ended.
-        return (new VideoContinue(made.Prompt, new VideoControls(quality, frame.Shape, Seed: null, made.Faster, made.Kind, made.Checkpoint), frame, Math.Max(1, parts),
+        var seconds = VideoLengths.Nearest(made.Kind, made.Frames, inPieces ? parts : 1).Seconds;
+        return (new VideoContinue(made.Prompt, new VideoControls(quality, frame.Shape, Seed: null, made.Faster, made.Kind, made.Checkpoint, seconds), frame, Math.Max(1, parts),
             made.Loras is { Count: > 0 } loras ? loras : null), null);
     }
 }

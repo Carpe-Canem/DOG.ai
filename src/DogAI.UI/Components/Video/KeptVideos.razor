@@ -58,7 +58,7 @@
                     <span class="kept-clip-mark" aria-hidden="true"><Icon Name="video" Size="14" /></span>
                     @if (VideoPanels.TileLength(item.Parts, item.Seconds) is { } length)
                     {
-                        <span class="kept-clip-len" data-parts="@item.Parts" title="@VideoPanels.ClipsJoined(item.Parts)">@length</span>
+                        <span class="kept-clip-len" data-parts="@item.Parts" title="@(item.Joined ? VideoPanels.ClipsJoined(item.Parts) : null)">@length</span>
                     }
                 </button>
             }
@@ -93,7 +93,7 @@
             <div><span class="field-label">@(viewed.Joined ? "Sentence of its last clip" : "Sentence")</span><p class="kept-text" id="kept-clip-sentence">@viewed.Prompt</p></div>
             @if (_frameSrc is { } frame)
             {
-                <div class="kept-clip-frame-row"><span class="field-label">@VideoPanels.KeptFrameLabel(viewed.Parts)</span>
+                <div class="kept-clip-frame-row"><span class="field-label">@VideoPanels.KeptFrameLabel(viewed.Joined ? viewed.Parts : 1)</span>
                     <img class="kept-clip-frame" id="kept-clip-frame" src="@frame" alt="@(viewed.Joined ? "The picture its last clip started from, the end of the clip before" : "The picture the video started from")" /></div>
             }
         </div>
@@ -102,7 +102,7 @@
             <div class="notice bad" id="kept-clip-error"><span><Marked Text="@(viewError)" /></span></div>
         }
         <div class="row kept-acts">
-            <button class="btn primary" id="kept-clip-like" disabled="@(LikeBlocked is not null || _busy)" title="@(LikeBlocked is not null ? ScreenNames.Plain(LikeBlocked) : VideoPanels.LikeTitle(viewed.Parts, viewed.Kind))"
+            <button class="btn primary" id="kept-clip-like" disabled="@(LikeBlocked is not null || _busy)" title="@(LikeBlocked is not null ? ScreenNames.Plain(LikeBlocked) : VideoPanels.LikeTitle(viewed.Joined ? viewed.Parts : 1, viewed.Kind))"
                     @onclick="() => HandOverAsync(viewed, Like)">Make one like this</button>
             <button class="btn" id="kept-clip-continue" disabled="@(LikeBlocked is not null || _busy)" title="@(LikeBlocked is not null ? ScreenNames.Plain(LikeBlocked) : "Start a new clip from this video’s last frame, with its sentence for you to change")"
                     @onclick="() => HandOverAsync(viewed, ContinueClip)">Continue the clip</button>

@@ -22,10 +22,10 @@ public class VideoQueueScreenTests
         // An LTX-2.3 clip with its own checkpoint (M38 step 5): the entry's request names it.
         Assert.Contains("var run = Task.Run(() => Queue.RunAsync(Session, Video, request => VideoFolders.ModelFor(root, request),", page);
         // A Start or a Draw still on its way when the page is left starts nothing (M29 step 5's review).
-        Assert.Contains("var made = await Task.Run(() => Session.MakeAsync(Video, model, request, estimate, _left.Token));", page);
+        Assert.Contains("var made = await Task.Run(() => Session.MakeAsync(Video, model, request, estimate, _left.Token, pieces));", page);
         Assert.Contains("var ended = await run;", page);
         // Start stays "starting" until the run ends, so a second Start before the run is marked running starts nothing.
-        Assert.Contains("KeepQueuedAsync, _left.Token));\n            var ended = await run;", page);
+        Assert.Contains("KeepQueuedAsync, _left.Token, PieceLastFrameAsync));\n            var ended = await run;", page);
         // Leaving the Video page pauses the queue (the owner's decision 1), beside the clip's own cancel.
         var dispose = page[page.IndexOf("public void Dispose()", StringComparison.Ordinal)..];
         Assert.Contains("Queue.Pause();", dispose[..dispose.IndexOf("Session.Cancel();", StringComparison.Ordinal)]);
@@ -49,7 +49,7 @@ public class VideoQueueScreenTests
         Assert.Contains("if (Queue.Seeds == QueueSeeds.Same && Queue.Seed is null) Queue.SetSeeds(QueueSeeds.Same, _controls.Seed);", page);
         // A full queue says why Add to queue is off, on screen.
         Assert.Contains("<Warn id=\"video-queue-full\">@QueueWords.NoRoom(0, Queue.DoneCount > 0)</Warn>", Ui("Components", "Video", "VideoQueuePanel.razor"));
-        Assert.Contains("Queue.Add(Session.Sentence, Session.Frame, Quality, Shape, _controls.Faster, _addTimes, Model, _loras, Checkpoint)", page);
+        Assert.Contains("Queue.Add(Session.Sentence, Session.Frame, Quality, Shape, _controls.Faster, _addTimes, Model, _loras, Checkpoint, Seconds)", page);
     }
 
     [Fact]

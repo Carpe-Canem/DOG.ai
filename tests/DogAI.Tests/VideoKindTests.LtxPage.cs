@@ -263,7 +263,7 @@ public partial class VideoKindTests
         Assert.Contains("<option value=\"@ChoiceValue(m, c.Path)\" data-checkpoint=\"@c.Path\"", page);
         Assert.Contains("<Warn id=\"video-kind-untried\">@Kind.Untried</Warn>", page);
         Assert.Contains("var model = VideoFolders.ModelFor(_root, request);", page);
-        Assert.Contains("Queue.Add(Session.Sentence, Session.Frame, Quality, Shape, _controls.Faster, _addTimes, Model, _loras, Checkpoint);", page);
+        Assert.Contains("Queue.Add(Session.Sentence, Session.Frame, Quality, Shape, _controls.Faster, _addTimes, Model, _loras, Checkpoint, Seconds);", page);
         var row = PageUi("Components", "Models", "LtxCheckpointsHere.razor");
         Assert.Contains("<span class=\"ltx-name\">@Names.NameOf(file.Path)</span>", row);
         Assert.Contains("id=\"ltx-own-name\"", row);

@@ -109,7 +109,11 @@ public sealed record VideoKindMemory(long WholeCardFree, long LeastCardFree, lon
 /// <param name="EachExpert">Bringing one expert in and drawing its steps.</param>
 /// <param name="EachLora">What each LoRA file adds to an expert it is applied to (at run time on these files).</param>
 /// <param name="FromDisk">What a clip takes longer when Windows no longer has the experts in its cache.</param>
-public sealed record VideoKindTimes(double Start, double FirstFrame, double EachExpert, double EachLora, double Decoding, double Encoding, double FromDisk);
+/// <param name="FixedDrawing">
+/// The share of the drawing time that a shorter or longer clip does not change (M41); the rest goes with the number of
+/// frames. A first rule from the trial's clips: 0 for the 14B, a quarter for LTX-2.3. Step 3 of M41 measures it in the app.
+/// </param>
+public sealed record VideoKindTimes(double Start, double FirstFrame, double EachExpert, double EachLora, double Decoding, double Encoding, double FromDisk, double FixedDrawing = 0);
 
 /// <summary>
 /// One video model kind besides the 5B: one entry of <see cref="VideoKinds"/>, never a code path of its own. Every
@@ -187,6 +191,9 @@ public sealed record VideoKind(
     /// <summary>True for a kind that is sent no flow shift (the engine takes the model's own): its <see cref="FlowShift"/> is 0.</summary>
     public bool NoFlowShift => FlowShift == 0;
 
+    /// <summary>The model makes clips of one more than a multiple of this many frames: 4 for Wan, 8 for LTX-2.3.</summary>
+    public int FrameStep { get; init; } = 4;
+
     public VideoDownload File(VideoFileRole role) => Files.First(f => f.Role == role);
 
     /// <summary>The files that are this kind's alone (the text encoder is the 5B's too).</summary>
@@ -223,6 +230,8 @@ public sealed record VideoKind(
         var problems = new List<string>();
         if (RequiresStartFrame && request.StartFrame is null) problems.Add(VideoKindWords.NeedsFrame(this));
         if (NoFlowShift && request.FlowShift != 0) problems.Add($"{Title} takes no flow shift.");
+        // One more than a multiple of four is asked of every request; only a longer step is said here.
+        if (FrameStep > 4 && request.Frames % 4 == 1 && request.Frames % FrameStep != 1) problems.Add($"For {Title} the number of frames must be one more than a multiple of {FrameStep}.");
         if (request.Faster) problems.Add($"{Title} has no **Faster**.");
         if (request.Decoder != VideoDecoder.Fast) problems.Add($"{Title} has only its fast decoder.");
         // The checkpoint is optional to the engine (it is given the model's files); one that is named is a path inside its folder.
@@ -347,7 +356,7 @@ public static class VideoKinds
 
     // From words a step takes 3.0 s, from a first frame 9.7 s: the frame's cost is in drawing (VideoEstimate.ForKind).
     // "EachExpert" is the one model's eight steps; "FirstFrame" what a first frame adds to them; a LoRA about 1.5 s a step.
-    private static readonly VideoKindTimes LtxTimes = new(Start: 30, FirstFrame: 60, EachExpert: 35, EachLora: 12, Decoding: 10, Encoding: 1, FromDisk: 18);
+    private static readonly VideoKindTimes LtxTimes = new(Start: 30, FirstFrame: 60, EachExpert: 35, EachLora: 12, Decoding: 10, Encoding: 1, FromDisk: 18, FixedDrawing: 0.25);
 
     /// <summary>
     /// LTX-2.3 checkpoints (M38; the owner's verdict, 2026-12-11): a kind per family, not per file. The owner drops a
@@ -374,6 +383,7 @@ public static class VideoKinds
         Switches: [])
     {
         FromCheckpoint = true,
+        FrameStep = 8,
         // DOG.ai's copy of the trial's checkpoint, without its sound parts.
         CheckpointBytes = 29_000_000_000,
         SetTitle = "LTX-2.3 checkpoints",

@@ -248,7 +248,13 @@ public sealed class SdApi(HttpClient http, int port)
     /// route has no <c>batch_count</c> and no <c>embed_image_metadata</c>: that nothing is written into the file is
     /// decided by the program's start switch alone, and checked on every result.
     /// </summary>
-    public static JsonObject VideoBody(VideoRequest request, long seed)
+    /// <param name="planned">
+    /// The program was started with a plan (<see cref="VideoMemory.EnginePlan(long?, VideoRequest, long?)"/> is not <c>-3</c>):
+    /// a 5B clip with the fast decoder then asks for its frames to be cut in space (<see cref="SpaceTiles"/>, M41), so
+    /// the engine does not fall back to cutting them in time. On the whole card its body is what it always was, and
+    /// every other clip's is the same either way.
+    /// </param>
+    public static JsonObject VideoBody(VideoRequest request, long seed, bool planned = false)
     {
         // A model kind besides the 5B has a body of its own (M37); from here down the 5B's is as it was.
         if (VideoKinds.Of(request.Kind) is { } kind) return kind.TwoExperts ? KindVideoBody(request, seed) : OneModelVideoBody(request, seed);
@@ -276,6 +282,7 @@ public sealed class SdApi(HttpClient http, int port)
         };
         // The first frame travels as bytes inside the request: never a path, never an address.
         if (request.StartFrame is { } frame) body["init_image"] = Convert.ToBase64String(frame);
+        if (planned && request.Decoder == VideoDecoder.Fast) body["vae_tiling_params"] = SpaceTiles();
         // "Faster" (M21): the engine's block cache, with its settings written out. Added last and only then, so a
         // plain clip's body is byte for byte what it was in M20. Never "end_image": the installed model ends such a
         // clip on washed-out frames (the M21 trial), and DOG.ai has no end frame.
@@ -290,11 +297,29 @@ public sealed class SdApi(HttpClient http, int port)
     }
 
     /// <summary>
+    /// How the fast decoder turns a clip into frames when the whole clip at once does not fit: cut in space, never in
+    /// time (M41, the owner's decision). Cut in time, the whole picture's contrast jumped at every cut, every 12 frames
+    /// (a step of 16 of 255 between two frames where the others are 2 to 5); cut in space it does not, in the same time
+    /// and with less of the card. Every setting is written out, so a later engine's defaults cannot change a kept clip.
+    /// </summary>
+    private static JsonObject SpaceTiles() => new()
+    {
+        ["enabled"] = true,
+        ["temporal_tiling"] = false,
+        ["tile_size_w"] = 0,
+        ["tile_size_h"] = 0,
+        ["target_overlap"] = 0.5,
+        ["rel_size_w"] = 0.0,
+        ["rel_size_h"] = 0.0,
+        ["extra_tiling_args"] = "",
+    };
+
+    /// <summary>
     /// The request body for a clip of a two-expert kind (M37: Wan 2.2 I2V 14B), field for field what passed the
     /// trial: the 5B's keys with the kind's frames and steps; <c>high_noise_sample_params</c> holding only its steps
     /// (a guidance there is refused by the engine); the first frame; <c>vae_tiling_params</c> switched on with the
-    /// engine's own settings written out (untiled, the fast decoder cannot read a first frame at this size, and a
-    /// later engine with other defaults must not change a kept clip); and <c>lora</c> only when there is one. Never
+    /// engine's own settings written out, but cut in space only (<see cref="SpaceTiles"/>, M41: in time until then;
+    /// untiled, the fast decoder cannot read a first frame at this size); and <c>lora</c> only when there is one. Never
     /// a preview, whatever the request says (not tried at this size, and a failed preview costs a re-read of the
     /// model), never <c>cache_mode</c> (it does nothing for this model), <c>moe_boundary</c> or <c>end_image</c>.
     /// </summary>
@@ -323,17 +348,7 @@ public sealed class SdApi(HttpClient http, int port)
             ["high_noise_sample_params"] = new JsonObject { ["sample_steps"] = request.HighNoiseSteps },
         };
         if (request.StartFrame is { } frame) body["init_image"] = Convert.ToBase64String(frame);
-        body["vae_tiling_params"] = new JsonObject
-        {
-            ["enabled"] = true,
-            ["temporal_tiling"] = true,
-            ["tile_size_w"] = 0,
-            ["tile_size_h"] = 0,
-            ["target_overlap"] = 0.5,
-            ["rel_size_w"] = 0.0,
-            ["rel_size_h"] = 0.0,
-            ["extra_tiling_args"] = "",
-        };
+        body["vae_tiling_params"] = SpaceTiles();
         if (request.Loras is { Count: > 0 }) body["lora"] = LoraList(request);
         return body;
     }
@@ -494,9 +509,10 @@ public sealed class SdApi(HttpClient http, int port)
     /// returns the file. Cancelling <paramref name="ct"/> asks the engine to stop and waits <see cref="VideoCancelWait"/>
     /// at most; the caller ends the program either way.
     /// </summary>
-    public async Task<SdVideo> MakeVideoAsync(VideoRequest request, long seed, IProgress<VideoProgress>? progress, CancellationToken ct)
+    /// <param name="planned">See <see cref="VideoBody"/>.</param>
+    public async Task<SdVideo> MakeVideoAsync(VideoRequest request, long seed, IProgress<VideoProgress>? progress, CancellationToken ct, bool planned = false)
     {
-        var id = await StartVideoAsync(VideoBody(request, seed), ct).ConfigureAwait(false);
+        var id = await StartVideoAsync(VideoBody(request, seed, planned), ct).ConfigureAwait(false);
         VideoProgress? last = null;
         (int? Step, int Chars)? lastPreview = null;
         // One buffer for all this clip's answers (see VideoJobAsync).

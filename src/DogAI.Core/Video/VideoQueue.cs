@@ -53,6 +53,7 @@ public sealed record QueueOutcome(QueueClipEnd End, int? Try = null, long? KeptI
 /// inside the video LoRA folder); null for none. A file that is gone by the time its clip is made stops that clip
 /// with the reason, and the queue goes on.
 /// </param>
+/// <param name="Seconds">How long each of its videos is (M41). One made in pieces is one clip of the queue.</param>
 public sealed record QueueEntry(
     int Id,
     string Sentence,
@@ -64,10 +65,14 @@ public sealed record QueueEntry(
     IReadOnlyList<QueueOutcome> Done,
     VideoModelKind Model = VideoModelKind.Wan22Ti2v5B,
     IReadOnlyList<VideoLora>? Loras = null,
-    string? Checkpoint = null)
+    string? Checkpoint = null,
+    int Seconds = VideoLengths.Default)
 {
-    /// <summary>The request for one of its clips (-1: a new seed), put together as Draw's is (<see cref="VideoRequests.For"/>).</summary>
-    public VideoRequest Request(long seed = -1) => VideoRequests.For(Model, Sentence, Quality, Shape, seed, Frame?.Bytes, Faster, Loras, Checkpoint);
+    /// <summary>The request for one of its clips (-1: a new seed), put together as Draw's is (<see cref="VideoRequests.For"/>); the first piece's, for a length made in pieces.</summary>
+    public VideoRequest Request(long seed = -1) => VideoRequests.For(Model, Sentence, Quality, Shape, seed, Frame?.Bytes, Faster, Loras, Checkpoint, Seconds);
+
+    /// <summary>How many pieces each of its videos is made in (1: in one go).</summary>
+    public int Pieces => VideoLengths.Of(Model, Seconds).Pieces;
 
     /// <summary>How many of its clips are still to be made.</summary>
     public int Left => Math.Max(0, Times - Done.Count);
@@ -155,12 +160,14 @@ public sealed class VideoQueue
     /// </summary>
     /// <param name="model">The video model chosen (M37 step 4); a model with one level takes neither the quality nor Faster.</param>
     /// <param name="loras">The LoRA files the Make tab would send now, or null.</param>
+    /// <param name="seconds">The length chosen (M41), held to one the model offers.</param>
     public (QueueEntry? Entry, string? Problem) Add(string sentence, VideoFrame? frame, VideoQuality quality, PictureShape shape, bool faster, int times = 1,
-        VideoModelKind model = VideoModelKind.Wan22Ti2v5B, IReadOnlyList<VideoLora>? loras = null, string? checkpoint = null)
+        VideoModelKind model = VideoModelKind.Wan22Ti2v5B, IReadOnlyList<VideoLora>? loras = null, string? checkpoint = null, int seconds = VideoLengths.Default)
     {
         times = Seeds == QueueSeeds.Same ? 1 : Math.Clamp(times, 1, MaxTimes);
         var entry = new QueueEntry(0, (sentence ?? "").Trim(), frame, quality, frame?.Shape ?? shape, faster, times, [], model, loras is { Count: > 0 } ? [.. loras] : null,
-            VideoKinds.Of(model) is { FromCheckpoint: true } && checkpoint is not null ? ImageModelCatalog.Normalise(checkpoint) : null);
+            VideoKinds.Of(model) is { FromCheckpoint: true } && checkpoint is not null ? ImageModelCatalog.Normalise(checkpoint) : null,
+            VideoLengths.Held(model, seconds));
         if (entry.Request().Problems() is { Count: > 0 } problems) return (null, string.Join(" ", problems));
         lock (_gate)
         {
@@ -296,13 +303,14 @@ public sealed class VideoQueue
     /// without one). Asked only while <see cref="KeepEvery"/> is on, and awaited before the next clip starts: the strip
     /// holds only <see cref="VideoSession.Max"/> clips. A keep that fails leaves the clip made, says why, and the queue goes on.
     /// </param>
+    /// <param name="lastFrame">Reads a finished piece's last frame, for entries whose length is made in pieces (<see cref="VideoPieces.LastFrame"/>, M41).</param>
     /// <exception cref="InvalidOperationException">It is already running, nothing is left to make, or a clip is being made.</exception>
     public Task<QueueState> RunAsync(VideoSession session, IVideoEngine engine, VideoModel model, Func<VideoRequest, VideoEstimate> estimate,
-        Func<VideoTry, Task<long>>? keep, CancellationToken ct = default) => RunAsync(session, engine, _ => model, estimate, keep, ct);
+        Func<VideoTry, Task<long>>? keep, CancellationToken ct = default, Func<VideoResult, Task<byte[]?>>? lastFrame = null) => RunAsync(session, engine, _ => model, estimate, keep, ct, lastFrame);
 
     /// <summary>The same for a queue whose entries may be of different video models (M37 step 4): <paramref name="modelFor"/> gives each clip's own model files.</summary>
     public async Task<QueueState> RunAsync(VideoSession session, IVideoEngine engine, Func<VideoRequest, VideoModel> modelFor, Func<VideoRequest, VideoEstimate> estimate,
-        Func<VideoTry, Task<long>>? keep, CancellationToken ct = default)
+        Func<VideoTry, Task<long>>? keep, CancellationToken ct = default, Func<VideoResult, Task<byte[]?>>? lastFrame = null)
     {
         CancellationTokenSource cts;
         lock (_gate)
@@ -347,7 +355,7 @@ public sealed class VideoQueue
                 QueueOutcome outcome;
                 try
                 {
-                    var made = await session.MakeAsync(engine, modelFor(request), request, estimate(request), cts.Token).ConfigureAwait(false);
+                    var made = await session.MakeAsync(engine, modelFor(request), request, estimate(request), cts.Token, new VideoPieces(next.Pieces, lastFrame)).ConfigureAwait(false);
                     outcome = new QueueOutcome(QueueClipEnd.Made, made.Number);
                     if (KeepEvery && keep is not null)
                     {
@@ -370,7 +378,10 @@ public sealed class VideoQueue
                 }
                 catch (Exception e) when (IsClipProblem(e))
                 {
-                    outcome = new QueueOutcome(QueueClipEnd.Skipped, Why: e.Message);
+                    // A video in pieces that failed part way leaves what was finished in the strip (M41): said with the reason.
+                    outcome = session.Unfinished is { } part
+                        ? new QueueOutcome(QueueClipEnd.Skipped, part.Number, Why: e.Message + " " + VideoPanels.FinishedPart(part))
+                        : new QueueOutcome(QueueClipEnd.Skipped, Why: e.Message);
                 }
                 Record(next.Id, outcome);
             }
@@ -424,7 +435,7 @@ public sealed class VideoQueue
             var request = entry.Request();
             for (var i = 0; i < left; i++)
             {
-                var one = estimate(request, before is null ? warm : before == request.Kind);
+                var one = estimate(request, before is null ? warm : before == request.Kind).InPieces(request, entry.Pieces);
                 (start, drawing, decoding, encoding) = (start + one.Start, drawing + one.Drawing, decoding + one.Decoding, encoding + one.Encoding);
                 before = request.Kind;
             }

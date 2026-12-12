@@ -839,6 +839,9 @@ namespace DogAI.Data.Migrations
                     b.Property<int>("HighNoiseSteps")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("InPieces")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasMaxLength(40)

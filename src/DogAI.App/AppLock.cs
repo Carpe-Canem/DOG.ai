@@ -28,6 +28,7 @@ public sealed class AppLock : IAppLock, IDisposable
     private readonly DogAI.Hub.DownloadManager _downloads;
     private readonly DogAI.Core.Images.IImageEngine _pictures;
     private readonly DogAI.Core.Video.VideoQueue _queue;
+    private readonly DogAI.Core.Video.VideoSession _video;
     private readonly ILogger<AppLock> _log;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private TimeSpan? _limit;
@@ -36,8 +37,9 @@ public sealed class AppLock : IAppLock, IDisposable
     private long _startedMs = Environment.TickCount64;
 
     public AppLock(PrivacyLock privacyLock, ISettingsStore settings, AppearanceState appearance, ChatService chat, ReadAloud reader,
-        Dictation dictation, EngineManager engine, DogAI.Hub.DownloadManager downloads, DogAI.Core.Images.IImageEngine pictures, DogAI.Core.Video.VideoQueue queue, ILogger<AppLock> log)
+        Dictation dictation, EngineManager engine, DogAI.Hub.DownloadManager downloads, DogAI.Core.Images.IImageEngine pictures, DogAI.Core.Video.VideoQueue queue, DogAI.Core.Video.VideoSession video, ILogger<AppLock> log)
     {
+        _video = video;
         _queue = queue;
         _pictures = pictures;
         _lock = privacyLock;
@@ -91,7 +93,8 @@ public sealed class AppLock : IAppLock, IDisposable
         var idle = pc < sinceUnlock ? pc : sinceUnlock;
         // A download cut by the lock is kept and paused; Resume in Models carries on from where it stopped.
         // A picture counts from the moment it is asked for: waiting for its turn, making room, drawing.
-        var busy = _chat.IsBusy || _engine.IsBusy || _pictures.IsBusy || _reader.IsSpeaking || _dictation.IsOn || _downloads.HasPending;
+        // A video made in pieces is busy between two of them too (M41): the card is free for a moment, the video is not done.
+        var busy = _chat.IsBusy || _engine.IsBusy || _pictures.IsBusy || _video.IsMaking || _reader.IsSpeaking || _dictation.IsOn || _downloads.HasPending;
         // A running video queue holds the idle lock off until it ends (M29); a paused or ended one does not.
         if (IdleLock.Due(_limit, idle, busy, _queue.IsRunning) && CanLock) Lock($"nobody used the PC for {(int)idle.TotalSeconds} seconds");
     }

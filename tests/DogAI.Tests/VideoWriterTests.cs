@@ -241,7 +241,7 @@ public sealed class VideoWriterTests
         Assert.All(typeof(VideoSession).GetConstructors(), c => Assert.Empty(c.GetParameters()));
         // No text the owner typed: the one string is a checkpoint's path inside its folder (M38 step 5).
         Assert.DoesNotContain(typeof(VideoControls).GetProperties(), p => (p.PropertyType == typeof(string) && p.Name != nameof(VideoControls.Checkpoint)) || p.PropertyType == typeof(VideoDraft));
-        Assert.Equal(["Checkpoint", "Faster", "Loras", "Model", "Quality", "Shape"], typeof(VideoChoices.VideoDocument).GetProperties().Select(p => p.Name).Order());
+        Assert.Equal(["Checkpoint", "Faster", "Lengths", "Loras", "Model", "Quality", "Shape"], typeof(VideoChoices.VideoDocument).GetProperties().Select(p => p.Name).Order());
     }
 
     /// <summary>

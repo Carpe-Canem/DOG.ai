@@ -241,10 +241,11 @@ public sealed class VideoServer : IVideoEngine, IDisposable
             progress?.Report(new VideoProgress(VideoStages.Starting));
             // What showing the last clip left behind goes before the engine takes its share of the PC's memory.
             OwnMemory.GiveBack();
-            var api = await StartAsync(model, request, VideoMemory.EnginePlan(cardFreeBytes, request, freeRamBytes), ct).ConfigureAwait(false);
+            var plan = VideoMemory.EnginePlan(cardFreeBytes, request, freeRamBytes);
+            var api = await StartAsync(model, request, plan, ct).ConfigureAwait(false);
             try
             {
-                var result = await MakeWithAsync(api, request, progress, ct).ConfigureAwait(false);
+                var result = await MakeWithAsync(api, request, progress, ct, planned: plan != VideoMemory.WholeCardPlan).ConfigureAwait(false);
                 LastMadeAt = DateTime.UtcNow;
                 LastMadeKind = request.Kind;
                 LastMadeCheckpoint = request.Checkpoint;
@@ -282,12 +283,13 @@ public sealed class VideoServer : IVideoEngine, IDisposable
     /// The clip itself, with the program already answering: the log filter is told the sentence before the request
     /// leaves, and the file is checked before it is handed on. Internal so tests can run it against a pretend engine.
     /// </summary>
-    internal async Task<VideoResult> MakeWithAsync(SdApi api, VideoRequest request, IProgress<VideoProgress>? progress, CancellationToken ct)
+    /// <param name="planned">The program was started with a plan: the request then says how the frames are cut (<see cref="SdApi.VideoBody"/>).</param>
+    internal async Task<VideoResult> MakeWithAsync(SdApi api, VideoRequest request, IProgress<VideoProgress>? progress, CancellationToken ct, bool planned = false)
     {
         var seed = request.Seed >= 0 ? request.Seed : Random.Shared.NextInt64(0, uint.MaxValue);
         // Before the request leaves: from here on no line that shares a word with the sentence reaches the log.
         _filter.Sending(request.Prompt);
-        var made = await api.MakeVideoAsync(request, seed, progress, ct).ConfigureAwait(false);
+        var made = await api.MakeVideoAsync(request, seed, progress, ct, planned).ConfigureAwait(false);
         // One with tags in it (an engine started without its metadata switch) or of another size is never shown or kept.
         if (VideoClips.Problem(made.File, request) is { } problem)
             throw new VideoEngineException("The video engine made a file DOG.ai doesn’t show or keep. " + problem);

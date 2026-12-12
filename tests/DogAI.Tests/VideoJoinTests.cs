@@ -1021,8 +1021,8 @@ public class JoinedClipScreenTests
         Assert.Contains("VideoPanels.TileLength(item.Parts, item.Seconds)", kept);
         Assert.Contains("id=\"kept-clip-joined\"", kept);
         Assert.Contains("VideoPanels.JoinedAbout(viewed.Parts)", kept);
-        Assert.Contains("VideoPanels.KeptFrameLabel(viewed.Parts)", kept);
-        Assert.Contains("VideoPanels.LikeTitle(viewed.Parts, viewed.Kind)", kept);
+        Assert.Contains("VideoPanels.KeptFrameLabel(viewed.Joined ? viewed.Parts : 1)", kept);
+        Assert.Contains("VideoPanels.LikeTitle(viewed.Joined ? viewed.Parts : 1, viewed.Kind)", kept);
         Assert.Contains("VideoPanels.FileName(clip.Seed, clip.Parts)", kept);
 
         // No screen writes a video's file name by hand.

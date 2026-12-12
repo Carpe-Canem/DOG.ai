@@ -143,11 +143,8 @@ public sealed record VideoRequest(
     IReadOnlyList<VideoLora>? Loras = null,
     string? Checkpoint = null)
 {
-    /// <summary>121 frames at 24 a second.</summary>
+    /// <summary>121 frames at 24 a second. The most a model makes in one go is its own (<see cref="VideoLengths.MaxFrames"/>, M41).</summary>
     public const int FiveSeconds = 121;
-
-    /// <summary>The longest clip made. Eight seconds worked in the trial and looked worse.</summary>
-    public const int MaxFrames = FiveSeconds;
 
     public const int MinSide = 256;
 
@@ -226,7 +223,8 @@ public sealed record VideoRequest(
                 sized = false;
             }
         }
-        if (Frames is < 5 or > MaxFrames) problems.Add($"A video has between 5 and {MaxFrames} frames.");
+        var most = VideoLengths.MaxFrames(Kind);
+        if (Frames < 5 || Frames > most) problems.Add($"A video has between 5 and {most} frames.");
         else if (Frames % 4 != 1) problems.Add("The number of frames must be one more than a multiple of four.");
         if (Fps is < 1 or > 60) problems.Add("Frames a second must be between 1 and 60.");
         if (Steps is < 1 or > MaxSteps) problems.Add($"Steps must be between 1 and {MaxSteps}.");
@@ -329,6 +327,9 @@ public static class VideoStages
 
     // The engine's own, in the order they come.
     public const string Preparing = "preparing";
+
+    /// <summary>Between two pieces of a video DOG.ai makes in pieces (M41): the last frame of the one before is read in the page.</summary>
+    public const string NextPiece = "next_piece";
 
     /// <summary>Reading the first frame (only with one).</summary>
     public const string ReadingFrame = "vae_encode";

@@ -991,6 +991,9 @@ internal sealed class FakeVideoEngine : IVideoEngine
     /// <summary>Fails only the clips it gives words for (FailWith fails every clip).</summary>
     public Func<VideoRequest, string?>? FailFor { get; set; }
 
+    /// <summary>The file a clip is, by its request and its number (from 1); by default a made-up one of its size and length.</summary>
+    public Func<VideoRequest, int, byte[]>? File { get; set; }
+
     /// <summary>When set, every clip stops after its first step until this completes.</summary>
     public TaskCompletionSource? Hold { get; set; }
     public TaskCompletionSource Held { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -1060,7 +1063,7 @@ internal sealed class FakeVideoEngine : IVideoEngine
             }
             lock (Events) Events.Add("made");
             var seed = request.Seed >= 0 ? request.Seed : 4321;
-            return new VideoResult(TestWebm.Make(request.Width, request.Height, request.Frames, (int)seed, filler: 40), request.Width, request.Height, request.Frames, request.Fps, seed);
+            return new VideoResult(File?.Invoke(request, Made.Count) ?? TestWebm.Make(request.Width, request.Height, request.Frames, (int)seed, filler: 40), request.Width, request.Height, request.Frames, request.Fps, seed);
         }
         finally
         {

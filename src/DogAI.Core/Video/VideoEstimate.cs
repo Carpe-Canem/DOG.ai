@@ -14,6 +14,27 @@ public sealed record VideoEstimate(double Start, double Drawing, double Decoding
 {
     public double Total => Start + Drawing + Decoding + Encoding;
 
+    /// <summary>
+    /// For a video made in pieces (<see cref="InPieces"/>, M41): each piece's own estimate, in order; the numbers of this
+    /// record are then their sums. Null for a clip made in one go.
+    /// </summary>
+    public IReadOnlyList<VideoEstimate>? Pieces { get; init; }
+
+    /// <summary>
+    /// The whole video's estimate when this is its first piece's: the later pieces start from a first frame, with the
+    /// model's files still in Windows' memory. One piece is this estimate as it is. Reading the last frame and joining
+    /// take about a second together and are not counted.
+    /// </summary>
+    /// <param name="first">The first piece's request.</param>
+    public VideoEstimate InPieces(VideoRequest first, int pieces)
+    {
+        if (pieces <= 1) return this;
+        var later = For(first with { StartFrame = first.StartFrame ?? [] }, warm: true);
+        var each = new List<VideoEstimate> { this };
+        for (var i = 1; i < pieces; i++) each.Add(later);
+        return new VideoEstimate(each.Sum(e => e.Start), each.Sum(e => e.Drawing), each.Sum(e => e.Decoding), each.Sum(e => e.Encoding)) { Pieces = each };
+    }
+
     /// <summary>Megapixels against the seconds one step took for a clip of 121 frames.</summary>
     private static readonly (double Megapixels, double Seconds)[] PerStep = [(0.40, 2.98), (0.61, 4.95), (0.90, 8.4), (1.01, 9.95)];
 
@@ -129,12 +150,16 @@ public sealed record VideoEstimate(double Start, double Drawing, double Decoding
         var t = kind.Times;
         // Every entry of the request's LoRA list is one file applied to one expert (to the one model of LTX-2.3).
         var applied = VideoLoras.Entries(request.Loras, request.Kind).Count();
+        // Shorter and longer clips (M41): everything after the start goes with the frames, but for a share of the
+        // drawing. At five seconds both are 1 and the numbers are the measured ones.
+        var length = (request.Frames - 1) / (double)(kind.Frames - 1);
+        var drawn = t.FixedDrawing + (1 - t.FixedDrawing) * length;
         if (kind.TwoExperts)
-            return new VideoEstimate(t.Start + (warm ? 0 : t.FromDisk) + t.FirstFrame, 2 * t.EachExpert + applied * t.EachLora, t.Decoding, t.Encoding);
+            return new VideoEstimate(t.Start + (warm ? 0 : t.FromDisk) + t.FirstFrame, (2 * t.EachExpert + applied * t.EachLora) * drawn, t.Decoding * length, t.Encoding * length);
         // A one-model kind (M38) draws once. A first frame costs it in every step, not before them (LTX-2.3 on the
         // pinned engine: 3.0 s a step from words alone, 9.7 s a step from a first frame), so its time is drawing's.
         var frame = request.StartFrame is not null ? t.FirstFrame : 0;
-        return new VideoEstimate(t.Start + (warm ? 0 : t.FromDisk), t.EachExpert + frame + applied * t.EachLora, t.Decoding, t.Encoding);
+        return new VideoEstimate(t.Start + (warm ? 0 : t.FromDisk), (t.EachExpert + frame + applied * t.EachLora) * drawn, t.Decoding * length, t.Encoding * length);
     }
 
     /// <summary>"about 2 minutes", "about 3½ minutes", "about 40 seconds": the whole clip, for the line beside Draw.</summary>
