@@ -175,7 +175,10 @@ else
         _sized = Files;
         var root = Root;
         var wanted = Files.Where(f => f.Verdict.Usable && f.Copy != LtxCopyState.Ready).ToList();
+        var files = Files;
         var read = await Task.Run(() => wanted.ToDictionary(f => f.Path, f => (LtxCheckpointLibrary.CopyBytes(new FileInfo(f.FullPath)), LtxCheckpointLibrary.RoomFor(root, f.Path)), StringComparer.OrdinalIgnoreCase));
+        // A newer list came meanwhile (M38 step 6, from the review): its own read fills the sizes.
+        if (!ReferenceEquals(files, _sized)) return;
         _sizes.Clear();
         foreach (var (path, sizes) in read) _sizes[path] = sizes;
     }
@@ -200,6 +203,11 @@ else
         catch (InvalidOperationException e)
         {
             _error = e.Message;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Data.Common.DbException)
+        {
+            // The settings store couldn't write (M38 step 6, from the review): said, not a dead page.
+            _error = "DOG.ai couldn’t save the name. " + e.Message;
         }
     }
 

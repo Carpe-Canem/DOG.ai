@@ -677,8 +677,9 @@ public class VideoPageScreenTests
         // put-back, or a LoRA deleted since the page opened would be called "back" in the note (seen in the app).
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(page, @"await ScanLorasAsync\(\);\s+await SetUsesAsync\(VideoLoraUses\.FromRequest\(").Count);
         Assert.Contains("<Warn id=\"video-slow\" role=\"status\"><Marked Text=\"@(SlowLine)\" /></Warn>", page);
-        // The required frame is said once, beside the frame, not again in red under the box; so is a checkpoint's copy (M38 step 5).
-        Assert.Contains("&& p != NeedsFrame && p != CopyWhy)", page);
+        // The required frame is said once, beside the frame, not again in red under the box; so is a checkpoint's copy
+        // (M38 step 5) and an engine too old for LTX-2.3 (M38 step 6).
+        Assert.Contains("&& p != NeedsFrame && p != CopyWhy && p != EngineWhy)", page);
     }
 
     [Fact]

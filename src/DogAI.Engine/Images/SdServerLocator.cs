@@ -14,6 +14,23 @@ public sealed class SdServerLocator(AppPaths paths)
 
     public string? Find() => Candidates().FirstOrDefault(File.Exists);
 
+    /// <summary>
+    /// The build of the program at that path, as DOG.ai's install wrote it beside it ("master-1221-9e2415c"), or null
+    /// when nothing says (M38 step 6: a program DOG.ai didn't install, or no version file).
+    /// </summary>
+    public static string? TagBeside(string exe)
+    {
+        try
+        {
+            var file = Path.Combine(Path.GetDirectoryName(exe) ?? "", "dogai-image-engine.txt");
+            return File.Exists(file) ? File.ReadAllText(file).Split('|')[0].Trim() is { Length: > 0 } tag ? tag : null : null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     public static readonly string MissingMessage = "The picture engine (stable-diffusion.cpp) isn’t installed yet. Get it in " + DogAI.Core.Text.ScreenNames.Name(DogAI.Core.Models.ModelsPlaces.EnginesName) + ".";
 
     private IEnumerable<string> Candidates()

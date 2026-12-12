@@ -229,6 +229,9 @@ public sealed class VideoServer : IVideoEngine, IDisposable
         if (model.Problem() is { } missing) throw new VideoEngineException(missing);
         if (model.Kind != request.Kind) throw new VideoEngineException("The video model isn’t the one this clip was asked of.");
         if (LoraProblem(model, request) is { } lora) throw new VideoEngineException(lora);
+        // LTX-2.3 needs the pinned picture engine (M38 step 6): an older build ends on its weights with its own words.
+        if (VideoKinds.Of(request.Kind) is { FromCheckpoint: true } && _locator.Find() is { } engine && PictureEngine.LtxProblem(SdServerLocator.TagBeside(engine)) is { } old)
+            throw new VideoEngineException(old);
 
         await _making.WaitAsync(ct).ConfigureAwait(false);
         Interlocked.Increment(ref _busy);

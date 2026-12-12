@@ -252,6 +252,12 @@ else
                    said here, the one screen the owner is on meanwhile. *@
                 <p class="small" id="video-guests" role="status">@GuestsLine</p>
             }
+            @if (!Busy && EngineWhy is not null)
+            {
+                @* LTX-2.3 on a picture engine that isn't the pinned build (M38 step 6, from the review): it would end
+                   on the checkpoint's weights with the engine's own words. *@
+                <Warn id="video-ltx-engine" role="status"><Marked Text="@EngineWhy" /></Warn>
+            }
             @if (CopyLine is not null)
             {
                 @* The checkpoint chosen can't be used yet (M38 step 5): its copy is being made, not made, or made from the
@@ -694,14 +700,26 @@ else
         _ => "copy",
     };
 
-    /// <summary>The line before Draw while the checkpoint chosen can't be used yet, or null (its copy is made, or the model runs no checkpoint).</summary>
-    private string? CopyLine => Busy || CheckpointFile is not { } file ? null : LtxWords.BeforeDraw(file.Copy, CopyingThis, Copier.Percent);
+    /// <summary>Why the checkpoint chosen can't be used yet, or null (its copy is made, or the model runs no checkpoint); busy or not.</summary>
+    private string? CopyBlock => CheckpointFile is not { } file ? null : LtxWords.BeforeDraw(file.Copy, CopyingThis, Copier.Percent);
+
+    /// <summary>The line before Draw: <see cref="CopyBlock"/> while nothing is being made.</summary>
+    private string? CopyLine => Busy ? null : CopyBlock;
 
     /// <summary>True when <see cref="CopyLine"/> ends where the copy is made, which the page links.</summary>
     private bool CopyLinked => CopyLine is not null && !CopyingThis;
 
-    /// <summary>The same as a whole sentence, for Draw's title and Add to queue's: the place by name.</summary>
-    private string? CopyWhy => CopyLine is not { } line ? null : CopyLinked ? line + " " + ScreenNames.Name(ModelsPlaces.VideoName) + "." : line;
+    /// <summary>
+    /// The same as a whole sentence, for Draw's title and Add to queue's: the place by name. Not hidden while a clip
+    /// is made or a queue runs (M38 step 6, from the review: Add to queue took an uncopied checkpoint meanwhile).
+    /// </summary>
+    private string? CopyWhy => CopyBlock is not { } line ? null : !CopyingThis ? line + " " + ScreenNames.Name(ModelsPlaces.VideoName) + "." : line;
+
+    /// <summary>The picture engine's build, as its install wrote it (M38 step 6), read with the engine's place.</summary>
+    private string? _engineTag;
+
+    /// <summary>Why LTX-2.3 can't make clips with the picture engine found (an older build), or null.</summary>
+    private string? EngineWhy => Kind is { FromCheckpoint: true } ? PictureEngine.LtxProblem(_engineTag) : null;
 
     /// <summary>True while the copy of another checkpoint is being made: the clip is made all the same, and may take longer.</summary>
     private bool CopyingAnother => !Busy && Copier.IsCopying && !CopyingThis;
@@ -915,6 +933,7 @@ else
     private async Task LookAsync()
     {
         _engine = PictureLocator.Find();
+        _engineTag = _engine is null ? null : SdServerLocator.TagBeside(_engine);
         _root = (await SettingsStore.LoadAsync()).VideoFolder();
         var root = _root;
         var jobs = Downloads.Jobs;
@@ -933,7 +952,11 @@ else
     private async Task LookCheckpointsAsync()
     {
         if (_root is not { } root) return;
+        // Reads can overlap (the timer, the return from Kept videos, a copy ending): only the newest one counts, or a
+        // read begun before a copy was made could put "copy needed" back after it (M38 step 6, from the review).
+        var version = ++_checkpointReads;
         var found = await Task.Run(() => LtxCheckpointLibrary.Look(root));
+        if (version != _checkpointReads) return;
         static IEnumerable<(string, long, DateTime, LtxCopyState, bool)> Key(IReadOnlyList<LtxCheckpointFile> files) =>
             files.Select(f => (f.Path, f.Size, f.Written, f.Copy, f.Verdict.Usable));
         if (Key(found).SequenceEqual(Key(_looks.Checkpoints))) return;
@@ -941,6 +964,8 @@ else
         if (_resolvedFor != Model) Resolve();
         StateHasChanged();
     }
+
+    private int _checkpointReads;
 
     /// <summary>A checkpoint's copy ended (made, canceled or failed): what can be made may have changed.</summary>
     private void OnCopied(string checkpoint) => _ = InvokeAsync(LookCheckpointsAsync);
@@ -1004,20 +1029,20 @@ else
 
     /// <summary>Everything that stops a clip, the empty sentence included.</summary>
     private IReadOnlyList<string> Problems =>
-        [.. (_seed.Problem is { } seed ? [seed] : Array.Empty<string>()).Concat(Build().Problems()).Concat(CopyWhy is { } copy ? [copy] : []).Distinct()];
+        [.. (_seed.Problem is { } seed ? [seed] : Array.Empty<string>()).Concat(Build().Problems()).Concat(CopyWhy is { } copy ? [copy] : []).Concat(EngineWhy is { } old ? [old] : []).Distinct()];
 
     /// <summary>
     /// The problems worth saying under the box: not the empty sentence, which the empty box says by itself, and not
     /// the first frame a model requires, which has its own line beside the frame.
     /// </summary>
     private IReadOnlyList<string> FieldProblems =>
-        [.. Problems.Where(p => !p.StartsWith("Say in a sentence", StringComparison.Ordinal) && p != NeedsFrame && p != CopyWhy)];
+        [.. Problems.Where(p => !p.StartsWith("Say in a sentence", StringComparison.Ordinal) && p != NeedsFrame && p != CopyWhy && p != EngineWhy)];
 
     private string StatusText =>
         Session.IsMaking ? VideoPanels.Doing(Session.Progress, Coordinator.IsVideoCrowded, VideoMemory.AlwaysPlanned(CardTotal), Coordinator.IsVideoFromDisk,
             oneLevel: VideoKinds.Of(Session.Making?.Kind ?? Model) is not null)
         : Queue.IsRunning ? QueueWords.Between(Queue.KeepEvery)
-        : Kind is { } kind ? VideoPanels.Ready(Estimate(), kind, Shape, VideoLoraNames.Count(_loras, Catalog), ModelTitle)
+        : Kind is { } kind ? VideoPanels.Ready(Estimate(), kind, Shape, VideoLoraNames.Count(_loras, Catalog), ScreenNames.Value(ModelTitle))
         : VideoPanels.Ready(Estimate(), Quality, Shape, _controls.Faster, VideoLoraNames.Count(_loras, Catalog));
 
     /// <summary>The line beside Draw: "Clip 3 of 12 · " first while a queue runs.</summary>
@@ -1041,6 +1066,7 @@ else
     /// <summary>Why Add to queue cannot be pressed now (the sentence is empty), or null.</summary>
     private string? AddWhy => Build().Problems() is { Count: > 0 } problems ? string.Join(" ", problems)
         : CopyWhy is { } copy ? copy
+        : EngineWhy is { } old ? old
         : Queue.Room == 0 ? QueueWords.NoRoom(0, Queue.DoneCount > 0)
         : null;
 
@@ -1057,6 +1083,8 @@ else
         _error = null;
         _note = null;
         if (_resolvedFor != Model) Resolve();
+        // The button is off then, but a press can come between a render and the copy's state changing (M38 step 6).
+        if ((CopyWhy ?? EngineWhy) is { } blocked) { _queueNote = blocked; return; }
         var (entry, problem) = Queue.Add(Session.Sentence, Session.Frame, Quality, Shape, _controls.Faster, _addTimes, Model, _loras, Checkpoint);
         _queueNote = problem ?? QueueWords.Added(entry!);
     }

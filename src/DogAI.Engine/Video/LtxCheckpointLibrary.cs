@@ -164,7 +164,8 @@ public static class LtxCheckpointLibrary
     public static async Task<string?> MakeCopyAsync(string root, string checkpoint, IProgress<LtxCopyProgress>? progress = null, CancellationToken ct = default, Func<string, long>? freeSpace = null)
     {
         var relative = ImageModelCatalog.Normalise(checkpoint);
-        if (!ImageRequest.IsSafeRelativePath(relative)) return "That file isn’t in the video checkpoints folder.";
+        // Never a file in a folder whose name starts with a dot (DOG.ai's own copies live in one): as Delete refuses it.
+        if (!ImageRequest.IsSafeRelativePath(relative) || relative.Split('/').Any(p => p.StartsWith('.'))) return "That file isn’t in the video checkpoints folder.";
         var folder = System.IO.Path.GetFullPath(VideoFolders.CheckpointFolder(root));
         var source = new FileInfo(System.IO.Path.Combine(folder, relative.Replace('/', System.IO.Path.DirectorySeparatorChar)));
         if (!source.FullName.StartsWith(folder.TrimEnd(System.IO.Path.DirectorySeparatorChar) + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
@@ -191,7 +192,7 @@ public static class LtxCheckpointLibrary
             await using (var input = Open(source.FullName))
             {
                 try { plan = ReadPlan(input, size, keep: name => !LtxCheckpoints.IsSound(name)); }
-                catch (InvalidDataException e) { return "The checkpoint can’t be copied: " + e.Message; }
+                catch (Exception e) when (IsDamaged(e)) { return "The checkpoint can’t be copied: " + e.Message; }
 
                 // What the disk has free (a test may say), and what a copy cut short already holds there.
                 var free = (freeSpace?.Invoke(copy) ?? new DriveInfo(System.IO.Path.GetPathRoot(System.IO.Path.GetFullPath(copy))!).AvailableFreeSpace)
@@ -260,6 +261,13 @@ public static class LtxCheckpointLibrary
         }
     }
 
+    /// <summary>
+    /// What reading a header that is not as it should be throws (M38 step 6, from the review): DOG.ai's own words, and
+    /// what the JSON reader and the checked sums throw on a header they cannot read. Anything else goes on up.
+    /// </summary>
+    private static bool IsDamaged(Exception e) =>
+        e is InvalidDataException or System.Text.Json.JsonException or InvalidOperationException or FormatException or OverflowException or KeyNotFoundException;
+
     private static FileStream Open(string path) =>
         new(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1 << 16, FileOptions.SequentialScan | FileOptions.Asynchronous);
 
@@ -269,7 +277,7 @@ public static class LtxCheckpointLibrary
         if (stream.Length != plan.CopyBytes) return "it has the wrong size.";
         Plan again;
         try { again = ReadPlan(stream, stream.Length, keep: _ => true); }
-        catch (InvalidDataException e) { return e.Message; }
+        catch (Exception e) when (IsDamaged(e)) { return e.Message; }
         if (!again.Header.AsSpan().SequenceEqual(plan.Header)) return "its header isn’t the one written.";
         if (again.Kept.Count != plan.Kept.Count) return "it doesn’t hold the tensors planned.";
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -419,7 +427,15 @@ public static class LtxCheckpointLibrary
         HashSet<string> wanted;
         try
         {
-            wanted = Checkpoints(folder)
+            // Every file of every kind and attribute, and an unreadable subfolder throws (M38 step 6, from the review):
+            // Look's own listing skips hidden files and folders it cannot open, and their checkpoints' copies went.
+            wanted = Directory.EnumerateFiles(folder, "*", new EnumerationOptions
+                {
+                    RecurseSubdirectories = true,
+                    IgnoreInaccessible = false,
+                    AttributesToSkip = 0,
+                    MaxRecursionDepth = 8,
+                })
                 .Select(f => System.IO.Path.GetRelativePath(folder, f).Replace('\\', '/'))
                 .Where(relative => !relative.Split('/').Any(part => part.StartsWith('.')))
                 .Select(relative => System.IO.Path.GetFileNameWithoutExtension(LtxCheckpoints.CopyName(relative)))
@@ -430,12 +446,19 @@ public static class LtxCheckpointLibrary
             return 0;
         }
         var gone = 0;
-        foreach (var file in Directory.EnumerateFiles(running))
+        try
         {
-            var name = System.IO.Path.GetFileName(file);
-            var id = name.Split('.')[0];
-            if (wanted.Contains(id)) continue;
-            if (DeleteAll([file]) is null) gone++;
+            foreach (var file in Directory.EnumerateFiles(running))
+            {
+                var name = System.IO.Path.GetFileName(file);
+                var id = name.Split('.')[0];
+                if (wanted.Contains(id)) continue;
+                if (DeleteAll([file]) is null) gone++;
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // DOG.ai's folder went or was locked meanwhile: what is left is tidied the next time.
         }
         return gone;
     }
