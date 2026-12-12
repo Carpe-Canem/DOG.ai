@@ -1156,7 +1156,6 @@ div.math[data-math] { margin: .6em 0; text-align: center; }
 .ltx-checkpoint[data-state=copying] .video-file-word, .ltx-checkpoint[data-state=checking] .video-file-word { border-color: var(--accent); color: var(--text); }
 .ltx-checkpoint[data-state=unusable] .model-name { color: var(--muted); }
 /* M38 step 5: a checkpoint's own name, its file's name under it, and the box to name it. */
-.ltx-file { display: block; font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
 .ltx-name { overflow-wrap: anywhere; }
 .ltx-file-inline { color: var(--muted); overflow-wrap: anywhere; }
 .ltx-naming { margin-top: 6px; flex-wrap: wrap; gap: 8px; }

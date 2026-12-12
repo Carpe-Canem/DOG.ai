@@ -28,12 +28,8 @@ else
             <div class="model ltx-checkpoint" data-checkpoint="@file.Path" data-state="@state">
                 <div class="li-text">
                     <div class="model-name">
-                        @* The owner's own name for it first (M38 step 5: the Video page's Model list goes by it), its file's name under it. *@
+                        @* The owner's own name for it first (M38 step 5: the Video page's Model list goes by it); the line under it names the file. *@
                         <span class="ltx-name">@Names.NameOf(file.Path)</span><span class="video-file-word">@LtxWords.Word(state)</span>
-                        @if (Names.Own(file.Path) is not null)
-                        {
-                            <span class="small ltx-file">@Path.GetFileName(file.Path)</span>
-                        }
                     </div>
                     @if (_naming is { } naming && string.Equals(naming, file.Path, StringComparison.OrdinalIgnoreCase))
                     {
@@ -84,7 +80,7 @@ else
                     {
                         <button class="btn" data-act="cancel-copy" @onclick="Copier.Cancel">Cancel</button>
                     }
-                    @if (file.Verdict.Usable)
+                    @if (file.Verdict.Usable && !string.Equals(_naming, file.Path, StringComparison.OrdinalIgnoreCase))
                     {
                         <button class="btn" data-act="name" @onclick="() => StartNaming(file)">Name…</button>
                     }
