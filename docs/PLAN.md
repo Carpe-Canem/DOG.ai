@@ -1576,11 +1576,11 @@ Possible later additions, not planned: **bring the user guide up to date** (the 
 
 The slider may use one way up to a point and the other beyond it, per model. Which, and how far, is the trial's verdict.
 
-**Decided by the owner.** 1. This milestone comes before the tour (2026-12-12). 2. The length is chosen with a slider (2026-12-12).
+**Decided by the owner.** 1. This milestone comes before the tour (2026-12-12). 2. The length is chosen with a slider (2026-12-12). 3. **The trial aims for up to 10 seconds in one go and up to 15 seconds in pieces** (2026-12-12).
 
 **Defaults chosen here (say so to change one).**
 
-1. **How long to aim for:** one clip of up to **10 seconds** in one go, and up to **15 seconds** in pieces (today's most). The trial's lengths are 3, 5, 8 and 10 seconds in one go for each model, and 12 and 15 for a model whose 10 is good.
+1. **The trial's lengths** (within decision 3) are 3, 5, 8 and 10 seconds in one go for each model, and 10 and 15 in pieces.
 2. **The slider:** **Length** on the Video page's side panel, in whole seconds, from 2 seconds to the most the chosen model makes well (its own top, from the trial), starting at 5. Under it the expected time, as today, and a line when the length chosen is one the model makes less well or in pieces. Beside it nothing to type.
 3. **Remembered** with the other choices of the Video page (per model, since the tops differ); kept with a clip already (`Clip.Frames`: no migration), put back by **Make one like this**, carried by **Continue the clip** and by each entry of the queue.
 4. **At 5 seconds nothing changes:** every request and start list of every model is byte for byte today's, and a clip kept before this milestone is remade frame for frame.
