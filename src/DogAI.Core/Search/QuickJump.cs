@@ -117,7 +117,7 @@ public static class QuickJump
                     ModelsPlaces.Pictures => "images installed sdxl settings test picture",
                     ModelsPlaces.Voice => "installed whisper kokoro piper supertonic chatterbox speech",
                     ModelsPlaces.GetVideo => "download wan ltx clip clips movie animate gemma checkpoint",
-                    ModelsPlaces.Video => "installed wan ltx clip clips movie text encoder decoder checkpoint checkpoints copy",
+                    ModelsPlaces.Video => "installed wan ltx clip clips movie text encoder decoder checkpoint checkpoints copy gemma",
                     _ => "llama.cpp llama-server stable-diffusion.cpp voice engine chatterbox update install version",
                 },
             });

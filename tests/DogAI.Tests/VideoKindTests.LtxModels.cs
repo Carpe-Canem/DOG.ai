@@ -22,6 +22,8 @@ public partial class VideoKindTests
         Assert.Equal([VideoKinds.I2vA14B], VideoKinds.All);
         Assert.Contains("VideoKinds.InModels.Select(k => k.Kind)", ModelsUi("GetVideoTab.razor"));
         Assert.Contains("VideoKinds.InModels.Select(k => k.Kind)", ModelsUi("VideoTab.razor"));
+        // On this PC › Video's "requires a video model" line counts the models the Video page offers, so the two agree until step 5.
+        Assert.Contains("private bool AnyReady => _looks.Values.Any(l => l.Ready && (l.Kind == VideoModelKind.Wan22Ti2v5B || VideoKinds.All.Any(k => k.Kind == l.Kind)));", ModelsUi("VideoTab.razor"));
 
         // A download of Gemma is LTX-2.3's by its title, never the 5B's (whose row would show its progress and clear it).
         var job = new DownloadJob { Repo = VideoKinds.GemmaRepo, Title = VideoDownloadJobs.TitleOf(VideoModelKind.Ltx23), UseCase = VideoDownloads.UseCase, Folder = Video,

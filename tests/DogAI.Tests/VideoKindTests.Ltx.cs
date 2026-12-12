@@ -29,7 +29,7 @@ public partial class VideoKindTests
     // ---- The entry ----
 
     [Fact]
-    public void Ltx_is_one_entry_per_family_with_gemma_pinned_and_no_screen_lists_it_yet()
+    public void Ltx_is_one_entry_per_family_with_gemma_pinned_and_the_video_page_does_not_list_it_yet()
     {
         // Saved by name: the new kinds go last.
         Assert.Equal("Ltx23", Enum.GetNames<VideoModelKind>()[^1]);
@@ -38,7 +38,7 @@ public partial class VideoKindTests
 
         Assert.Same(Ltx, VideoKinds.Of(VideoModelKind.Ltx23));
         Assert.Equal([VideoKinds.I2vA14B, Ltx], VideoKinds.Known);
-        // The screens walk All (Get models › Video, On this PC › Video, Video's Model group): not yet (steps 4 and 5).
+        // The Video page walks All (Video's Model group, its missing line, the Animate… buttons): not yet (step 5). The Models section walks InModels since step 4.
         Assert.DoesNotContain(Ltx, VideoKinds.All);
         Assert.Null(VideoKinds.ById(Ltx.Id));
         Assert.Matches("^[a-z0-9-]+$", Ltx.Id);

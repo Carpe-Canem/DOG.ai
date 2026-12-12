@@ -187,10 +187,10 @@
     private IReadOnlyList<LtxCheckpointFile> _checkpoints = [];
 
     /// <summary>
-    /// Whether any video model can make clips: a set all here, and for LTX-2.3 also a checkpoint whose copy is made
-    /// (its text encoder alone makes nothing).
+    /// Whether any video model can make clips, as the Video page counts them: LTX-2.3 is not among them until the
+    /// Video page offers it (M38 step 5), so this line and that page say the same.
     /// </summary>
-    private bool AnyReady => _looks.Values.Any(l => l.Ready && (VideoKinds.Of(l.Kind)?.FromCheckpoint != true || _checkpoints.Any(c => c.Verdict.Usable && c.Copy == LtxCopyState.Ready)));
+    private bool AnyReady => _looks.Values.Any(l => l.Ready && (l.Kind == VideoModelKind.Wan22Ti2v5B || VideoKinds.All.Any(k => k.Kind == l.Kind)));
 
     private string? _root, _error;
     private readonly Dictionary<VideoModelKind, VideoLook> _looks = [];
