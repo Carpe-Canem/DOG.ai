@@ -942,6 +942,13 @@ button.lora-head:hover, button.lora-head:focus-visible { color: var(--text); }
 .video-loose { margin: 0; color: var(--muted); }
 .video-qualities { display: flex; }
 .video-qualities button { flex: 1; }
+/* The Length group (M41 step 4): the value beside its label, the model's shortest and longest under the slider. */
+.video-length { display: grid; gap: 4px; }
+.video-length-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.video-length-value { font-weight: 600; color: var(--text); }
+.video-length-range { width: 100%; min-width: 0; accent-color: var(--accent); }
+.video-length-ends { display: flex; justify-content: space-between; color: var(--muted); }
+.video-fold .video-length + .small { margin-top: 6px; }
 .video-fold .seg + .small { margin-top: 6px; }
 /* Two notes in a row (what Better needs, what a smaller card is told) are told apart. */
 .video-fold .small + .small { margin-top: 6px; }

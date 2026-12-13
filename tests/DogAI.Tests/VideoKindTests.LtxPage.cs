@@ -178,7 +178,7 @@ public partial class VideoKindTests
         Assert.Contains("· LTX-2.3 (Night fox) ·", VideoPanels.Meta(made, null, names));
         Assert.Contains("· LTX-2.3 (Night fox) ·", VideoPanels.KeptMeta(made.ToKeep(), new DateTime(2026, 12, 11), null, names));
         var entry = new VideoQueue().Add(Sentence, null, VideoQuality.Quick, PictureShape.Wide, false, 1, VideoModelKind.Ltx23, null, Checkpoint).Entry!;
-        Assert.Equal("LTX-2.3 (Night fox) · Wide", QueueWords.Settings(entry, null, names));
+        Assert.Equal("LTX-2.3 (Night fox) · Wide · 5 s", QueueWords.Settings(entry, null, names));
         // The name is the owner's: a name that could look like markup is filled into a marked line as a value.
         Assert.Contains(@"Night \*fox\*", VideoPanels.CheckpointNotHere(@"Night *fox*"));
     }
@@ -250,7 +250,7 @@ public partial class VideoKindTests
         Assert.DoesNotContain("four", more);
         Assert.DoesNotContain("Wan", more);
         Assert.Equal("Makes a clip from a first frame and a sentence, in four steps.", VideoPanels.ModelAbout(VideoModelKind.Wan22I2vA14B));
-        Assert.Equal("Five seconds at 24 frames a second, without sound.", VideoPanels.AboutClipsOf(VideoModelKind.Ltx23));
+        Assert.Equal("2 to 15 seconds at 24 frames a second, without sound.", VideoPanels.AboutClipsOf(VideoModelKind.Ltx23));
         Assert.Equal("LTX-2.3 requires a checkpoint you add. Where to put one is in", VideoPanels.NoCheckpoint(Ltx));
         Assert.Equal(VideoPanels.JoinOtherCheckpoint, "The clip before was made with another checkpoint. Only clips of the same checkpoint can be joined.");
     }

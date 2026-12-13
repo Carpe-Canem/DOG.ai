@@ -334,19 +334,19 @@ public class VideoPageTests : IDisposable
 
         // The notes.
         var kindLike = VideoLike.Of(made.ToKeep()).Like!;
-        Assert.Equal("The kept video’s sentence, first frame, model, shape and LoRAs are back, with a new seed. **Draw** makes another clip like it. Press **Keep** under **Seed** for the same clip (seed 31).",
+        Assert.Equal("The kept video’s sentence, first frame, model, shape, length and LoRAs are back, with a new seed. **Draw** makes another clip like it. Press **Keep** under **Seed** for the same clip (seed 31).",
             VideoPanels.PutBack(kindLike, betterOffered: true));
         // A LoRA matched another way since: Keep gives the seed, and nothing promises the same clip.
-        Assert.Equal("The kept video’s sentence, first frame, model, shape and LoRAs are back, with a new seed. **Draw** makes another clip like it. Press **Keep** under **Seed** for its own seed (31).",
+        Assert.Equal("The kept video’s sentence, first frame, model, shape, length and LoRAs are back, with a new seed. **Draw** makes another clip like it. Press **Keep** under **Seed** for its own seed (31).",
             VideoPanels.PutBack(kindLike, true, sameLoras: false));
         var left = VideoPanels.PutBack(kindLike, true, sameLoras: false, [("Salt*", true), ("Thistle", false), ("Oak", false)]);
         Assert.EndsWith(" The LoRA Salt\\* isn’t in the video LoRA folder anymore, so DOG.ai leaves it out. The LoRAs Thistle and Oak were made for another video model, so DOG.ai leaves them out.", left);
         Assert.DoesNotContain("the same clip", left);
         Assert.Equal(["Draw", "Keep", "Seed"], ScreenNames.Names(left));
         // The 5B's note is the one it had.
-        Assert.Equal("The kept video’s sentence, quality and shape are back, with **Faster** and a new seed. **Draw** makes another clip like it. Press **Keep** under **Seed** for the same clip (seed 5).",
+        Assert.Equal("The kept video’s sentence, quality, shape and length are back, with **Faster** and a new seed. **Draw** makes another clip like it. Press **Keep** under **Seed** for the same clip (seed 5).",
             VideoPanels.PutBack(like with { Loras = null }, true));
-        Assert.Contains("sentence, quality, shape and LoRAs are back", VideoPanels.PutBack(like, true));
+        Assert.Contains("sentence, quality, shape, length and LoRAs are back", VideoPanels.PutBack(like, true));
 
         Assert.Equal("This video was made with Wan 2.2 I2V 14B, which isn’t on this PC. Get it in **Models › Get models › Video**.", VideoPanels.ModelNotHere(A14B));
         Assert.Contains("sentence, first frame, model, shape and LoRAs go to the Make tab", VideoPanels.LikeTitle(1, A14B));
@@ -367,9 +367,9 @@ public class VideoPageTests : IDisposable
         VideoLora[] loras = [new("sub/Kestrel_high.safetensors", 0.8, VideoLoraRole.High), new("sub/Kestrel_low.safetensors", 0.8, VideoLoraRole.Low)];
         var request = Kind.Request(Sentence, PictureShape.Wide, 31, Frame(), loras);
         var made = new VideoTry(2, request, new VideoResult(TestWebm.Make(960, 640, 81, 3), 960, 640, 81, 16, 31), TimeSpan.FromSeconds(93), 95);
-        Assert.Equal("Try 2 · 960 × 640 · 5.1 s · Wan 2.2 I2V 14B · LoRA Kestrel at 0.8 · seed 31 · from a picture · made in 1 min 33 s", VideoPanels.Meta(made));
+        Assert.Equal("Try 2 · 960 × 640 · 5 s · Wan 2.2 I2V 14B · LoRA Kestrel at 0.8 · seed 31 · from a picture · made in 1 min 33 s", VideoPanels.Meta(made));
         var kept = VideoPanels.KeptMeta(made.ToKeep(), new DateTime(2026, 12, 11, 14, 3, 0));
-        Assert.StartsWith("960 × 640 · 5.1 s · Wan 2.2 I2V 14B · LoRA Kestrel at 0.8 · seed 31 · from a picture · ", kept);
+        Assert.StartsWith("960 × 640 · 5 s · Wan 2.2 I2V 14B · LoRA Kestrel at 0.8 · seed 31 · from a picture · ", kept);
         Assert.EndsWith(" · kept 11 Dec 2026, 14:03", kept);
 
         // The 5B's facts are as they were, with a LoRA when it has one.
@@ -387,15 +387,15 @@ public class VideoPageTests : IDisposable
         Assert.Equal(VideoPanels.Ready(quick, VideoQuality.Quick, PictureShape.Wide, true) + " · 2 LoRAs", VideoPanels.Ready(quick, VideoQuality.Quick, PictureShape.Wide, true, "2 LoRAs"));
         Assert.Equal("960 × 640", VideoPanels.SizeWords(A14B, VideoQuality.Better, PictureShape.Wide));
         Assert.Equal("1216 × 832", VideoPanels.SizeWords(FiveB, VideoQuality.Better, PictureShape.Wide));
-        Assert.Equal("Five seconds at 16 frames a second, without sound.", VideoPanels.AboutClipsOf(A14B));
+        Assert.Equal("2 to 15 seconds at 16 frames a second, without sound.", VideoPanels.AboutClipsOf(A14B));
         Assert.Equal(VideoPanels.AboutClips, VideoPanels.AboutClipsOf(FiveB));
     }
 
     [Fact]
     public void The_side_panel_has_a_model_group_and_a_loras_group_and_their_words_name_real_labels()
     {
-        Assert.Equal(["video-model", "video-uses", "video-quality", "video-shape", "video-faster", "video-seed"], VideoPanels.Folds.Select(f => f.Id));
-        Assert.Equal(["Model", "LoRAs", "Quality", "Shape", "Faster", "Seed"], VideoPanels.Folds.Select(f => f.Title));
+        Assert.Equal(["video-model", "video-length", "video-uses", "video-quality", "video-shape", "video-faster", "video-seed"], VideoPanels.Folds.Select(f => f.Id));
+        Assert.Equal(["Model", "Length", "LoRAs", "Quality", "Shape", "Faster", "Seed"], VideoPanels.Folds.Select(f => f.Title));
         Assert.Equal(["Quality", "Faster"], ScreenNames.Names(VideoPanels.ModelMore(A14B)));
         Assert.Equal(["Quick", "Better"], ScreenNames.Names(VideoPanels.ModelMore(FiveB)));
         Assert.Equal(["Models › On this PC › Video › LoRAs"], ScreenNames.Names(VideoPanels.LorasMore));
@@ -553,9 +553,9 @@ public class VideoPageTests : IDisposable
         Assert.Equal(Kind.Request("A.", PictureShape.Wide, -1, frame.Bytes), kind.Request() with { Loras = null });
         Assert.Equal(loras, kind.Request().Loras);
         Assert.Equal(VideoRequest.For("B.", VideoQuality.Quick, PictureShape.Square, -1, null, true), plain!.Request());
-        Assert.Equal("Wan 2.2 I2V 14B · Wide · 1 LoRA", QueueWords.Settings(kind));
-        Assert.Equal("Quick · Square · Faster", QueueWords.Settings(plain));
-        Assert.Equal("Better · Wide · 1 LoRA", QueueWords.Settings(plain with { Quality = VideoQuality.Better, Shape = PictureShape.Wide, Faster = false, Loras = [new("Thistle.safetensors")] }));
+        Assert.Equal("Wan 2.2 I2V 14B · Wide · 5 s · 1 LoRA", QueueWords.Settings(kind));
+        Assert.Equal("Quick · Square · Faster · 5 s", QueueWords.Settings(plain));
+        Assert.Equal("Better · Wide · 5 s · 1 LoRA", QueueWords.Settings(plain with { Quality = VideoQuality.Better, Shape = PictureShape.Wide, Faster = false, Loras = [new("Thistle.safetensors")] }));
 
         // The estimate: a clip of another model than the one before starts cold again.
         var a = kind.Request();

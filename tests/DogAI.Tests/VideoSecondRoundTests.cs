@@ -387,7 +387,7 @@ public class VideoSecondRoundTests
     public void Faster_has_a_fold_of_its_own_and_is_said_in_the_estimate_and_the_status_line()
     {
         var ids = VideoPanels.Folds.Select(f => f.Id).ToList();
-        Assert.Equal([VideoPanels.Model, VideoPanels.Loras, VideoPanels.Quality, VideoPanels.Shape, VideoPanels.Faster, VideoPanels.Seed], ids);
+        Assert.Equal([VideoPanels.Model, VideoPanels.LengthGroup, VideoPanels.Loras, VideoPanels.Quality, VideoPanels.Shape, VideoPanels.Faster, VideoPanels.Seed], ids);
         Assert.Equal("Faster", VideoPanels.Title(VideoPanels.Faster));
         Assert.Equal("Off", VideoPanels.FasterSummary(false));
         Assert.Equal("On", VideoPanels.FasterSummary(true));
@@ -415,7 +415,7 @@ public class VideoSecondRoundTests
     {
         var fast = VideoLike.Of(Kept(VideoRequest.For("A wolf.", VideoQuality.Better, PictureShape.Wide, 5, faster: true))).Like!;
         Assert.True(fast.Controls.Faster);
-        Assert.Equal("The kept video’s sentence, quality and shape are back, with Faster and a new seed. Draw makes another clip like it. Press Keep under Seed for the same clip (seed 4321).",
+        Assert.Equal("The kept video’s sentence, quality, shape and length are back, with Faster and a new seed. Draw makes another clip like it. Press Keep under Seed for the same clip (seed 4321).",
             ScreenNames.Plain(VideoPanels.PutBack(fast, betterOffered: true)));
         Assert.Contains("are back, with Faster and a new seed. It was made at Better, which this card can’t make, so Draw makes a clip like it at Quick", ScreenNames.Plain(VideoPanels.PutBack(fast, betterOffered: false)));
         var plain = VideoLike.Of(Kept(VideoRequest.For("A wolf.", VideoQuality.Quick, PictureShape.Wide, 5))).Like!;

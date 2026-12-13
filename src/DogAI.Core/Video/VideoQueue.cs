@@ -549,6 +549,8 @@ public static class QueueWords
     /// <param name="checkpoints">The owner's names for checkpoints (M38 step 5); without it a checkpoint goes by its file's name.</param>
     public static string Settings(QueueEntry entry, VideoLoraCatalog? catalog = null, VideoCheckpointNames? checkpoints = null) =>
         (VideoKinds.Of(entry.Model) is { } kind ? $"{VideoPanels.ModelName(kind, entry.Checkpoint, checkpoints)} · {entry.Shape}" : $"{entry.Quality} · {entry.Shape}{(entry.Faster ? " · Faster" : "")}")
+        // Its length (M41 step 4): "· 10 s", as a clip's facts say it.
+        + " · " + VideoPanels.Length(VideoLengths.Held(entry.Model, entry.Seconds))
         + (VideoLoraNames.Count(entry.Loras, catalog) is { } loras ? " · " + loras : "");
 
     /// <summary>An entry's sentence cut short at a word, for its line in the list (the whole sentence is its title).</summary>

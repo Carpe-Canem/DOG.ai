@@ -56,6 +56,11 @@ public static class ChangedMark
 
     public static bool Faster(bool on) => on;
 
+    /// <summary>The Length group's default (M41 step 4): five seconds, the length of every clip before.</summary>
+    public static readonly string LengthDefault = DogAI.Core.Video.VideoPanels.SecondsWords(DogAI.Core.Video.VideoLengths.Default);
+
+    public static bool Length(int seconds) => seconds != DogAI.Core.Video.VideoLengths.Default;
+
     // Settings. Only entries whose default is fixed in code.
 
     public static bool Thinking(ThinkingLevel level, ThinkingLevel start) => level != start;

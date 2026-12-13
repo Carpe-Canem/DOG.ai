@@ -56,9 +56,9 @@
                         <span class="kept-noprev small">@(_failed.Contains(item.Id) ? "No still" : "…")</span>
                     }
                     <span class="kept-clip-mark" aria-hidden="true"><Icon Name="video" Size="14" /></span>
-                    @if (VideoPanels.TileLength(item.Parts, item.Seconds) is { } length)
+                    @if (VideoPanels.TileLength(item.Parts, item.Played) is { } length)
                     {
-                        <span class="kept-clip-len" data-parts="@item.Parts" title="@(item.Joined ? VideoPanels.ClipsJoined(item.Parts) : null)">@length</span>
+                        <span class="kept-clip-len" data-parts="@item.Parts" title="@(item.Joined ? VideoPanels.ClipsJoined(item.Parts) : item.InPieces ? VideoPanels.InPiecesFact(item.Parts) : null)">@length</span>
                     }
                 </button>
             }
@@ -399,7 +399,7 @@
         _viewError = null;
         try
         {
-            var saved = await Desktop.SaveFileAsync(VideoPanels.FileName(clip.Seed, clip.Parts),"WebM video (*.webm)|*.webm", webm);
+            var saved = await Desktop.SaveFileAsync(VideoPanels.FileName(clip.Seed, clip.Parts, clip.InPieces, clip.Played),"WebM video (*.webm)|*.webm", webm);
             if (saved is not null)
             {
                 await CloseAsync();

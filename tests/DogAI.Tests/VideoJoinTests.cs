@@ -545,8 +545,8 @@ public class JoinedClipCheckTests
         // The frame put back is an ordinary first frame: a clip made from it is not known to continue anything.
         Assert.Equal((false, null), (like.Frame.Continues, like.Frame.Ended));
 
-        Assert.Equal("The kept video is 2 clips joined, and only its last clip can be made again. That clip’s sentence, first frame, quality and shape " +
-            "are back, with Faster and a new seed. Draw makes a last five seconds like it, not the whole video. Press Keep under Seed for its own seed (4321).",
+        Assert.Equal("The kept video is 2 clips joined, and only its last clip can be made again. That clip’s sentence, first frame, quality, shape and length " +
+            "are back, with Faster and a new seed. Draw makes a clip like its last one, not the whole video. Press Keep under Seed for its own seed (4321).",
             ScreenNames.Plain(VideoPanels.PutBack(like, betterOffered: true)));
         // At Better on a card that cannot make Better.
         var better = VideoRequest.For("The waves roll.", VideoQuality.Better, PictureShape.Wide, 9, TestJpegs.Make(1216, 832));
@@ -555,11 +555,11 @@ public class JoinedClipCheckTests
         Assert.Empty(large.Problems());
         var said = ScreenNames.Plain(VideoPanels.PutBack(VideoLike.Of(large).Like!, betterOffered: false));
         Assert.StartsWith("The kept video is 3 clips joined, and only its last clip can be made again.", said);
-        Assert.Contains("It was made at Better, which this card can’t make, so Draw makes a last five seconds like it at Quick, not the whole video.", said);
+        Assert.Contains("It was made at Better, which this card can’t make, so Draw makes a clip like its last one at Quick, not the whole video.", said);
         // A single clip's note.
         var single = Clip.Of(ClipOwners.Video, 0, VideoFiles.Wan22, Request(5), new VideoResult(TestWebm.Make(), 960, 640, 121, 24, 5));
         Assert.Equal(1, VideoLike.Of(single).Like!.Parts);
-        Assert.Equal("The kept video’s sentence, quality and shape are back, with a new seed. Draw makes another clip like it. Press Keep under Seed for the same clip (seed 5).",
+        Assert.Equal("The kept video’s sentence, quality, shape and length are back, with a new seed. Draw makes another clip like it. Press Keep under Seed for the same clip (seed 5).",
             ScreenNames.Plain(VideoPanels.PutBack(VideoLike.Of(single).Like!, betterOffered: true)));
     }
 
@@ -802,7 +802,7 @@ public class VideoSessionJoinTests : IDisposable
         Assert.Contains("the most one video holds", VideoPanels.Continued(full, betterOffered: true));
         var d = await FromHeld(full, 4);
         var before = _session.Tries;
-        const string Four = "A video holds at most 3 clips (15 seconds), and these together would be 4. The clip can still be kept and continued by itself.";
+        const string Four = "A video holds at most 3 clips, and these together would be 4. The clip can still be kept and continued by itself.";
         Assert.Equal(Four, _session.JoinProblem(d));
         Assert.Equal(Four, Refused(() => _session.Join(d)));
         Assert.Same(before, _session.Tries);
@@ -975,7 +975,7 @@ public class JoinedClipScreenTests
         // A new seed since M28: never "the same clip" before Keep is pressed.
         Assert.Contains("Draw makes another clip like it", VideoPanels.LikeTitle(1));
         Assert.Contains("2 clips joined", VideoPanels.LikeTitle(2));
-        Assert.Contains("Draw makes a last five seconds like it", VideoPanels.LikeTitle(2));
+        Assert.Contains("Draw makes a clip like its last one", VideoPanels.LikeTitle(2));
         Assert.All([1, 2, 3], parts => Assert.DoesNotContain("the same clip", VideoPanels.LikeTitle(parts)));
         Assert.All([1, 2, 3], parts => Assert.Contains("new seed", VideoPanels.LikeTitle(parts)));
     }
@@ -1013,17 +1013,17 @@ public class JoinedClipScreenTests
         Assert.Contains("Clips.GetAsync(id)", make);
         Assert.Contains("Clips.FactsAsync(id)", make);
         Assert.Contains("VideoPanels.JoinedNote(joined)", make);
-        Assert.Contains("VideoPanels.FileName(shown.Result.Seed, shown.Parts)", make);
+        Assert.Contains("VideoPanels.FileName(shown.Result.Seed, shown.Parts, shown.InPieces, shown.Played)", make);
 
         // Kept videos: no Join (only the Make tab knows which clips belong together), the length, what a joined clip holds.
         Assert.DoesNotContain("JoinName", kept);
         Assert.DoesNotContain("Session.Join", kept);
-        Assert.Contains("VideoPanels.TileLength(item.Parts, item.Seconds)", kept);
+        Assert.Contains("VideoPanels.TileLength(item.Parts, item.Played)", kept);
         Assert.Contains("id=\"kept-clip-joined\"", kept);
         Assert.Contains("VideoPanels.JoinedAbout(viewed.Parts)", kept);
         Assert.Contains("VideoPanels.KeptFrameLabel(viewed.Joined ? viewed.Parts : 1)", kept);
         Assert.Contains("VideoPanels.LikeTitle(viewed.Joined ? viewed.Parts : 1, viewed.Kind)", kept);
-        Assert.Contains("VideoPanels.FileName(clip.Seed, clip.Parts)", kept);
+        Assert.Contains("VideoPanels.FileName(clip.Seed, clip.Parts, clip.InPieces, clip.Played)", kept);
 
         // No screen writes a video's file name by hand.
         foreach (var file in Directory.EnumerateFiles(Path.Combine(Root(), "src", "DogAI.UI"), "*.razor", SearchOption.AllDirectories))

@@ -326,7 +326,7 @@ public static class VideoKinds
         VideoModelKind.Wan22I2vA14B,
         "wan22-i2v-14b",
         "Wan 2.2 I2V 14B",
-        "Five-second clips from a first frame and a sentence, in four steps. Takes LoRAs made for the Wan 14B models.",
+        "Clips of 2 to 15 seconds from a first frame and a sentence, in four steps. Takes LoRAs made for the Wan 14B models.",
         [
             new(VideoFileRole.Model, VideoFolders.DiffusionModels, LowNoiseFile, DistilledRepo, "low_noise_260412/" + LowNoiseFile, null, 9_661_569_664,
                 "583d458354129099d5d49e524a857b272007a0cb0ef12dc731f84968521be845", "Apache 2.0",
@@ -441,7 +441,7 @@ public static class VideoKinds
         VideoModelKind.Ltx23,
         "ltx-2-3",
         "LTX-2.3",
-        "Five-second clips from a sentence, or a sentence and a first frame. Runs the LTX-2.3 checkpoints you add, and takes LoRAs made for LTX-2.",
+        "Clips of 2 to 15 seconds from a sentence, or a sentence and a first frame. Runs the LTX-2.3 checkpoints you add, and takes LoRAs made for LTX-2.",
         [Gemma],
         new VideoFiles("", "", GemmaFile, "", null, VideoModelKind.Ltx23),
         Frames: VideoRequest.FiveSeconds,

@@ -126,7 +126,7 @@ else
                             {
                                 <span class="video-try-n" style="@($"aspect-ratio:{item.Result.Width}/{item.Result.Height}")">@item.Number</span>
                             }
-                            @if (VideoPanels.TileLength(item.Parts, item.Seconds) is { } length)
+                            @if (VideoPanels.TileLength(item.Parts, item.Played) is { } length)
                             {
                                 <span class="kept-clip-len" data-parts="@item.Parts">@length</span>
                             }
@@ -335,6 +335,33 @@ else
             }
         </Fold>
 
+        @* The length (M41 step 4): only the model's own lengths, by their place in its list (the steps are uneven: 8, 10,
+           12, 15), so keyboard and screen reader are told the seconds, never the place. Keyed by the model: a slider
+           kept from another model would keep its range. *@
+        <Fold Id="@VideoPanels.LengthGroup" IconName="length" ChangedFrom="@(ChangedMark.Length(Seconds) ? ChangedMark.LengthDefault : null)" Title="@VideoPanels.Title(VideoPanels.LengthGroup)" Summary="@VideoPanels.SecondsWords(Seconds)" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.LengthGroup)" Level="4" Class="panel images-fold video-fold">
+            <div class="field-block video-length">
+                <div class="video-length-head">
+                    <label class="field-label" for="video-length-pick">Length</label>
+                    <output class="video-length-value" id="video-length-value" for="video-length-pick">@VideoPanels.SecondsWords(Seconds)</output>
+                </div>
+                <input type="range" class="video-length-range" id="video-length-pick" @key="Model" min="0" max="@(Lengths.Count - 1)" step="1" value="@LengthIndex"
+                       aria-valuetext="@VideoPanels.SecondsWords(Seconds)" title="How long the video is" disabled="@Busy" @oninput="SetLengthAsync" />
+                <div class="video-length-ends small" aria-hidden="true"><span>@VideoPanels.Length(Lengths[0].Seconds)</span><span>@VideoPanels.Length(Lengths[^1].Seconds)</span></div>
+            </div>
+            @if (Session.IsMaking && Session.Piece is { } making)
+            {
+                <Hint id="video-length-making" role="status">@VideoPanels.MakingPiece(making)</Hint>
+            }
+            else if (!Busy)
+            {
+                <Hint id="video-length-time">@(VideoPanels.EstimateLine(Estimate())).</Hint>
+                @if (Pieces > 1)
+                {
+                    <Hint id="video-length-pieces">@VideoPanels.PiecesLine(Pieces)</Hint>
+                }
+            }
+        </Fold>
+
         @if (_fitting.Count > 0 || _rows.Count > 0)
         {
         @* The LoRAs in use with the model chosen, and the finder for the ones that fit it (M37 step 4). A pair is one row. *@
@@ -440,10 +467,10 @@ else
                     var why = VideoMemory.CannotMake(CardTotal, quality);
                     <button type="button" id="@($"video-quality-{quality.ToString().ToLowerInvariant()}")" class="@(Quality == quality ? "active" : "")"
                             aria-pressed="@(Quality == quality ? "true" : "false")" disabled="@(why is not null || Busy)"
-                            title="@(why is not null ? ScreenNames.Plain(why) : VideoPanels.Blurb(quality, Shape, _controls.Faster))" @onclick="() => SetAsync(_controls with { Quality = quality })">@quality</button>
+                            title="@(why is not null ? ScreenNames.Plain(why) : VideoPanels.Blurb(quality, Shape, _controls.Faster, Seconds))" @onclick="() => SetAsync(_controls with { Quality = quality })">@quality</button>
                 }
             </div>
-            <Hint id="video-quality-about">@VideoPanels.Blurb(Quality, Shape, _controls.Faster)</Hint>
+            <Hint id="video-quality-about">@VideoPanels.Blurb(Quality, Shape, _controls.Faster, Seconds)</Hint>
             @if (VideoMemory.CannotMake(CardTotal, VideoQuality.Better) is not null)
             {
                 <Warn id="video-better-why"><Marked Text="@VideoMemory.CannotMake(CardTotal, VideoQuality.Better)" /></Warn>
@@ -1032,6 +1059,32 @@ else
 
     private int Pieces => VideoLengths.Of(Model, Seconds).Pieces;
 
+    /// <summary>The lengths the model chosen offers, shortest first (the Length group's slider runs over them).</summary>
+    private IReadOnlyList<VideoLength> Lengths => VideoLengths.For(Model);
+
+    /// <summary>Where the length chosen is in <see cref="Lengths"/>: the slider's value.</summary>
+    private int LengthIndex
+    {
+        get
+        {
+            var seconds = Seconds;
+            for (var i = 0; i < Lengths.Count; i++) if (Lengths[i].Seconds == seconds) return i;
+            return 0;
+        }
+    }
+
+    /// <summary>
+    /// The slider moved (M41 step 4): its place is one of the model's lengths. Remembered for the model shown, which is
+    /// the one clips are made with (the one chosen, or the first that can make a clip when that one can't).
+    /// </summary>
+    private async Task SetLengthAsync(ChangeEventArgs e)
+    {
+        if (Busy || !int.TryParse(Text(e), NumberStyles.Integer, CultureInfo.InvariantCulture, out var at)) return;
+        var seconds = Lengths[Math.Clamp(at, 0, Lengths.Count - 1)].Seconds;
+        if (seconds == Seconds) return;
+        await SetAsync(_controls with { Model = Model, Checkpoint = Checkpoint ?? _controls.Checkpoint, Seconds = seconds });
+    }
+
     /// <summary>
     /// How long the clip will take: warm only when Windows can still have the model's files (M24: by the free RAM,
     /// beside the chat model and the picture model read since), and longer when the model will be read from the disk.
@@ -1512,7 +1565,7 @@ else
         _error = null;
         try
         {
-            var saved = await Desktop.SaveFileAsync(VideoPanels.FileName(shown.Result.Seed, shown.Parts), "WebM video (*.webm)|*.webm", shown.Result.Webm);
+            var saved = await Desktop.SaveFileAsync(VideoPanels.FileName(shown.Result.Seed, shown.Parts, shown.InPieces, shown.Played), "WebM video (*.webm)|*.webm", shown.Result.Webm);
             if (saved is not null) _note = "Saved as " + System.IO.Path.GetFileName(saved) + ".";
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

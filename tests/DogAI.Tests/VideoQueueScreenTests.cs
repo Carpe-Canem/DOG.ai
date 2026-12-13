@@ -109,8 +109,8 @@ public class VideoQueueScreenTests
     [Fact]
     public void Entries_summaries_and_ends_are_worded_short()
     {
-        Assert.Equal("Quick · Wide · Faster", QueueWords.Settings(Entry("A fox.", faster: true)));
-        Assert.Equal("Quick · Wide", QueueWords.Settings(Entry("A fox.")));
+        Assert.Equal("Quick · Wide · Faster · 5 s", QueueWords.Settings(Entry("A fox.", faster: true)));
+        Assert.Equal("Quick · Wide · 5 s", QueueWords.Settings(Entry("A fox.")));
         var longer = string.Join(" ", Enumerable.Repeat("a fox runs through the snow,", 10));
         var cut = QueueWords.Short(longer);
         Assert.True(cut.Length <= 90, cut);

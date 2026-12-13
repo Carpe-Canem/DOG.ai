@@ -133,6 +133,9 @@ public sealed class Clip
     /// <summary>How long the video plays, in seconds (all of its parts).</summary>
     public double Seconds => VideoClips.SecondsOf(Frames, Fps, Parts);
 
+    /// <summary>Its length as the Length slider names it (M41): from its first frame to its last (81 frames at 16 a second are 5 seconds).</summary>
+    public double Played => VideoClips.LastFrameSeconds(Frames, Fps, Parts);
+
     public VideoFiles Files => new(Model, Vae, TextEncoder, FastDecoder, HighNoise, Kind);
 
     /// <summary>The LoRAs it was made with, read back; none when it had none.</summary>

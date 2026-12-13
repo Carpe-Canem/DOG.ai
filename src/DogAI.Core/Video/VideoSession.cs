@@ -59,6 +59,12 @@ public sealed record VideoTry(
     /// <summary>How long it plays, in seconds (all of its parts).</summary>
     public double Seconds => Result.Fps > 0 ? Result.Frames / (double)Result.Fps : 0;
 
+    /// <summary>
+    /// Its length as the Length slider names it (M41): from its first frame to its last, so 81 frames at 16 a second are
+    /// 5 seconds, not the 5.1 its frame count gives.
+    /// </summary>
+    public double Played => VideoClips.LastFrameSeconds(Result.Frames, Result.Fps);
+
     public bool FromPicture => Request.StartFrame is not null;
 
     // Kept beside the still's bytes, not in the record: a record's fields count when two tries are compared.
@@ -1039,9 +1045,10 @@ public static class VideoPanels
         var parts = new List<string>
         {
             $"{c.Width} × {c.Height}",
-            Length(c.Seconds),
+            Length(c.Played),
         };
         if (c.Joined) parts.Add(ClipsJoined(c.Parts));
+        else if (c.InPieces) parts.Add(InPiecesFact(c.Parts));
         // A model with one level is named; the 5B's clips say their quality, which only it has.
         if (VideoKinds.Of(c.Kind) is { } kind) parts.Add(ModelName(kind, request.Checkpoint, checkpoints));
         else if (request.Level is { } level) parts.Add(level.Quality.ToString());
@@ -1065,6 +1072,7 @@ public static class VideoPanels
         if (like.Frame is not null) things.Add("first frame");
         things.Add(kind is null ? "quality" : "model");
         things.Add("shape");
+        things.Add("length");
         if (like.Loras is { Count: > 0 }) things.Add("LoRAs");
         var what = VideoDownloads.Join(things);
         var faster = like.Controls.Faster && kind is null ? ", with **Faster** and a new seed" : ", with a new seed";
@@ -1072,14 +1080,16 @@ public static class VideoPanels
         // The seed is not put back (M28): it is offered, one press on Keep away.
         var keep = like.Seed >= 0 ? $" Press **Keep** under **Seed** for its own seed ({like.Seed.ToString(CultureInfo.InvariantCulture)})." : "";
         var left = LeftOut(leftOut);
+        // A video whose last piece was canceled has a length no model offers (M41): the nearest shorter is put back.
+        var length = like.SameLength ? "" : $" **Length** is set to {SecondsWords(like.Controls.Seconds)}, the nearest length this model makes.";
         // A joined clip keeps only its last part's request (the owner's decision, 2026-11-18): that is what comes back.
         // A video DOG.ai made in pieces comes back whole (M41), so it is said like any clip.
         if (like.Joined)
             return $"The kept video is {ClipsJoined(like.Parts)}, and only its last clip can be made again. That clip’s {what} are back{faster}. " +
-                (quick ? "It was made at **Better**, which this card can’t make, so **Draw** makes a last five seconds like it at **Quick**, not the whole video."
-                    : "**Draw** makes a last five seconds like it, not the whole video.") + keep + left;
+                (quick ? "It was made at **Better**, which this card can’t make, so **Draw** makes a clip like its last one at **Quick**, not the whole video."
+                    : "**Draw** makes a clip like its last one, not the whole video.") + length + keep + left;
         return $"The kept video’s {what} are back{faster}. " +
-            (quick ? "It was made at **Better**, which this card can’t make, so **Draw** makes a clip like it at **Quick**." : "**Draw** makes another clip like it.") +
+            (quick ? "It was made at **Better**, which this card can’t make, so **Draw** makes a clip like it at **Quick**." : "**Draw** makes another clip like it.") + length +
             (quick || like.Seed < 0 || !sameLoras || !like.SameLength || left.Length > 0 ? keep : $" Press **Keep** under **Seed** for the same clip (seed {like.Seed.ToString(CultureInfo.InvariantCulture)}).") + left;
     }
 
@@ -1134,6 +1144,43 @@ public static class VideoPanels
     /// <summary>Why the next piece can't be made: nothing reads the last frame, or it could not be read.</summary>
     public const string LastFrameUnread = "The clip’s last frame couldn’t be read.";
 
+    /// <summary>"in 3 pieces", in the facts of a video DOG.ai made in pieces.</summary>
+    public static string InPiecesFact(int pieces) => $"in {pieces.ToString(CultureInfo.InvariantCulture)} pieces";
+
+    // ── The Length group (M41 step 4) ──
+
+    /// <summary>"8 seconds": a length as the Length group says it.</summary>
+    public static string SecondsWords(int seconds) =>
+        seconds == 1 ? "1 second" : $"{seconds.ToString(CultureInfo.InvariantCulture)} seconds";
+
+    /// <summary>Under the slider for a length made in pieces: what DOG.ai does, and what it costs.</summary>
+    public static string PiecesLine(int pieces) =>
+        $"Made in {pieces.ToString(CultureInfo.InvariantCulture)} pieces that DOG.ai joins. The picture can soften a little at each one.";
+
+    /// <summary>Under the slider while a video in pieces is being made: "DOG.ai is making piece 2 of 3."</summary>
+    public static string MakingPiece((int Number, int Of) piece) =>
+        $"DOG.ai is making piece {piece.Number.ToString(CultureInfo.InvariantCulture)} of {piece.Of.ToString(CultureInfo.InvariantCulture)}.";
+
+    /// <summary>The shortest and the longest a model makes: "2 to 15 seconds".</summary>
+    public static string LengthRange(VideoModelKind model)
+    {
+        var all = VideoLengths.For(model);
+        return $"{all[0].Seconds.ToString(CultureInfo.InvariantCulture)} to {all[^1].Seconds.ToString(CultureInfo.InvariantCulture)} seconds";
+    }
+
+    /// <summary>
+    /// How a model makes its lengths, for the Model line's ⓘ: "It makes clips of 2 to 15 seconds. Clips up to 5
+    /// seconds are made in one go, and longer ones in pieces that DOG.ai joins."
+    /// </summary>
+    public static string LengthsOf(VideoModelKind model)
+    {
+        var all = VideoLengths.For(model);
+        var oneGo = all.Where(l => !l.InPieces).Max(l => l.Seconds);
+        return $"It makes clips of {LengthRange(model)}." + (all.Any(l => l.InPieces)
+            ? $" Clips up to {SecondsWords(oneGo)} are made in one go, and longer ones in pieces that DOG.ai joins."
+            : "");
+    }
+
     // ── Joined clips (M22) ──
 
     /// <summary>"10 s": how long a clip plays, as its facts say it.</summary>
@@ -1143,14 +1190,27 @@ public static class VideoPanels
     public static string ClipsJoined(int parts) => $"{parts} clips joined";
 
     /// <summary>
-    /// The name Save as a file… offers: "video-123.webm", and "video-123-joined.webm" for a joined clip, so the joined
-    /// file does not take the name of its last part saved by itself (both carry the last part's seed).
+    /// The name Save as a file… offers: "video-123.webm" for a five-second clip, as before M41; "video-123-joined.webm"
+    /// for a clip joined by hand, so the joined file does not take the name of its last part saved by itself (both
+    /// carry the last part's seed); and any other length with its seconds, "video-123-8s.webm" (M41 step 4), a video
+    /// DOG.ai made in pieces too ("video-123-15s.webm").
     /// </summary>
-    public static string FileName(long seed, int parts) =>
-        "video-" + seed.ToString(CultureInfo.InvariantCulture) + (parts > 1 ? "-joined" : "") + ".webm";
+    /// <param name="inPieces">True for a video DOG.ai made in pieces: it is named by its length, not "joined".</param>
+    /// <param name="played">How long it plays (<see cref="Clip.Played"/>, <see cref="VideoTry.Played"/>); five seconds when not given.</param>
+    public static string FileName(long seed, int parts, bool inPieces = false, double played = VideoLengths.Default)
+    {
+        var seconds = (int)Math.Round(played);
+        var tail = parts > 1 && !inPieces ? "-joined" : seconds != VideoLengths.Default ? $"-{seconds.ToString(CultureInfo.InvariantCulture)}s" : "";
+        return "video-" + seed.ToString(CultureInfo.InvariantCulture) + tail + ".webm";
+    }
 
-    /// <summary>What a tile in the strip or in Kept videos says on a joined clip ("10 s"); null on a clip of one part, which is always 5 s.</summary>
-    public static string? TileLength(int parts, double seconds) => parts > 1 ? Length(seconds) : null;
+    /// <summary>
+    /// What a tile in the strip or in Kept videos says ("10 s"): on a joined clip, and since M41 on any clip that isn't
+    /// five seconds long; null on a five-second clip of one part, which was every clip before.
+    /// </summary>
+    /// <param name="played">How long it plays from its first frame to its last (<see cref="Clip.Played"/>, <see cref="VideoTry.Played"/>).</param>
+    public static string? TileLength(int parts, double played) =>
+        parts > 1 || Math.Abs(played - VideoLengths.Default) > 0.05 ? Length(played) : null;
 
     /// <summary>The label of the first frame in a kept clip's large view: a joined clip's is its last part's, the end of the clip before.</summary>
     public static string KeptFrameLabel(int parts) => parts > 1 ? "First frame of its last clip" : "First frame";
@@ -1161,7 +1221,7 @@ public static class VideoPanels
     {
         var what = VideoKinds.Of(model) is null ? "sentence, first frame, quality, shape and Faster" : "sentence, first frame, model, shape and LoRAs";
         return parts > 1
-            ? $"This video is {ClipsJoined(parts)}. Its last clip’s {what} go to the Make tab with a new seed, and Draw makes a last five seconds like it (Keep under Seed takes its own)"
+            ? $"This video is {ClipsJoined(parts)}. Its last clip’s {what} go to the Make tab with a new seed, and Draw makes a clip like its last one (Keep under Seed takes its own)"
             : $"The {what} go to the Make tab with a new seed. Draw makes another clip like it (Keep under Seed takes its own)";
     }
 
@@ -1180,7 +1240,7 @@ public static class VideoPanels
 
     /// <summary>The note on the Make tab after a join.</summary>
     public static string JoinedNote(VideoTry joined) =>
-        $"DOG.ai joined it with the clip before into one file: {ClipsJoined(joined.Parts)}, {Length(joined.Seconds)}, as a new clip beside them. {JoinLine}";
+        $"DOG.ai joined it with the clip before into one file: {ClipsJoined(joined.Parts)}, {Length(joined.Played)}, as a new clip beside them. {JoinLine}";
 
     /// <summary>In a joined kept clip's large view: what the row's sentence and first frame are.</summary>
     public static string JoinedAbout(int parts) =>
@@ -1208,9 +1268,9 @@ public static class VideoPanels
     public static string JoinOtherSize(int beforeWidth, int beforeHeight, int width, int height) =>
         $"The clip before is {beforeWidth} × {beforeHeight} and this one {width} × {height}. Only clips of the same size can be joined.";
 
-    /// <summary>A fourth clip is refused: three in one file, 15 seconds, is the most.</summary>
+    /// <summary>A fourth clip is refused: three in one file is the most (a video made in pieces counts its pieces, M41).</summary>
     public static string JoinTooMany(int parts) =>
-        $"A video holds at most {VideoClips.MaxParts} clips (15 seconds), and these together would be {parts}. The clip can still be kept and continued by itself.";
+        $"A video holds at most {VideoClips.MaxParts} clips, and these together would be {parts}. The clip can still be kept and continued by itself.";
 
     /// <summary>Added to the note after Continue the clip on a video that is full: the next clip cannot be joined to it.</summary>
     public static readonly string ContinuedFull =
@@ -1222,14 +1282,15 @@ public static class VideoPanels
     /// <summary>Said where the first frame is chosen and shown (the M20 trial: a closed smile became a grin by the middle).</summary>
     public const string FollowsLoosely = "A clip follows its first frame loosely: a face can change as it moves.";
 
-    public const string Model = "video-model", Loras = "video-uses", Quality = "video-quality", Shape = "video-shape", Faster = "video-faster", Seed = "video-seed";
+    public const string Model = "video-model", Loras = "video-uses", LengthGroup = "video-length", Quality = "video-quality", Shape = "video-shape", Faster = "video-faster", Seed = "video-seed";
 
     /// <summary>
     /// Every fold of the side panel in order, and whether it starts open. Model and LoRAs since M37 step 4: LoRAs
-    /// only for a model that has some; Quality and Faster only for the 5B, which alone has them.
+    /// only for a model that has some; Quality and Faster only for the 5B, which alone has them. Length since M41
+    /// step 4, right under the model, whose lengths it offers.
     /// </summary>
     public static readonly IReadOnlyList<(string Id, string Title, bool Open)> Folds =
-        [(Model, "Model", true), (Loras, "LoRAs", true), (Quality, "Quality", true), (Shape, "Shape", true), (Faster, FasterName, true), (Seed, "Seed", true)];
+        [(Model, "Model", true), (LengthGroup, "Length", true), (Loras, "LoRAs", true), (Quality, "Quality", true), (Shape, "Shape", true), (Faster, FasterName, true), (Seed, "Seed", true)];
 
     /// <summary>The line under the Model list: what the model chosen makes clips from.</summary>
     public static string ModelAbout(VideoModelKind model) => VideoKinds.Of(model) switch
@@ -1251,9 +1312,9 @@ public static class VideoPanels
     public static string ModelMore(VideoModelKind model) => VideoKinds.Of(model) switch
     {
         { FromCheckpoint: true } kind =>
-            $"{kind.Title} always works in {Steps(kind)} steps, so it has no **Quality** and no **Faster**. Each checkpoint you add is listed by itself, by the name you give it in {DogAI.Core.Text.ScreenNames.Name(Models.ModelsPlaces.VideoName)}. It takes LoRAs made for LTX-2.",
-        { } kind => $"{kind.Title} always works in {Steps(kind)} steps, so it has no **Quality** and no **Faster**. It takes LoRAs made for the Wan 14B models.",
-        null => $"{VideoDownloads.Title} draws a clip in 20 steps, at **Quick** or **Better**. It takes LoRAs made for it.",
+            $"{kind.Title} always works in {Steps(kind)} steps, so it has no **Quality** and no **Faster**. {LengthsOf(model)} Each checkpoint you add is listed by itself, by the name you give it in {DogAI.Core.Text.ScreenNames.Name(Models.ModelsPlaces.VideoName)}. It takes LoRAs made for LTX-2.",
+        { } kind => $"{kind.Title} always works in {Steps(kind)} steps, so it has no **Quality** and no **Faster**. {LengthsOf(model)} It takes LoRAs made for the Wan 14B models.",
+        null => $"{VideoDownloads.Title} draws a clip in 20 steps, at **Quick** or **Better**. {LengthsOf(model)} It takes LoRAs made for it.",
     };
 
     /// <summary>Said under the Model list of a model that is not on this PC, before the link to where it is got.</summary>
@@ -1304,13 +1365,12 @@ public static class VideoPanels
     public const string FasterMore =
         "The same clip to the eye, fine lines a little softer. A clip made with it records it, and **Make one like this** puts **Faster** back on.";
 
-    /// <summary>The About clips group's line, and the rest behind its ⓘ.</summary>
-    public const string AboutClips = "Five seconds at 24 frames a second, without sound.";
+    /// <summary>The About clips group's line for the 5B, and the rest behind its ⓘ (M41: its lengths, not five seconds).</summary>
+    public static string AboutClips => AboutClipsOf(VideoModelKind.Wan22Ti2v5B);
 
-    /// <summary>The same for the model chosen: a model with its own length says its own frames a second.</summary>
-    public static string AboutClipsOf(VideoModelKind model) => VideoKinds.Of(model) is { } kind
-        ? $"Five seconds at {kind.Fps.ToString(CultureInfo.InvariantCulture)} frames a second, without sound."
-        : AboutClips;
+    /// <summary>The same for the model chosen: its lengths and its own frames a second ("2 to 15 seconds at 16 frames a second, without sound.").</summary>
+    public static string AboutClipsOf(VideoModelKind model) =>
+        $"{LengthRange(model)} at {(VideoKinds.Of(model)?.Fps ?? 24).ToString(CultureInfo.InvariantCulture)} frames a second, without sound.";
 
     public const string AboutClipsMore =
         "DOG.ai sets the chat model aside while a clip is made, and it comes back with your next message. Clips aren’t saved until you keep one. Kept clips stay in DOG.ai, locked with the rest of your data when the lock is on.";
@@ -1332,7 +1392,10 @@ public static class VideoPanels
             : "")
         + (VideoKinds.Of(used ?? next.Controls.Model) is null && next.Controls.Quality == VideoQuality.Better && !betterOffered
             ? " It was made at **Better**, which this card can’t make, so the next clip is made at **Quick**."
-            : "") + (next.Parts >= VideoClips.MaxParts ? ContinuedFull : "");
+            : "")
+        // The next clip takes the clip's own length (M41): said when it isn't five seconds, the length every clip had.
+        + (next.Controls.Seconds != VideoLengths.Default ? $" The next clip is {SecondsWords(next.Controls.Seconds)} long, like this one. Change that under **Length**." : "")
+        + (next.Parts >= VideoClips.MaxParts ? ContinuedFull : "");
 
     public static bool OpensByDefault(string id) => Folds.FirstOrDefault(f => f.Id == id) is { Id: not null } f ? f.Open : true;
 
@@ -1345,10 +1408,10 @@ public static class VideoPanels
         return $"{quality} · {w} × {h}";
     }
 
-    /// <summary>The line under a quality's button.</summary>
-    public static string Blurb(VideoQuality quality, PictureShape shape, bool faster = false)
+    /// <summary>The line under a quality's button, for a clip of this many seconds (M41: the Length chosen).</summary>
+    public static string Blurb(VideoQuality quality, PictureShape shape, bool faster = false, int seconds = VideoLengths.Default)
     {
-        var words = VideoEstimate.For(VideoRequest.For("-", quality, shape, faster: faster)).Words();
+        var words = VideoEstimate.For(VideoRequests.For(VideoModelKind.Wan22Ti2v5B, "-", quality, shape, -1, null, faster, null, null, seconds)).Words();
         return quality == VideoQuality.Quick
             ? $"Smaller, with the fast decoder: {words}."
             : $"Larger and sharper, with the model’s own decoder: {words}.";
@@ -1395,9 +1458,10 @@ public static class VideoPanels
         {
             $"Try {t.Number}",
             $"{t.Result.Width} × {t.Result.Height}",
-            t.Unfinished ? FinishedOf(t) : Length(t.Seconds),
+            t.Unfinished ? FinishedOf(t) : Length(t.Played),
         };
         if (t.Joined) parts.Add(ClipsJoined(t.Parts));
+        else if (t.InPieces && !t.Unfinished) parts.Add(InPiecesFact(t.Parts));
         // A model with one level is named; the 5B's clips say their quality, which only it has.
         if (VideoKinds.Of(t.Request.Kind) is { } kind) parts.Add(ModelName(kind, t.Request.Checkpoint, checkpoints));
         else if (t.Request.Level is { } level) parts.Add(level.Quality.ToString());
