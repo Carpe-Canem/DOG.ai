@@ -40,7 +40,16 @@
 #
 # Windows' own dialogs and the shots of the first start's downloads are taken by hand and kept; the list marks them
 # "kind": "kept" so this script leaves them alone and the test still finds them listed.
+#
+# Another list (M39, the tour): -ShotList tools/tour-shots.json. Such a list names its own folder for the pictures ("out",
+# never under docs/guide) and a file for its spots ("spotsFile"). Its shots have "spots" in place of "marks": nothing is
+# drawn on the picture; each spot is a selector (a control's id), and the script writes where that control is on the
+# picture, as fractions of the picture (x, y, w, h), into the spots file. A spot that is not on the page, is off the
+# picture or is covered by something else fails its shot. -AlsoForbid names more folders whose model file and folder
+# names are refused in a picture (the owner's own models, when -ModelSource is a folder of links made for the list).
 param(
+    [string]$ShotList,   # not "List": PowerShell names ignore case, and $list is the list itself
+    [string[]]$AlsoForbid = @(),
     [string[]]$Only = @(),
     [string]$Page,
     [switch]$Online,
@@ -66,7 +75,18 @@ if ($Port -le 0) {
 }
 Write-Host "Debug port: $Port"
 $repo = Split-Path $PSScriptRoot -Parent
-$list = Get-Content (Join-Path $PSScriptRoot 'guide-shots.json') -Raw | ConvertFrom-Json
+$guideList = Join-Path $PSScriptRoot 'guide-shots.json'
+$listFile = if ($ShotList) { $ShotList } else { $guideList }
+$isGuide = [IO.Path]::GetFullPath($listFile) -eq [IO.Path]::GetFullPath($guideList)
+$list = Get-Content $listFile -Raw | ConvertFrom-Json
+# Where the pictures go: the guide's own folder, or the list's "out" (another list may never write into the guide's).
+$outRoot = if ($isGuide) { Join-Path $repo 'docs\guide\img' } else {
+    if (-not $list.out) { throw "$listFile names no ""out"" folder for its pictures." }
+    $o = [IO.Path]::GetFullPath((Join-Path $repo $list.out))
+    if ($o.StartsWith([IO.Path]::GetFullPath((Join-Path $repo 'docs\guide')), [StringComparison]::OrdinalIgnoreCase)) { throw "$listFile may not write into docs/guide." }
+    $o
+}
+$spotsFile = if (-not $isGuide -and $list.spotsFile) { Join-Path $repo $list.spotsFile } else { $null }
 # "a,b" given through pwsh -File arrives as one string.
 $Only = @($Only | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $shots = @($list.shots | Where-Object {
@@ -90,13 +110,15 @@ $forbidden.Add($env:USERNAME)
 foreach ($w in 'D:\DOG.ai', 'dogai-b', $ModelSource, $EngineSource) { $forbidden.Add($w) }
 $mail = (git -C $repo config user.email) 2>$null
 if ($mail) { $forbidden.Add(($mail -split '@')[0]) }
-if (Test-Path $ModelSource) {
-    Get-ChildItem $ModelSource -Recurse -FollowSymlink -File -Include *.gguf, *.safetensors, *.bin, *.onnx |
+$linkedFolders = @(@($list.models) + @($list.extraModels.PSObject.Properties | ForEach-Object { $_.Value }) | ForEach-Object { ($_.from -split '\\')[0] })
+foreach ($folder in @($ModelSource) + $AlsoForbid) {
+    if (-not (Test-Path $folder)) { continue }
+    if ($folder -ne $ModelSource) { $forbidden.Add($folder) }
+    Get-ChildItem $folder -Recurse -FollowSymlink -File -Include *.gguf, *.safetensors, *.bin, *.onnx, *.ckpt, *.pt, *.pth, *.wav, *.mp3 -ErrorAction SilentlyContinue |
         ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_.Name) } |
         Where-Object { $_.Length -ge 8 -and $_ -match '[-_.]' -and $_ -notin $linked } | Sort-Object -Unique | ForEach-Object { $forbidden.Add($_) }
     # The folders the owner's models sit in are named after their Hugging Face repositories, which Browse can list.
-    $linkedFolders = @(@($list.models) + @($list.extraModels.PSObject.Properties | ForEach-Object { $_.Value }) | ForEach-Object { ($_.from -split '\\')[0] })
-    Get-ChildItem $ModelSource -Directory | Where-Object { $_.Name.Length -ge 8 -and $_.Name -match '[-_.]' -and $_.Name -notin $linkedFolders } |
+    Get-ChildItem $folder -Directory | Where-Object { $_.Name.Length -ge 8 -and $_.Name -match '[-_.]' -and $_.Name -notin $linkedFolders -and $_.Name -notin $linked } |
         ForEach-Object { $forbidden.Add($_.Name) }
 }
 $forbiddenJson = ConvertTo-Json @($forbidden | Where-Object { $_ } | Sort-Object -Unique) -Compress
@@ -155,6 +177,11 @@ function Prepare-Home($folder, $links = @()) {
     if ($LASTEXITCODE) { throw "tools/GuideData does not build." }
     & $filler fill $GuideHome
     if ($LASTEXITCODE) { throw "GuideData could not fill $GuideHome" }
+    # Another list's own made-up content, added after the guide's (the tour's: GuideData tour).
+    foreach ($verb in @($list.fill | Where-Object { $_ })) {
+        & $filler $verb $GuideHome
+        if ($LASTEXITCODE) { throw "GuideData $verb failed on $GuideHome" }
+    }
 }
 
 # Locks the filled folder as Settings > Privacy leaves it before its restart: lock.json beside the still plain database.
@@ -179,6 +206,7 @@ if ($Prepare) { Prepare-Home $Prepare $Links; "Ready: $GuideHome ($Prepare). Run
 function Before-Shot($shot) {
     $name = ConvertTo-Json "$($shot.name)" -Compress
     $marks = ConvertTo-Json @($shot.marks | Where-Object { $_ }) -Compress
+    $spots = ConvertTo-Json @($shot.spots | Where-Object { $_ }) -Compress
     $beside = if ($shot.marksBeside) { 'true' } else { 'false' }
     $volatile = ConvertTo-Json @(@($list.volatile) + @($shot.volatile) | Where-Object { $_ }) -Compress
     @"
@@ -212,6 +240,22 @@ function Before-Shot($shot) {
     layer.append(ring, n);
   });
   document.body.appendChild(layer);
+  // Spots (another list's shots): where each control is on the picture, as fractions of it. Nothing is drawn. The
+  // "nothing hovered" style turns pointer events off everywhere, which would hide every element from elementFromPoint,
+  // so it is let go for the look and put back.
+  out.spots = []; out.covered = [];
+  const nohover = document.getElementById('guide-nohover'); if (nohover) nohover.media = 'not all';
+  for (const sel of $spots) {
+    const e = document.querySelector(sel);
+    const r = e?.getBoundingClientRect();
+    if (!e || !r.width || !r.height) { out.missing.push(sel); continue; }
+    if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) { out.covered.push(sel + ' (off the picture)'); continue; }
+    const hit = document.elementFromPoint(Math.min(innerWidth - 1, r.left + r.width / 2), Math.min(innerHeight - 1, r.top + r.height / 2));
+    if (!hit || !(hit === e || e.contains(hit) || (hit.contains(e) && getComputedStyle(e).pointerEvents === 'none'))) { out.covered.push(sel + ' (under ' + (hit ? hit.tagName.toLowerCase() + (hit.id ? '#' + hit.id : '') + (hit.className && typeof hit.className === 'string' ? '.' + hit.className.split(' ')[0] : '') : 'nothing') + ')'); continue; }
+    const f = v => Math.round(v * 10000) / 10000;
+    out.spots.push({ sel, x: f(r.left / innerWidth), y: f(r.top / innerHeight), w: f(r.width / innerWidth), h: f(r.height / innerHeight) });
+  }
+  if (nohover) nohover.media = 'all';
   for (const sel of $volatile) for (const e of document.querySelectorAll(sel)) {
     const r = e.getBoundingClientRect();
     if (r.width && r.height) out.volatile.push([Math.floor(r.left), Math.floor(r.top), Math.ceil(r.right), Math.ceil(r.bottom)]);
@@ -384,9 +428,10 @@ function Trim-Window($file) {
 }
 
 $failed = 0
+$spotsTaken = [ordered]@{}
 foreach ($shot in $shots) {
     $made = Join-Path $work "$($shot.name).png"
-    $target = Join-Path $repo "docs\guide\img\$($shot.page)\$($shot.name).png"
+    $target = Join-Path $outRoot "$($shot.page)\$($shot.name).png"
     $r = $results[$shot.name]
     if (-not (Test-Path $made)) { "NOT MADE    $($shot.name)"; $failed++; continue }
     # The lock screen has no page to ask: it shows no data, only its own words.
@@ -394,10 +439,24 @@ foreach ($shot in $shots) {
     if (-not $r) { "NO CHECK    $($shot.name) (its page script did not answer)"; $failed++; continue }
     if ($r.found.Count) { "REFUSED     $($shot.name): the page shows $($r.found -join ', ')"; $failed++; continue }
     if ($r.missing.Count) { "NO MARK     $($shot.name): $($r.missing -join ', ') not on the page"; $failed++; continue }
+    if ($r.covered.Count) { "NO SPOT     $($shot.name): $($r.covered -join ', ')"; $failed++; continue }
+    if ($spotsFile) { $spotsTaken[$shot.name] = [ordered]@{ page = $shot.page; address = $shot.address; spots = @($r.spots) } }
     New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
+    $shown = [IO.Path]::GetRelativePath($repo, $target).Replace('\', '/')
     if (-not $Force -and (Test-Path $target) -and (Same-Pixels $made $target $r.volatile)) { "same        $($shot.name)"; continue }
     Copy-Item $made $target -Force
-    "written     $($shot.name) -> docs/guide/img/$($shot.page)/$($shot.name).png"
+    "written     $($shot.name) -> $shown"
+}
+# The spots of the shots taken, merged into the list's spots file (shots not taken this time keep theirs).
+if ($spotsFile -and $spotsTaken.Count) {
+    $all = [ordered]@{}
+    if (Test-Path $spotsFile) { (Get-Content $spotsFile -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $all[$_.Name] = $_.Value } }
+    foreach ($k in $spotsTaken.Keys) { $all[$k] = $spotsTaken[$k] }
+    $sorted = [ordered]@{}
+    foreach ($s in $list.shots) { if ($all.Contains($s.name)) { $sorted[$s.name] = $all[$s.name] } }
+    New-Item -ItemType Directory -Force (Split-Path $spotsFile) | Out-Null
+    [IO.File]::WriteAllText($spotsFile, (ConvertTo-Json $sorted -Depth 6) + "`n")
+    "spots of $($spotsTaken.Count) shot(s) -> $([IO.Path]::GetRelativePath($repo, $spotsFile).Replace('\', '/'))"
 }
 Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
 if ($script:nearlySame) { "$($script:nearlySame) of the pictures called same differed only by anti-aliasing (no 16 x 16 block moved by more than 6 of 255)." }

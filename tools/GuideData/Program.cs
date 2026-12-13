@@ -4,6 +4,11 @@
 //   GuideData fill <home>     <home> is a portable DOG.ai folder (app\, portable.txt); its data\ must hold no database
 //                             yet. Writes settings, characters, a persona, chats, and every kept picture and clip under
 //                             assets\ into it.
+//   GuideData tour <home>     after fill, for the tour's pictures only (M39, tools/tour-shots.json): a cloned voice made
+//                             from Windows' own synthetic voice reading a made-up passage (never anyone's real voice), a
+//                             speed of its own for one voice, a star on the made-up Kestrel video LoRA pair, and two
+//                             speech bubbles lettered on the kept harbor picture (the owner's yes, 2026-12-13). The
+//                             guide's folder never gets it, so the guide's pictures do not move.
 //   GuideData export <home>   the reverse for pictures and clips: writes every picture kept in Images and every clip
 //                             kept in Video in <home> into this program's assets folder (tools\GuideData\assets), as
 //                             the bytes plus a JSON of the row (picture-01…, clip-01…; rename them to say what they
@@ -29,9 +34,9 @@ using DogAI.Engine;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-if (args.Length != 2 || args[0] is not ("fill" or "export"))
+if (args.Length != 2 || args[0] is not ("fill" or "export" or "tour"))
 {
-    Console.Error.WriteLine("GuideData fill|export <portable DOG.ai folder>");
+    Console.Error.WriteLine("GuideData fill|export|tour <portable DOG.ai folder>");
     return 2;
 }
 var home = Path.GetFullPath(args[1]);
@@ -42,6 +47,7 @@ var services = new ServiceCollection().AddSingleton(paths).AddDogData().BuildSer
 var assets = Assets.Folder();
 
 if (args[0] == "export") return await Export.RunAsync(services, assets);
+if (args[0] == "tour") { await Tour.RunAsync(services); Console.WriteLine($"tour content added to {home}"); return 0; }
 if (File.Exists(paths.DatabaseFile)) { Console.Error.WriteLine($"{paths.DatabaseFile} exists already: fill an empty data folder."); return 2; }
 Directory.CreateDirectory(Path.GetDirectoryName(paths.DatabaseFile)!);
 await services.MigrateDogDatabaseAsync();
@@ -556,5 +562,50 @@ static class Export
             Console.WriteLine($"{stem}: {c.Prompt}");
         }
         return 0;
+    }
+}
+
+/// <summary>The tour's own made-up content (M39), added after <c>fill</c> to a folder the guide's pictures never use.</summary>
+static class Tour
+{
+    /// <summary>What the cloned voice was made from: made-up words, read by Windows' own synthetic voice.</summary>
+    public const string ClonedName = "Juniper";
+    public const string ClonedText =
+        "Good morning from the lighthouse. The tide is low, the gulls are loud, and the kettle is on. " +
+        "Bring your boots: the path to the harbour is wet, and the ferry leaves at nine.";
+
+    public static async Task RunAsync(IServiceProvider services)
+    {
+        // A cloned voice from a synthetic one. Windows' voice speaks at 24 kHz, mono, 16 bits: the clip's own shape.
+        using var memory = new MemoryStream();
+        using (var speech = new System.Speech.Synthesis.SpeechSynthesizer())
+        {
+            speech.SetOutputToAudioStream(memory, new System.Speech.AudioFormat.SpeechAudioFormatInfo(
+                DogAI.Core.Voice.ClonedVoices.SampleRate, System.Speech.AudioFormat.AudioBitsPerSample.Sixteen, System.Speech.AudioFormat.AudioChannel.Mono));
+            speech.Speak(ClonedText);
+        }
+        var clip = DogAI.Core.Voice.ClonedVoices.Clip(DogAI.Core.Voice.ClonedVoices.FromPcm16(memory.ToArray()), DogAI.Core.Voice.ClonedVoices.SampleRate);
+        if (DogAI.Core.Voice.ClonedVoices.Problem(clip) is { } problem) throw new InvalidOperationException($"The made-up clip was refused: {problem}");
+        await services.GetRequiredService<DogAI.Core.Voice.IClonedVoiceStore>().AddAsync(ClonedName, clip);
+
+        // One voice with a speed of its own (M36): Kokoro's Heart a little faster.
+        var speeds = services.GetRequiredService<DogAI.Core.Voice.VoiceSpeeds>();
+        await speeds.LoadAsync();
+        await speeds.SetAsync(DogAI.Core.Voice.VoiceId.Parse("kokoro:kokoro-multi-lang-v1_0/af_heart")!, 1.15);
+
+        // The made-up video LoRAs (zero weights, M37's): the Kestrel pair starred.
+        var loras = new VideoLoraCatalog(services.GetRequiredService<IDocumentStore>());
+        await loras.LoadAsync();
+        foreach (var file in new[] { "Kestrel-HighNoise.safetensors", "Kestrel-LowNoise.safetensors" }) await loras.SetStarAsync(file, true);
+
+        // A lettering layer (M34) on the kept harbor picture: two speech bubbles, the lighthouse's and the boat's.
+        var page = await services.GetRequiredService<IPictureStore>().PageAsync(PictureQuery.Images("lighthouse"));
+        var harbor = page.Pictures.Single();
+        var layer = new Lettering(harbor.ImageWidth, harbor.ImageHeight,
+        [
+            LetteringPiece.Of(LetteringKind.Speech, new LetteringBox(0.06, 0.08, 0.34, 0.2), new LetteringPoint(0.47, 0.36), "I'll keep the light on for you!"),
+            LetteringPiece.Of(LetteringKind.Speech, new LetteringBox(0.6, 0.1, 0.32, 0.18), new LetteringPoint(0.76, 0.58), "Ferry at nine. Don't be late!"),
+        ]);
+        await services.GetRequiredService<ILetteringStore>().SetAsync(harbor.Id, layer);
     }
 }

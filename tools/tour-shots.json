@@ -1,0 +1,1181 @@
+{
+  "about": "The DOG.ai tour's pictures (M39, docs/tour). Read by tools/guide-shots.ps1 -ShotList tools/tour-shots.json, which writes each picture to docs/tour/img/<page>/<name>.png and the place of each spot on it to docs/tour/spots.json. A shot is as in tools/guide-shots.json, with page = the tour's chapter and spots in place of marks: selectors (a control's id), nothing drawn on the picture; the script writes where each is, as fractions of the picture (x, y, w, h), and fails a shot whose spot is missing, off the picture or covered. The models are hard links from a folder made for the tour (D:\\dogai-b-data\\m39s1\\models in M39 step 1: every file picked by name and checked against its pin), so -ModelSource is that folder and -AlsoForbid the owner's own folders. fill = GuideData verbs run after its fill (the tour's own made-up content). Workbench dark, a page 1,400 px wide.",
+  "out": "docs/tour/img",
+  "spotsFile": "docs/tour/spots.json",
+  "fill": [
+    "tour"
+  ],
+  "models": [
+    {
+      "name": "Qwen3.5-9B\\Qwen3.5-9B-Q8_0.gguf",
+      "from": "Qwen3.5-9B\\Qwen3.5-9B-Q8_0.gguf"
+    },
+    {
+      "name": "Qwen3.5-9B\\mmproj-F16.gguf",
+      "from": "Qwen3.5-9B\\mmproj-F16.gguf"
+    },
+    {
+      "name": "Qwen3-Embedding-0.6B-Q8_0.gguf",
+      "from": "Qwen3-Embedding-0.6B-Q8_0.gguf"
+    },
+    {
+      "name": "image",
+      "from": "image"
+    },
+    {
+      "name": "video",
+      "from": "video"
+    },
+    {
+      "name": "voice",
+      "from": "voice"
+    }
+  ],
+  "extraModels": {},
+  "emptyFolders": [
+    "image\\loras",
+    "image\\vae",
+    "image\\upscalers"
+  ],
+  "volatile": [
+    ".status",
+    ".kv",
+    "#card-use",
+    "#card-panel",
+    ".folder-chevron",
+    ".fold-chevron"
+  ],
+  "shots": [
+    {
+      "name": "recommended",
+      "page": "getting-started",
+      "folder": "made-up",
+      "kind": "online",
+      "address": "models",
+      "width": 1400,
+      "height": 860,
+      "waitFor": "#downloads-tray",
+      "steps": [
+        {
+          "eval": "document.querySelector(\"#go-online\").click(); 'clicked'"
+        },
+        {
+          "wait": 7000
+        }
+      ],
+      "spots": [
+        "#downloads-tray",
+        "#connection-state",
+        "#hardware-panel",
+        ".download-btn"
+      ]
+    },
+    {
+      "name": "default-model",
+      "page": "getting-started",
+      "folder": "made-up",
+      "address": "models/library",
+      "width": 1400,
+      "height": 860,
+      "waitFor": "#default-general",
+      "steps": [
+        {
+          "wait": 1200
+        }
+      ],
+      "spots": [
+        "#default-general",
+        "#default-context",
+        "[data-model='Qwen3.5-9B-Q8_0'] .load-btn",
+        "#card-loaded"
+      ]
+    },
+    {
+      "name": "first-reply",
+      "page": "getting-started",
+      "folder": "made-up",
+      "address": "general",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".composer textarea",
+      "steps": [
+        {
+          "eval": "[...document.querySelectorAll('a.li')].find(a => { const t = a.querySelector('.li-title')?.textContent.trim() ?? ''; return t === \"Ferry times to the island\"; })?.click(); 'opened'"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "eval": "[[\"general-assistant\", false], [\"general-documents\", false], [\"general-style\", true], [\"general-instructions\", true], [\"general-chat\", false]].forEach(([id, open]) => { const b = document.querySelector('#fold-' + id); if (b && (b.getAttribute('aria-expanded') === 'true') !== open) b.click(); }); 'folds'"
+        }
+      ],
+      "spots": [
+        ".head-tools .model-btn",
+        ".composer textarea",
+        "#composer-send",
+        ".msg.ai .msg-actions"
+      ]
+    },
+    {
+      "name": "main-parts",
+      "page": "finding-your-way",
+      "folder": "made-up",
+      "address": "general",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".composer textarea",
+      "steps": [
+        {
+          "eval": "[[\"general-assistant\", false], [\"general-documents\", false], [\"general-style\", true], [\"general-instructions\", true], [\"general-chat\", false]].forEach(([id, open]) => { const b = document.querySelector('#fold-' + id); if (b && (b.getAttribute('aria-expanded') === 'true') !== open) b.click(); }); 'folds'"
+        }
+      ],
+      "spots": [
+        ".nav a[href='general']",
+        ".list-head a.btn",
+        ".composer textarea",
+        "#fold-general-style",
+        "#aside-toggle",
+        "#nav-search",
+        "#nav-settings"
+      ]
+    },
+    {
+      "name": "quick-jump",
+      "page": "finding-your-way",
+      "folder": "made-up",
+      "address": "general",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".composer textarea",
+      "steps": [
+        {
+          "press": "ctrl+k"
+        },
+        {
+          "wait": 600
+        },
+        {
+          "type": "bis"
+        },
+        {
+          "wait": 800
+        }
+      ],
+      "spots": [
+        "#jump-input",
+        "#jump-list"
+      ]
+    },
+    {
+      "name": "looks",
+      "page": "finding-your-way",
+      "folder": "made-up",
+      "address": "settings/appearance",
+      "width": 1400,
+      "height": 860,
+      "waitFor": "#settings-search",
+      "steps": [],
+      "spots": [
+        "#settings-search",
+        "#look-label",
+        "#theme-label"
+      ]
+    },
+    {
+      "name": "chat",
+      "page": "general-chat",
+      "folder": "made-up",
+      "address": "general",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".composer textarea",
+      "steps": [
+        {
+          "eval": "[...document.querySelectorAll('a.li')].find(a => { const t = a.querySelector('.li-title')?.textContent.trim() ?? ''; return t.startsWith(\"Coastal walk\"); })?.click(); 'opened'"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "eval": "[[\"general-assistant\", false], [\"general-documents\", false], [\"general-style\", true], [\"general-instructions\", true], [\"general-chat\", false]].forEach(([id, open]) => { const b = document.querySelector('#fold-' + id); if (b && (b.getAttribute('aria-expanded') === 'true') !== open) b.click(); }); 'folds'"
+        }
+      ],
+      "spots": [
+        ".branch-nav",
+        "#fold-general-style",
+        "#fold-general-instructions",
+        ".list-head a.btn",
+        "#composer-send"
+      ]
+    },
+    {
+      "name": "picture-question",
+      "page": "general-chat",
+      "folder": "made-up",
+      "address": "general",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".composer textarea",
+      "steps": [
+        {
+          "eval": "[...document.querySelectorAll('a.li')].find(a => { const t = a.querySelector('.li-title')?.textContent.trim() ?? ''; return t.startsWith(\"Where is this harbour\"); })?.click(); 'opened'"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "eval": "[[\"general-assistant\", false], [\"general-documents\", false], [\"general-style\", true], [\"general-instructions\", true], [\"general-chat\", false]].forEach(([id, open]) => { const b = document.querySelector('#fold-' + id); if (b && (b.getAttribute('aria-expanded') === 'true') !== open) b.click(); }); 'folds'"
+        },
+        {
+          "eval": "document.querySelector('details.thinking').open = true; 'open'"
+        },
+        {
+          "wait": 800
+        }
+      ],
+      "spots": [
+        ".msg-picture",
+        "details.thinking",
+        "#composer-attach"
+      ]
+    },
+    {
+      "name": "chat-documents",
+      "page": "general-chat",
+      "folder": "made-up",
+      "address": "general",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".composer textarea",
+      "steps": [
+        {
+          "eval": "[...document.querySelectorAll('a.li')].find(a => { const t = a.querySelector('.li-title')?.textContent.trim() ?? ''; return t === \"Ferry times to the island\"; })?.click(); 'opened'"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "eval": "[[\"general-assistant\", false], [\"general-documents\", true], [\"general-style\", false], [\"general-instructions\", false], [\"general-chat\", false]].forEach(([id, open]) => { const b = document.querySelector('#fold-' + id); if (b && (b.getAttribute('aria-expanded') === 'true') !== open) b.click(); }); 'folds'"
+        },
+        {
+          "wait": 800
+        }
+      ],
+      "spots": [
+        "#fold-general-documents",
+        ".sources",
+        ".cite"
+      ]
+    },
+    {
+      "name": "assistants",
+      "page": "general-chat",
+      "folder": "made-up",
+      "address": "general/library",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".list .li",
+      "steps": [
+        {
+          "eval": "[...document.querySelectorAll('.list .li')].find(e => e.querySelector('.li-title')?.textContent.trim() === 'Coder')?.click(); 'opened'"
+        },
+        {
+          "wait": 1200
+        }
+      ],
+      "spots": [
+        "#library-new-assistant",
+        "#library-new-prompt",
+        ".list .li.active"
+      ]
+    },
+    {
+      "name": "character-page",
+      "page": "characters",
+      "folder": "made-up",
+      "address": "characters",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".list .li",
+      "steps": [
+        {
+          "eval": "[...document.querySelectorAll('a.li')].find(a => { const t = a.querySelector('.li-title')?.textContent.trim() ?? ''; return t === \"Biscuit\"; })?.click(); 'opened'"
+        },
+        {
+          "wait": 1500
+        }
+      ],
+      "spots": [
+        ".main .btn.primary",
+        "a[href^='story/new?character']",
+        "a[href$='/edit']",
+        "a[href$='/lore']"
+      ]
+    },
+    {
+      "name": "character-looks",
+      "page": "characters",
+      "folder": "made-up",
+      "address": "characters",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".list .li",
+      "steps": [
+        {
+          "eval": "[...document.querySelectorAll('a.li')].find(a => { const t = a.querySelector('.li-title')?.textContent.trim() ?? ''; return t === \"Biscuit\"; })?.click(); 'opened'"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "eval": "document.querySelector(\"a[href$='/edit']\").click(); 'clicked'"
+        },
+        {
+          "wait": 2000
+        },
+        {
+          "eval": "document.querySelector(\".editor-tabs [data-tab=looks]\").click(); 'clicked'"
+        },
+        {
+          "wait": 1000
+        },
+        {
+          "eval": "(() => { const s = document.querySelector(\".editor-tab[data-tab=looks] select:not(#looks-lora)\"); const o = [...s.options].find(o => o.text.trim().startsWith(\"Chatterbox\")); if (!o) return 'GUIDE-TIMEOUT option ' + \"Chatterbox\"; s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return 'picked ' + o.value; })()"
+        },
+        {
+          "wait": 1000
+        }
+      ],
+      "spots": [
+        ".editor-tabs [data-tab=looks]",
+        "#looks-tags",
+        "#looks-from-portrait",
+        "#voice-own-speed",
+        "#editor-save"
+      ]
+    },
+    {
+      "name": "character-chat",
+      "page": "characters",
+      "folder": "made-up",
+      "address": "characters",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".list .li",
+      "steps": [
+        {
+          "eval": "[...document.querySelectorAll('a.li')].find(a => { const t = a.querySelector('.li-title')?.textContent.trim() ?? ''; return t === \"Mara\"; })?.click(); 'opened'"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "eval": "document.querySelector(\"a.li[href^='characters/chat/']\").click(); 'clicked'"
+        },
+        {
+          "wait": 2000
+        },
+        {
+          "eval": "(async () => { for (let i = 0; i < 50 && [...document.images].some(im => !im.complete); i++) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 300)); const sc = [...document.querySelectorAll('.main, .main *')].find(e => e.scrollHeight > e.clientHeight + 5 && /auto|scroll/.test(getComputedStyle(e).overflowY)); if (sc) sc.scrollTop = sc.scrollHeight; return sc ? 'scrolled' : 'no scroll'; })()"
+        },
+        {
+          "eval": "[[\"character-persona\", true], [\"character-style\", false], [\"character-instructions\", false], [\"character-note\", false], [\"character-memory\", true], [\"character-documents\", false], [\"character-chat\", false]].forEach(([id, open]) => { const b = document.querySelector('#fold-' + id); if (b && (b.getAttribute('aria-expanded') === 'true') !== open) b.click(); }); 'folds'"
+        },
+        {
+          "wait": 800
+        }
+      ],
+      "spots": [
+        "button.illustration",
+        "#fold-character-memory",
+        "#fold-character-persona",
+        "#composer-send"
+      ]
+    },
+    {
+      "name": "group-chat",
+      "page": "characters",
+      "folder": "made-up",
+      "address": "characters",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".list .li",
+      "steps": [
+        {
+          "eval": "[...document.querySelectorAll('a.li')].find(a => { const t = a.querySelector('.li-title')?.textContent.trim() ?? ''; return t === \"Biscuit and Mara\"; })?.click(); 'opened'"
+        },
+        {
+          "wait": 2000
+        },
+        {
+          "eval": "[[\"group-members\", true], [\"group-order\", true], [\"group-persona\", false], [\"group-style\", false], [\"group-instructions\", false], [\"group-note\", false], [\"group-memory\", false], [\"group-documents\", false], [\"group-chat\", false]].forEach(([id, open]) => { const b = document.querySelector('#fold-' + id); if (b && (b.getAttribute('aria-expanded') === 'true') !== open) b.click(); }); 'folds'"
+        },
+        {
+          "wait": 800
+        }
+      ],
+      "spots": [
+        "#fold-group-members",
+        "#fold-group-order",
+        ".speak-row"
+      ]
+    },
+    {
+      "name": "personas",
+      "page": "characters",
+      "folder": "made-up",
+      "address": "characters/personas",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".main",
+      "steps": [
+        {
+          "wait": 1000
+        },
+        {
+          "eval": "[...document.querySelectorAll('*')].filter(e => e.scrollTop > 0).forEach(e => e.scrollTop = 0); 'top'"
+        },
+        {
+          "wait": 300
+        }
+      ],
+      "spots": [
+        "#generate-picture",
+        "#looks-tags",
+        "#looks-lora-input"
+      ]
+    },
+    {
+      "name": "story-new",
+      "page": "stories",
+      "folder": "made-up",
+      "address": "story/new",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".editor-tabs",
+      "steps": [
+        {
+          "wait": 800
+        }
+      ],
+      "spots": [
+        ".editor-tabs",
+        "#editor-save"
+      ]
+    },
+    {
+      "name": "adventure",
+      "page": "stories",
+      "folder": "made-up",
+      "address": "story",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".list .li",
+      "steps": [
+        {
+          "eval": "[...document.querySelectorAll('a.li')].find(a => { const t = a.querySelector('.li-title')?.textContent.trim() ?? ''; return t === \"The Island Ferry\"; })?.click(); 'opened'"
+        },
+        {
+          "wait": 2000
+        },
+        {
+          "eval": "(async () => { for (let i = 0; i < 50 && [...document.images].some(im => !im.complete); i++) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 300)); const sc = [...document.querySelectorAll('.main, .main *')].find(e => e.scrollHeight > e.clientHeight + 5 && /auto|scroll/.test(getComputedStyle(e).overflowY)); if (sc) sc.scrollTop = sc.scrollHeight; return sc ? 'scrolled' : 'no scroll'; })()"
+        },
+        {
+          "eval": "[[\"story-about\", true], [\"story-state\", true], [\"story-style\", false], [\"story-memory\", false], [\"story-documents\", false], [\"story-export\", false], [\"story-chat\", false]].forEach(([id, open]) => { const b = document.querySelector('#fold-' + id); if (b && (b.getAttribute('aria-expanded') === 'true') !== open) b.click(); }); 'folds'"
+        },
+        {
+          "wait": 800
+        }
+      ],
+      "spots": [
+        ".choices",
+        "#fold-story-state",
+        "#composer-send"
+      ]
+    },
+    {
+      "name": "branch-map",
+      "page": "stories",
+      "folder": "made-up",
+      "address": "story",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".list .li",
+      "steps": [
+        {
+          "eval": "[...document.querySelectorAll('a.li')].find(a => { const t = a.querySelector('.li-title')?.textContent.trim() ?? ''; return t === \"The Island Ferry\"; })?.click(); 'opened'"
+        },
+        {
+          "wait": 2000
+        },
+        {
+          "eval": "(async () => { for (let i = 0; i < 50 && [...document.images].some(im => !im.complete); i++) await new Promise(r => setTimeout(r, 100)); await new Promise(r => setTimeout(r, 300)); const sc = [...document.querySelectorAll('.main, .main *')].find(e => e.scrollHeight > e.clientHeight + 5 && /auto|scroll/.test(getComputedStyle(e).overflowY)); if (sc) sc.scrollTop = sc.scrollHeight; return sc ? 'scrolled' : 'no scroll'; })()"
+        },
+        {
+          "eval": "(() => { const b = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === \"Branch map\"); if (!b) return 'GUIDE-TIMEOUT button ' + \"Branch map\"; b.click(); return 'clicked'; })()"
+        },
+        {
+          "wait": 1200
+        }
+      ],
+      "spots": [
+        ".map-scroll"
+      ]
+    },
+    {
+      "name": "written-story",
+      "page": "stories",
+      "folder": "made-up",
+      "address": "story",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".list .li",
+      "steps": [
+        {
+          "eval": "[...document.querySelectorAll('a.li')].find(a => { const t = a.querySelector('.li-title')?.textContent.trim() ?? ''; return t === \"The Lighthouse Cat\"; })?.click(); 'opened'"
+        },
+        {
+          "wait": 2000
+        },
+        {
+          "eval": "[[\"story-about\", true], [\"story-outline\", true], [\"story-style\", false], [\"story-memory\", false], [\"story-documents\", false], [\"story-export\", true], [\"story-chat\", false]].forEach(([id, open]) => { const b = document.querySelector('#fold-' + id); if (b && (b.getAttribute('aria-expanded') === 'true') !== open) b.click(); }); 'folds'"
+        },
+        {
+          "wait": 800
+        }
+      ],
+      "spots": [
+        "#fold-story-outline",
+        "#fold-story-export",
+        "#composer-send"
+      ]
+    },
+    {
+      "name": "kept-picture",
+      "page": "images",
+      "folder": "made-up",
+      "address": "images/kept",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".kept-item",
+      "steps": [
+        {
+          "eval": "document.querySelector(\".kept-item[title*='lighthouse']\").click(); 'clicked'"
+        },
+        {
+          "eval": "(async () => { for (let i = 0; i < 150; i++) { if (document.querySelector(\"#kept-large\")) return 'ready'; await new Promise(r => setTimeout(r, 200)); } return 'GUIDE-TIMEOUT ' + \"#kept-large\"; })()"
+        },
+        {
+          "wait": 1500
+        }
+      ],
+      "spots": [
+        "#kept-large",
+        "#kept-letter",
+        "#kept-like",
+        "#kept-upscale",
+        "#kept-animate"
+      ]
+    },
+    {
+      "name": "lettering",
+      "page": "images",
+      "folder": "made-up",
+      "address": "images/kept",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".kept-item",
+      "steps": [
+        {
+          "eval": "document.querySelector(\".kept-item[title*='lighthouse']\").click(); 'clicked'"
+        },
+        {
+          "eval": "(async () => { for (let i = 0; i < 150; i++) { if (document.querySelector(\"#kept-letter\")) return 'ready'; await new Promise(r => setTimeout(r, 200)); } return 'GUIDE-TIMEOUT ' + \"#kept-letter\"; })()"
+        },
+        {
+          "wait": 800
+        },
+        {
+          "eval": "document.querySelector(\"#kept-letter\").click(); 'clicked'"
+        },
+        {
+          "eval": "(async () => { for (let i = 0; i < 150; i++) { if (document.querySelector(\"#lettering-canvas\")) return 'ready'; await new Promise(r => setTimeout(r, 200)); } return 'GUIDE-TIMEOUT ' + \"#lettering-canvas\"; })()"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "eval": "document.querySelector(\".lettering-piece[data-piece='0']\").click(); 'clicked'"
+        },
+        {
+          "wait": 800
+        }
+      ],
+      "spots": [
+        "#lettering-canvas",
+        "#lettering-find",
+        "#lettering-add",
+        "#lettering-words",
+        "#lettering-save"
+      ]
+    },
+    {
+      "name": "video-make",
+      "page": "video",
+      "folder": "made-up",
+      "address": "images/kept",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".kept-item",
+      "steps": [
+        {
+          "eval": "document.querySelector(\".kept-item[title*='lighthouse']\").click(); 'clicked'"
+        },
+        {
+          "eval": "(async () => { for (let i = 0; i < 150; i++) { if (document.querySelector(\"#kept-animate\")) return 'ready'; await new Promise(r => setTimeout(r, 200)); } return 'GUIDE-TIMEOUT ' + \"#kept-animate\"; })()"
+        },
+        {
+          "wait": 800
+        },
+        {
+          "eval": "document.querySelector(\"#kept-animate\").click(); 'clicked'"
+        },
+        {
+          "eval": "(async () => { for (let i = 0; i < 150; i++) { if (document.querySelector(\"#video-prompt\")) return 'ready'; await new Promise(r => setTimeout(r, 200)); } return 'GUIDE-TIMEOUT ' + \"#video-prompt\"; })()"
+        },
+        {
+          "wait": 2000
+        },
+        {
+          "eval": "(() => { const e = document.querySelector(\"#video-prompt\"); e.value = \"Small waves roll into the harbor at sunrise and a moored sailboat rocks gently, as the camera slowly pushes in.\"; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return 'set'; })()"
+        },
+        {
+          "wait": 800
+        },
+        {
+          "eval": "(() => { const s = document.querySelector(\"#video-model-pick\"); const o = [...s.options].find(o => o.text.trim().startsWith(\"Wan 2.2 I2V 14B\")); if (!o) return 'GUIDE-TIMEOUT option ' + \"Wan 2.2 I2V 14B\"; s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return 'picked ' + o.value; })()"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "eval": "[[\"video-model\", true], [\"video-length\", true], [\"video-uses\", true], [\"video-seed\", false]].forEach(([id, open]) => { const b = document.querySelector('#fold-' + id); if (b && (b.getAttribute('aria-expanded') === 'true') !== open) b.click(); }); 'folds'"
+        },
+        {
+          "wait": 600
+        },
+        {
+          "eval": "(async () => { const want = \"8 seconds\"; for (let i = 0; i < 20; i++) { const r = document.querySelector('#video-length-pick'); if (!r) return 'GUIDE-TIMEOUT slider'; if (document.querySelector('#video-length-value')?.textContent.trim() === want) return 'at ' + want; r.value = String(i); r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); await new Promise(res => setTimeout(res, 400)); } return 'GUIDE-TIMEOUT length ' + want; })()"
+        },
+        {
+          "wait": 800
+        }
+      ],
+      "spots": [
+        "#video-model-pick",
+        "#video-length-pick",
+        "#video-length-pieces",
+        "#video-frame",
+        "#video-prompt",
+        "#video-write",
+        "#video-draw"
+      ],
+      "shows": [
+        "video"
+      ]
+    },
+    {
+      "name": "kept-video",
+      "page": "video",
+      "folder": "made-up",
+      "address": "video/kept",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".kept-clip",
+      "steps": [
+        {
+          "eval": "document.querySelector(\".kept-clip\").click(); 'clicked'"
+        },
+        {
+          "eval": "(async () => { for (let i = 0; i < 150; i++) { if (document.querySelector(\"#kept-clip-player\")) return 'ready'; await new Promise(r => setTimeout(r, 200)); } return 'GUIDE-TIMEOUT ' + \"#kept-clip-player\"; })()"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "eval": "(async () => { const v = document.querySelector('#kept-clip-player'); for (let i = 0; i < 50 && v.readyState < 2; i++) await new Promise(r => setTimeout(r, 100)); v.pause(); const done = new Promise(r => v.addEventListener('seeked', r, { once: true })); v.currentTime = 2.5; await Promise.race([done, new Promise(r => setTimeout(r, 3000))]); await new Promise(r => setTimeout(r, 500)); return 'at ' + v.currentTime; })()"
+        }
+      ],
+      "spots": [
+        "#kept-clip-player",
+        "#kept-clip-continue",
+        "#kept-clip-like",
+        "#kept-clip-save"
+      ],
+      "volatile": [
+        "#kept-clip-meta"
+      ]
+    },
+    {
+      "name": "voice-settings",
+      "page": "voice",
+      "folder": "made-up",
+      "address": "settings/voice",
+      "width": 1400,
+      "height": 860,
+      "waitFor": "#set-voice",
+      "steps": [
+        {
+          "wait": 800
+        }
+      ],
+      "spots": [
+        "#set-voice",
+        "#set-voice-speed",
+        "#set-voice-speeds",
+        "#cloned-list",
+        "#cloned-make"
+      ]
+    },
+    {
+      "name": "voice-buttons",
+      "page": "voice",
+      "folder": "made-up",
+      "address": "general",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".composer textarea",
+      "steps": [
+        {
+          "eval": "[...document.querySelectorAll('a.li')].find(a => { const t = a.querySelector('.li-title')?.textContent.trim() ?? ''; return t.startsWith(\"Coastal walk\"); })?.click(); 'opened'"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "eval": "[[\"general-assistant\", false], [\"general-documents\", false], [\"general-style\", true], [\"general-instructions\", true], [\"general-chat\", false]].forEach(([id, open]) => { const b = document.querySelector('#fold-' + id); if (b && (b.getAttribute('aria-expanded') === 'true') !== open) b.click(); }); 'folds'"
+        }
+      ],
+      "spots": [
+        "#composer-mic",
+        "#composer-handsfree",
+        "#composer-autoread",
+        ".msg.ai .msg-actions"
+      ]
+    },
+    {
+      "name": "get-pictures",
+      "page": "models",
+      "folder": "made-up",
+      "address": "models/get-pictures",
+      "width": 1400,
+      "height": 860,
+      "waitFor": "#kind-downloads",
+      "steps": [
+        {
+          "wait": 1500
+        }
+      ],
+      "spots": [
+        "#kind-qwen-image",
+        "#kind-qwen-image-fit",
+        "#kind-optional-label"
+      ]
+    },
+    {
+      "name": "get-video",
+      "page": "models",
+      "folder": "made-up",
+      "address": "models/get-video",
+      "width": 1400,
+      "height": 860,
+      "waitFor": "#video-downloads",
+      "steps": [
+        {
+          "wait": 1500
+        }
+      ],
+      "spots": [
+        "#video-set",
+        "#video-kind-wan22-i2v-14b",
+        "#video-kind-wan22-i2v-14b-fit"
+      ]
+    },
+    {
+      "name": "video-here",
+      "page": "models",
+      "folder": "made-up",
+      "address": "models/video",
+      "width": 1400,
+      "height": 860,
+      "waitFor": "#video-here",
+      "steps": [
+        {
+          "wait": 1500
+        },
+        {
+          "eval": "document.querySelector('#ltx-checkpoints-head')?.scrollIntoView({ block: 'start' }); 'ltx'"
+        },
+        {
+          "wait": 600
+        }
+      ],
+      "spots": [
+        "#ltx-checkpoints",
+        "#open-ltx-folder"
+      ]
+    },
+    {
+      "name": "engines",
+      "page": "models",
+      "folder": "made-up",
+      "address": "models/engines",
+      "width": 1400,
+      "height": 860,
+      "waitFor": "#chat-engine",
+      "steps": [
+        {
+          "wait": 1500
+        }
+      ],
+      "spots": [
+        "#chat-engine",
+        "#picture-engine",
+        "#voice-engine"
+      ]
+    },
+    {
+      "name": "video-loras",
+      "page": "models",
+      "folder": "made-up",
+      "address": "models/video/loras",
+      "width": 1400,
+      "height": 860,
+      "waitFor": "#video-loras",
+      "steps": [
+        {
+          "wait": 1500
+        }
+      ],
+      "spots": [
+        "#video-loras-find",
+        "#video-loras",
+        "#video-loras-unusable"
+      ]
+    },
+    {
+      "name": "privacy",
+      "page": "privacy-and-backups",
+      "folder": "made-up",
+      "address": "settings/privacy",
+      "width": 1400,
+      "height": 860,
+      "waitFor": "#set-lock",
+      "steps": [
+        {
+          "wait": 800
+        }
+      ],
+      "spots": [
+        "#set-lock .btn.primary",
+        "#set-lock .warn",
+        "#nav-settings"
+      ]
+    },
+    {
+      "name": "recovery-key",
+      "page": "privacy-and-backups",
+      "folder": "made-up",
+      "address": "settings/privacy",
+      "width": 1400,
+      "height": 860,
+      "waitFor": "#set-lock",
+      "steps": [
+        {
+          "eval": "[...document.querySelectorAll('#set-lock button')].find(b => b.textContent.includes('Lock DOG.ai with a password')).click(); 'clicked'"
+        },
+        {
+          "eval": "(async () => { for (let i = 0; i < 100; i++) { if (document.querySelector(\"input[name=new-password]\")) return 'ready'; await new Promise(r => setTimeout(r, 200)); } return 'GUIDE-TIMEOUT ' + \"input[name=new-password]\"; })()"
+        },
+        {
+          "mouse": "input[name=new-password]"
+        },
+        {
+          "type": "saltmere lighthouse ferry"
+        },
+        {
+          "wait": 300
+        },
+        {
+          "mouse": "input[name=repeat-password]"
+        },
+        {
+          "type": "saltmere lighthouse ferry"
+        },
+        {
+          "wait": 300
+        },
+        {
+          "press": "enter"
+        },
+        {
+          "eval": "(async () => { for (let i = 0; i < 300; i++) { if (document.querySelector(\".recovery-key\")) return 'ready'; await new Promise(r => setTimeout(r, 200)); } return 'GUIDE-TIMEOUT ' + \".recovery-key\"; })()"
+        },
+        {
+          "wait": 600
+        }
+      ],
+      "spots": [
+        ".recovery-key"
+      ],
+      "volatile": [
+        ".recovery-key"
+      ]
+    },
+    {
+      "name": "backup",
+      "page": "privacy-and-backups",
+      "folder": "made-up",
+      "address": "settings/backup",
+      "width": 1400,
+      "height": 860,
+      "waitFor": "#set-backup",
+      "steps": [
+        {
+          "wait": 800
+        }
+      ],
+      "spots": [
+        "#set-backup > .row .btn:nth-child(1)",
+        "#set-backup > .row .btn:nth-child(2)"
+      ]
+    },
+    {
+      "name": "settings-chats",
+      "page": "settings-and-help",
+      "folder": "made-up",
+      "address": "settings/chats",
+      "width": 1400,
+      "height": 860,
+      "waitFor": "#general-thinking",
+      "steps": [],
+      "spots": [
+        "#settings-search",
+        "#general-thinking",
+        "#roleplay-thinking",
+        "#story-thinking"
+      ]
+    },
+    {
+      "name": "settings-windows",
+      "page": "settings-and-help",
+      "folder": "made-up",
+      "address": "settings/windows",
+      "width": 1400,
+      "height": 860,
+      "waitFor": "#set-tray",
+      "steps": [],
+      "spots": [
+        "#set-tray",
+        "#set-close-to-tray",
+        "#set-dictate-anywhere"
+      ]
+    },
+    {
+      "name": "search",
+      "page": "settings-and-help",
+      "folder": "made-up",
+      "address": "search",
+      "width": 1400,
+      "height": 860,
+      "waitFor": "#search-jump",
+      "steps": [
+        {
+          "mouse": "input[type=search]"
+        },
+        {
+          "type": "ferry"
+        },
+        {
+          "press": "enter"
+        },
+        {
+          "wait": 1200
+        }
+      ],
+      "spots": [
+        "input[type=search]",
+        ".hit",
+        ".hit-snippet"
+      ]
+    },
+    {
+      "name": "images-make",
+      "page": "images",
+      "folder": "made-up",
+      "kind": "live",
+      "address": "images/kept",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".kept-item",
+      "steps": [
+        {
+          "eval": "document.querySelector(\".kept-item[title*='shop window']\").click(); 'clicked'"
+        },
+        {
+          "eval": "(async () => { for (let i = 0; i < 150; i++) { if (document.querySelector(\"#kept-like\")) return 'ready'; await new Promise(r => setTimeout(r, 200)); } return 'GUIDE-TIMEOUT ' + \"#kept-like\"; })()"
+        },
+        {
+          "wait": 800
+        },
+        {
+          "eval": "document.querySelector(\"#kept-like\").click(); 'clicked'"
+        },
+        {
+          "eval": "(async () => { for (let i = 0; i < 150; i++) { if (document.querySelector(\"#images-prompt\")) return 'ready'; await new Promise(r => setTimeout(r, 200)); } return 'GUIDE-TIMEOUT ' + \"#images-prompt\"; })()"
+        },
+        {
+          "wait": 1200
+        },
+        {
+          "eval": "[[\"images-model\", true], [\"images-loras\", true], [\"images-size\", false], [\"images-sampling\", false], [\"images-seed\", true], [\"images-hires\", false], [\"images-count\", false]].forEach(([id, open]) => { const b = document.querySelector('#fold-' + id); if (b && (b.getAttribute('aria-expanded') === 'true') !== open) b.click(); }); 'folds'"
+        },
+        {
+          "wait": 800
+        },
+        {
+          "eval": "document.querySelector(\"#images-seed-keep\").click(); 'clicked'"
+        },
+        {
+          "wait": 800
+        },
+        {
+          "eval": "document.querySelector(\"#images-draw\").click(); 'clicked'"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "eval": "(async () => { for (let i = 0; i < 900; i++) { if (!document.querySelector(\"#images-cancel\")) return 'gone'; await new Promise(r => setTimeout(r, 200)); } return 'GUIDE-TIMEOUT still there: ' + \"#images-cancel\"; })()"
+        },
+        {
+          "eval": "(async () => { for (let i = 0; i < 150; i++) { if (document.querySelector(\"#images-picture\")) return 'ready'; await new Promise(r => setTimeout(r, 200)); } return 'GUIDE-TIMEOUT ' + \"#images-picture\"; })()"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "eval": "[[\"images-seed\", false]].forEach(([id, open]) => { const b = document.querySelector('#fold-' + id); if (b && (b.getAttribute('aria-expanded') === 'true') !== open) b.click(); }); 'folds'"
+        },
+        {
+          "wait": 600
+        }
+      ],
+      "spots": [
+        "#images-checkpoint",
+        "#images-prompt",
+        "#images-bubbles",
+        "#images-write",
+        "#images-keep",
+        "#images-animate",
+        "#images-draw"
+      ],
+      "volatile": [
+        "#images-meta",
+        "#images-note"
+      ]
+    },
+    {
+      "name": "images-words",
+      "page": "images",
+      "folder": "made-up",
+      "kind": "live",
+      "address": "images",
+      "width": 1400,
+      "height": 860,
+      "waitFor": "#images-checkpoint",
+      "steps": [
+        {
+          "wait": 800
+        },
+        {
+          "eval": "[[\"images-model\", true], [\"images-loras\", false], [\"images-size\", true], [\"images-sampling\", false], [\"images-seed\", false], [\"images-hires\", false], [\"images-count\", false]].forEach(([id, open]) => { const b = document.querySelector('#fold-' + id); if (b && (b.getAttribute('aria-expanded') === 'true') !== open) b.click(); }); 'folds'"
+        },
+        {
+          "wait": 600
+        },
+        {
+          "eval": "(() => { const s = document.querySelector(\"#images-checkpoint\"); const o = [...s.options].find(o => o.text.trim().startsWith(\"Qwen-Image-2512\")); if (!o) return 'GUIDE-TIMEOUT option ' + \"Qwen-Image-2512\"; s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return 'picked ' + o.value; })()"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "eval": "(() => { const e = document.querySelector(\"#images-prompt\"); e.value = \"A cozy bakery shop window at sunrise, loaves and pastries on wooden shelves, and a hand-painted sign above the door that reads \\\"Fresh Bread Daily\\\".\"; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return 'set'; })()"
+        },
+        {
+          "wait": 600
+        },
+        {
+          "eval": "(() => { const e = document.querySelector(\"#images-negative\"); e.value = \"\"; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return 'set'; })()"
+        },
+        {
+          "wait": 600
+        },
+        {
+          "eval": "[[\"images-seed\", true]].forEach(([id, open]) => { const b = document.querySelector('#fold-' + id); if (b && (b.getAttribute('aria-expanded') === 'true') !== open) b.click(); }); 'folds'"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "eval": "(() => { const e = document.querySelector(\"#images-seed-number\"); e.value = \"4242\"; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return 'set'; })()"
+        },
+        {
+          "wait": 800
+        },
+        {
+          "eval": "[[\"images-seed\", false]].forEach(([id, open]) => { const b = document.querySelector('#fold-' + id); if (b && (b.getAttribute('aria-expanded') === 'true') !== open) b.click(); }); 'folds'"
+        },
+        {
+          "wait": 500
+        },
+        {
+          "eval": "document.querySelector(\"#images-draw\").click(); 'clicked'"
+        },
+        {
+          "wait": 2000
+        },
+        {
+          "eval": "(async () => { for (let i = 0; i < 1500; i++) { if (!document.querySelector(\"#images-cancel\")) return 'gone'; await new Promise(r => setTimeout(r, 200)); } return 'GUIDE-TIMEOUT still there: ' + \"#images-cancel\"; })()"
+        },
+        {
+          "eval": "(async () => { for (let i = 0; i < 150; i++) { if (document.querySelector(\"#images-picture\")) return 'ready'; await new Promise(r => setTimeout(r, 200)); } return 'GUIDE-TIMEOUT ' + \"#images-picture\"; })()"
+        },
+        {
+          "wait": 1500
+        }
+      ],
+      "spots": [
+        "#images-checkpoint",
+        "#images-kind-about",
+        "#images-prose",
+        "#images-picture",
+        "#images-draw"
+      ],
+      "volatile": [
+        "#images-meta",
+        "#images-note"
+      ],
+      "after": [
+        {
+          "eval": "(() => { const s = document.querySelector(\"#images-checkpoint\"); const o = [...s.options].find(o => o.text.trim().startsWith(\"illustrious_novaCartoonXL_v60\")); if (!o) return 'GUIDE-TIMEOUT option ' + \"illustrious_novaCartoonXL_v60\"; s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return 'picked ' + o.value; })()"
+        },
+        {
+          "wait": 1200
+        }
+      ]
+    }
+  ]
+}

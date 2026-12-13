@@ -1,0 +1,1196 @@
+{
+  "recommended": {
+    "page": "getting-started",
+    "address": "models",
+    "spots": [
+      {
+        "sel": "#downloads-tray",
+        "x": 0.5921,
+        "y": 0.014,
+        "w": 0.0796,
+        "h": 0.0382
+      },
+      {
+        "sel": "#connection-state",
+        "x": 0.8124,
+        "y": 0.7172,
+        "w": 0.0264,
+        "h": 0.0171
+      },
+      {
+        "sel": "#hardware-panel",
+        "x": 0.8033,
+        "y": 0.0163,
+        "w": 0.1867,
+        "h": 0.2696
+      },
+      {
+        "sel": ".download-btn",
+        "x": 0.6978,
+        "y": 0.2978,
+        "w": 0.0607,
+        "h": 0.0382
+      }
+    ]
+  },
+  "default-model": {
+    "page": "getting-started",
+    "address": "models/library",
+    "spots": [
+      {
+        "sel": "#default-general",
+        "x": 0.2476,
+        "y": 0.2154,
+        "w": 0.2498,
+        "h": 0.0357
+      },
+      {
+        "sel": "#default-context",
+        "x": 0.2476,
+        "y": 0.4408,
+        "w": 0.1571,
+        "h": 0.0357
+      },
+      {
+        "sel": "[data-model='Qwen3.5-9B-Q8_0'] .load-btn",
+        "x": 0.6909,
+        "y": 0.9086,
+        "w": 0.0381,
+        "h": 0.0382
+      },
+      {
+        "sel": "#card-loaded",
+        "x": 0.8124,
+        "y": 0.3949,
+        "w": 0.1686,
+        "h": 0.0193
+      }
+    ]
+  },
+  "first-reply": {
+    "page": "getting-started",
+    "address": "general",
+    "spots": [
+      {
+        "sel": ".head-tools .model-btn",
+        "x": 0.6711,
+        "y": 0.014,
+        "w": 0.0794,
+        "h": 0.0382
+      },
+      {
+        "sel": ".composer textarea",
+        "x": 0.2448,
+        "y": 0.9078,
+        "w": 0.3538,
+        "h": 0.0395
+      },
+      {
+        "sel": "#composer-send",
+        "x": 0.7333,
+        "y": 0.9091,
+        "w": 0.0391,
+        "h": 0.0382
+      },
+      {
+        "sel": ".msg.ai .msg-actions",
+        "x": 0.27,
+        "y": 0.3345,
+        "w": 0.5086,
+        "h": 0.0193
+      }
+    ]
+  },
+  "main-parts": {
+    "page": "finding-your-way",
+    "address": "general",
+    "spots": [
+      {
+        "sel": ".nav a[href='general']",
+        "x": 0.0033,
+        "y": 0.0628,
+        "w": 0.0386,
+        "h": 0.0628
+      },
+      {
+        "sel": ".list-head a.btn",
+        "x": 0.1558,
+        "y": 0.0163,
+        "w": 0.0566,
+        "h": 0.0382
+      },
+      {
+        "sel": ".composer textarea",
+        "x": 0.2448,
+        "y": 0.9078,
+        "w": 0.3538,
+        "h": 0.0395
+      },
+      {
+        "sel": "#fold-general-style",
+        "x": 0.8038,
+        "y": 0.12,
+        "w": 0.1857,
+        "h": 0.0395
+      },
+      {
+        "sel": "#aside-toggle",
+        "x": 0.7562,
+        "y": 0.0148,
+        "w": 0.0224,
+        "h": 0.0364
+      },
+      {
+        "sel": "#nav-search",
+        "x": 0.0033,
+        "y": 0.8058,
+        "w": 0.0386,
+        "h": 0.0628
+      },
+      {
+        "sel": "#nav-settings",
+        "x": 0.0033,
+        "y": 0.8802,
+        "w": 0.0386,
+        "h": 0.0628
+      }
+    ]
+  },
+  "quick-jump": {
+    "page": "finding-your-way",
+    "address": "general",
+    "spots": [
+      {
+        "sel": "#jump-input",
+        "x": 0.3019,
+        "y": 0.1147,
+        "w": 0.39,
+        "h": 0.0342
+      },
+      {
+        "sel": "#jump-list",
+        "x": 0.2719,
+        "y": 0.1637,
+        "w": 0.4562,
+        "h": 0.4328
+      }
+    ]
+  },
+  "looks": {
+    "page": "finding-your-way",
+    "address": "settings/appearance",
+    "spots": [
+      {
+        "sel": "#settings-search",
+        "x": 0.0543,
+        "y": 0.0442,
+        "w": 0.161,
+        "h": 0.0382
+      },
+      {
+        "sel": "#look-label",
+        "x": 0.3312,
+        "y": 0.112,
+        "w": 0.5619,
+        "h": 0.0248
+      },
+      {
+        "sel": "#theme-label",
+        "x": 0.3312,
+        "y": 0.4652,
+        "w": 0.5619,
+        "h": 0.0248
+      }
+    ]
+  },
+  "chat": {
+    "page": "general-chat",
+    "address": "general",
+    "spots": [
+      {
+        "sel": ".branch-nav",
+        "x": 0.27,
+        "y": 0.3841,
+        "w": 0.0449,
+        "h": 0.0181
+      },
+      {
+        "sel": "#fold-general-style",
+        "x": 0.8038,
+        "y": 0.12,
+        "w": 0.1857,
+        "h": 0.0395
+      },
+      {
+        "sel": "#fold-general-instructions",
+        "x": 0.8038,
+        "y": 0.269,
+        "w": 0.1857,
+        "h": 0.0395
+      },
+      {
+        "sel": ".list-head a.btn",
+        "x": 0.1558,
+        "y": 0.0163,
+        "w": 0.0566,
+        "h": 0.0382
+      },
+      {
+        "sel": "#composer-send",
+        "x": 0.7333,
+        "y": 0.9091,
+        "w": 0.0391,
+        "h": 0.0382
+      }
+    ]
+  },
+  "picture-question": {
+    "page": "general-chat",
+    "address": "general",
+    "spots": [
+      {
+        "sel": ".msg-picture",
+        "x": 0.27,
+        "y": 0.1117,
+        "w": 0.1938,
+        "h": 0.2109
+      },
+      {
+        "sel": "details.thinking",
+        "x": 0.27,
+        "y": 0.4216,
+        "w": 0.5086,
+        "h": 0.0837
+      },
+      {
+        "sel": "#composer-attach",
+        "x": 0.6042,
+        "y": 0.9109,
+        "w": 0.0224,
+        "h": 0.0364
+      }
+    ]
+  },
+  "chat-documents": {
+    "page": "general-chat",
+    "address": "general",
+    "spots": [
+      {
+        "sel": "#fold-general-documents",
+        "x": 0.8038,
+        "y": 0.0685,
+        "w": 0.1857,
+        "h": 0.0395
+      },
+      {
+        "sel": ".sources",
+        "x": 0.27,
+        "y": 0.3102,
+        "w": 0.5086,
+        "h": 0.0243
+      },
+      {
+        "sel": ".cite",
+        "x": 0.5849,
+        "y": 0.2025,
+        "w": 0.0109,
+        "h": 0.0193
+      }
+    ]
+  },
+  "assistants": {
+    "page": "general-chat",
+    "address": "general/library",
+    "spots": [
+      {
+        "sel": "#library-new-assistant",
+        "x": 0.1758,
+        "y": 0.0163,
+        "w": 0.0366,
+        "h": 0.0382
+      },
+      {
+        "sel": "#library-new-prompt",
+        "x": 0.1758,
+        "y": 0.2501,
+        "w": 0.0366,
+        "h": 0.0382
+      },
+      {
+        "sel": ".list .li.active",
+        "x": 0.0543,
+        "y": 0.0661,
+        "w": 0.161,
+        "h": 0.0605
+      }
+    ]
+  },
+  "character-page": {
+    "page": "characters",
+    "address": "characters",
+    "spots": [
+      {
+        "sel": ".main .btn.primary",
+        "x": 0.4393,
+        "y": 0.1844,
+        "w": 0.0577,
+        "h": 0.0382
+      },
+      {
+        "sel": "a[href^='story/new?character']",
+        "x": 0.5027,
+        "y": 0.1844,
+        "w": 0.067,
+        "h": 0.0382
+      },
+      {
+        "sel": "a[href$='/edit']",
+        "x": 0.5755,
+        "y": 0.1844,
+        "w": 0.0337,
+        "h": 0.0382
+      },
+      {
+        "sel": "a[href$='/lore']",
+        "x": 0.6148,
+        "y": 0.1844,
+        "w": 0.0492,
+        "h": 0.0382
+      }
+    ]
+  },
+  "character-looks": {
+    "page": "characters",
+    "address": "characters",
+    "spots": [
+      {
+        "sel": ".editor-tabs [data-tab=looks]",
+        "x": 0.5285,
+        "y": 0.078,
+        "w": 0.0846,
+        "h": 0.0413
+      },
+      {
+        "sel": "#looks-tags",
+        "x": 0.305,
+        "y": 0.1839,
+        "w": 0.6143,
+        "h": 0.0593
+      },
+      {
+        "sel": "#looks-from-portrait",
+        "x": 0.4354,
+        "y": 0.2619,
+        "w": 0.1097,
+        "h": 0.0382
+      },
+      {
+        "sel": "#voice-own-speed",
+        "x": 0.305,
+        "y": 0.7953,
+        "w": 0.6143,
+        "h": 0.0696
+      },
+      {
+        "sel": "#editor-save",
+        "x": 0.305,
+        "y": 0.8936,
+        "w": 0.0376,
+        "h": 0.0382
+      }
+    ]
+  },
+  "character-chat": {
+    "page": "characters",
+    "address": "characters",
+    "spots": [
+      {
+        "sel": "button.illustration",
+        "x": 0.27,
+        "y": 0.3273,
+        "w": 0.4,
+        "h": 0.4346
+      },
+      {
+        "sel": "#fold-character-memory",
+        "x": 0.8038,
+        "y": 0.3331,
+        "w": 0.1857,
+        "h": 0.0395
+      },
+      {
+        "sel": "#fold-character-persona",
+        "x": 0.8038,
+        "y": 0.0171,
+        "w": 0.1857,
+        "h": 0.0395
+      },
+      {
+        "sel": "#composer-send",
+        "x": 0.7333,
+        "y": 0.9091,
+        "w": 0.0391,
+        "h": 0.0382
+      }
+    ]
+  },
+  "group-chat": {
+    "page": "characters",
+    "address": "characters",
+    "spots": [
+      {
+        "sel": "#fold-group-members",
+        "x": 0.8038,
+        "y": 0.0171,
+        "w": 0.1857,
+        "h": 0.0395
+      },
+      {
+        "sel": "#fold-group-order",
+        "x": 0.8038,
+        "y": 0.2069,
+        "w": 0.1857,
+        "h": 0.0395
+      },
+      {
+        "sel": ".speak-row",
+        "x": 0.2386,
+        "y": 0.8543,
+        "w": 0.54,
+        "h": 0.0341
+      }
+    ]
+  },
+  "personas": {
+    "page": "characters",
+    "address": "characters/personas",
+    "spots": [
+      {
+        "sel": "#generate-picture",
+        "x": 0.3713,
+        "y": 0.3099,
+        "w": 0.0864,
+        "h": 0.0382
+      },
+      {
+        "sel": "#looks-tags",
+        "x": 0.2995,
+        "y": 0.4709,
+        "w": 0.6143,
+        "h": 0.0593
+      },
+      {
+        "sel": "#looks-lora-input",
+        "x": 0.2995,
+        "y": 0.6265,
+        "w": 0.4571,
+        "h": 0.0382
+      }
+    ]
+  },
+  "story-new": {
+    "page": "stories",
+    "address": "story/new",
+    "spots": [
+      {
+        "sel": ".editor-tabs",
+        "x": 0.305,
+        "y": 0.3634,
+        "w": 0.6143,
+        "h": 0.0409
+      },
+      {
+        "sel": "#editor-save",
+        "x": 0.305,
+        "y": 0.8021,
+        "w": 0.069,
+        "h": 0.0382
+      }
+    ]
+  },
+  "adventure": {
+    "page": "stories",
+    "address": "story",
+    "spots": [
+      {
+        "sel": ".choices",
+        "x": 0.2386,
+        "y": 0.6124,
+        "w": 0.529,
+        "h": 0.2486
+      },
+      {
+        "sel": "#fold-story-state",
+        "x": 0.8038,
+        "y": 0.189,
+        "w": 0.1748,
+        "h": 0.0395
+      },
+      {
+        "sel": "#composer-send",
+        "x": 0.7337,
+        "y": 0.9091,
+        "w": 0.0386,
+        "h": 0.0382
+      }
+    ]
+  },
+  "branch-map": {
+    "page": "stories",
+    "address": "story",
+    "spots": [
+      {
+        "sel": ".map-scroll",
+        "x": 0.1905,
+        "y": 0.4352,
+        "w": 0.619,
+        "h": 0.1969
+      }
+    ]
+  },
+  "written-story": {
+    "page": "stories",
+    "address": "story",
+    "spots": [
+      {
+        "sel": "#fold-story-outline",
+        "x": 0.8038,
+        "y": 0.189,
+        "w": 0.1857,
+        "h": 0.0395
+      },
+      {
+        "sel": "#fold-story-export",
+        "x": 0.8038,
+        "y": 0.4828,
+        "w": 0.1857,
+        "h": 0.0395
+      },
+      {
+        "sel": "#composer-send",
+        "x": 0.7102,
+        "y": 0.9091,
+        "w": 0.0622,
+        "h": 0.0382
+      }
+    ]
+  },
+  "kept-picture": {
+    "page": "images",
+    "address": "images/kept",
+    "spots": [
+      {
+        "sel": "#kept-large",
+        "x": 0.2177,
+        "y": 0.1141,
+        "w": 0.5645,
+        "h": 0.6127
+      },
+      {
+        "sel": "#kept-letter",
+        "x": 0.2529,
+        "y": 0.9145,
+        "w": 0.0485,
+        "h": 0.0382
+      },
+      {
+        "sel": "#kept-like",
+        "x": 0.029,
+        "y": 0.9145,
+        "w": 0.0947,
+        "h": 0.0382
+      },
+      {
+        "sel": "#kept-upscale",
+        "x": 0.3071,
+        "y": 0.9145,
+        "w": 0.0568,
+        "h": 0.0382
+      },
+      {
+        "sel": "#kept-animate",
+        "x": 0.3696,
+        "y": 0.9145,
+        "w": 0.0591,
+        "h": 0.0382
+      }
+    ]
+  },
+  "lettering": {
+    "page": "images",
+    "address": "images/kept",
+    "spots": [
+      {
+        "sel": "#lettering-canvas",
+        "x": 0.0943,
+        "y": 0.1883,
+        "w": 0.5714,
+        "h": 0.6198
+      },
+      {
+        "sel": "#lettering-find",
+        "x": 0.681,
+        "y": 0.1883,
+        "w": 0.0708,
+        "h": 0.0382
+      },
+      {
+        "sel": "#lettering-add",
+        "x": 0.681,
+        "y": 0.2358,
+        "w": 0.0943,
+        "h": 0.0372
+      },
+      {
+        "sel": "#lettering-words",
+        "x": 0.681,
+        "y": 0.6094,
+        "w": 0.2286,
+        "h": 0.0812
+      },
+      {
+        "sel": "#lettering-save",
+        "x": 0.0905,
+        "y": 0.8404,
+        "w": 0.0376,
+        "h": 0.0382
+      }
+    ]
+  },
+  "video-make": {
+    "page": "video",
+    "address": "images/kept",
+    "spots": [
+      {
+        "sel": "#video-model-pick",
+        "x": 0.8124,
+        "y": 0.0821,
+        "w": 0.1576,
+        "h": 0.0372
+      },
+      {
+        "sel": "#video-length-pick",
+        "x": 0.8138,
+        "y": 0.2547,
+        "w": 0.1576,
+        "h": 0.0186
+      },
+      {
+        "sel": "#video-length-pieces",
+        "x": 0.8124,
+        "y": 0.3397,
+        "w": 0.1576,
+        "h": 0.0385
+      },
+      {
+        "sel": "#video-frame",
+        "x": 0.1612,
+        "y": 0.8201,
+        "w": 0.5719,
+        "h": 0.0558
+      },
+      {
+        "sel": "#video-prompt",
+        "x": 0.1612,
+        "y": 0.7319,
+        "w": 0.5719,
+        "h": 0.0812
+      },
+      {
+        "sel": "#video-write",
+        "x": 0.1055,
+        "y": 0.9091,
+        "w": 0.0845,
+        "h": 0.0382
+      },
+      {
+        "sel": "#video-draw",
+        "x": 0.693,
+        "y": 0.9091,
+        "w": 0.0401,
+        "h": 0.0382
+      }
+    ]
+  },
+  "kept-video": {
+    "page": "video",
+    "address": "video/kept",
+    "spots": [
+      {
+        "sel": "#kept-clip-player",
+        "x": 0.187,
+        "y": 0.1141,
+        "w": 0.6261,
+        "h": 0.6794
+      },
+      {
+        "sel": "#kept-clip-continue",
+        "x": 0.1295,
+        "y": 0.9145,
+        "w": 0.0879,
+        "h": 0.0382
+      },
+      {
+        "sel": "#kept-clip-like",
+        "x": 0.029,
+        "y": 0.9145,
+        "w": 0.0947,
+        "h": 0.0382
+      },
+      {
+        "sel": "#kept-clip-save",
+        "x": 0.2231,
+        "y": 0.9145,
+        "w": 0.0771,
+        "h": 0.0382
+      }
+    ]
+  },
+  "voice-settings": {
+    "page": "voice",
+    "address": "settings/voice",
+    "spots": [
+      {
+        "sel": "#set-voice",
+        "x": 0.3257,
+        "y": 0.1508,
+        "w": 0.2752,
+        "h": 0.0956
+      },
+      {
+        "sel": "#set-voice-speed",
+        "x": 0.6124,
+        "y": 0.1508,
+        "w": 0.2752,
+        "h": 0.0956
+      },
+      {
+        "sel": "#set-voice-speeds",
+        "x": 0.3257,
+        "y": 0.2626,
+        "w": 0.5619,
+        "h": 0.0619
+      },
+      {
+        "sel": "#cloned-list",
+        "x": 0.3257,
+        "y": 0.7656,
+        "w": 0.5619,
+        "h": 0.131
+      },
+      {
+        "sel": "#cloned-make",
+        "x": 0.3257,
+        "y": 0.906,
+        "w": 0.0785,
+        "h": 0.0382
+      }
+    ]
+  },
+  "voice-buttons": {
+    "page": "voice",
+    "address": "general",
+    "spots": [
+      {
+        "sel": "#composer-mic",
+        "x": 0.6547,
+        "y": 0.9109,
+        "w": 0.0224,
+        "h": 0.0364
+      },
+      {
+        "sel": "#composer-handsfree",
+        "x": 0.6799,
+        "y": 0.9109,
+        "w": 0.0224,
+        "h": 0.0364
+      },
+      {
+        "sel": "#composer-autoread",
+        "x": 0.7052,
+        "y": 0.9109,
+        "w": 0.0224,
+        "h": 0.0364
+      },
+      {
+        "sel": ".msg.ai .msg-actions",
+        "x": 0.27,
+        "y": 0.3835,
+        "w": 0.5086,
+        "h": 0.0193
+      }
+    ]
+  },
+  "get-pictures": {
+    "page": "models",
+    "address": "models/get-pictures",
+    "spots": [
+      {
+        "sel": "#kind-qwen-image",
+        "x": 0.2386,
+        "y": 0.188,
+        "w": 0.529,
+        "h": 0.2913
+      },
+      {
+        "sel": "#kind-qwen-image-fit",
+        "x": 0.2476,
+        "y": 0.2856,
+        "w": 0.4597,
+        "h": 0.0193
+      },
+      {
+        "sel": "#kind-optional-label",
+        "x": 0.2386,
+        "y": 0.498,
+        "w": 0.529,
+        "h": 0.0163
+      }
+    ]
+  },
+  "get-video": {
+    "page": "models",
+    "address": "models/get-video",
+    "spots": [
+      {
+        "sel": "#video-set",
+        "x": 0.2386,
+        "y": 0.1868,
+        "w": 0.529,
+        "h": 0.3389
+      },
+      {
+        "sel": "#video-kind-wan22-i2v-14b",
+        "x": 0.2386,
+        "y": 0.5351,
+        "w": 0.529,
+        "h": 0.3972
+      },
+      {
+        "sel": "#video-kind-wan22-i2v-14b-fit",
+        "x": 0.2476,
+        "y": 0.6716,
+        "w": 0.4597,
+        "h": 0.0385
+      }
+    ]
+  },
+  "video-here": {
+    "page": "models",
+    "address": "models/video",
+    "spots": [
+      {
+        "sel": "#ltx-checkpoints",
+        "x": 0.2386,
+        "y": 0.6667,
+        "w": 0.529,
+        "h": 0.1346
+      },
+      {
+        "sel": "#open-ltx-folder",
+        "x": 0.2386,
+        "y": 0.8106,
+        "w": 0.1345,
+        "h": 0.0382
+      }
+    ]
+  },
+  "engines": {
+    "page": "models",
+    "address": "models/engines",
+    "spots": [
+      {
+        "sel": "#chat-engine",
+        "x": 0.2386,
+        "y": 0.111,
+        "w": 0.529,
+        "h": 0.2212
+      },
+      {
+        "sel": "#picture-engine",
+        "x": 0.2386,
+        "y": 0.4553,
+        "w": 0.529,
+        "h": 0.2554
+      },
+      {
+        "sel": "#voice-engine",
+        "x": 0.2386,
+        "y": 0.7317,
+        "w": 0.529,
+        "h": 0.2554
+      }
+    ]
+  },
+  "video-loras": {
+    "page": "models",
+    "address": "models/video/loras",
+    "spots": [
+      {
+        "sel": "#video-loras-find",
+        "x": 0.2386,
+        "y": 0.2305,
+        "w": 0.3,
+        "h": 0.0382
+      },
+      {
+        "sel": "#video-loras",
+        "x": 0.2386,
+        "y": 0.2779,
+        "w": 0.529,
+        "h": 0.4682
+      },
+      {
+        "sel": "#video-loras-unusable",
+        "x": 0.2386,
+        "y": 0.7834,
+        "w": 0.529,
+        "h": 0.086
+      }
+    ]
+  },
+  "privacy": {
+    "page": "privacy-and-backups",
+    "address": "settings/privacy",
+    "spots": [
+      {
+        "sel": "#set-lock .btn.primary",
+        "x": 0.3312,
+        "y": 0.2317,
+        "w": 0.148,
+        "h": 0.0382
+      },
+      {
+        "sel": "#set-lock .warn",
+        "x": 0.3312,
+        "y": 0.1868,
+        "w": 0.5619,
+        "h": 0.0193
+      },
+      {
+        "sel": "#nav-settings",
+        "x": 0.0033,
+        "y": 0.8802,
+        "w": 0.0386,
+        "h": 0.0628
+      }
+    ]
+  },
+  "recovery-key": {
+    "page": "privacy-and-backups",
+    "address": "settings/privacy",
+    "spots": [
+      {
+        "sel": ".recovery-key",
+        "x": 0.2833,
+        "y": 0.4233,
+        "w": 0.4333,
+        "h": 0.0606
+      }
+    ]
+  },
+  "backup": {
+    "page": "privacy-and-backups",
+    "address": "settings/backup",
+    "spots": [
+      {
+        "sel": "#set-backup > .row .btn:nth-child(1)",
+        "x": 0.3312,
+        "y": 0.1798,
+        "w": 0.0771,
+        "h": 0.0382
+      },
+      {
+        "sel": "#set-backup > .row .btn:nth-child(2)",
+        "x": 0.414,
+        "y": 0.1798,
+        "w": 0.1174,
+        "h": 0.0382
+      }
+    ]
+  },
+  "settings-chats": {
+    "page": "settings-and-help",
+    "address": "settings/chats",
+    "spots": [
+      {
+        "sel": "#settings-search",
+        "x": 0.0543,
+        "y": 0.0442,
+        "w": 0.161,
+        "h": 0.0382
+      },
+      {
+        "sel": "#general-thinking",
+        "x": 0.3312,
+        "y": 0.3102,
+        "w": 0.5619,
+        "h": 0.0357
+      },
+      {
+        "sel": "#roleplay-thinking",
+        "x": 0.3312,
+        "y": 0.417,
+        "w": 0.5619,
+        "h": 0.0357
+      },
+      {
+        "sel": "#story-thinking",
+        "x": 0.3312,
+        "y": 0.5238,
+        "w": 0.5619,
+        "h": 0.0357
+      }
+    ]
+  },
+  "settings-windows": {
+    "page": "settings-and-help",
+    "address": "settings/windows",
+    "spots": [
+      {
+        "sel": "#set-tray",
+        "x": 0.3312,
+        "y": 0.1508,
+        "w": 0.5619,
+        "h": 0.0227
+      },
+      {
+        "sel": "#set-close-to-tray",
+        "x": 0.3312,
+        "y": 0.1897,
+        "w": 0.5619,
+        "h": 0.0227
+      },
+      {
+        "sel": "#set-dictate-anywhere",
+        "x": 0.3312,
+        "y": 0.2287,
+        "w": 0.5619,
+        "h": 0.0441
+      }
+    ]
+  },
+  "search": {
+    "page": "settings-and-help",
+    "address": "search",
+    "spots": [
+      {
+        "sel": "input[type=search]",
+        "x": 0.2514,
+        "y": 0.0827,
+        "w": 0.5629,
+        "h": 0.0382
+      },
+      {
+        "sel": ".hit",
+        "x": 0.2314,
+        "y": 0.1371,
+        "w": 0.5829,
+        "h": 0.0788
+      },
+      {
+        "sel": ".hit-snippet",
+        "x": 0.2405,
+        "y": 0.1816,
+        "w": 0.5648,
+        "h": 0.0219
+      }
+    ]
+  },
+  "images-make": {
+    "page": "images",
+    "address": "images/kept",
+    "spots": [
+      {
+        "sel": "#images-checkpoint",
+        "x": 0.8124,
+        "y": 0.0821,
+        "w": 0.1686,
+        "h": 0.0372
+      },
+      {
+        "sel": "#images-prompt",
+        "x": 0.1612,
+        "y": 0.7025,
+        "w": 0.5719,
+        "h": 0.0812
+      },
+      {
+        "sel": "#images-bubbles",
+        "x": 0.1055,
+        "y": 0.7907,
+        "w": 0.6276,
+        "h": 0.0452
+      },
+      {
+        "sel": "#images-write",
+        "x": 0.1909,
+        "y": 0.9091,
+        "w": 0.0845,
+        "h": 0.0382
+      },
+      {
+        "sel": "#images-keep",
+        "x": 0.2184,
+        "y": 0.5884,
+        "w": 0.0391,
+        "h": 0.0382
+      },
+      {
+        "sel": "#images-animate",
+        "x": 0.4781,
+        "y": 0.5884,
+        "w": 0.0591,
+        "h": 0.0382
+      },
+      {
+        "sel": "#images-draw",
+        "x": 0.693,
+        "y": 0.9091,
+        "w": 0.0401,
+        "h": 0.0382
+      }
+    ]
+  },
+  "images-words": {
+    "page": "images",
+    "address": "images",
+    "spots": [
+      {
+        "sel": "#images-checkpoint",
+        "x": 0.8124,
+        "y": 0.0821,
+        "w": 0.1686,
+        "h": 0.0372
+      },
+      {
+        "sel": "#images-kind-about",
+        "x": 0.8124,
+        "y": 0.1216,
+        "w": 0.1686,
+        "h": 0.039
+      },
+      {
+        "sel": "#images-prose",
+        "x": 0.1055,
+        "y": 0.8166,
+        "w": 0.6276,
+        "h": 0.0193
+      },
+      {
+        "sel": "#images-picture",
+        "x": 0.06,
+        "y": 0.0921,
+        "w": 0.6443,
+        "h": 0.4844
+      },
+      {
+        "sel": "#images-draw",
+        "x": 0.693,
+        "y": 0.9091,
+        "w": 0.0401,
+        "h": 0.0382
+      }
+    ]
+  }
+}
