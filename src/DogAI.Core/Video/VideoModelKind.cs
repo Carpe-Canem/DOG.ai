@@ -407,10 +407,18 @@ public static class VideoKinds
     //    took about 1 GB more. Where between 50 and 10 GB this line sits is the owner's to choose.
     //  - FullSpeedRam: the copy and Gemma are 36 GB of files; with less free than this Windows may not keep them for
     //    the next clip (not measured; a clip from them cold took 18 s more).
+    //  - Longer clips in one go (M41 step 3, in the app from a first frame). The card: the engine refuses a block under
+    //    its precheck told a plan of 10.5 at 6 seconds (11 made it), 11.5 at 7 (12 made it), 13 at 8 (13.5 made it);
+    //    each line is the plan that made it, 3 GB of reserve and half a gigabyte more: 15.0, 16.0 and 17.5 GB. At those
+    //    edges, beside another program, a clip took 193, 213 and 228 s for the 183, 199 and 200 of this PC's idle card,
+    //    twice each; with LTX-2.3 the card peaked at 23.06 of 24 GB. Memory: 8 seconds took 219 to 236 s with 36.1 GB
+    //    free and 232 with 37.4 and 41.2 (200 without a lock), and 335 with 34.6: so 36 GB. 7 seconds took 210 and 211
+    //    s with 36.4 and 34.8 GB free: 34.5. 6 seconds took 189 s with 34.7 and 34.2: the five-second line holds.
+    //    Free commit fell to 0.6 to 1.0 GB in every clip of 6 to 8 seconds, as at five, and nothing of Windows failed.
     private static readonly VideoKindMemory LtxMemory = new(WholeCardFree: 22 * Gb, LeastCardFree: 13 * Gb + Gb / 2, LoraLeastCardFree: 14 * Gb + Gb / 2,
         PlanReserve: 3 * Gb, LoraPlanReserve: 0, RamNeed: 33 * Gb + Gb / 2, RamFirstLora: Gb, RamEachMoreLora: Gb, FullSpeedRam: 37 * Gb)
     {
-        Longer = [new(122, 3 * Gb / 2, 0), new(146, 5 * Gb / 2, 0), new(170, 4 * Gb, 0)],
+        Longer = [new(122, 3 * Gb / 2, 0), new(146, 5 * Gb / 2, Gb), new(170, 4 * Gb, 5 * Gb / 2)],
     };
 
     // The frame's cost is in drawing (VideoEstimate.ForKind): "EachExpert" is the one model's eight steps from words

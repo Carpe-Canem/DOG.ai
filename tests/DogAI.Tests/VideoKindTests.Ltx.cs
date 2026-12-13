@@ -552,6 +552,13 @@ public partial class VideoKindTests
             Assert.Equal(plan, memory.PlanFor(memory.LeastCardFreeFor(LtxOf(seconds)), LtxOf(seconds)));
             Assert.Equal((long)((card + 1) * Gb), memory.LeastCardFreeFor(LtxOf(seconds, [new("a.safetensors")])));
         }
+        // Memory, the smaller of free RAM and free commit: 8 seconds slowed to 335 s with 34.6 GB free and took 219 to
+        // 236 with 36.1; 7 seconds 211 with 34.8; 6 seconds 189 with 34.2, which five seconds' line already holds.
+        foreach (var (seconds, ram) in new[] { (6, 33.5), (7, 34.5), (8, 36.0) })
+        {
+            Assert.Equal((long)(ram * Gb), memory.RamNeedFor(LtxOf(seconds)));
+            Assert.Equal((long)((ram + 1) * Gb), memory.RamNeedFor(LtxOf(seconds, [new("a.safetensors")])));
+        }
         // The 14B's pieces are never longer than its five seconds.
         foreach (var length in VideoLengths.For(VideoModelKind.Wan22I2vA14B))
             Assert.Equal((Kind.Memory.LeastCardFree, Kind.Memory.RamNeed), (Kind.Memory.LeastCardFreeFor(OfKind(VideoModelKind.Wan22I2vA14B, length.Seconds)), Kind.Memory.RamNeedFor(OfKind(VideoModelKind.Wan22I2vA14B, length.Seconds))));
@@ -579,6 +586,8 @@ public partial class VideoKindTests
         var ram = memory.RamNeedFor(LtxOf(8));
         Assert.StartsWith($"LTX-2.3 needs about {DogAI.Core.Models.Sizes.Gb(ram)} of free memory (RAM) for 8 seconds, and only ", VideoKindWords.TooLittleRam(Ltx, LtxOf(8), 22 * Gb, 20 * Gb));
         Assert.EndsWith(" is free. Close other programs, then try again.", VideoKindWords.TooLittleRam(Ltx, LtxOf(8), 22 * Gb, 20 * Gb));
+        Assert.EndsWith(" Or choose 7 seconds, which fits as things are.", VideoKindWords.TooLittleRam(Ltx, LtxOf(8), 22 * Gb, (long)(35 * Gb)));
+        Assert.EndsWith(" Or choose 6 seconds, which fits as things are.", VideoKindWords.TooLittleRam(Ltx, LtxOf(8), 22 * Gb, (long)(34 * Gb)));
 
         // A card that can never hold eight seconds holds five.
         Assert.Equal("LTX-2.3 needs about 17.5 GB of graphics memory free for 8 seconds. This PC’s graphics card has 16.0 GB in all, and Windows keeps about 1 GB of it. Choose 6 seconds instead, which fits this card.",
