@@ -17,11 +17,28 @@
 #   the sources of any of those pages changed after the picture itself (or its page's .checked) was last committed.
 # Updating means: read the changes listed, fix the page's words, run the printed guide-shots command, look at the
 # pictures, and commit page and pictures together (or -Checked when nothing needed changing).
-param([switch]$All, [string]$Since, [string]$Checked)
+#
+# The tour (M39, docs/tour) is listed after the guide, the same way: each shot of tools/tour-shots.json shows the
+# guide pages that cover its address and its "shows", and a TOUR PICTURE is stale when those pages' sources changed after
+# the picture (docs/tour/img/<chapter>/<shot>.png) or its note docs/tour/checked/<shot> was last committed. Its words
+# in docs/tour/words.json are read again with it.
+#   pwsh tools/guide-stale.ps1 -CheckedTour <shot>   say the tour picture and its words were read against the app and
+#                                                    are right as they are (writes docs/tour/checked/<shot>; commit it)
+param([switch]$All, [string]$Since, [string]$Checked, [string]$CheckedTour)
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 $guide = Join-Path $repo 'docs\guide'
 $shots = @((Get-Content (Join-Path $PSScriptRoot 'guide-shots.json') -Raw | ConvertFrom-Json).shots)
+$tourShots = @((Get-Content (Join-Path $PSScriptRoot 'tour-shots.json') -Raw -Encoding utf8 | ConvertFrom-Json).shots)
+
+if ($CheckedTour) {
+    if (-not ($tourShots | Where-Object name -eq $CheckedTour)) { throw "No shot $CheckedTour in tools/tour-shots.json" }
+    $folder = Join-Path $repo 'docs\tour\checked'
+    New-Item -ItemType Directory -Force $folder | Out-Null
+    Set-Content (Join-Path $folder $CheckedTour) "Read against the app on $(Get-Date -Format 'yyyy-MM-dd HH:mm'); picture and words right as they are."
+    "Wrote docs/tour/checked/${CheckedTour}: commit it to mark the tour's $CheckedTour current."
+    return
+}
 
 if ($Checked) {
     if (-not (Test-Path (Join-Path $guide "$Checked.md"))) { throw "No page docs/guide/$Checked.md" }
@@ -117,3 +134,26 @@ foreach ($page in $pages.Keys) {
     ''
 }
 if (-not $All) { if ($staleCount) { "$staleCount page(s) to look at. When a page needed no change: pwsh tools/guide-stale.ps1 -Checked <page>, then commit." } else { 'Every page and picture is current.' } }
+
+# The tour: each picture against the sources of the guide pages whose screens it shows.
+''
+$tourStale = @(); $tourLines = @()
+foreach ($shot in $tourShots) {
+    $shown = @(@($shot.address) + @($shot.shows) | Where-Object { $null -ne $_ } | ForEach-Object { Page-Of $_ } | Where-Object { $_ }) | Sort-Object -Unique
+    if (-not $shown.Count) { $tourLines += "  $($shot.name): its address $($shot.address) is on no guide page's covers: line, so nothing can flag it"; continue }
+    $picture = "docs/tour/img/$($shot.page)/$($shot.name).png"
+    $base = Last-Commit @($picture, "docs/tour/checked/$($shot.name)")
+    $hits = if ($base) { Hits $base @($shown | ForEach-Object { $pages[$_].Patterns }) } else { @('(never committed)') }
+    if ($hits.Count) {
+        $tourStale += $shot
+        $tourLines += "  $($shot.page)/$($shot.name) [$(if ($shot.kind) { $shot.kind } else { 'plain' })] shows $($shown -join ', '):"
+        $tourLines += $hits | ForEach-Object { "    $_" }
+    } elseif ($All) { $tourLines += "  $($shot.page)/$($shot.name): current (shows $($shown -join ', '))" }
+}
+if ($tourLines.Count) { 'The tour (docs/tour):'; $tourLines }
+if ($tourStale.Count) {
+    $flags = (@($tourStale.kind | Where-Object { $_ } | Sort-Object -Unique) | ForEach-Object { @{ online = ' -Online'; live = ' -Live' }[$_] }) -join ''
+    "  make them again (publish first; docs/tour/README.md): pwsh tools/guide-shots.ps1 -ShotList tools/tour-shots.json -Only $(($tourStale.name) -join ',')$flags -ModelSource <the tour's models> -AlsoForbid <the owner's folders>"
+    '  then read each one''s words in docs/tour/words.json against the new picture.'
+    "$($tourStale.Count) tour picture(s) to look at. When one needed no change: pwsh tools/guide-stale.ps1 -CheckedTour <shot>, then commit."
+} elseif (-not $All) { 'Every tour picture is current.' }

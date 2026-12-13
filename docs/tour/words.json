@@ -13,7 +13,7 @@
       ["#hardware-panel", "DOG.ai measures your graphics card, memory and drives, and judges every model against them."],
       [".download-btn", "Pick a model and press **Download**. The line beside it says whether it fits this PC and about how fast it writes."],
       ["#downloads-tray", "**Downloads** shows what's arriving. DOG.ai checks every file against its published checksum."],
-      ["#connection-state", "Only **Models** goes online, and only to Hugging Face and GitHub. Press **Go offline** at the top when you're done."]
+      ["#connection-state", "This says DOG.ai is online now. Only **Models** goes online, and only to Hugging Face and GitHub. Press **Go offline** at the top when you're done."]
      ]
     },
     {
@@ -88,7 +88,7 @@
       ["#fold-general-style", "**Style** sets how freely the model writes. **Edit styles…** makes your own."],
       ["#fold-general-instructions", "**Instructions** tell the model how to behave in this chat, for example to answer in French."],
       [".branch-nav", "**Regenerate** writes another reply and keeps the first. The arrows switch between them: this is reply 2 of 2."],
-      ["#composer-send", "You can edit a question you sent and send it again. DOG.ai keeps the old branch too."]
+      ["#composer-send", "**Send** sends your message. To change a question you sent, press **Edit** under it and send it again. DOG.ai keeps the old branch too."]
      ]
     },
     {
@@ -115,7 +115,7 @@
      "spots": [
       [".list .li.active", "An assistant is a set of instructions and a style you use again and again. Start a chat with one from the **Assistant** panel."],
       ["#library-new-assistant", "**New** makes an assistant of your own."],
-      ["#library-new-prompt", "Prompts are messages you send often, with blanks you fill in each time. The book button in the message box picks one."]
+      ["#library-new-prompt", "**New** here makes a prompt, a message you send often with blanks you fill in each time. The book button in the message box picks one."]
      ]
     }
    ]
@@ -142,7 +142,7 @@
       [".editor-tabs [data-tab=looks]", "**Looks and voice** says how the character is drawn and how they sound."],
       ["#looks-tags", "Every picture of Biscuit starts with these words, exactly as you typed them."],
       ["#looks-from-portrait", "**Draft from the portrait** has a model that sees pictures write the looks from the character's picture."],
-      ["#voice-own-speed", "Pick a voice to read their replies aloud. **Speed of this voice** sets how fast it talks, everywhere."],
+      ["#voice-own-speed", "**Speed of this voice** sets how fast the voice picked above talks, everywhere. That voice reads their replies aloud."],
       ["#editor-save", "**Save** keeps the card. If you leave without saving, DOG.ai keeps your typing until it closes."]
      ]
     },
@@ -153,7 +153,7 @@
       ["#fold-character-persona", "**You are** picks your persona: who you are in this chat."],
       ["button.illustration", "**Illustrate** under a reply draws the moment, with each character's looks. **Redraw picture** tries again."],
       ["#fold-character-memory", "**Memory** summarizes older messages when the chat outgrows the model's context. You can correct the summary."],
-      ["#composer-send", "**Write mine** drafts your next message for you to change before you press **Send**."]
+      ["#composer-send", "**Send** sends your message. **Write mine**, beside it, drafts your next message for you to change first."]
      ]
     },
     {
@@ -185,7 +185,7 @@
      "shot": "story-new",
      "title": "Story › New story",
      "spots": [
-      [".editor-tabs", "Choose **Interactive adventure** or **Written story**, then fill in the tabs. **Draft the story bible** fills them from a sentence or two."],
+      [".editor-tabs", "Choose **Interactive adventure** or **Written story** above, then fill in these tabs. **Draft the story bible** fills them from a sentence or two."],
       ["#editor-save", "**Create story** starts it. Characters you made can join the **Cast**."]
      ]
     },
@@ -242,7 +242,7 @@
       ["#images-checkpoint", "**Checkpoint** also lists picture models that write words. This one is Qwen-Image-2512."],
       ["#images-kind-about", "These models write titles, signs and speech bubbles into the picture themselves. They read sentences, not tags."],
       ["#images-prose", "Put the words to show in double quotes, exactly as they should read."],
-      ["#images-picture", "The model wrote the sign itself. A picture like this takes longer, here about half a minute."],
+      ["#images-picture", "The model wrote the sign itself. A picture like this takes longer, here a little over half a minute."],
       ["#images-draw", "These models fill the graphics card, so DOG.ai sets the chat model aside while they draw. It comes back with your next message."]
      ]
     },
@@ -250,7 +250,7 @@
      "shot": "kept-picture",
      "title": "Images › Kept pictures",
      "spots": [
-      ["#kept-large", "**Kept pictures** has everything you kept. Find one by words of its prompt, by checkpoint or by shape."],
+      ["#kept-large", "Press a picture in **Kept pictures** to see it large, with how it was made. You can find one there by words of its prompt, by checkpoint or by shape."],
       ["#kept-like", "**Make one like this** puts its prompt and settings back in **Make**, with a new seed."],
       ["#kept-letter", "**Letter…** adds speech bubbles, captions and sound effects on top of the picture."],
       ["#kept-upscale", "**Upscale…** makes a larger copy, drawn again larger or only enlarged. The original stays as it is."],
@@ -263,7 +263,7 @@
      "spots": [
       ["#lettering-canvas", "Drag a bubble to move it, a corner to resize it, and the dot to aim its tail."],
       ["#lettering-find", "**Find bubbles** finds blank bubbles drawn into the picture and puts the words inside them."],
-      ["#lettering-add", "**Add bubbles** adds one bubble for each speaker. **Add…** adds a speech or thought bubble, a caption or a sound effect."],
+      ["#lettering-add", "**Add…** adds a speech or thought bubble, a caption or a sound effect. **Add bubbles**, beside it, adds one bubble for each speaker."],
       ["#lettering-words", "Type the words here. On story and chat pictures, **Write the lines** fills them in from the passage."],
       ["#lettering-save", "**Save** keeps the lettering beside the picture, which stays as it was. **Save without lettering…** still saves it clean."]
      ]
@@ -433,7 +433,7 @@
       ["#settings-search", "Settings are grouped on the left. Type here to find one by its name."],
       ["#general-thinking", "**Thinking in General** sets how long a model may think before it answers. A longer think is slower."],
       ["#roleplay-thinking", "Characters answer sooner with short thinking."],
-      ["#story-thinking", "While a model thinks, **Answer now** beside **Stop** makes it answer right away."]
+      ["#story-thinking", "**Thinking in stories** does the same for stories. While a model thinks, **Answer now** beside **Stop** makes it answer right away."]
      ]
     },
     {
@@ -450,7 +450,7 @@
      "title": "Search",
      "spots": [
       ["input[type=search]", "**Search** finds words in every chat and story."],
-      [".hit", "Each result names its chat or story. Press one to open it at that message."],
+      [".hit", "Each result names its chat or story. Press one to open it."],
       [".hit-snippet", "The words you looked for are marked. That's the end of the tour."]
      ]
     }
