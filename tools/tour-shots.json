@@ -676,9 +676,11 @@
         "#video-model-pick",
         "#video-length-pick",
         "#video-length-pieces",
+        "#video-finder-input",
         "#video-frame",
         "#video-prompt",
         "#video-write",
+        "#video-queue-add",
         "#video-draw"
       ],
       "shows": [
@@ -800,6 +802,25 @@
         "#video-set",
         "#video-kind-wan22-i2v-14b",
         "#video-kind-wan22-i2v-14b-fit"
+      ]
+    },
+    {
+      "name": "pictures-here",
+      "page": "models",
+      "folder": "made-up",
+      "address": "models/pictures",
+      "width": 1400,
+      "height": 860,
+      "waitFor": "#checkpoints",
+      "steps": [
+        {
+          "wait": 1500
+        }
+      ],
+      "spots": [
+        "#checkpoints",
+        "#anima-here",
+        "#kind-here-qwen-image"
       ]
     },
     {
@@ -1074,6 +1095,7 @@
       ],
       "spots": [
         "#images-checkpoint",
+        "#images-finder-input",
         "#images-prompt",
         "#images-bubbles",
         "#images-write",
