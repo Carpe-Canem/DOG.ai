@@ -892,7 +892,7 @@ public sealed class CardGuestsAndSizesTests : IDisposable
         // 190 seconds in the app, 180 to 243 with the engine alone.
         Assert.InRange(slow.Total, 180, 243);
         var faster = Quick with { Faster = true };
-        Assert.Equal(20 * 3 * 0.62, VideoEstimate.For(faster, fromDisk: true).Drawing - VideoEstimate.For(faster).Drawing, 3);
+        Assert.Equal(20 * 3 * 0.76, VideoEstimate.For(faster, fromDisk: true).Drawing - VideoEstimate.For(faster).Drawing, 3);
 
         // With the RAM, with RAM that could not be measured, and with the model on the card whatever the RAM: as ever.
         foreach (var (card, other, ram, place) in new (long, long, long?, string)[]

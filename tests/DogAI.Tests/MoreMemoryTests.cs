@@ -321,8 +321,7 @@ public class VideoMoreMemoryTests
         Assert.Equal(VideoMemory.FastOnCardFree, VideoMemory.OnCardFree(VideoDecoder.Fast));
         Assert.Equal(VideoMemory.OwnOnCardFree, VideoMemory.OnCardFree(VideoDecoder.Own));
 
-        // Quick, Wide and Tall: from 14.5 GB free, exactly 12.4 however much more is free. The engine then keeps the
-        // model on the card (its line: 12,608 MiB) and the fast decoder still works in pieces (its line: 12,806 MiB).
+        // Quick, Wide and Tall: from 14.5 GB free, exactly 12.4 however much more is free.
         foreach (var shape in new[] { PictureShape.Wide, PictureShape.Tall })
         {
             Assert.True(VideoMemory.OnCardPlanSuits(Clip(shape: shape)));
@@ -331,19 +330,25 @@ public class VideoMoreMemoryTests
             Assert.Equal("5.0", VideoMemory.EnginePlan(Free(14.5) - 1, Clip(shape: shape)));
             Assert.Equal("12.4", VideoMemory.EnginePlan(Free(16), Clip(shape: shape, faster: true)));
         }
-        Assert.InRange(12.4 * 1024, 12_608, 12_806);
-        Assert.True(12.3 * 1024 < 12_608 && 12.5 * 1024 > 12_806 - 7);
+        // At every length (M41): the pinned engine keeps the model (9,541 MiB) on the card with a step's working
+        // memory beside it, which it printed for 49, 73, 97 and 121 frames.
+        foreach (var (seconds, working) in new[] { (2, 1_286), (3, 1_876), (4, 2_290), (5, 2_838) })
+        {
+            var clip = VideoRequests.For(VideoModelKind.Wan22Ti2v5B, "A fox.", VideoQuality.Quick, PictureShape.Wide, seconds: seconds);
+            Assert.True(VideoMemory.OnCardPlanSuits(clip));
+            Assert.True(12.4 * 1024 > 9_541 + working);
+            Assert.Equal("12.4", VideoMemory.EnginePlan(Free(14.5), clip));
+            Assert.Equal("5.0", VideoMemory.EnginePlan(Free(14.5) - 1, clip));
+            Assert.Equal(VideoModelPlace.Card, VideoMemory.Place(Free(21.8), 8 * Gb, clip));
+        }
 
-        // Square: its whole-clip line is 12,295 MiB, under the plan, so it would turn the clip into frames at once
-        // beside the model (41 seconds for that step, the card at 23.2 of 24 GB). It keeps the model in RAM.
+        // Square keeps the model in RAM, as before M41.
         Assert.False(VideoMemory.OnCardPlanSuits(Clip(shape: PictureShape.Square)));
         Assert.Equal("5.0", VideoMemory.EnginePlan(Free(16), Clip(shape: PictureShape.Square)));
         Assert.Equal("5.0", VideoMemory.EnginePlan(Free(21.9), Clip(shape: PictureShape.Square)));
-        Assert.True(12.4 * 1024 > 12_295);
-        // Nor a clip of another length or size with the fast decoder: its line was never read.
-        Assert.False(VideoMemory.OnCardPlanSuits(Clip() with { Frames = 33 }));
+        // Nor a clip of another size with the fast decoder, or longer than DOG.ai makes: its line was never read.
         Assert.False(VideoMemory.OnCardPlanSuits(new VideoRequest("a fox", 832, 480)));
-        Assert.Equal("5.0", VideoMemory.EnginePlan(Free(16), Clip() with { Frames = 33 }));
+        Assert.False(VideoMemory.OnCardPlanSuits(Clip() with { Frames = 193 }));
 
         // Better (the model's own decoder works in pieces at any plan): on the card from 15.5 GB free, 12.4 to 13.
         foreach (var shape in Enum.GetValues<PictureShape>())
@@ -563,7 +568,10 @@ public class VideoMoreMemoryTests
         Assert.Contains("VideoMemory.RamShortFor(room.Card, ram, request) ? VideoMemory.TooLittleRam(request, room.Card, ram, VideoMemory.AlwaysPlanned(CardTotal))", page);
         Assert.Contains("Coordinator.IsVideoFromDisk", page);
         Assert.Contains("Coordinator.VideoFilesStayed", page);
-        Assert.Contains("VideoEstimate.For(request, warm, FromDiskBeforeDraw(request))", page);
+        // What Windows holds of the files is asked of the files (M41 step 3); when the last clip was made stands in until it is known.
+        Assert.Contains("FileCache.HeldShare(FileCache.FilesOf(model))", page);
+        Assert.Contains("(warmGiven ?? IsWarmFor(request)) ? 1 : HeldOf(request) ?? 0", page);
+        Assert.Contains("VideoEstimate.For(request, held, PlaceBeforeDraw(request))", page);
         // A card with too little free for the clip is the card's refusal to make, not a line about RAM.
         Assert.Contains("if (!VideoMemory.RoomFor(room.Card, request)) return null;", page);
         // Never read beside a clip (it would be the clip's own memory), and not on every engine event.

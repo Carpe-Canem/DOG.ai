@@ -531,6 +531,74 @@ public partial class VideoKindTests
         Assert.False(memory.CardCanMake(12_276L << 20, loras: true));
     }
 
+    private static VideoRequest LtxOf(int seconds, IReadOnlyList<VideoLora>? loras = null) =>
+        VideoRequests.For(VideoModelKind.Ltx23, Sentence, VideoQuality.Quick, PictureShape.Wide, Seed, null, false, loras, "made-up.safetensors", seconds);
+
+    /// <summary>M41 step 3: 6, 7 and 8 seconds in one go need more of the card and of the PC's memory; every other length needs what five seconds do.</summary>
+    [Fact]
+    public void Ltxs_longer_clips_have_lines_of_their_own_and_every_other_length_has_five_seconds()
+    {
+        var memory = Ltx.Memory;
+        foreach (var seconds in new[] { 2, 3, 4, 5, 10, 12, 15 })
+        {
+            Assert.Equal((memory.LeastCardFree, memory.RamNeed), (memory.LeastCardFreeFor(LtxOf(seconds)), memory.RamNeedFor(LtxOf(seconds))));
+            Assert.Null(memory.LengthThatFits(LtxOf(seconds), null, 0, 0));
+        }
+        // The pinned engine refused a block at plans of 10.5, 11.5 and 13 from a first frame and made the clip at 11,
+        // 12 and 13.5; the lines are plans of 12, 13 and 14.5.
+        foreach (var (seconds, card, plan) in new[] { (6, 15.0, "12.0"), (7, 16.0, "13.0"), (8, 17.5, "14.5") })
+        {
+            Assert.Equal((long)(card * Gb), memory.LeastCardFreeFor(LtxOf(seconds)));
+            Assert.Equal(plan, memory.PlanFor(memory.LeastCardFreeFor(LtxOf(seconds)), LtxOf(seconds)));
+            Assert.Equal((long)((card + 1) * Gb), memory.LeastCardFreeFor(LtxOf(seconds, [new("a.safetensors")])));
+        }
+        // The 14B's pieces are never longer than its five seconds.
+        foreach (var length in VideoLengths.For(VideoModelKind.Wan22I2vA14B))
+            Assert.Equal((Kind.Memory.LeastCardFree, Kind.Memory.RamNeed), (Kind.Memory.LeastCardFreeFor(OfKind(VideoModelKind.Wan22I2vA14B, length.Seconds)), Kind.Memory.RamNeedFor(OfKind(VideoModelKind.Wan22I2vA14B, length.Seconds))));
+    }
+
+    [Fact]
+    public async Task A_longer_clip_is_refused_in_words_that_name_the_length_to_choose_instead()
+    {
+        var memory = Ltx.Memory;
+        static CardMemory Card(double free, double ram = 60, double total = 24) => new((long)(total * Gb), (long)(free * Gb), FreeRamBytes: (long)(ram * Gb));
+
+        // The card: the longest shorter length that fits, or none.
+        Assert.Equal("LTX-2.3 needs about 17.5 GB of graphics memory for 8 seconds, and only about 16.2 GB would be free after DOG.ai made room." +
+            VideoKindWords.OtherProgram + " Or choose 7 seconds, which fits as things are.", VideoKindWords.BeforeDraw(Ltx, LtxOf(8), Card(16.2)));
+        Assert.EndsWith(" Or choose 6 seconds, which fits as things are.", VideoKindWords.BeforeDraw(Ltx, LtxOf(8), Card(15.2)));
+        Assert.EndsWith(" Or choose 5 seconds, which fits as things are.", VideoKindWords.BeforeDraw(Ltx, LtxOf(7), Card(14)));
+        Assert.EndsWith(VideoKindWords.OtherProgram, VideoKindWords.BeforeDraw(Ltx, LtxOf(8), Card(13)));
+        Assert.Contains("of graphics memory for 8 seconds with a LoRA, and only", VideoKindWords.BeforeDraw(Ltx, LtxOf(8, [new("a.safetensors")]), Card(18)));
+        // Enough: nothing is said. And at five seconds the words are what they were.
+        Assert.Null(VideoKindWords.BeforeDraw(Ltx, LtxOf(8), Card(17.5)));
+        Assert.DoesNotContain("seconds", VideoKindWords.BeforeDraw(Ltx, LtxOf(5), Card(13)));
+        Assert.DoesNotContain("seconds", VideoKindWords.BeforeDraw(Ltx, LtxOf(15), Card(13)));
+
+        // The PC's memory, in the same words; a length that fits the memory but not the card is not named.
+        var ram = memory.RamNeedFor(LtxOf(8));
+        Assert.StartsWith($"LTX-2.3 needs about {DogAI.Core.Models.Sizes.Gb(ram)} of free memory (RAM) for 8 seconds, and only ", VideoKindWords.TooLittleRam(Ltx, LtxOf(8), 22 * Gb, 20 * Gb));
+        Assert.EndsWith(" is free. Close other programs, then try again.", VideoKindWords.TooLittleRam(Ltx, LtxOf(8), 22 * Gb, 20 * Gb));
+
+        // A card that can never hold eight seconds holds five.
+        Assert.Equal("LTX-2.3 needs about 17.5 GB of graphics memory free for 8 seconds. This PC’s graphics card has 16.0 GB in all, and Windows keeps about 1 GB of it. Choose 6 seconds instead, which fits this card.",
+            VideoKindWords.CardTooSmall(Ltx, LtxOf(8), 16 * Gb));
+        Assert.False(memory.CardCanMake(16 * Gb, LtxOf(8)));
+        Assert.True(memory.CardCanMake(16 * Gb, LtxOf(6)) && memory.CardCanMake(16 * Gb, LtxOf(5)));
+
+        // Draw itself says the same, before anything is moved.
+        var model = LtxStandIn();
+        var crowded = new Rig(chatLoaded: true);
+        crowded.Card.Other = 24 * Gb - 16 * Gb;
+        var e = await Assert.ThrowsAsync<VideoEngineException>(() => crowded.Engine.MakeAsync(model, LtxOf(8)));
+        Assert.Contains(" for 8 seconds, and only about ", e.Message);
+        Assert.Contains(" Or choose ", e.Message);
+        Assert.Equal("", crowded.Order());
+        Assert.True(crowded.Chat.IsLoaded);
+        await crowded.Engine.MakeAsync(model, LtxOf(5));
+        Assert.Single(crowded.Video.Made);
+    }
+
     /// <summary>LTX-2.3's model with a checkpoint, its made copy and Gemma in place (the coordinator asks only that they are there and current).</summary>
     private VideoModel LtxStandIn()
     {
@@ -567,7 +635,7 @@ public partial class VideoKindTests
         // Under its memory line, the same.
         var short_ = new Rig(chatLoaded: true, freeRam: memory.RamNeedFor(LtxAsked()) - 10 * Gb);
         e = await Assert.ThrowsAsync<VideoEngineException>(() => short_.Engine.MakeAsync(model, LtxAsked()));
-        Assert.Equal(VideoKindWords.TooLittleRam(Ltx, LtxAsked(), memory.RamNeedFor(LtxAsked()), memory.RamNeedFor(LtxAsked()) - Gb), e.Message);
+        Assert.Equal(VideoKindWords.TooLittleRam(Ltx, LtxAsked(), null, memory.RamNeedFor(LtxAsked()) - Gb), e.Message);
         Assert.Empty(short_.Video.Made);
         // With part of the card in use the engine is told a plan.
         var planned = new Rig();

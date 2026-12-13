@@ -1298,7 +1298,7 @@ public static class VideoPanels
     /// The line under the Faster tick. The M21 trial: a whole Quick clip 32 to 39% faster, a Better one 23 to 26%
     /// (decoding cannot be made faster); side by side the same clip, the finest hair lines a little softer at Quick.
     /// </summary>
-    public const string FasterAbout = "About a third faster at **Quick** and a quarter at **Better**, and a little softer.";
+    public const string FasterAbout = "About a fifth faster at **Quick** and a little less at **Better**, and a little softer.";
 
     /// <summary>Behind the ⓘ of <see cref="FasterAbout"/> (M28 step 4).</summary>
     public const string FasterMore =
@@ -1445,9 +1445,10 @@ public static class VideoPanels
 
     /// <summary>
     /// The same line for a model that shows nothing of a clip until it is done anyway (M37 step 2: with another
-    /// program on the card a clip took up to twice the time said).
+    /// program on the card a clip took up to twice the time said; on the pinned engine at most about a seventh
+    /// longer, and only with much of the card in use: <see cref="VideoKindMemory.Slower"/>, M41 step 3).
     /// </summary>
-    public const string CrowdedOneLevel = "Part of the graphics card is in use, so this clip may take up to twice as long as DOG.ai said.";
+    public const string CrowdedOneLevel = "Part of the graphics card is in use, so this clip may take a little longer than DOG.ai said.";
 
     /// <summary>Added while a clip is made with the model read from the disk (<see cref="VideoModelPlace.Disk"/>).</summary>
     public const string FromDisk = "This takes up to twice as long. The PC has too little memory (RAM) free for the video model, so DOG.ai reads it from the disk.";

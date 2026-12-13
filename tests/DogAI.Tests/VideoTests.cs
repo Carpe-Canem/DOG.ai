@@ -377,29 +377,30 @@ public class VideoRequestTests
         static double Total(VideoQuality quality, VideoDecoder decoder, bool warm = true) =>
             VideoEstimate.For(VideoRequest.For("a fox", quality, PictureShape.Wide) with { Decoder = decoder }, warm).Total;
 
-        // Measured for 20 steps (docs/PLAN.md): 114 s, 150 s, 217 s and 408 s, give or take a tenth.
-        Assert.InRange(Total(VideoQuality.Quick, VideoDecoder.Fast), 103, 125);
-        Assert.InRange(Total(VideoQuality.Quick, VideoDecoder.Own), 135, 165);
-        Assert.InRange(Total(VideoQuality.Better, VideoDecoder.Fast), 195, 239);
-        Assert.InRange(Total(VideoQuality.Better, VideoDecoder.Own), 367, 449);
+        // Measured for 20 steps: Quick 122 s and Better 370 s in the app on the pinned engine (M41 step 3); the two
+        // mixed ones, which no screen offers, by the M20 trial's 150 s and 217 s with the pinned engine's steps.
+        Assert.InRange(Total(VideoQuality.Quick, VideoDecoder.Fast), 110, 134);
+        Assert.InRange(Total(VideoQuality.Quick, VideoDecoder.Own), 135, 175);
+        Assert.InRange(Total(VideoQuality.Better, VideoDecoder.Fast), 220, 260);
+        Assert.InRange(Total(VideoQuality.Better, VideoDecoder.Own), 333, 407);
         // After something else large was read the model's files come from the disk again: about half a minute more.
         Assert.Equal(Total(VideoQuality.Quick, VideoDecoder.Fast) + VideoEstimate.ColdStart - VideoEstimate.WarmStart, Total(VideoQuality.Quick, VideoDecoder.Fast, warm: false), 3);
 
         // Tall takes what wide takes; the sizes the trial did not make are between their neighbours.
         var tall = VideoEstimate.For(VideoRequest.For("a fox", VideoQuality.Quick, PictureShape.Tall), warm: true);
         Assert.Equal(Total(VideoQuality.Quick, VideoDecoder.Fast), tall.Total, 3);
-        Assert.InRange(VideoEstimate.For(VideoRequest.For("a fox", VideoQuality.Quick, PictureShape.Square), warm: true).Total, 95, 114);
-        Assert.InRange(VideoEstimate.For(VideoRequest.For("a fox", VideoQuality.Better, PictureShape.Square), warm: true).Total, 400, 470);
+        Assert.InRange(VideoEstimate.For(VideoRequest.For("a fox", VideoQuality.Quick, PictureShape.Square), warm: true).Total, 100, 125);
+        Assert.InRange(VideoEstimate.For(VideoRequest.For("a fox", VideoQuality.Better, PictureShape.Square), warm: true).Total, 340, 420);
 
         // The parts: only drawing counts steps; the page runs its bar on the other two.
         var better = VideoEstimate.For(VideoRequest.For("a fox", VideoQuality.Better, PictureShape.Wide), warm: true);
-        Assert.InRange(better.Drawing, 190, 205);
-        Assert.InRange(better.Decoding, 185, 200);
+        Assert.InRange(better.Drawing, 215, 235);
+        Assert.InRange(better.Decoding, 125, 135);
         Assert.InRange(better.Encoding, 11, 14);
         Assert.Equal(better.Total, better.Start + better.Drawing + better.Decoding + better.Encoding, 6);
-        // 12 steps took 71 s, 30 steps 160 s (Quick, fast decoder).
-        Assert.InRange(VideoEstimate.For(VideoRequest.For("a fox", VideoQuality.Quick, PictureShape.Wide) with { Steps = 12 }, warm: true).Total, 64, 80);
-        Assert.InRange(VideoEstimate.For(VideoRequest.For("a fox", VideoQuality.Quick, PictureShape.Wide) with { Steps = 30 }, warm: true).Total, 144, 176);
+        // 12 steps took 71 s, 30 steps 160 s (Quick, fast decoder, the M20 trial; each step a little longer on the pinned engine).
+        Assert.InRange(VideoEstimate.For(VideoRequest.For("a fox", VideoQuality.Quick, PictureShape.Wide) with { Steps = 12 }, warm: true).Total, 64, 85);
+        Assert.InRange(VideoEstimate.For(VideoRequest.For("a fox", VideoQuality.Quick, PictureShape.Wide) with { Steps = 30 }, warm: true).Total, 144, 185);
         // The short clip of the real-engine test: 33 frames, 832 × 480, 8 steps took 13 to 17 s.
         Assert.InRange(VideoEstimate.For(new VideoRequest("a fox", 832, 480, Frames: 33, Steps: 8), warm: true).Total, 10, 18);
         // A first frame adds half a second.

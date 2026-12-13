@@ -157,36 +157,38 @@ public class VideoSecondRoundTests
             Assert.True(faster.Drawing < plain.Drawing);
         }
 
-        // The trial's shares: 0.62 at Quick's size, 0.53 at Better's.
+        // The pinned engine's shares at five seconds (M41 step 3, in the app): 0.76 at Quick's size, 0.71 at Better's.
         var (quick, quickFaster) = (Of(VideoQuality.Quick, PictureShape.Wide, false), Of(VideoQuality.Quick, PictureShape.Wide, true));
-        Assert.Equal(0.62, quickFaster.Drawing / quick.Drawing, 3);
+        Assert.Equal(0.76, quickFaster.Drawing / quick.Drawing, 3);
         Assert.Equal(quickFaster.Drawing, Of(VideoQuality.Quick, PictureShape.Tall, true).Drawing, 3);
         var (better, betterFaster) = (Of(VideoQuality.Better, PictureShape.Wide, false), Of(VideoQuality.Better, PictureShape.Wide, true));
-        Assert.Equal(0.53, betterFaster.Drawing / better.Drawing, 3);
+        Assert.Equal(0.71, betterFaster.Drawing / better.Drawing, 3);
         // The squares (0.59 and 1.05 megapixels) lie beside them; sizes nobody tried are taken a little worse.
-        Assert.InRange(VideoEstimate.FasterShare(0.59), 0.62, 0.63);
-        Assert.Equal(0.53, VideoEstimate.FasterShare(1.05), 3);
-        Assert.Equal(0.53, VideoEstimate.FasterShare(1.6), 3);
-        Assert.Equal(0.65, VideoEstimate.FasterShare(0.40), 3);
-        Assert.Equal(0.65, VideoEstimate.FasterShare(0.20), 3);
-        Assert.InRange(VideoEstimate.FasterShare(0.80), 0.53, 0.62);
+        Assert.InRange(VideoEstimate.FasterShare(0.59), 0.76, 0.77);
+        Assert.Equal(0.71, VideoEstimate.FasterShare(1.05), 3);
+        Assert.Equal(0.71, VideoEstimate.FasterShare(1.6), 3);
+        Assert.Equal(0.78, VideoEstimate.FasterShare(0.40), 3);
+        Assert.Equal(0.78, VideoEstimate.FasterShare(0.20), 3);
+        Assert.InRange(VideoEstimate.FasterShare(0.80), 0.71, 0.76);
+        // A shorter clip gains less: 0.87, 0.82 and 0.79 at 2, 3 and 4 seconds of Quick, 0.73 at 3 of Better.
+        Assert.Equal([0.87, 0.83, 0.80, 0.76], new[] { 49, 73, 97, 121 }.Select(f => Math.Round(VideoEstimate.FasterShare(0.6144, f), 2)));
+        Assert.Equal(0.73, VideoEstimate.FasterShare(1.0117, 73), 2);
 
-        // Whole clips, the program just started and the files in Windows' cache. The trial: Quick 72.6 to 80.2 s
-        // against 118 plain; Better 300 to 307 s against 401 to 404.
-        Assert.InRange(quickFaster.Total, 70, 84);
-        Assert.InRange(quick.Total, 110, 122);
-        Assert.InRange(betterFaster.Total, 295, 325);
-        Assert.InRange(better.Total, 395, 420);
-        // A third faster at Quick, a quarter at Better, as the owner was told.
-        Assert.InRange(1 - quickFaster.Total / quick.Total, 0.30, 0.40);
-        Assert.InRange(1 - betterFaster.Total / better.Total, 0.21, 0.28);
+        // Whole clips, warm, in the app on the pinned engine: Quick 96 s against 122 plain, Better 305 against 370.
+        Assert.InRange(quickFaster.Total, 96 * 0.9, 96 * 1.1);
+        Assert.InRange(quick.Total, 122 * 0.9, 122 * 1.1);
+        Assert.InRange(betterFaster.Total, 305 * 0.9, 305 * 1.1);
+        Assert.InRange(better.Total, 370 * 0.9, 370 * 1.1);
+        // A fifth faster at Quick and a little less at Better, as the owner is told.
+        Assert.InRange(1 - quickFaster.Total / quick.Total, 0.17, 0.24);
+        Assert.InRange(1 - betterFaster.Total / better.Total, 0.14, 0.2);
 
         // In words, beside Draw.
         Assert.Equal("about 1½ minutes", quickFaster.Words());
         Assert.Equal("about 2 minutes", quick.Words());
         Assert.Equal("about 2 minutes", Of(VideoQuality.Quick, PictureShape.Wide, true, warm: false).Words());
-        Assert.Equal("about 5½ minutes", betterFaster.Words());
-        Assert.Equal("about 7 minutes", better.Words());
+        Assert.Equal("about 5 minutes", betterFaster.Words());
+        Assert.Equal("about 6 minutes", better.Words());
 
         // The engine still reports every step, so the bar counts them as before, over the shorter drawing.
         var half = VideoBar.Share(quickFaster, VideoPart.Drawing, 10, 20, 0);
@@ -389,7 +391,7 @@ public class VideoSecondRoundTests
         Assert.Equal("Faster", VideoPanels.Title(VideoPanels.Faster));
         Assert.Equal("Off", VideoPanels.FasterSummary(false));
         Assert.Equal("On", VideoPanels.FasterSummary(true));
-        Assert.Contains("a third faster at Quick and a quarter at Better", ScreenNames.Plain(VideoPanels.FasterAbout));
+        Assert.Contains("a fifth faster at Quick and a little less at Better", ScreenNames.Plain(VideoPanels.FasterAbout));
         Assert.Contains("a little softer", ScreenNames.Plain(VideoPanels.FasterAbout));
 
         // The line under the quality follows the choice; without it, it says what it said before M21.

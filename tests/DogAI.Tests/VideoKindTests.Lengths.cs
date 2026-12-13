@@ -181,7 +181,53 @@ public partial class VideoKindTests
         }
     }
 
-    // ---- The estimate (a first rule; step 3 measures) ----
+    // ---- The estimate (M41 step 3: measured in the app) ----
+
+    /// <summary>
+    /// Whole clips in the app on the pinned engine, 2026-12-12, from pressing Draw to the clip (two or more of each;
+    /// the mean): 21.5 GB of the card free, 64 GB of RAM, the files still in Windows' memory.
+    /// </summary>
+    public static TheoryData<VideoModelKind, int, bool, double> Measured => new()
+    {
+        { VideoModelKind.Wan22Ti2v5B, 2, false, 48 }, { VideoModelKind.Wan22Ti2v5B, 3, false, 71 },
+        { VideoModelKind.Wan22Ti2v5B, 4, false, 96 }, { VideoModelKind.Wan22Ti2v5B, 5, false, 122 },
+        { VideoModelKind.Wan22I2vA14B, 2, true, 39.5 }, { VideoModelKind.Wan22I2vA14B, 3, true, 54.5 },
+        { VideoModelKind.Wan22I2vA14B, 4, true, 70 }, { VideoModelKind.Wan22I2vA14B, 5, true, 90.5 },
+        { VideoModelKind.Ltx23, 2, true, 93 }, { VideoModelKind.Ltx23, 3, true, 113 }, { VideoModelKind.Ltx23, 4, true, 135 },
+        { VideoModelKind.Ltx23, 5, true, 155 }, { VideoModelKind.Ltx23, 6, true, 183 }, { VideoModelKind.Ltx23, 7, true, 199 }, { VideoModelKind.Ltx23, 8, true, 200 },
+        { VideoModelKind.Ltx23, 2, false, 71 }, { VideoModelKind.Ltx23, 5, false, 106 }, { VideoModelKind.Ltx23, 8, false, 133 },
+    };
+
+    [Theory]
+    [MemberData(nameof(Measured))]
+    public void The_estimate_is_within_a_tenth_of_what_the_app_took_at_every_length(VideoModelKind model, int seconds, bool frame, double took)
+    {
+        var request = VideoKinds.Of(model) is null ? FiveB(seconds) : OfKind(model, seconds, frame ? Frame() : null);
+        var said = VideoEstimate.For(request, warm: true).Total;
+        Assert.InRange(said, took * 0.9, took * 1.1);
+    }
+
+    [Fact]
+    public void A_clip_that_reads_its_files_from_the_disk_or_its_model_from_ram_is_estimated_longer()
+    {
+        // The 14B: two and three seconds pay for reading the experts (84 and 97 s in the app), five hardly do (103 and 107).
+        Assert.InRange(VideoEstimate.For(OfKind(VideoModelKind.Wan22I2vA14B, 2, Frame())).Total, 76, 92);
+        Assert.InRange(VideoEstimate.For(OfKind(VideoModelKind.Wan22I2vA14B, 3, Frame())).Total, 87, 107);
+        Assert.InRange(VideoEstimate.For(OfKind(VideoModelKind.Wan22I2vA14B, 5, Frame())).Total, 95, 113);
+        // LTX-2.3 from words, 2 seconds, with a third to a half of its files still there: 93 s.
+        Assert.InRange(VideoEstimate.For(OfKind(VideoModelKind.Ltx23, 2), 0.4).Total, 84, 102);
+        // The 5B with the model in the PC's own memory: 66, 111 and 140 s, the same 16 s more at every length.
+        foreach (var (seconds, took) in new[] { (2, 66.5), (4, 111.5), (5, 140) })
+            Assert.InRange(VideoEstimate.For(FiveB(seconds), 1, VideoModelPlace.Ram).Total, took * 0.9, took * 1.1);
+        Assert.Equal(VideoEstimate.For(FiveB(2), 1).Drawing + 16, VideoEstimate.For(FiveB(2), 1, VideoModelPlace.Ram).Drawing, 6);
+        // A clip in pieces is the sum of its pieces: 15 seconds of the 14B took 4 min 36 s, 8 of them 2 min 22 s.
+        foreach (var (seconds, took) in new[] { (8, 142.0), (10, 180), (15, 276) })
+        {
+            var first = OfKind(VideoModelKind.Wan22I2vA14B, seconds, Frame());
+            Assert.InRange(VideoEstimate.For(first, warm: true).InPieces(first, VideoLengths.Of(VideoModelKind.Wan22I2vA14B, seconds).Pieces).Total, took * 0.9, took * 1.1);
+        }
+    }
+
 
     [Fact]
     public void The_estimate_goes_by_the_length_and_at_five_seconds_is_the_measured_one()
@@ -204,6 +250,48 @@ public partial class VideoKindTests
         }
         // The 5B's own rule knew the frames already.
         Assert.True(VideoEstimate.For(FiveB(2)).Total < VideoEstimate.For(FiveB()).Total);
+    }
+
+    [Fact]
+    public void What_windows_still_holds_of_the_files_shortens_the_start_and_nothing_else()
+    {
+        foreach (var request in new[] { FiveB(3), OfKind(VideoModelKind.Wan22I2vA14B, 4, Frame()), OfKind(VideoModelKind.Ltx23, 8) })
+        {
+            var (cold, warm, half) = (VideoEstimate.For(request), VideoEstimate.For(request, warm: true), VideoEstimate.For(request, 0.5));
+            Assert.Equal((cold.Total + warm.Total) / 2, half.Total, 6);
+            Assert.Equal((cold.Decoding, cold.Encoding), (half.Decoding, half.Encoding));
+            Assert.True(cold.Start > warm.Start && cold.Drawing >= warm.Drawing);
+            Assert.Equal((warm.Total, cold.Total), (VideoEstimate.For(request, 7).Total, VideoEstimate.For(request, -1).Total));
+        }
+    }
+
+    [Fact]
+    public void A_file_just_written_is_held_and_one_that_is_gone_says_nothing()
+    {
+        var folder = Directory.CreateTempSubdirectory("dogai-held").FullName;
+        try
+        {
+            var path = Path.Combine(folder, "model.safetensors");
+            File.WriteAllBytes(path, new byte[8 << 20]);
+            // Just written, so in memory; a busy PC may take a moment over one read in a few.
+            Assert.True(FileCache.HeldShare([path]) > 0.5);
+            Assert.Null(FileCache.HeldShare([path, Path.Combine(folder, "gone.safetensors")]));
+            Assert.Null(FileCache.HeldShare([]));
+            Assert.Null(FileCache.HeldShare([""]));
+            var small = Path.Combine(folder, "small.safetensors");
+            File.WriteAllBytes(small, new byte[100]);
+            Assert.Null(FileCache.HeldShare([small]));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+        // Both experts of the 14B and its text encoder; of LTX-2.3 DOG.ai's copy, not the owner's checkpoint.
+        var a14b = VideoFolders.ModelFor(@"D:\m\video", VideoFiles.For(VideoModelKind.Wan22I2vA14B));
+        Assert.Equal([a14b.DiffusionPath, a14b.HighNoisePath!, a14b.TextEncoderPath], FileCache.FilesOf(a14b));
+        var ltx = VideoFolders.ModelFor(@"D:\m\video", OfKind(VideoModelKind.Ltx23, 5) with { Checkpoint = "one.safetensors" });
+        Assert.Equal([ltx.DiffusionPath, ltx.TextEncoderPath], FileCache.FilesOf(ltx));
+        Assert.DoesNotContain(ltx.CheckpointPath!, FileCache.FilesOf(ltx));
     }
 
     [Fact]

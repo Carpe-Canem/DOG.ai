@@ -766,61 +766,69 @@ public class VideoSmokeTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// M24 step 2: the plan that keeps the model on the card (12.4) lies between two lines of the engine's own, 89
-    /// and 109 MiB away: with a budget of 12,608 MiB or more it keeps the model on the card, and with 12,806 MiB or
-    /// more the fast decoder turns a Quick clip into frames at once, beside the model, which a partly used card has
-    /// no room for. Both are read here from what the engine prints, so a new engine that moves either fails this
-    /// test before it slows a clip down. Two steps each; about a minute and a half together.
+    /// The plan that keeps the 5B's model on the card (12.4), at every length of a Quick clip (M24 step 2; M41 step 3
+    /// on the pinned engine, which says where it keeps a model only when it is asked to say more, <c>-v</c>): the
+    /// model is run in one segment, where by a smaller plan it is brought from RAM in thirty-two at every step, and
+    /// the fast decoder is told to work in pieces of the picture, so the engine never falls back to cutting the clip
+    /// in time. A new engine that moves either fails this before it slows a clip down. Two steps each; two minutes.
     /// </summary>
     [Fact]
-    public async Task The_on_card_plan_keeps_the_model_on_the_card_and_the_fast_decoder_in_pieces()
+    public async Task The_on_card_plan_keeps_the_model_on_the_card_at_every_length()
     {
         if (Setup() is not { } setup) return;
         var root = Path.Combine(Path.GetTempPath(), "dogai-videoplace-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try
         {
-            var paths = new AppPaths(root);
+            var blank = ImageServer.BlankPageIn(new AppPaths(root));
             using var http = new LoopbackHttp();
-            using var server = new VideoServer(http, new SdServerLocator(paths), paths);
-            var lines = new List<string>();
-            server.Output += line => { lock (lines) lines.Add(line.Trim()); };
-            string Line(string holds) { lock (lines) return lines.LastOrDefault(l => l.Contains(holds, StringComparison.Ordinal)) ?? ""; }
-
-            // What the coordinator would have measured with another program holding 8 GB of a 24 GB card.
-            const long Free = 16L << 30;
-            foreach (var (shape, plan, model) in new[] { (PictureShape.Wide, "12.4", "params CUDA0"), (PictureShape.Tall, "12.4", "params CUDA0"), (PictureShape.Square, "5.0", "params cpu") })
+            foreach (var (seconds, free, plan, onCard) in new[] { (2, 29L << 29, "12.4", true), (3, 29L << 29, "12.4", true), (4, 29L << 29, "12.4", true), (5, 29L << 29, "12.4", true), (2, 12L << 30, "5.0", false) })
             {
-                lock (lines) lines.Clear();
-                var request = VideoRequest.For("A mountain lake at dawn, mist drifting over the water.", VideoQuality.Quick, shape, seed: 77) with { Steps = 2 };
-                Assert.Equal(plan, VideoMemory.EnginePlan(Free, request));
-                Assert.Equal(plan == "12.4" ? VideoModelPlace.Card : VideoModelPlace.Ram, VideoMemory.Place(Free, null, request));
-                var clip = await server.MakeAsync(setup.Model, request, Free, null, default);
-                Assert.Null(VideoClips.Problem(clip.Webm, request));
-                output.WriteLine($"{shape}, plan {plan}:");
-                foreach (var holds in new[] { "budget", "DiT ", "need ", "tiling", "decode_first_stage" }) output.WriteLine("  " + Line(holds));
-                // Where the engine put the model itself.
-                Assert.Contains(model, Line("DiT "));
-                // And the fast decoder asked for more than the plan, so it worked in pieces.
-                Assert.Contains("retrying with temporal tiling", Line("tiling"));
-            }
-
-            // The model's own decoder: on the card from a plan of 12.4, in RAM just under it. Only the start is
-            // looked at (its decoding takes three minutes): the clip is stopped once the engine has said its plan.
-            foreach (var (free, plan, model) in new[] { (31L << 29, "12.5", "params CUDA0"), ((31L << 29) - 1, "12.3", "params cpu") })
-            {
-                lock (lines) lines.Clear();
-                var request = VideoRequest.For("A mountain lake at dawn, mist drifting over the water.", VideoQuality.Better, PictureShape.Wide, seed: 77) with { Steps = 2 };
+                var request = VideoRequests.For(VideoModelKind.Wan22Ti2v5B, "A mountain lake at dawn, mist drifting over the water.", VideoQuality.Quick, PictureShape.Wide, seed: 77, seconds: seconds) with { Steps = 2 };
                 Assert.Equal(plan, VideoMemory.EnginePlan(free, request));
-                using var stop = new CancellationTokenSource();
-                var making = server.MakeAsync(setup.Model, request, free, null, stop.Token);
-                var clock = Stopwatch.StartNew();
-                while (Line("DiT ").Length == 0 && clock.Elapsed < TimeSpan.FromSeconds(60) && !making.IsCompleted) await Task.Delay(100);
-                stop.Cancel();
-                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => making);
-                output.WriteLine($"Better, plan {plan}: {Line("DiT ")}");
-                Assert.Contains(model, Line("DiT "));
-                Assert.False(server.IsRunning);
+                Assert.Equal(onCard ? VideoModelPlace.Card : VideoModelPlace.Ram, VideoMemory.Place(free, null, request));
+
+                var port = EngineManager.FreePort();
+                var start = new ProcessStartInfo(setup.Exe)
+                {
+                    UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                    WorkingDirectory = Path.GetDirectoryName(setup.Exe)!,
+                };
+                foreach (var arg in VideoServer.Arguments(setup.Model, request, port, blank, plan)) start.ArgumentList.Add(arg);
+                start.ArgumentList.Add("-v");
+                EngineEnvironment.Clean(start);
+                var lines = new List<string>();
+                using var process = new Process { StartInfo = start };
+                void Keep(string? line) { if (line is not null) lock (lines) lines.Add(line); }
+                process.OutputDataReceived += (_, e) => Keep(e.Data);
+                process.ErrorDataReceived += (_, e) => Keep(e.Data);
+                process.Start();
+                process.BeginOutputReadLine();
+                process.BeginErrorReadLine();
+                try
+                {
+                    var api = new SdApi(http.Client, port);
+                    var clock = Stopwatch.StartNew();
+                    while (!await api.HealthAsync())
+                    {
+                        Assert.False(process.HasExited, "the engine ended while starting");
+                        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(60), "the engine did not answer");
+                        await Task.Delay(100);
+                    }
+                    var made = await api.MakeVideoAsync(request, 77, null, default, planned: true);
+                    Assert.Null(VideoClips.Problem(made.File, request));
+                }
+                finally
+                {
+                    if (!process.HasExited) { process.Kill(entireProcessTree: true); process.WaitForExit(5000); }
+                }
+                string[] said;
+                lock (lines) said = [.. lines];
+                var working = said.Where(l => l.Contains("TI2V-5B compute buffer size", StringComparison.Ordinal) && l.Contains("(VRAM)", StringComparison.Ordinal)).ToList();
+                output.WriteLine($"{seconds} s, plan {plan}: {working.FirstOrDefault()?.Trim()}");
+                Assert.NotEmpty(working);
+                Assert.All(working, l => Assert.Equal(onCard, l.Contains("peak across 1 segment)", StringComparison.Ordinal)));
+                Assert.DoesNotContain(said, l => l.Contains("retrying with temporal tiling", StringComparison.Ordinal));
             }
         }
         finally

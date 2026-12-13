@@ -998,7 +998,7 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
                 var free = card?.FreeBytes;
                 // The engine is told what is free: it does not see what other programs hold (VideoMemory.EnginePlan).
                 var place = VideoMemory.Place(free, card?.FreeRamBytes, request);
-                IsVideoCrowded = kind is null ? VideoMemory.Crowded(free) : kind.Memory.Crowded(free);
+                IsVideoCrowded = kind is null ? VideoMemory.Crowded(free) : kind.Memory.Slower(free);
                 _videoFromDisk = place == VideoModelPlace.Disk;
                 _videoFilesStayed = VideoMemory.FilesStay(card?.FreeRamBytes, place, request);
                 if (IsVideoCrowded) Changed?.Invoke();
@@ -1153,13 +1153,12 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
     private async Task<CardMemory?> ClearForKindVideoAsync(VideoKind kind, VideoRequest request, IProgress<VideoProgress>? progress, CancellationToken ct)
     {
         var memory = kind.Memory;
-        var withLoras = request.Loras is { Count: > 0 };
         var least = memory.LeastCardFreeFor(request);
         var wants = memory.RamNeedFor(request);
         var stopped = Interlocked.Exchange(ref _stoppedLoad, 0) == 1;
         var before = await _meter.ReadAsync(ct).ConfigureAwait(false);
-        if (before is not null && !memory.CardCanMake(before.TotalBytes, withLoras))
-            throw new VideoEngineException(VideoKindWords.CardTooSmall(kind, least, before.TotalBytes, withLoras));
+        if (before is not null && !memory.CardCanMake(before.TotalBytes, request))
+            throw new VideoEngineException(VideoKindWords.CardTooSmall(kind, request, before.TotalBytes));
         // What the reading already shows is said before anything of DOG.ai's is moved (the chat model keeps its place).
         // Not while a guest is on the card: what the document search or the speech model holds is not in the reading's sums.
         if (before is not null && !_guests.Any(g => g.HoldsMemory))
@@ -1167,9 +1166,9 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
             var (cardAfter, _) = before.AfterClearing();
             var ramAfter = before.HostAfterClearing();
             if (cardAfter < least)
-                throw new VideoEngineException(VideoKindWords.TooLittleCard(kind, least, cardAfter, VideoKindWords.OtherProgram, after: false, withLoras));
+                throw new VideoEngineException(VideoKindWords.TooLittleCard(kind, request, cardAfter, ramAfter, VideoKindWords.OtherProgram, after: false));
             if (ramAfter is { } would && would < wants)
-                throw new VideoEngineException(VideoKindWords.TooLittleRam(kind, request, wants, would));
+                throw new VideoEngineException(VideoKindWords.TooLittleRam(kind, request, cardAfter, would));
         }
 
         var gone = new List<string>();
@@ -1229,12 +1228,12 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
             var why = stayed.Count > 0
                 ? $" {char.ToUpperInvariant(stayed[0][0])}{CardCleared.List(stayed)[1..]} {(stayed.Count == 1 ? "is" : "are")} being used and {(stayed.Count == 1 ? "stays" : "stay")} in graphics memory. Try again when {(stayed.Count == 1 ? "it’s" : "they’re")} done."
                 : " Close other programs that use the graphics card, then try again.";
-            throw new VideoEngineException(VideoKindWords.TooLittleCard(kind, least, now.FreeBytes, why, after: true, withLoras));
+            throw new VideoEngineException(VideoKindWords.TooLittleCard(kind, request, now.FreeBytes, now.FreeHostBytes, why, after: true));
         }
         if (now.FreeHostBytes is { } ram && ram < wants)
         {
             Noted?.Invoke($"{kind.Title} needs about {Gb(wants)} of RAM free{(request.Loras is { Count: > 0 } ? " with a LoRA" : "")}; {moved}, and only {Gb(ram)} is free, so the video was not made.");
-            throw new VideoEngineException(VideoKindWords.TooLittleRam(kind, request, wants, ram));
+            throw new VideoEngineException(VideoKindWords.TooLittleRam(kind, request, now.FreeBytes, ram));
         }
         var freeRam = now.FreeRamBytes is not { } r ? "RAM not measured"
             : Gb(r) + " of RAM free" + (now.FreeCommitBytes is { } commit ? $" (Windows can still commit {Gb(commit)})" : "");

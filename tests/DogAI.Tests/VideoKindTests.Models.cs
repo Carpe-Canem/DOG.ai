@@ -189,7 +189,7 @@ public partial class VideoKindTests
         Assert.True(!Kind.Memory.CardCanMake(16_376 * MiB) && Kind.Memory.CardCanMake(17_400 * MiB) && !Kind.Memory.CardCanMake(17_400 * MiB, loras: true));
         Assert.True(Kind.Memory.CardCanMake(20_470 * MiB, loras: true));
         Assert.True(Kind.Memory.CardCanMake(null));
-        Assert.Contains("!memory.CardCanMake(before.TotalBytes, withLoras)", File.ReadAllText(Path.Combine(SolutionRoot(), "src", "DogAI.Core", "Images", "CardCoordinator.cs")));
+        Assert.Contains("!memory.CardCanMake(before.TotalBytes, request)", File.ReadAllText(Path.Combine(SolutionRoot(), "src", "DogAI.Core", "Images", "CardCoordinator.cs")));
 
         var whole = VideoKindDownloads.FitText(Kind, 24_564 * MiB);
         Assert.Equal("Fits this PC. A clip needs about 15.5 GB of graphics memory free, 17.0 GB with a LoRA, and this card has 24.0 GB. " +

@@ -426,7 +426,7 @@ public class VideoPageTests : IDisposable
         Assert.Null(VideoKindWords.BeforeDraw(Kind, plain, Card(6, 14, chat: 10)));
 
         // Too little of the card, a LoRA asking more.
-        Assert.Equal(VideoKindWords.TooLittleCard(Kind, Kind.Memory.LeastCardFreeFor(plain), 12 * Gb, VideoKindWords.OtherProgram, after: false),
+        Assert.Equal(VideoKindWords.TooLittleCard(Kind, plain, 12 * Gb, 40 * Gb, VideoKindWords.OtherProgram, after: false),
             VideoKindWords.BeforeDraw(Kind, plain, Card(12, 40)));
         Assert.Null(VideoKindWords.BeforeDraw(Kind, plain, Card(16, 40)));
         var lora = VideoKindWords.BeforeDraw(Kind, with, Card(15, 40))!;
@@ -434,13 +434,13 @@ public class VideoPageTests : IDisposable
         Assert.EndsWith(" Another program is using the graphics card. Close it, then try again.", lora);
 
         // Too little memory: the smaller of free RAM and what Windows can still commit.
-        Assert.Equal(VideoKindWords.TooLittleRam(Kind, plain, Kind.Memory.RamNeedFor(plain), 18 * Gb), VideoKindWords.BeforeDraw(Kind, plain, Card(22, 18)));
-        Assert.Equal(VideoKindWords.TooLittleRam(Kind, plain, Kind.Memory.RamNeedFor(plain), 16 * Gb), VideoKindWords.BeforeDraw(Kind, plain, Card(22, 40, commit: 16)));
+        Assert.Equal(VideoKindWords.TooLittleRam(Kind, plain, null, 18 * Gb), VideoKindWords.BeforeDraw(Kind, plain, Card(22, 18)));
+        Assert.Equal(VideoKindWords.TooLittleRam(Kind, plain, null, 16 * Gb), VideoKindWords.BeforeDraw(Kind, plain, Card(22, 40, commit: 16)));
         Assert.Contains("needs about 25.0 GB of free memory (RAM) with a LoRA, and only 23.0 GB is free.", VideoKindWords.BeforeDraw(Kind, with, Card(22, 23))!);
         Assert.Null(VideoKindWords.BeforeDraw(Kind, plain, Card(22, 23)));
 
         // A card that can never hold it says so whatever is on it; a guest's memory is not in the sums, so nothing else is said then.
-        Assert.Equal(VideoKindWords.CardTooSmall(Kind, Kind.Memory.LeastCardFreeFor(plain), 12 * Gb), VideoKindWords.BeforeDraw(Kind, plain, Card(11, 40, total: 12), guestsHoldMemory: true));
+        Assert.Equal(VideoKindWords.CardTooSmall(Kind, plain, 12 * Gb), VideoKindWords.BeforeDraw(Kind, plain, Card(11, 40, total: 12), guestsHoldMemory: true));
         Assert.Null(VideoKindWords.BeforeDraw(Kind, plain, Card(12, 18), guestsHoldMemory: true));
     }
 
@@ -452,8 +452,10 @@ public class VideoPageTests : IDisposable
         Assert.Null(VideoKindWords.SlowBefore(Kind, Card(22.5)));
         // DOG.ai's own chat model leaves the card for a clip: it does not crowd it.
         Assert.Null(VideoKindWords.SlowBefore(Kind, Card(14, chat: 8.5)));
-        Assert.Equal("Part of the graphics card is in use, so a clip may take up to twice as long as DOG.ai says.", VideoKindWords.SlowBefore(Kind, Card(21.9)));
-        Assert.Null(VideoKindWords.SlowBefore(Kind, Card(21.9), guestsHoldMemory: true));
+        // This PC's idle card (21.5 GB free) is told a plan and takes no longer (M41 step 3): nothing is said there.
+        Assert.Null(VideoKindWords.SlowBefore(Kind, Card(21.5)));
+        Assert.Equal("Part of the graphics card is in use, so a clip may take a little longer than DOG.ai says.", VideoKindWords.SlowBefore(Kind, Card(19.9)));
+        Assert.Null(VideoKindWords.SlowBefore(Kind, Card(19.9), guestsHoldMemory: true));
         Assert.InRange(VideoKindWords.CrowdedBefore.Length, 20, 100);
     }
 

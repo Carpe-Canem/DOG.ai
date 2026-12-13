@@ -59,14 +59,26 @@ public sealed record VideoKindMemory(long WholeCardFree, long LeastCardFree, lon
 {
     private const long Gb = 1L << 30;
 
+    /// <summary>
+    /// What a clip of more frames than the kind's five seconds needs on top of these lines (M41: LTX-2.3's 6 to 8
+    /// seconds in one go), shortest first; empty for a kind that makes none. The lines themselves are five seconds',
+    /// and shorter clips go by them too.
+    /// </summary>
+    public IReadOnlyList<VideoLongerNeed> Longer { get; init; } = [];
+
+    /// <summary>What this many frames need more: nothing up to five seconds, else the entry they fall under (the last one beyond it).</summary>
+    private VideoLongerNeed LongerFor(int frames) =>
+        Longer.Count == 0 || frames < Longer[0].FromFrames ? VideoLongerNeed.None : Longer.Last(l => l.FromFrames <= frames);
+
     /// <summary>The least free graphics memory this clip is made with.</summary>
-    public long LeastCardFreeFor(VideoRequest request) => request.Loras is { Count: > 0 } ? LoraLeastCardFree : LeastCardFree;
+    public long LeastCardFreeFor(VideoRequest request) =>
+        (request.Loras is { Count: > 0 } ? LoraLeastCardFree : LeastCardFree) + LongerFor(request.Frames).Card;
 
     /// <summary>
     /// The free memory this clip needs. What counts is how many LoRAs one expert gets (one expert is on the card at
     /// a time): a pair is one each, a pair and a file for both experts is two each.
     /// </summary>
-    public long RamNeedFor(VideoRequest request) => OnOneExpert(request) switch
+    public long RamNeedFor(VideoRequest request) => LongerFor(request.Frames).Ram + OnOneExpert(request) switch
     {
         0 => RamNeed,
         var n => RamNeed + RamFirstLora + (n - 1) * RamEachMoreLora,
@@ -85,11 +97,39 @@ public sealed record VideoKindMemory(long WholeCardFree, long LeastCardFree, lon
     /// A card that could not be measured counts as able. One rule for <see cref="Images.CardCoordinator"/>, which
     /// refuses before anything is moved, and for the download's fit line (<see cref="VideoKindDownloads"/>).
     /// </summary>
-    public bool CardCanMake(long? cardTotal, bool loras = false) =>
-        cardTotal is not { } total || total - VideoMemory.WindowsHolds + VideoMemory.CardSizeSlack >= (loras ? LoraLeastCardFree : LeastCardFree);
+    public bool CardCanMake(long? cardTotal, bool loras = false) => CardHolds(cardTotal, loras ? LoraLeastCardFree : LeastCardFree);
+
+    /// <summary>The same for one clip, its length and LoRAs counted (M41): what <see cref="Images.CardCoordinator"/> and the page ask.</summary>
+    public bool CardCanMake(long? cardTotal, VideoRequest request) => CardHolds(cardTotal, LeastCardFreeFor(request));
+
+    private static bool CardHolds(long? cardTotal, long least) =>
+        cardTotal is not { } total || total - VideoMemory.WindowsHolds + VideoMemory.CardSizeSlack >= least;
+
+    /// <summary>
+    /// The longest length, shorter than this clip's, whose lines a card and a PC with this much free meet: what a
+    /// refusal names to choose instead (M41). Null when the clip has no length of the model's, when no shorter one
+    /// needs less (up to five seconds they all need the same), or when none fits. Unmeasured memory counts as enough.
+    /// </summary>
+    /// <param name="cardTotal">The card's size, when the card itself is too small for the clip.</param>
+    public VideoLength? LengthThatFits(VideoRequest request, long? cardTotal, long? cardFree, long? hostFree) =>
+        VideoLengths.Match(request.Kind, request.Frames) is not { } asked || LongerFor(request.Frames) == VideoLongerNeed.None ? null
+        : VideoLengths.For(request.Kind).LastOrDefault(l =>
+        {
+            if (l.Seconds >= asked.Seconds) return false;
+            var shorter = request with { Frames = l.Frames };
+            return CardCanMake(cardTotal, shorter) && !(cardFree < LeastCardFreeFor(shorter)) && !(hostFree < RamNeedFor(shorter));
+        });
 
     /// <summary>True when part of the card is in use and the engine is told a plan.</summary>
     public bool Crowded(long? freeBytes) => freeBytes is { } free && free < WholeCardFree;
+
+    /// <summary>
+    /// True when a clip by a plan is likely to take longer than said: under 20 GB of the card free. On the pinned engine
+    /// (M41 step 3) a plan cost the 14B nothing (94 s for 90 with 15.6 GB free, 142 for 142 with a LoRA pair at 17.6)
+    /// and LTX-2.3 5 to 14% (8 seconds: 228 s for 200 at 17.5 GB free; 7: 213 for 199 at 16.1; 6: 193 for 183 at
+    /// 15.0); with 21.5 GB free, this PC's idle card, nothing. M37's engine took up to twice as long.
+    /// </summary>
+    public bool Slower(long? freeBytes) => freeBytes is { } free && free < WholeCardFree - 2 * Gb;
 
     /// <summary>
     /// The engine's <c>--max-vram</c> for a clip: <c>-3</c> with the whole card (or one that could not be measured),
@@ -103,17 +143,30 @@ public sealed record VideoKindMemory(long WholeCardFree, long LeastCardFree, lon
     public string PlanFor(long? freeBytes, VideoRequest request) => PlanFor(freeBytes, request.Loras is { Count: > 0 });
 }
 
+/// <summary>What a clip of at least this many frames needs more than the kind's five-second one (M41 step 3, in the app).</summary>
+/// <param name="Card">Free graphics memory, added to <see cref="VideoKindMemory.LeastCardFree"/> and <see cref="VideoKindMemory.LoraLeastCardFree"/>.</param>
+/// <param name="Ram">Free memory, added to <see cref="VideoKindMemory.RamNeed"/>.</param>
+public sealed record VideoLongerNeed(int FromFrames, long Card, long Ram)
+{
+    public static VideoLongerNeed None { get; } = new(0, 0, 0);
+}
+
 /// <summary>How long a kind's clip takes, part by part, in seconds (the M37 trial's and step 2's clips).</summary>
 /// <param name="Start">Starting the program and reading the sentence.</param>
 /// <param name="FirstFrame">Reading the first frame with the fast decoder, in tiles.</param>
 /// <param name="EachExpert">Bringing one expert in and drawing its steps.</param>
 /// <param name="EachLora">What each LoRA file adds to an expert it is applied to (at run time on these files).</param>
-/// <param name="FromDisk">What a clip takes longer when Windows no longer has the experts in its cache.</param>
+/// <param name="FromDisk">What a clip takes longer before it draws when Windows no longer has the text encoder in its cache.</param>
 /// <param name="FixedDrawing">
 /// The share of the drawing time that a shorter or longer clip does not change (M41); the rest goes with the number of
-/// frames. A first rule from the trial's clips: 0 for the 14B, a quarter for LTX-2.3. Step 3 of M41 measures it in the app.
+/// frames: 0 for the 14B, a quarter for LTX-2.3 (M41 step 3: within a tenth of the app's clips at every length).
 /// </param>
-public sealed record VideoKindTimes(double Start, double FirstFrame, double EachExpert, double EachLora, double Decoding, double Encoding, double FromDisk, double FixedDrawing = 0);
+/// <param name="ModelFromDisk">
+/// The seconds one expert (or the one model) takes to come from the disk. The engine draws with what has arrived while
+/// the rest is read, so only what reading takes longer than drawing is added (M41 step 3): a short clip pays for it and
+/// one of five seconds hardly does.
+/// </param>
+public sealed record VideoKindTimes(double Start, double FirstFrame, double EachExpert, double EachLora, double Decoding, double Encoding, double FromDisk, double FixedDrawing = 0, double ModelFromDisk = 0);
 
 /// <summary>
 /// One video model kind besides the 5B: one entry of <see cref="VideoKinds"/>, never a code path of its own. Every
@@ -311,9 +364,12 @@ public static class VideoKinds
         // 17 GB line (a plan of 13.0 and more) made it every time.
         new VideoKindMemory(WholeCardFree: 22 * Gb, LeastCardFree: 15 * Gb + Gb / 2, LoraLeastCardFree: 17 * Gb, PlanReserve: 3 * Gb, LoraPlanReserve: Gb,
             RamNeed: 21 * Gb, RamFirstLora: 4 * Gb, RamEachMoreLora: Gb, FullSpeedRam: 27 * Gb),
-        // In the app's own path (step 2): 93 s without a LoRA, 109 s with a pair, 125 s with a pair and a file for
-        // both. With the experts read from the disk again 107 to 137 s (a pair: 127 to 153 s).
-        new VideoKindTimes(Start: 9, FirstFrame: 5, EachExpert: 35, EachLora: 8, Decoding: 8, Encoding: 1, FromDisk: 40),
+        // In the app on the pinned engine, its frames cut in space only (M41 step 3; 21.4 to 21.6 GB of the card free):
+        // 40 s for 2 seconds, 55 for 3, 62 for 57 frames, 70 for 4, 87 to 92 for 5; with the files from the disk 84 for
+        // 2 seconds (each expert 31 s for 15), 97 for 3 (37 for 22) and 103 and 107 for 5 (each expert as ever). With the owner's LoRA pair
+        // (rank 32) 142 and 163 s for 5 seconds, with the pair and a file for both experts 184: about 24 s a file an
+        // expert, three times M37's engine's (109 s with a pair for 93 without).
+        new VideoKindTimes(Start: 6, FirstFrame: 3, EachExpert: 36.5, EachLora: 24, Decoding: 4, Encoding: 4, FromDisk: 10, ModelFromDisk: 34),
         // Sage attention always (a third faster a step, the trial); it reaches both experts. The weights straight
         // from the files to the card ("--params-backend disk"; step 2, in the app): the same frames at the same
         // speed with 3.6 GB less of the card, which is 3.6 GB less of Windows' commit: with 20 GB free the engine's
@@ -352,11 +408,18 @@ public static class VideoKinds
     //  - FullSpeedRam: the copy and Gemma are 36 GB of files; with less free than this Windows may not keep them for
     //    the next clip (not measured; a clip from them cold took 18 s more).
     private static readonly VideoKindMemory LtxMemory = new(WholeCardFree: 22 * Gb, LeastCardFree: 13 * Gb + Gb / 2, LoraLeastCardFree: 14 * Gb + Gb / 2,
-        PlanReserve: 3 * Gb, LoraPlanReserve: 0, RamNeed: 33 * Gb + Gb / 2, RamFirstLora: Gb, RamEachMoreLora: Gb, FullSpeedRam: 37 * Gb);
+        PlanReserve: 3 * Gb, LoraPlanReserve: 0, RamNeed: 33 * Gb + Gb / 2, RamFirstLora: Gb, RamEachMoreLora: Gb, FullSpeedRam: 37 * Gb)
+    {
+        Longer = [new(122, 3 * Gb / 2, 0), new(146, 5 * Gb / 2, 0), new(170, 4 * Gb, 0)],
+    };
 
-    // From words a step takes 3.0 s, from a first frame 9.7 s: the frame's cost is in drawing (VideoEstimate.ForKind).
-    // "EachExpert" is the one model's eight steps; "FirstFrame" what a first frame adds to them; a LoRA about 1.5 s a step.
-    private static readonly VideoKindTimes LtxTimes = new(Start: 30, FirstFrame: 60, EachExpert: 35, EachLora: 12, Decoding: 10, Encoding: 1, FromDisk: 18, FixedDrawing: 0.25);
+    // The frame's cost is in drawing (VideoEstimate.ForKind): "EachExpert" is the one model's eight steps from words
+    // alone, the model's way to the card in the first of them counted; "FirstFrame" what a first frame adds to them; a
+    // LoRA about 1.5 s a step. In the app on the pinned engine (M41 step 3; 21.5 GB of the card free, two clips each):
+    // from a first frame 93 to 111 s for 2 seconds, 112 to 115 for 3, 135 for 4, 155 for 5, 183 for 6, 199 for 7, 198
+    // to 203 for 8; from words 71 for 2, 105 to 108 for 5 and 132 to 134 for 8. From the disk 93 for 2 seconds from words, 160 for
+    // 5 seconds and 221 for 8 from a first frame.
+    private static readonly VideoKindTimes LtxTimes = new(Start: 35, FirstFrame: 51, EachExpert: 51, EachLora: 12, Decoding: 9.5, Encoding: 9, FromDisk: 10, FixedDrawing: 0.25, ModelFromDisk: 50);
 
     /// <summary>
     /// LTX-2.3 checkpoints (M38; the owner's verdict, 2026-12-11): a kind per family, not per file. The owner drops a
@@ -443,46 +506,55 @@ public static class VideoKindWords
     {
         if (reading is null) return null;
         var memory = kind.Memory;
-        var loras = request.Loras is { Count: > 0 };
-        var least = memory.LeastCardFreeFor(request);
-        if (!memory.CardCanMake(reading.TotalBytes, loras)) return CardTooSmall(kind, least, reading.TotalBytes, loras);
+        if (!memory.CardCanMake(reading.TotalBytes, request)) return CardTooSmall(kind, request, reading.TotalBytes);
         if (guestsHoldMemory) return null;
         var (card, _) = reading.AfterClearing();
-        if (card < least) return TooLittleCard(kind, least, card, OtherProgram, after: false, loras);
-        var wants = memory.RamNeedFor(request);
-        return reading.HostAfterClearing() is { } host && host < wants ? TooLittleRam(kind, request, wants, host) : null;
+        var host = reading.HostAfterClearing();
+        if (card < memory.LeastCardFreeFor(request)) return TooLittleCard(kind, request, card, host, OtherProgram, after: false);
+        return host is { } ram && ram < memory.RamNeedFor(request) ? TooLittleRam(kind, request, card, ram) : null;
     }
 
     /// <summary>
-    /// The line before Draw when the clip will be made, and slowly (M37 step 4): with less of the card free than the
-    /// engine places the model in by itself, DOG.ai tells it a plan, and a clip then took up to twice the time said
-    /// (step 2: 111 to 163 s for 93; with LoRAs 154 to 261 s for 109 to 133). Null when the card has the room, was not
-    /// measured, or a guest holds memory the reading does not count.
+    /// The line before Draw when the clip will be made, and a little slowly (<see cref="VideoKindMemory.Slower"/>): with
+    /// much less of the card free than the engine places the model in by itself, DOG.ai tells it a plan. M37's engine
+    /// then took up to twice the time said; the pinned one takes at most about a seventh longer (M41 step 3). Null when
+    /// the card has the room, was not measured, or a guest holds memory the reading does not count.
     /// </summary>
     public static string? SlowBefore(VideoKind kind, Images.CardMemory? reading, bool guestsHoldMemory = false) =>
-        reading is not null && !guestsHoldMemory && kind.Memory.Crowded(reading.AfterClearing().Card) ? CrowdedBefore : null;
+        reading is not null && !guestsHoldMemory && kind.Memory.Slower(reading.AfterClearing().Card) ? CrowdedBefore : null;
 
-    /// <summary>Said before Draw on a card that something else holds part of.</summary>
-    public const string CrowdedBefore = "Part of the graphics card is in use, so a clip may take up to twice as long as DOG.ai says.";
+    /// <summary>Said before Draw on a card that something else holds much of.</summary>
+    public const string CrowdedBefore = "Part of the graphics card is in use, so a clip may take a little longer than DOG.ai says.";
 
     /// <summary>What to do when the card has too little free although nothing of DOG.ai's is on it.</summary>
     public const string OtherProgram = " Another program is using the graphics card. Close it, then try again.";
 
-    /// <summary>A card that can never hold the kind, whatever is on it.</summary>
-    public static string CardTooSmall(VideoKind kind, long least, long cardTotal, bool loras = false) =>
-        $"{kind.Title} needs about {Sizes.Gb(least)} of graphics memory free{WithLora(loras)}. This PC’s graphics card has {Sizes.Gb(cardTotal)} in all, and Windows keeps about 1 GB of it.";
+    /// <summary>A card that can never hold the clip, whatever is on it.</summary>
+    public static string CardTooSmall(VideoKind kind, VideoRequest request, long cardTotal) =>
+        $"{kind.Title} needs about {Sizes.Gb(kind.Memory.LeastCardFreeFor(request))} of graphics memory free{ForLength(kind, request)}{WithLora(request)}. This PC’s graphics card has {Sizes.Gb(cardTotal)} in all, and Windows keeps about 1 GB of it." +
+        (kind.Memory.LengthThatFits(request, cardTotal, null, null) is { } length ? $" Choose {length.Seconds} seconds instead, which fits this card." : "");
 
-    private static string WithLora(bool loras) => loras ? " with a LoRA" : "";
+    private static string WithLora(VideoRequest request) => request.Loras is { Count: > 0 } ? " with a LoRA" : "";
 
+    /// <summary>" for 8 seconds", for a length that needs more than the others (M41); nothing for the rest.</summary>
+    private static string ForLength(VideoKind kind, VideoRequest request) =>
+        request.Frames > kind.Frames ? $" for {VideoLengths.PlayedSeconds(request.Frames, request.Fps):0} seconds" : "";
+
+    /// <summary>What a refusal for memory ends with when a shorter length fits (M41), else nothing.</summary>
+    private static string OrShorter(VideoKind kind, VideoRequest request, long? card, long? host) =>
+        kind.Memory.LengthThatFits(request, null, card, host) is { } length ? $" Or choose {length.Seconds} seconds, which fits as things are." : "";
+
+    /// <param name="free">The free graphics memory, and <paramref name="host"/> the free memory of the PC: what a shorter length must fit too.</param>
     /// <param name="after">True once DOG.ai has made room; false when the reading before already shows it.</param>
     /// <param name="why">What to do about it, with a space before it.</param>
-    public static string TooLittleCard(VideoKind kind, long least, long free, string why, bool after, bool loras = false) => after
-        ? $"{kind.Title} needs about {Sizes.Gb(least)} of graphics memory{WithLora(loras)}, and only {Sizes.Gb(free)} is free after DOG.ai made room.{why}"
-        : $"{kind.Title} needs about {Sizes.Gb(least)} of graphics memory{WithLora(loras)}, and only about {Sizes.Gb(free)} would be free after DOG.ai made room.{why}";
+    public static string TooLittleCard(VideoKind kind, VideoRequest request, long free, long? host, string why, bool after) =>
+        $"{kind.Title} needs about {Sizes.Gb(kind.Memory.LeastCardFreeFor(request))} of graphics memory{ForLength(kind, request)}{WithLora(request)}, and only " +
+        (after ? $"{Sizes.Gb(free)} is free" : $"about {Sizes.Gb(free)} would be free") + $" after DOG.ai made room.{why}{OrShorter(kind, request, free, host)}";
 
     /// <summary>Too little RAM: the engine brings each expert through the PC's own memory on its way to the card.</summary>
-    public static string TooLittleRam(VideoKind kind, VideoRequest request, long wants, long free) =>
-        $"{kind.Title} needs about {Sizes.Gb(wants)} of free memory (RAM){(VideoKindMemory.OnOneExpert(request) switch { 0 => "", 1 => " with a LoRA", _ => " with these LoRAs" })}, and only {Sizes.Gb(free)} is free. Close other programs, then try again.";
+    /// <param name="card">The free graphics memory, when it was measured: what a shorter length must fit too.</param>
+    public static string TooLittleRam(VideoKind kind, VideoRequest request, long? card, long free) =>
+        $"{kind.Title} needs about {Sizes.Gb(kind.Memory.RamNeedFor(request))} of free memory (RAM){ForLength(kind, request)}{(VideoKindMemory.OnOneExpert(request) switch { 0 => "", 1 => " with a LoRA", _ => " with these LoRAs" })}, and only {Sizes.Gb(free)} is free. Close other programs, then try again.{OrShorter(kind, request, card, free)}";
 
     /// <summary>A LoRA the clip names is not in the folder. Named by its file name only, never a path.</summary>
     public static string LoraMissing(string path) =>

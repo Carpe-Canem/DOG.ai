@@ -971,9 +971,9 @@ public partial class VideoKindTests : IDisposable
         Assert.Equal(25 * Gb, memory.RamNeedFor(Asked([high, low])));
         Assert.Equal(26 * Gb, memory.RamNeedFor(Asked([high, low, new("b.safetensors")])));
         Assert.Equal(27 * Gb, memory.RamNeedFor(Asked([high, low, new("b.safetensors"), new("c.safetensors")])));
-        Assert.Contains("(RAM) with a LoRA, and only", VideoKindWords.TooLittleRam(Kind, Asked([high, low]), 25 * Gb, 20 * Gb));
-        Assert.Contains("(RAM) with these LoRAs, and only", VideoKindWords.TooLittleRam(Kind, Asked([high, low, new("b.safetensors")]), 26 * Gb, 20 * Gb));
-        Assert.DoesNotContain("LoRA", VideoKindWords.TooLittleRam(Kind, Asked(), 21 * Gb, 18 * Gb));
+        Assert.Contains("(RAM) with a LoRA, and only", VideoKindWords.TooLittleRam(Kind, Asked([high, low]), null, 20 * Gb));
+        Assert.Contains("(RAM) with these LoRAs, and only", VideoKindWords.TooLittleRam(Kind, Asked([high, low, new("b.safetensors")]), null, 20 * Gb));
+        Assert.DoesNotContain("LoRA", VideoKindWords.TooLittleRam(Kind, Asked(), null, 18 * Gb));
     }
 
     [Fact]
@@ -986,7 +986,7 @@ public partial class VideoKindTests : IDisposable
         var wants = memory.RamNeedFor(Asked());
         var rig = new Rig(chatLoaded: true, freeRam: wants - 10 * Gb);
         var e = await Assert.ThrowsAsync<VideoEngineException>(() => rig.Engine.MakeAsync(model, Asked()));
-        Assert.Equal(VideoKindWords.TooLittleRam(Kind, Asked(), wants, wants - Gb), e.Message);
+        Assert.Equal(VideoKindWords.TooLittleRam(Kind, Asked(), null, wants - Gb), e.Message);
         Assert.StartsWith("Wan 2.2 I2V 14B needs about ", e.Message);
         Assert.EndsWith(" is free. Close other programs, then try again.", e.Message);
         Assert.Equal("", rig.Order());
@@ -1011,7 +1011,7 @@ public partial class VideoKindTests : IDisposable
         var commit = new Rig(freeRam: 48 * Gb);
         commit.Card.FreeCommit = wants - Gb;
         e = await Assert.ThrowsAsync<VideoEngineException>(() => commit.Engine.MakeAsync(model, Asked()));
-        Assert.Equal(VideoKindWords.TooLittleRam(Kind, Asked(), wants, wants - Gb), e.Message);
+        Assert.Equal(VideoKindWords.TooLittleRam(Kind, Asked(), null, wants - Gb), e.Message);
         Assert.Empty(commit.Video.Made);
         commit.Card.FreeCommit = wants;
         await commit.Engine.MakeAsync(model, Asked());
@@ -1052,7 +1052,7 @@ public partial class VideoKindTests : IDisposable
         late.Search.Use();
         late.Events.Clear();
         e = await Assert.ThrowsAsync<VideoEngineException>(() => late.Engine.MakeAsync(model, Asked()));
-        Assert.Equal(VideoKindWords.TooLittleRam(Kind, Asked(), wants, wants - Gb), e.Message);
+        Assert.Equal(VideoKindWords.TooLittleRam(Kind, Asked(), null, wants - Gb), e.Message);
         Assert.Empty(late.Video.Made);
         Assert.Contains("of RAM free", late.Notes[^1]);
         Assert.EndsWith("so the video was not made.", late.Notes[^1]);
@@ -1062,14 +1062,14 @@ public partial class VideoKindTests : IDisposable
         var crowded = new Rig(chatLoaded: true);
         crowded.Card.Other = 24 * Gb - memory.LeastCardFree + Gb;
         e = await Assert.ThrowsAsync<VideoEngineException>(() => crowded.Engine.MakeAsync(model, Asked()));
-        Assert.Equal(VideoKindWords.TooLittleCard(Kind, memory.LeastCardFree, memory.LeastCardFree - Gb, " Another program is using the graphics card. Close it, then try again.", after: false), e.Message);
+        Assert.Equal(VideoKindWords.TooLittleCard(Kind, Asked(), memory.LeastCardFree - Gb, null, " Another program is using the graphics card. Close it, then try again.", after: false), e.Message);
         Assert.Equal("", crowded.Order());
         Assert.True(crowded.Chat.IsLoaded);
 
         // A card that can never hold it.
         var small = new Rig(cardTotal: 12 * Gb);
         e = await Assert.ThrowsAsync<VideoEngineException>(() => small.Engine.MakeAsync(model, Asked()));
-        Assert.Equal(VideoKindWords.CardTooSmall(Kind, memory.LeastCardFree, 12 * Gb), e.Message);
+        Assert.Equal(VideoKindWords.CardTooSmall(Kind, Asked(), 12 * Gb), e.Message);
         Assert.Empty(small.Video.Made);
 
         // With a LoRA the card's line is the LoRA's too: room for a plain clip is not room for this one.
@@ -1077,7 +1077,7 @@ public partial class VideoKindTests : IDisposable
         var between = new Rig();
         between.Card.Other = 24 * Gb - memory.LoraLeastCardFree + Gb;
         e = await Assert.ThrowsAsync<VideoEngineException>(() => between.Engine.MakeAsync(model, withPair));
-        Assert.Equal(VideoKindWords.TooLittleCard(Kind, memory.LoraLeastCardFree, memory.LoraLeastCardFree - Gb, " Another program is using the graphics card. Close it, then try again.", after: false, loras: true), e.Message);
+        Assert.Equal(VideoKindWords.TooLittleCard(Kind, withPair, memory.LoraLeastCardFree - Gb, null, " Another program is using the graphics card. Close it, then try again.", after: false), e.Message);
         Assert.Contains("of graphics memory with a LoRA, and only about", e.Message);
         Assert.Empty(between.Video.Made);
         await between.Engine.MakeAsync(model, Asked());
@@ -1107,15 +1107,14 @@ public partial class VideoKindTests : IDisposable
         Assert.Equal(warm.Total + 2 * t.EachLora, VideoEstimate.For(Asked([new("a.safetensors")]), warm: true).Total, 3);
         Assert.Equal(warm.Total + 2 * t.EachLora, VideoEstimate.For(Asked([new("a_high.safetensors", 1, VideoLoraRole.High), new("a_low.safetensors", 1, VideoLoraRole.Low)]), warm: true).Total, 3);
         Assert.Equal(warm.Total + 4 * t.EachLora, VideoEstimate.For(Asked([new("a_high.safetensors", 1, VideoLoraRole.High), new("a_low.safetensors", 1, VideoLoraRole.Low), new("b.safetensors")]), warm: true).Total, 3);
-        // As measured through DOG.ai's own path (step 2): 93 s, 109 s with a pair, 125 s with a pair and a file for both.
-        Assert.Equal(93, warm.Total);
-        Assert.Equal(8, t.EachLora);
+        // In the app on the pinned engine: 87 to 92 s (M41 step 3); with a pair 142 and 163, with a pair and a file for both 184.
+        Assert.Equal(90, warm.Total);
+        Assert.Equal(24, t.EachLora);
 
         Assert.False(VideoMemory.PreviewsFit(Asked() with { Preview = true }));
         Assert.Equal(Kind.Memory.PlanFor(18 * Gb), VideoMemory.EnginePlan(18 * Gb, Asked(), 40 * Gb));
         Assert.Equal("15.0", VideoMemory.EnginePlan(18 * Gb, Asked(), 40 * Gb));
         Assert.Equal("14.0", VideoMemory.EnginePlan(18 * Gb, Asked([new("a.safetensors")]), 40 * Gb));
-        Assert.Equal(40, t.FromDisk);
         Assert.Equal("-3", VideoMemory.EnginePlan(null, Asked(), null));
         // The 5B's answers are its own, as they were.
         var quick = VideoRequest.For(Sentence, VideoQuality.Quick, PictureShape.Wide, Seed);

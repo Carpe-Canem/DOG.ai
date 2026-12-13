@@ -581,6 +581,7 @@ else
                 {
                     Interlocked.Exchange(ref _readAgain, 0);
                     if (await Meter.ReadAsync() is { } read) _reading = read;
+                    if (_modelAsked is { } model) _held = (model.DiffusionPath, FileCache.HeldShare(FileCache.FilesOf(model)));
                 }
                 while (Interlocked.Exchange(ref _readAgain, 0) == 1 && !Session.IsMaking && !Queue.IsRunning);
                 Refresh();
@@ -596,13 +597,40 @@ else
         });
     }
 
+    /// <summary>
+    /// How much of the chosen model's files Windows still holds, asked with every reading (M41 step 3): by the path of
+    /// its model file, the share 0 to 1, null when it could not be told. Until it is known for the model chosen now, the
+    /// estimate goes by when the last clip was made.
+    /// </summary>
+    private (string Path, double? Share)? _held;
+
+    /// <summary>The model the readings ask about: the one chosen, taken on the page's thread after a render.</summary>
+    private VideoModel? _modelAsked;
+
+    /// <summary>Another model was chosen (here or by a clip put back): its files are asked at once.</summary>
+    private void AskAboutModel()
+    {
+        var now = ModelNow;
+        if (string.Equals(now?.DiffusionPath, _modelAsked?.DiffusionPath, StringComparison.OrdinalIgnoreCase)) return;
+        _modelAsked = now;
+        if (now is not null) ReadCardSoon();
+    }
+
+    /// <summary>The files of the model chosen now, or null when the folder is not known yet or its set is not here.</summary>
+    private VideoModel? ModelNow =>
+        _root is { } root && _readyModels.Contains(Model) && (Kind is not { FromCheckpoint: true } || Checkpoint is not null) ? VideoFolders.ModelFor(root, Build()) : null;
+
     /// <summary>What will be free once DOG.ai's own models (the voice servers too, M31) have left the card for the clip: <see cref="CardMemory.AfterClearing"/>.</summary>
     private (long Card, long? Ram)? AfterClearing => _reading?.AfterClearing();
 
-    /// <summary>True when the clip will be made, with the model read from the disk: the estimate is then longer. (A clip that will be refused is not.)</summary>
-    private bool FromDiskBeforeDraw(VideoRequest request) =>
+    /// <summary>
+    /// Where the 5B's model will wait between its steps, as the card and the RAM are now: in the PC's own memory a step
+    /// takes longer, read from the disk longer still. On the card when nothing is known or the clip will be refused.
+    /// </summary>
+    private VideoModelPlace PlaceBeforeDraw(VideoRequest request) =>
         VideoKinds.Of(request.Kind) is null && AfterClearing is { } room && VideoMemory.RoomFor(room.Card, request) && !VideoMemory.RamShortFor(room.Card, room.Ram, request)
-        && VideoMemory.Place(room.Card, room.Ram, request) == VideoModelPlace.Disk;
+            ? VideoMemory.Place(room.Card, room.Ram, request)
+            : VideoModelPlace.WholeCard;
 
     /// <summary>
     /// The line before Draw when the PC's free RAM will cost this clip something, or null: a Quick clip made with the
@@ -1011,7 +1039,7 @@ else
     private VideoEstimate Estimate()
     {
         var request = Build();
-        return EstimateFor(request).InPieces(request, Pieces);
+        return EstimateFor(request).InPieces(request, Pieces, VideoMemory.FilesStay(AfterClearing?.Ram, PlaceBeforeDraw(request), request));
     }
 
     /// <summary>
@@ -1020,9 +1048,14 @@ else
     /// </summary>
     private VideoEstimate EstimateFor(VideoRequest request, bool? warmGiven = null)
     {
-        var warm = warmGiven ?? IsWarmFor(request);
-        return VideoEstimate.For(request, warm, FromDiskBeforeDraw(request));
+        // Warm after a clip of the same model; else as much as Windows still holds of the files, when that is known.
+        var held = (warmGiven ?? IsWarmFor(request)) ? 1 : HeldOf(request) ?? 0;
+        return VideoEstimate.For(request, held, PlaceBeforeDraw(request));
     }
+
+    /// <summary>What the last reading said of this clip's model files, or null when it was of another model's (or could not be told).</summary>
+    private double? HeldOf(VideoRequest request) =>
+        _held is { } held && _root is { } root && string.Equals(held.Path, VideoFolders.ModelFor(root, request).DiffusionPath, StringComparison.OrdinalIgnoreCase) ? held.Share : null;
 
     private bool IsWarmFor(VideoRequest request)
     {
@@ -1787,6 +1820,7 @@ else
     /// </summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        AskAboutModel();
         await ReadBeforeAsync();
         await QueuedStillAsync();
         // Nothing is played while a clip is made or a queue runs (between two of its clips too).

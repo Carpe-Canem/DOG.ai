@@ -26,35 +26,68 @@ public sealed record VideoEstimate(double Start, double Drawing, double Decoding
     /// take about a second together and are not counted.
     /// </summary>
     /// <param name="first">The first piece's request.</param>
-    public VideoEstimate InPieces(VideoRequest first, int pieces)
+    /// <param name="laterWarm">
+    /// Windows keeps the files while a piece is made (<see cref="VideoMemory.FilesStay"/>), so the next piece finds them.
+    /// Not on a PC with too little RAM free: the 14B's four-second pieces then took 111 s each where they take 70
+    /// (M41 step 3, with 22 GB free), and DOG.ai counts them as read from the disk again.
+    /// </param>
+    public VideoEstimate InPieces(VideoRequest first, int pieces, bool laterWarm = true)
     {
         if (pieces <= 1) return this;
-        var later = For(first with { StartFrame = first.StartFrame ?? [] }, warm: true);
+        var later = For(first with { StartFrame = first.StartFrame ?? [] }, warm: laterWarm);
         var each = new List<VideoEstimate> { this };
         for (var i = 1; i < pieces; i++) each.Add(later);
         return new VideoEstimate(each.Sum(e => e.Start), each.Sum(e => e.Drawing), each.Sum(e => e.Decoding), each.Sum(e => e.Encoding)) { Pieces = each };
     }
 
-    /// <summary>Megapixels against the seconds one step took for a clip of 121 frames.</summary>
-    private static readonly (double Megapixels, double Seconds)[] PerStep = [(0.40, 2.98), (0.61, 4.95), (0.90, 8.4), (1.01, 9.95)];
+    /// <summary>
+    /// Megapixels against the seconds one step took for a clip of 121 frames. Quick's and Better's are the pinned
+    /// engine's, in the app (M41 step 3: 107 s for Quick's 20 steps, 225 for Better's), the others the M20 trial's.
+    /// </summary>
+    private static readonly (double Megapixels, double Seconds)[] PerStep = [(0.40, 2.98), (0.61, 5.35), (0.90, 9.5), (1.01, 11.25)];
 
-    /// <summary>The model's own decoder. From 0.9 megapixels it decodes in pieces after two refused attempts, hence the jump.</summary>
-    private static readonly (double Megapixels, double Seconds)[] OwnDecoder = [(0.40, 26), (0.61, 40), (0.90, 178), (1.01, 192)];
+    /// <summary>
+    /// How a step grows with the frames, by megapixels: the share of a 121-frame step is (pictures ÷ 31) to this power.
+    /// In the app on the pinned engine (M41 step 3): at Quick's size 49, 73 and 97 frames took 0.37, 0.56 and 0.77 of
+    /// a 121-frame step; at Better's 49 and 97 frames 0.30 and 0.74.
+    /// </summary>
+    private static readonly (double Megapixels, double Power)[] LengthPower = [(0.6144, 1.17), (1.0117, 1.37)];
+
+    /// <summary>
+    /// The model's own decoder for a clip of 121 frames, and as much less for fewer. On the pinned engine (M41 step 3)
+    /// Better's took 55 s for 49 frames, 101 for 97 and 129 for 121; the others are the M20 trial's, scaled alike.
+    /// </summary>
+    private static readonly (double Megapixels, double Seconds)[] OwnDecoder = [(0.40, 26), (0.61, 40), (0.90, 120), (1.01, 129)];
 
     private static readonly (double Megapixels, double Seconds)[] Encoder = [(0.40, 4), (0.61, 8.5), (0.90, 11), (1.01, 12.5)];
 
     /// <summary>
-    /// What is left of the drawing time with the choice "Faster" (<see cref="VideoRequest.Faster"/>), by megapixels.
-    /// The M21 trial, whole clips of 20 steps: 0.58 to 0.64 of the plain drawing at Quick's size (960 × 640) and
-    /// 0.51 to 0.54 at Better's (1216 × 832); smaller sizes were not tried and are taken a little worse than Quick. It is a
-    /// share of the plain table and not a table of its own, so the two can never drift apart: 3.1 s a step at Quick
-    /// and 5.3 at Better. Start, decoding and encoding are untouched by it.
+    /// What is left of the drawing time with the choice "Faster" (<see cref="VideoRequest.Faster"/>) for a clip of 121
+    /// frames, by megapixels. On the pinned engine (M41 step 3, in the app): 0.76 at Quick's size (960 × 640) and 0.71
+    /// at Better's (1216 × 832). The M21 trial's engine skipped more (0.62 and 0.53); the pinned one ignores two of the
+    /// cache's settings ("condition-level caching does not support front/back block counts") and its first eight steps
+    /// are always drawn. Smaller sizes were not tried and are taken a little worse than Quick. It is a share of the plain
+    /// table and not a table of its own, so the two can never drift apart. Start, decoding and encoding are untouched.
     /// </summary>
-    private static readonly (double Megapixels, double Share)[] FasterDrawing = [(0.40, 0.65), (0.6144, 0.62), (1.0117, 0.53)];
+    private static readonly (double Megapixels, double Share)[] FasterDrawing = [(0.40, 0.78), (0.6144, 0.76), (1.0117, 0.71)];
 
-    /// <summary>The share of the plain drawing time a Faster clip of this size takes: between the sizes tried on a straight line, beyond them the nearest.</summary>
+    /// <summary>
+    /// What a shorter clip keeps more of with Faster, for each picture fewer than 31 (four frames each), by megapixels:
+    /// at Quick's size 2, 3 and 4 seconds kept 0.87, 0.82 and 0.79; at Better's 3 seconds 0.73.
+    /// </summary>
+    private static readonly (double Megapixels, double PerPicture)[] FasterShorter = [(0.6144, 0.11 / 18), (1.0117, 0.03 / 18)];
+
+    /// <summary>The share of the plain drawing time a Faster clip of this size takes at 121 frames: between the sizes tried on a straight line, beyond them the nearest.</summary>
     public static double FasterShare(double megapixels) =>
         Math.Clamp(At(FasterDrawing, megapixels), FasterDrawing[^1].Share, FasterDrawing[0].Share);
+
+    /// <summary>The same for a clip of this many frames: a shorter one gains less (M41 step 3).</summary>
+    public static double FasterShare(double megapixels, int frames)
+    {
+        var fewer = Math.Max(0, 31 - ((frames - 1) / 4 + 1));
+        var each = Math.Clamp(At(FasterShorter, megapixels), FasterShorter[^1].PerPicture, FasterShorter[0].PerPicture);
+        return Math.Min(1, FasterShare(megapixels) + fewer * each);
+    }
 
     /// <summary>The fast decoder took one to two seconds at every size tried.</summary>
     private const double FastDecoder = 2;
@@ -113,39 +146,53 @@ public sealed record VideoEstimate(double Start, double Drawing, double Decoding
     /// </summary>
     public const double FromDiskPerStep = 3;
 
+    /// <summary>
+    /// What a step takes longer when the model waits in the PC's own memory and is brought to the card piece by piece
+    /// (<see cref="VideoModelPlace.Ram"/>), whatever the clip's length: 0.8 seconds on the pinned engine, in the app
+    /// with 8.3 GB of the card free (M41 step 3: 66 and 67 seconds for a clip of 2 seconds, 111 and 112 for 4, 140
+    /// twice for 5, where the model on the card takes 48, 96 and 122).
+    /// </summary>
+    public const double FromRamPerStep = 0.8;
+
     /// <param name="warm">True when a clip was made a moment ago and Windows still has the files (<see cref="IsWarm"/>).</param>
     /// <param name="fromDisk">The model is read from the disk at every step (too little free RAM): never warm, and every step longer.</param>
-    public static VideoEstimate For(VideoRequest request, bool warm = false, bool fromDisk = false)
+    public static VideoEstimate For(VideoRequest request, bool warm = false, bool fromDisk = false) =>
+        For(request, warm ? 1.0 : 0.0, fromDisk ? VideoModelPlace.Disk : VideoModelPlace.WholeCard);
+
+    /// <param name="held">How much of the model's files Windows still holds, 0 to 1 (M41 step 3: asked of the files themselves); the rest is read from the disk at the start.</param>
+    /// <param name="place">Where the model waits between its steps (the 5B; <see cref="VideoMemory.Place"/>): read from the disk at every step it is never warm.</param>
+    public static VideoEstimate For(VideoRequest request, double held, VideoModelPlace place = VideoModelPlace.WholeCard)
     {
+        held = Math.Clamp(held, 0, 1);
         // A kind has its own few numbers (M37): one size class, one level, two experts that take turns.
-        if (VideoKinds.Of(request.Kind) is { } kind) return ForKind(kind, request, warm);
-        if (fromDisk)
+        if (VideoKinds.Of(request.Kind) is { } kind) return ForKind(kind, request, held);
+        if (place is VideoModelPlace.Disk or VideoModelPlace.Ram)
         {
-            var plain = For(request, warm: false);
-            // A Faster clip skips steps inside, and a skipped step reads nothing.
-            var computed = request.Steps * (request.Faster ? FasterShare(request.Width * (double)request.Height / 1_000_000.0) : 1);
-            return plain with { Drawing = plain.Drawing + computed * FromDiskPerStep };
+            var disk = place == VideoModelPlace.Disk;
+            var plain = For(request, disk ? 0.0 : held);
+            // A Faster clip skips steps inside, and a skipped step brings nothing to the card.
+            var computed = request.Steps * (request.Faster ? FasterShare(request.Width * (double)request.Height / 1_000_000.0, request.Frames) : 1);
+            return plain with { Drawing = plain.Drawing + computed * (disk ? FromDiskPerStep : FromRamPerStep) };
         }
         var megapixels = request.Width * (double)request.Height / 1_000_000.0;
-        // The model works on one picture for every four frames, and a step grows faster than their number:
-        // 33 frames took 0.21 of a 121-frame step (twice measured), 193 frames 1.9 times one.
+        // The model works on one picture for every four frames, and a step grows faster than their number (LengthPower).
         var pictures = (request.Frames - 1) / 4 + 1;
-        var length = Math.Pow(pictures / 31.0, 1.25);
+        var length = Math.Pow(pictures / 31.0, Math.Clamp(At(LengthPower, megapixels), LengthPower[0].Power, LengthPower[^1].Power));
         var frames = request.Frames / (double)VideoRequest.FiveSeconds;
         return new VideoEstimate(
-            (warm ? WarmStart : ColdStart) + (request.StartFrame is null ? 0 : StartFrame),
+            ColdStart + (WarmStart - ColdStart) * held + (request.StartFrame is null ? 0 : StartFrame),
             // With Faster the engine still reports every step (it skips 5 to 7 of 20 inside), so the bar counts as ever.
-            request.Steps * At(PerStep, megapixels) * length * (request.Faster ? FasterShare(megapixels) : 1),
+            request.Steps * At(PerStep, megapixels) * length * (request.Faster ? FasterShare(megapixels, request.Frames) : 1),
             request.Decoder == VideoDecoder.Fast ? FastDecoder : At(OwnDecoder, megapixels) * frames,
             At(Encoder, megapixels) * frames);
     }
 
     /// <summary>
     /// A kind's clip (M37): each expert is brought in and draws its steps in turn, so "drawing" is both experts'
-    /// time, longer with a LoRA (applied at run time on these files). Cold, Windows no longer has the experts in
-    /// its cache and reads both from the disk.
+    /// time, longer with a LoRA (applied at run time on these files). What Windows no longer holds of the files is
+    /// read from the disk at the start.
     /// </summary>
-    private static VideoEstimate ForKind(VideoKind kind, VideoRequest request, bool warm)
+    private static VideoEstimate ForKind(VideoKind kind, VideoRequest request, double held)
     {
         var t = kind.Times;
         // Every entry of the request's LoRA list is one file applied to one expert (to the one model of LTX-2.3).
@@ -154,12 +201,16 @@ public sealed record VideoEstimate(double Start, double Drawing, double Decoding
         // drawing. At five seconds both are 1 and the numbers are the measured ones.
         var length = (request.Frames - 1) / (double)(kind.Frames - 1);
         var drawn = t.FixedDrawing + (1 - t.FixedDrawing) * length;
+        // What is read from the disk: the text encoder before anything is drawn, the model while it draws, so that one
+        // counts only as far as reading is slower than drawing.
+        var start = t.Start + t.FromDisk * (1 - held);
+        var reading = Math.Max(0, t.ModelFromDisk - t.EachExpert * drawn) * (1 - held);
         if (kind.TwoExperts)
-            return new VideoEstimate(t.Start + (warm ? 0 : t.FromDisk) + t.FirstFrame, (2 * t.EachExpert + applied * t.EachLora) * drawn, t.Decoding * length, t.Encoding * length);
+            return new VideoEstimate(start + t.FirstFrame, (2 * t.EachExpert + applied * t.EachLora) * drawn + 2 * reading, t.Decoding * length, t.Encoding * length);
         // A one-model kind (M38) draws once. A first frame costs it in every step, not before them (LTX-2.3 on the
         // pinned engine: 3.0 s a step from words alone, 9.7 s a step from a first frame), so its time is drawing's.
         var frame = request.StartFrame is not null ? t.FirstFrame : 0;
-        return new VideoEstimate(t.Start + (warm ? 0 : t.FromDisk), (t.EachExpert + frame + applied * t.EachLora) * drawn, t.Decoding * length, t.Encoding * length);
+        return new VideoEstimate(start, (t.EachExpert + frame + applied * t.EachLora) * drawn + reading, t.Decoding * length, t.Encoding * length);
     }
 
     /// <summary>"about 2 minutes", "about 3½ minutes", "about 40 seconds": the whole clip, for the line beside Draw.</summary>
@@ -249,25 +300,39 @@ public static class VideoMemory
     /// decoders.
     /// </para>
     /// <para>
-    /// It must not be more either. Given the budget for it, the fast decoder turns a whole clip into frames at once,
+    /// That rule is the engine's of M24. The pinned one (M38) keeps the model on the card when the plan holds it and a
+    /// step's working memory, which 12.4 does at every length of a Quick clip (<see cref="OnCardPlanSuits"/>, M41).
+    /// </para>
+    /// <para>
+    /// Until M41 it must not be more either. Given the budget for it, the fast decoder turned a whole clip into frames at once,
     /// beside the model that is still on the card: it asks for 12,806 MiB at Quick's Wide and Tall size, which a
     /// partly used card does not have (a plan of 15 took the card to 23.2 GB and 18 to 30 seconds for that step, M24;
     /// 13.1 in the app once did not end at all, M20 step 6). Under that it works in pieces, in a second or two. So
-    /// 12.4 lies between two lines: 89 MiB over the one, 109 MiB under the other. A real-engine test
-    /// (<c>VideoSmokeTests</c>) reads both from the engine's own lines, for the day a new engine moves them.
+    /// 12.4 lay between two lines: 89 MiB over the one, 109 MiB under the other. Since M41 a clip by a plan is cut in
+    /// pieces of the picture and the second line is gone. A real-engine test (<c>VideoSmokeTests</c>) reads from the
+    /// engine's own lines that the model stays, for the day a new engine moves it.
     /// </para>
     /// </summary>
     public const int OnCardPlanTenths = 124;
 
     /// <summary>
     /// Whether the on-card plan suits this clip. The model's own decoder always works in pieces at Better's size (it
-    /// would need 28.8 GB at once), so any clip with it does. The fast decoder only for the clips it was measured
-    /// with: five seconds at Quick's Wide or Tall size. At Square its whole-clip line is 12,295 MiB, under 12.4, so
-    /// no plan keeps the model on the card and still decodes in pieces: Square stays with the model in RAM, as before.
+    /// would need 28.8 GB at once), so any clip with it does. With the fast decoder every clip of Quick's Wide or Tall
+    /// size, 2 to 5 seconds long.
+    /// <para>
+    /// Until M41 only five seconds did, because the plan had to stay under what the decoder asks for a whole clip.
+    /// Since M41 a clip by a plan is turned into frames in pieces of the picture (<c>SdApi.SpaceTiles</c>), which takes
+    /// 0.6 to 1.4 GB whatever the plan, so that line is gone. The other one, read from the pinned engine's own lines
+    /// (master-1221-9e2415c, <c>-v</c>; M41 step 3): the model's 9,541 MiB and a step's working memory stay on the card
+    /// together, and that memory goes with the length, 1,286 MiB at 49 frames, 1,876 at 73, 2,290 at 97 and 2,837 at
+    /// 121. So the plan must be over 10.6, 11.2, 11.6 and 12.1 GB: 12.4 keeps the model on the card at every length.
+    /// By the plan of <see cref="PlanCap"/> a step brings the model from RAM again, about a second more each.
+    /// </para>
+    /// <para>Square stays with the model in RAM, as before: another plan there gives a kept clip other frames.</para>
     /// </summary>
     public static bool OnCardPlanSuits(VideoRequest request) =>
         request.Decoder == VideoDecoder.Own
-        || request is { Frames: VideoRequest.FiveSeconds } && (long)request.Width * request.Height == FastOnCardPixels;
+        || request.Frames <= VideoRequest.FiveSeconds && (long)request.Width * request.Height == FastOnCardPixels;
 
     /// <summary>960 × 640 and 640 × 960: the size the fast decoder's line was measured at.</summary>
     private const long FastOnCardPixels = 960 * 640;
