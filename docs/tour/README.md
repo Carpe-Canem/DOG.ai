@@ -1,6 +1,9 @@
 # The DOG.ai tour (M39)
 
-A second guide, as a page: chapters, a screenshot each step, amber spots on the controls, and Scout, a puppy who runs to each spot and says what it is. `docs/guide` stays the reference; this is the friendly front door. The page itself (`index.html`) is M39 step 2.
+A second guide, as a page: chapters, a screenshot each step, amber spots on the controls, and Scout, a puppy who runs to each spot and says what it is. `docs/guide` stays the reference; this is the friendly front door.
+
+- `index.html`: the page (M39 step 2). It reads `words.json` and `spots.json` beside it, so it needs a web server to open (`python -m http.server` in this folder); a file opened from the disk shows "The tour didn't load". Published as the private claude.ai artifact "DOG.ai tour" from `index.html`, both JSON files, `img/` and `scout/` (never `art/` or this README).
+- `words.json`: the chapters in the tour's order, each picture's place line, and what Scout says at each spot, keyed by the spot's selector. `**Name**` is a control's or place's name exactly as DOG.ai shows it. The page says so on screen when a spot has no words or words have no spot.
 
 ## What is here
 

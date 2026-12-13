@@ -1,0 +1,460 @@
+{
+ "about": "The tour's words. One entry per chapter, in the tour's order; each shot is a picture in docs/tour/img/<chapter>/<shot>.png and each spot names a selector of docs/tour/spots.json with what Scout says about it. **Name** is a control's or a place's name as DOG.ai shows it.",
+ "chapters": [
+  {
+   "id": "getting-started",
+   "name": "Getting started",
+   "intro": "Get a chat model, then ask it something. Everything after that runs on your own PC.",
+   "shots": [
+    {
+     "shot": "recommended",
+     "title": "Models › Get models › Recommended",
+     "spots": [
+      ["#hardware-panel", "DOG.ai measures your graphics card, memory and drives, and judges every model against them."],
+      [".download-btn", "Pick a model and press **Download**. The line beside it says whether it fits this PC and about how fast it writes."],
+      ["#downloads-tray", "**Downloads** shows what's arriving. DOG.ai checks every file against its published checksum."],
+      ["#connection-state", "Only **Models** goes online, and only to Hugging Face and GitHub. Press **Go offline** at the top when you're done."]
+     ]
+    },
+    {
+     "shot": "default-model",
+     "title": "Models › On this PC › Chat models",
+     "spots": [
+      ["#default-general", "**Default models** says which model each part of DOG.ai loads by itself. Set **General** here and the others beside it."],
+      ["#default-context", "**Context size** is how much of a conversation a model sees at once. A larger one takes more graphics memory."],
+      ["[data-model='Qwen3.5-9B-Q8_0'] .load-btn", "**Load** puts a model into graphics memory right away. This one is loaded already, so its button is off."],
+      ["#card-loaded", "This line says what's in graphics memory. **Unload everything** frees the card for other programs and games."]
+     ]
+    },
+    {
+     "shot": "first-reply",
+     "title": "General",
+     "spots": [
+      [".composer textarea", "Type your question here and press Enter. The reply appears as the model writes it."],
+      ["#composer-send", "**Send** does the same. While the model writes, **Stop** ends the reply."],
+      [".msg.ai .msg-actions", "Under each reply are **Copy**, **Read aloud**, **Edit**, **Illustrate**, **Regenerate** and **Continue**."],
+      [".head-tools .model-btn", "This button shows the model in use. Press it to load another one."]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "finding-your-way",
+   "name": "Finding your way",
+   "intro": "Where things are: the rail, the list, the side panel, and the quickest way to jump anywhere.",
+   "shots": [
+    {
+     "shot": "main-parts",
+     "title": "General",
+     "spots": [
+      [".nav a[href='general']", "The rail takes you to each part of DOG.ai: **General**, **Characters**, **Story**, **Images**, **Video** and **Models**."],
+      [".list-head a.btn", "**New chat** starts a conversation. Your chats are listed under it, with pinned ones and folders at the top."],
+      [".composer textarea", "The message box. Its buttons add a picture, a saved prompt or your voice."],
+      ["#fold-general-style", "The side panel holds this chat's settings. Press a group's heading to fold it away."],
+      ["#aside-toggle", "This button hides the whole side panel, for more room to read."],
+      ["#nav-search", "**Search** looks through every chat and story you have."],
+      ["#nav-settings", "**Settings** has the looks, voices, privacy and backups. Press it again to go back where you were."]
+     ]
+    },
+    {
+     "shot": "quick-jump",
+     "title": "Ctrl+K, anywhere",
+     "spots": [
+      ["#jump-input", "Press Ctrl+K anywhere and type a few letters of a chat, a character, a screen or a setting."],
+      ["#jump-list", "The arrow keys choose and Enter opens. From three letters on, words inside your messages are found too."]
+     ]
+    },
+    {
+     "shot": "looks",
+     "title": "Settings › Appearance",
+     "spots": [
+      ["#look-label", "DOG.ai has three looks: **Workbench**, **Fireside** and **Playhouse**. This tour shows Workbench, so in the others a few things sit elsewhere."],
+      ["#theme-label", "Pick **Dark** or **Light**, or **Match Windows** to follow your PC."],
+      ["#settings-search", "Type here to find any setting by its name."]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "general-chat",
+   "name": "General chat",
+   "intro": "Ask anything, show the model a picture, let it answer from your own files, and keep the instructions you use often.",
+   "shots": [
+    {
+     "shot": "chat",
+     "title": "General",
+     "spots": [
+      [".list-head a.btn", "**New chat** starts fresh. **This chat** in the side panel renames a chat, moves it to a folder or deletes it."],
+      ["#fold-general-style", "**Style** sets how freely the model writes. **Edit styles…** makes your own."],
+      ["#fold-general-instructions", "**Instructions** tell the model how to behave in this chat, for example to answer in French."],
+      [".branch-nav", "**Regenerate** writes another reply and keeps the first. The arrows switch between them: this is reply 2 of 2."],
+      ["#composer-send", "You can edit a question you sent and send it again. DOG.ai keeps the old branch too."]
+     ]
+    },
+    {
+     "shot": "picture-question",
+     "title": "General",
+     "spots": [
+      [".msg-picture", "A model that sees pictures can answer about one. Drop a picture on the message box, or paste it."],
+      ["#composer-attach", "This button adds up to four pictures to a message. It shows only while the loaded model can see pictures."],
+      ["details.thinking", "Some models think before they answer. **Thinking** opens to show how this one got there."]
+     ]
+    },
+    {
+     "shot": "chat-documents",
+     "title": "General",
+     "spots": [
+      ["#fold-general-documents", "**Documents** lets the model answer from your own files. **Add files…** adds them to this chat, or tick a collection you share between chats."],
+      [".cite", "A number points to the passage the model used. Press it to read that passage in its document."],
+      [".sources", "The list under the reply names every passage the model was given."]
+     ]
+    },
+    {
+     "shot": "assistants",
+     "title": "General › Assistants and prompts",
+     "spots": [
+      [".list .li.active", "An assistant is a set of instructions and a style you use again and again. Start a chat with one from the **Assistant** panel."],
+      ["#library-new-assistant", "**New** makes an assistant of your own."],
+      ["#library-new-prompt", "Prompts are messages you send often, with blanks you fill in each time. The book button in the message box picks one."]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "characters",
+   "name": "Characters and group chats",
+   "intro": "Characters have a face, a voice and a memory. Chat with one, or bring several together in a group.",
+   "shots": [
+    {
+     "shot": "character-page",
+     "title": "Characters",
+     "spots": [
+      [".main .btn.primary", "**New chat** starts a conversation with Biscuit. **Import** at the top takes a character card from a file."],
+      ["a[href^='story/new?character']", "**Start a story** puts this character into a new adventure."],
+      ["a[href$='/edit']", "**Edit** opens the card: who they are, how they talk, their looks and their voice."],
+      ["a[href$='/lore']", "**Lore** holds facts, like places and names, that come into the chat only when someone mentions them."]
+     ]
+    },
+    {
+     "shot": "character-looks",
+     "title": "Characters › Edit",
+     "spots": [
+      [".editor-tabs [data-tab=looks]", "**Looks and voice** says how the character is drawn and how they sound."],
+      ["#looks-tags", "Every picture of Biscuit starts with these words, exactly as you typed them."],
+      ["#looks-from-portrait", "**Draft from the portrait** has a model that sees pictures write the looks from the character's picture."],
+      ["#voice-own-speed", "Pick a voice to read their replies aloud. **Speed of this voice** sets how fast it talks, everywhere."],
+      ["#editor-save", "**Save** keeps the card. If you leave without saving, DOG.ai keeps your typing until it closes."]
+     ]
+    },
+    {
+     "shot": "character-chat",
+     "title": "A character chat",
+     "spots": [
+      ["#fold-character-persona", "**You are** picks your persona: who you are in this chat."],
+      ["button.illustration", "**Illustrate** under a reply draws the moment, with each character's looks. **Redraw picture** tries again."],
+      ["#fold-character-memory", "**Memory** summarizes older messages when the chat outgrows the model's context. You can correct the summary."],
+      ["#composer-send", "**Write mine** drafts your next message for you to change before you press **Send**."]
+     ]
+    },
+    {
+     "shot": "group-chat",
+     "title": "A group chat",
+     "spots": [
+      ["#fold-group-members", "A group chat has several characters. **Members** orders them, mutes one, or takes one out."],
+      ["#fold-group-order", "**Turn order** decides who answers. **Natural** follows the conversation."],
+      [".speak-row", "Pick who speaks next here, or **Anyone**."]
+     ]
+    },
+    {
+     "shot": "personas",
+     "title": "Characters › Your personas",
+     "spots": [
+      ["#generate-picture", "A persona is you in a chat. **Generate picture** draws your portrait from your looks."],
+      ["#looks-tags", "Your looks go into every picture you're in."],
+      ["#looks-lora-input", "A LoRA teaches the picture model a face or a style. Find one by any word of its name, and star the ones you use most."]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "stories",
+   "name": "Stories",
+   "intro": "Play an adventure where every choice is kept, or write a story with the model, chapter by chapter.",
+   "shots": [
+    {
+     "shot": "story-new",
+     "title": "Story › New story",
+     "spots": [
+      [".editor-tabs", "Choose **Interactive adventure** or **Written story**, then fill in the tabs. **Draft the story bible** fills them from a sentence or two."],
+      ["#editor-save", "**Create story** starts it. Characters you made can join the **Cast**."]
+     ]
+    },
+    {
+     "shot": "adventure",
+     "title": "An interactive adventure",
+     "spots": [
+      [".choices", "You play the main character. Pick a choice, press **Other choices**, or type your own. **Dice roll** marks a risky one."],
+      ["#fold-story-state", "**State** keeps track of where you are, what you carry and the facts so far. The model gets it with each action."],
+      ["#composer-send", "Type what you do and press **Do it**. Tick **Roll dice** to let chance decide how it goes."]
+     ]
+    },
+    {
+     "shot": "branch-map",
+     "title": "Story › Branch map",
+     "spots": [
+      [".map-scroll", "Every path is kept. **Branch map** shows them all. Pick a point to go back to it, and nothing is lost."]
+     ]
+    },
+    {
+     "shot": "written-story",
+     "title": "A written story",
+     "spots": [
+      ["#fold-story-outline", "In a written story you're the author. The model writes passage by passage and follows your **Outline**."],
+      ["#composer-send", "Say what should happen next, or leave the box empty, and press **Write next**. **Rewrite** under a passage tries it again."],
+      ["#fold-story-export", "**Save a copy** saves the story as **Markdown**, a **Web page** or an **EPUB**. The web page and the EPUB keep its pictures."]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "images",
+   "name": "Images",
+   "intro": "Draw pictures from a prompt, keep the ones you like, put words into them, and letter them with speech bubbles.",
+   "shots": [
+    {
+     "shot": "images-make",
+     "title": "Images › Make",
+     "spots": [
+      ["#images-prompt", "Type a prompt and press **Draw**. A checkpoint like this one reads tags, separated by commas."],
+      ["#images-write", "**Write it for me…** turns a sentence, or a picture, into a prompt. **Check my tags** fixes tags the checkpoint doesn't know."],
+      ["#images-draw", "**Draw** makes the picture in seconds. Your tries wait in the strip at the top right until DOG.ai closes."],
+      ["#images-keep", "**Keep** saves the picture in **Kept pictures**. A try you don't keep is never saved."],
+      ["#images-animate", "**Animate…** takes the picture to **Video** as the first frame of a clip."],
+      ["#images-checkpoint", "**Checkpoint** picks the model that draws. DOG.ai remembers your settings for each one."],
+      ["#images-finder-input", "**LoRAs** add a look, a style or a character. Find one by any word, then press its trigger words to add them to the prompt."],
+      ["#images-bubbles", "**Bubbles** leaves room in the picture for a speech or thought bubble, to letter later."]
+     ]
+    },
+    {
+     "shot": "images-words",
+     "title": "Images › Make, with a model that writes words",
+     "spots": [
+      ["#images-checkpoint", "**Checkpoint** also lists picture models that write words. This one is Qwen-Image-2512."],
+      ["#images-kind-about", "These models write titles, signs and speech bubbles into the picture themselves. They read sentences, not tags."],
+      ["#images-prose", "Put the words to show in double quotes, exactly as they should read."],
+      ["#images-picture", "The model wrote the sign itself. A picture like this takes longer, here about half a minute."],
+      ["#images-draw", "These models fill the graphics card, so DOG.ai sets the chat model aside while they draw. It comes back with your next message."]
+     ]
+    },
+    {
+     "shot": "kept-picture",
+     "title": "Images › Kept pictures",
+     "spots": [
+      ["#kept-large", "**Kept pictures** has everything you kept. Find one by words of its prompt, by checkpoint or by shape."],
+      ["#kept-like", "**Make one like this** puts its prompt and settings back in **Make**, with a new seed."],
+      ["#kept-letter", "**Letter…** adds speech bubbles, captions and sound effects on top of the picture."],
+      ["#kept-upscale", "**Upscale…** makes a larger copy, drawn again larger or only enlarged. The original stays as it is."],
+      ["#kept-animate", "**Animate…** starts a clip from this picture."]
+     ]
+    },
+    {
+     "shot": "lettering",
+     "title": "Images › Kept pictures › Letter…",
+     "spots": [
+      ["#lettering-canvas", "Drag a bubble to move it, a corner to resize it, and the dot to aim its tail."],
+      ["#lettering-find", "**Find bubbles** finds blank bubbles drawn into the picture and puts the words inside them."],
+      ["#lettering-add", "**Add bubbles** adds one bubble for each speaker. **Add…** adds a speech or thought bubble, a caption or a sound effect."],
+      ["#lettering-words", "Type the words here. On story and chat pictures, **Write the lines** fills them in from the passage."],
+      ["#lettering-save", "**Save** keeps the lettering beside the picture, which stays as it was. **Save without lettering…** still saves it clean."]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "video",
+   "name": "Video",
+   "intro": "Make clips from a sentence or a picture, longer ones in pieces, and line several up to make while you're away.",
+   "shots": [
+    {
+     "shot": "video-make",
+     "title": "Video › Make",
+     "spots": [
+      ["#video-model-pick", "Pick the video model: Wan 2.2 TI2V-5B, Wan 2.2 I2V 14B, or LTX-2.3 with a checkpoint of your own."],
+      ["#video-prompt", "Say what moves and how the camera moves, in a sentence or two."],
+      ["#video-frame", "A first frame starts the clip from a picture: a file, a kept picture, or **Animate…** from anywhere. The 14B model requires one."],
+      ["#video-write", "**Write it for me…** writes the sentence from your words or from the first frame."],
+      ["#video-length-pick", "**Length** sets how long the clip is. Each model has its own lengths, and this one goes from 2 to 15 seconds."],
+      ["#video-length-pieces", "Past the longest clip a model makes in one go, DOG.ai makes the video in pieces and joins them."],
+      ["#video-finder-input", "Video LoRAs add a motion, a look or a subject. Press a LoRA's trigger words to add them to the sentence."],
+      ["#video-draw", "**Draw** makes the clip. The line beside **Write it for me…** says about how long it takes."],
+      ["#video-queue-add", "**Add to queue** lines up clips to make one after another, and **Times** makes one several times. The queue goes on while you're away."]
+     ]
+    },
+    {
+     "shot": "kept-video",
+     "title": "Video › Kept videos",
+     "spots": [
+      ["#kept-clip-player", "**Kept videos** plays everything you kept, with its sentence and settings."],
+      ["#kept-clip-like", "**Make one like this** puts the sentence, the settings and the first frame back in **Make**."],
+      ["#kept-clip-continue", "**Continue the clip** starts a new clip from this one's last frame. In **Make**, **Join with the clip before** puts the two together."],
+      ["#kept-clip-save", "**Save as a file…** saves the clip as a WebM video that plays anywhere."]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "voice",
+   "name": "Voice",
+   "intro": "Hear replies read aloud, talk instead of typing, and give every voice its own speed.",
+   "shots": [
+    {
+     "shot": "voice-settings",
+     "title": "Settings › Voice",
+     "spots": [
+      ["#set-voice", "**Default voice** reads General chats, and characters and stories without a voice of their own. **Listen** plays a sample."],
+      ["#set-voice-speed", "**Speed** is how fast voices talk, unless a voice has a speed of its own."],
+      ["#set-voice-speeds", "**Voices with their own speed** lists them. **Use the general speed** takes a voice's own speed away."],
+      ["#cloned-list", "**Your voices** are made from 5 to 30 seconds of someone speaking. Only copy a voice you have the right to copy: your own, or that of someone who has said yes."],
+      ["#cloned-make", "**Make a voice…** records a clip or takes a sound file. Cloned voices require Qwen3-TTS from **Models › Get models › Voice**."]
+     ]
+    },
+    {
+     "shot": "voice-buttons",
+     "title": "The message box",
+     "spots": [
+      ["#composer-mic", "Press the microphone and talk instead of typing."],
+      ["#composer-handsfree", "Hands-free listening keeps the microphone on, so you can talk with the model without touching the keyboard."],
+      ["#composer-autoread", "This button reads every reply aloud as it's written."],
+      [".msg.ai .msg-actions", "**Read aloud** under a reply reads only that one. Chatterbox and cloned voices use the graphics card, and the rest run on the processor."]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "models",
+   "name": "Models",
+   "intro": "Everything you download is in Models: chat models, picture and video models, voices, and the engines that run them.",
+   "shots": [
+    {
+     "shot": "get-pictures",
+     "title": "Models › Get models › Pictures",
+     "spots": [
+      ["#kind-qwen-image", "Besides checkpoints, **Pictures** offers models that write words. Qwen-Image-2512 puts titles, signs and speech bubbles into a picture."],
+      ["#kind-qwen-image-fit", "This line says whether the model fits this PC and what it requires."],
+      ["#kind-optional-label", "Optional downloads didn't pass DOG.ai's trial, or weren't counted in it. You can still try them, and each one names its license."]
+     ]
+    },
+    {
+     "shot": "pictures-here",
+     "title": "Models › On this PC › Pictures",
+     "spots": [
+      ["#checkpoints", "**Checkpoints** are the models that draw from tags. **Draw with this** makes one the model Images uses."],
+      ["#anima-here", "Anima checkpoints share two files, a text encoder and a VAE. DOG.ai downloads them once for all of them."],
+      ["#kind-here-qwen-image", "A model that writes words comes as three files. **Delete…** removes all three, and **Open folder** shows where they are."]
+     ]
+    },
+    {
+     "shot": "get-video",
+     "title": "Models › Get models › Video",
+     "spots": [
+      ["#video-set", "Wan 2.2 TI2V-5B makes clips from a sentence, with or without a first frame. DOG.ai downloads its files together and checks each one."],
+      ["#video-kind-wan22-i2v-14b", "Wan 2.2 I2V 14B makes clips from a first frame in four steps, and takes LoRAs made for it."],
+      ["#video-kind-wan22-i2v-14b-fit", "This line says whether the model fits your graphics card, and how much free memory a clip requires."]
+     ]
+    },
+    {
+     "shot": "video-here",
+     "title": "Models › On this PC › Video",
+     "spots": [
+      ["#ltx-checkpoints", "LTX-2.3 requires a checkpoint of your own: DOG.ai doesn't download one. Once it's in the folder, press **Make the copy**, and DOG.ai makes a copy without its sound parts."],
+      ["#open-ltx-folder", "**Open the checkpoints folder** opens the folder where an LTX-2.3 checkpoint goes."]
+     ]
+    },
+    {
+     "shot": "video-loras",
+     "title": "Models › On this PC › Video › LoRAs",
+     "spots": [
+      ["#video-loras-find", "Your video LoRAs are listed here. Find one by any word of its name."],
+      ["#video-loras", "A LoRA for the 14B model often comes as two files, one for each of its two models. DOG.ai pairs them by “high” and “low” in their names. **Settings** changes that and gives a LoRA your own name."],
+      ["#video-loras-unusable", "Files DOG.ai can't use are listed apart, each with the reason."]
+     ]
+    },
+    {
+     "shot": "engines",
+     "title": "Models › Engines",
+     "spots": [
+      ["#chat-engine", "Engines are the programs that run the models. DOG.ai installs each one in its own folder."],
+      ["#picture-engine", "The picture engine draws pictures and makes clips. It requires an NVIDIA graphics card."],
+      ["#voice-engine", "The voice engine speaks for Chatterbox and cloned voices. Press **Go online** at the top to check the engines for updates."]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "privacy-and-backups",
+   "name": "Privacy and backups",
+   "intro": "Lock DOG.ai with a password, and keep a backup of everything you made.",
+   "shots": [
+    {
+     "shot": "privacy",
+     "title": "Settings › Privacy",
+     "spots": [
+      ["#nav-settings", "Privacy and backups are in **Settings**."],
+      ["#set-lock .btn.primary", "**Lock DOG.ai with a password…** encrypts everything DOG.ai keeps. From then on, DOG.ai asks for the password when it starts."],
+      ["#set-lock .warn", "Without the password and the recovery key, nobody can open your data again."]
+     ]
+    },
+    {
+     "shot": "recovery-key",
+     "title": "Settings › Privacy",
+     "spots": [
+      [".recovery-key", "The recovery key is the only way back in if you forget your password. Write it down or print it, and keep it away from this PC."]
+     ]
+    },
+    {
+     "shot": "backup",
+     "title": "Settings › Backup",
+     "spots": [
+      ["#set-backup > .row .btn:nth-child(1)", "**Back up now…** saves everything you made in one file. Models and engines aren't in it."],
+      ["#set-backup > .row .btn:nth-child(2)", "**Restore from a backup…** brings a backup back. DOG.ai restarts to finish it."]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "settings-and-help",
+   "name": "Settings and help",
+   "intro": "How long models think, DOG.ai beside the clock, talking into any program, and finding anything you wrote.",
+   "shots": [
+    {
+     "shot": "settings-chats",
+     "title": "Settings › Chats and stories",
+     "spots": [
+      ["#settings-search", "Settings are grouped on the left. Type here to find one by its name."],
+      ["#general-thinking", "**Thinking in General** sets how long a model may think before it answers. A longer think is slower."],
+      ["#roleplay-thinking", "Characters answer sooner with short thinking."],
+      ["#story-thinking", "While a model thinks, **Answer now** beside **Stop** makes it answer right away."]
+     ]
+    },
+    {
+     "shot": "settings-windows",
+     "title": "Settings › Windows",
+     "spots": [
+      ["#set-tray", "**Show DOG.ai in the notification area** puts its icon near the clock."],
+      ["#set-close-to-tray", "With this on, closing the window keeps DOG.ai running there, for example while a queue of clips is made."],
+      ["#set-dictate-anywhere", "Hold Ctrl+Alt+Space in any program and speak. DOG.ai types what you said there."]
+     ]
+    },
+    {
+     "shot": "search",
+     "title": "Search",
+     "spots": [
+      ["input[type=search]", "**Search** finds words in every chat and story."],
+      [".hit", "Each result names its chat or story. Press one to open it at that message."],
+      [".hit-snippet", "The words you looked for are marked. That's the end of the tour."]
+     ]
+    }
+   ]
+  }
+ ]
+}

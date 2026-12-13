@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DOG.ai tour</title>
+<meta name="claude:search" content="A guided tour of DOG.ai, a private desktop app that runs AI models on your own PC. Step through eleven chapters of real screens with glowing spots; a cartoon puppy runs to each spot and points at it while a speech bubble says what it does. A walkthrough, an onboarding tour and an illustrated user guide in one page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfaf7,#141518);--ink:light-dark(#1b1c20,#eceae4);--soft:light-dark(#5d5f66,#a9a9ae);
+--card:light-dark(#ffffff,#1d1f23);--line:light-dark(#e4e1d9,#2c2e33);--amber:#f2a93b;--amberd:light-dark(#9a5f05,#f6bd62);
+--panel:light-dark(#fff4e0,#2a2215);--band:#16181c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Fredoka,"Nunito Sans",sans-serif;font-weight:600;line-height:1.05;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(16px,3vw)}
+header{background:var(--band);color:#f3f1ea}
+header .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:end;padding-top:30px}
+header h1{font-size:clamp(34px,4.6vw,52px)}
+header h1 span{color:var(--amber)}
+header p{margin:10px 0 26px;color:#c8c6bf;max-width:60ch}
+header b{color:#f6bd62;font-weight:700}
+.hero{--h:clamp(84px,12vw,150px);margin-bottom:-2px;background:none;border:0;padding:0}
+main.wrap{padding-top:24px;padding-bottom:40px}
+.tour{display:grid;grid-template-columns:220px minmax(0,1fr);gap:24px}
+nav.chaps ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+nav.chaps button{width:100%;display:grid;grid-template-columns:28px minmax(0,1fr) 16px;gap:8px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:9px 12px;min-height:44px;line-height:1.25}
+nav.chaps .n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--panel);color:var(--amberd);font:600 14px Fredoka,sans-serif}
+nav.chaps .tick{color:var(--amberd);font-weight:800;font-size:14px;visibility:hidden}
+nav.chaps button.seen .tick{visibility:visible}
+nav.chaps button[aria-current=true]{border-color:var(--amber);background:var(--panel);font-weight:700}
+nav.chaps button[aria-current=true] .n{background:var(--amber);color:#1b1408}
+.head h2{font-size:clamp(28px,3.4vw,40px)}
+.head p{margin:6px 0 0;color:var(--soft);max-width:70ch}
+.where{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin:16px 0 8px;font-size:15px}
+.where b{font-weight:700}
+.where span{color:var(--soft)}
+.stage{position:relative;aspect-ratio:1400/860;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--band);touch-action:manipulation}
+.stage>img{position:absolute;inset:0;width:100%;height:100%;display:block;transition:opacity .25s}
+.stage>img.fading{opacity:.35}
+.spot{position:absolute;width:var(--d);height:var(--d);margin:calc(var(--d)/-2) 0 0 calc(var(--d)/-2);border-radius:50%;border:3px solid var(--amber);background:#f2a93bcc;padding:0;animation:pulse 2s infinite;z-index:2}
+.spot[aria-current=true]{opacity:0;pointer-events:none}
+.spot:focus-visible{outline-offset:3px}
+@keyframes pulse{50%{box-shadow:0 0 0 9px #f2a93b33}}
+.ring{position:absolute;z-index:1;border:3px solid var(--amber);border-radius:10px;box-shadow:0 0 0 4px #f2a93b40,0 0 22px #f2a93b99;pointer-events:none;transition:all .3s ease}
+.tip{position:absolute;z-index:3;width:var(--tw,280px);background:var(--card);color:var(--ink);border:2px solid var(--amber);border-radius:16px;padding:12px 16px;font-size:15px;line-height:1.45;box-shadow:0 6px 20px #0006}
+.tip b,.dock b{color:var(--amberd);font-weight:700}
+.tip::before{content:'';position:absolute;width:14px;height:14px;background:var(--card);transform:rotate(45deg)}
+.tip[data-side=right]::before{left:-9px;top:var(--a);border-left:2px solid var(--amber);border-bottom:2px solid var(--amber)}
+.tip[data-side=left]::before{right:-9px;top:var(--a);border-right:2px solid var(--amber);border-top:2px solid var(--amber)}
+.tip[data-side=below]::before{top:-9px;left:var(--a);border-left:2px solid var(--amber);border-top:2px solid var(--amber)}
+.tip[data-side=above]::before{bottom:-9px;left:var(--a);border-right:2px solid var(--amber);border-bottom:2px solid var(--amber)}
+.tip[data-side=inside]::before,.tip[hidden]{display:none}
+.dock{margin-top:10px;background:var(--card);border:2px solid var(--amber);border-radius:16px;padding:12px 16px;font-size:15px;line-height:1.45}
+.dock[hidden]{display:none}
+.runner{position:absolute;left:0;top:0;z-index:4;pointer-events:none}
+.sprite{position:relative;width:calc(var(--h)*1.1);height:calc(var(--h)*1.12)}
+.sprite img{position:absolute;bottom:0;left:50%;width:auto;max-width:none;transform:translateX(-50%);transform-origin:50% 100%}
+.flip .sprite img{transform:translateX(-50%) scaleX(-1)}
+.sprite[data-s=stand] img,.sprite[data-s=sleep] img,.sprite[data-s=lie] img{animation:breathe 3s ease-in-out infinite}
+.flip .sprite[data-s=stand] img{animation-name:breatheflip}
+@keyframes breathe{50%{transform:translateX(-50%) scale(1.012,1.025)}}
+@keyframes breatheflip{0%,100%{transform:translateX(-50%) scaleX(-1)}50%{transform:translateX(-50%) scale(-1.012,1.025)}}
+.sprite .zz{position:absolute;right:4%;top:18%;font:600 calc(var(--h)*.18) Fredoka,sans-serif;color:var(--amberd);opacity:0}
+.sprite .zz small{font-size:.7em;margin-left:2px;vertical-align:super}
+.sprite[data-s=sleep] .zz{opacity:1;animation:zz 2.4s ease-in-out infinite}
+@keyframes zz{to{transform:translate(10px,-14px)}}
+.ctrl{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.ctrl button{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 18px;min-height:44px;font-weight:700}
+.ctrl button.go{background:var(--amber);border-color:var(--amber);color:#1b1408}
+.ctrl button:disabled{opacity:.45;cursor:default}
+.ctrl .count{color:var(--soft);font-size:15px}
+.ctrl .keys{margin-left:auto;color:var(--soft);font-size:13px}
+kbd{font:600 12px "Nunito Sans",sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;background:var(--card)}
+.oops{background:var(--panel);border-radius:12px;padding:12px 16px;margin:12px 0}
+.oops[hidden]{display:none}
+footer{border-top:1px solid var(--line);padding:18px 0 36px;color:var(--soft);font-size:14px}
+@media(max-width:860px){.tour{grid-template-columns:minmax(0,1fr)}
+ nav.chaps{position:sticky;top:0;z-index:6;background:var(--bg);margin:0 -16px;padding:8px 16px;border-bottom:1px solid var(--line)}
+ nav.chaps ol{grid-auto-flow:column;grid-auto-columns:max-content;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin;padding-bottom:4px}
+ nav.chaps li{scroll-snap-align:start}
+ nav.chaps button{grid-template-columns:26px auto;padding:7px 12px}
+ nav.chaps .tick{display:none}
+ .ctrl .keys{display:none}}
+@media(max-width:560px){header .wrap{padding-top:20px;gap:10px}header p{font-size:15px;margin-bottom:18px}.where{font-size:14px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+ <div>
+  <h1>The <span>DOG.ai</span> tour</h1>
+  <p>DOG.ai runs AI models on your own PC: chats, characters, stories, pictures, clips and voices, with nothing sent away. Press a glowing spot or <b>Next</b>, and Scout runs over to show you what it does.</p>
+ </div>
+ <button class="hero" id="hero" type="button" aria-label="Scout, the tour's puppy"></button>
+</div></header>
+
+<main class="wrap">
+ <div class="tour">
+  <nav class="chaps" aria-label="Chapters"><ol id="chaps"></ol></nav>
+  <section aria-labelledby="ch-name">
+   <div class="head"><h2 id="ch-name">Loading the tour…</h2><p id="ch-intro"></p></div>
+   <p class="oops" id="oops" hidden></p>
+   <div class="where"><b id="where"></b><span id="pic"></span></div>
+   <div class="stage" id="stage">
+    <img id="shot" alt="">
+    <div class="ring" id="ring" hidden></div>
+    <div class="tip" id="tip" role="status" aria-live="polite" hidden></div>
+    <div class="runner" id="runner" aria-hidden="true"></div>
+   </div>
+   <div class="dock" id="dock" role="status" aria-live="polite" hidden></div>
+   <div class="ctrl">
+    <button id="back" type="button">Back</button>
+    <button id="next" type="button" class="go">Next</button>
+    <span class="count" id="count"></span>
+    <span class="keys"><kbd>←</kbd> <kbd>→</kbd> also step through</span>
+   </div>
+  </section>
+ </div>
+</main>
+<footer><div class="wrap">Every picture is DOG.ai at work on made-up chats, characters and pictures, in its Workbench look.</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const still=matchMedia('(prefers-reduced-motion: reduce)');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const md=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+// Scout's frames: which sheet each comes from, and the sheet's scale so all sheets match.
+const SCALE={walk:1,run:1,sit:1,acts:1.27,pt:1.17};
+const sheetOf=n=>/^w\d$/.test(n)?'walk':/^r\d$/.test(n)?'run':['crouch','jump','land','bow','bark'].includes(n)?'acts':['point','pointup','stand','peek','rest'].includes(n)?'pt':'sit';
+const SEQ={stand:{f:['sit']},walk:{f:['w0','w1','w2','w3','w4','w5','w6','w7','w8','w9'],fps:12},run:{f:['r0','r1','r2','r3','r4','r5','r6','r7'],fps:14},
+ talk:{f:['smile','sit'],fps:4},happy:{f:['bark','land'],fps:5},wave:{f:['wave','sit'],fps:2.5},tilt:{f:['tilt']},bow:{f:['bow']},
+ lie:{f:['rest']},sleep:{f:['sleep']},point:{f:['point']},pointup:{f:['pointup']},peek:{f:['peek']},crouch:{f:['crouch']},jump:{f:['jump']},land:{f:['land']},beg:{f:['stand']}};
+const FRAMES=[...new Set(Object.values(SEQ).flatMap(q=>q.f))];
+const frameSrc=n=>`scout/scout-${n}.png`;
+FRAMES.forEach(n=>{const i=new Image();i.src=frameSrc(n);i.decode?.().catch(()=>{})});
+const makeDog=el=>{el.innerHTML='<div class="sprite" data-s="stand"><img alt="" src="scout/scout-sit.png"><span class="zz">z<small>z</small></span></div>';return el.querySelector('.sprite')};
+function spriteSet(sp,s){const q=SEQ[s]||SEQ.stand,img=sp.querySelector('img');clearInterval(sp._iv);sp.dataset.s=s;let i=0;
+ const show=()=>{const n=q.f[i%q.f.length];img.src=frameSrc(n);img.style.height=`calc(var(--h) * ${SCALE[sheetOf(n)]})`};show();
+ if(q.f.length>1&&q.fps&&!still.matches)sp._iv=setInterval(()=>{i++;show()},1000/q.fps)}
+const later=new WeakMap();
+function act(sp,s,ms,then){clearTimeout(later.get(sp));spriteSet(sp,s);if(ms)later.set(sp,setTimeout(()=>spriteSet(sp,then||'stand'),ms))}
+
+// Scout in the header
+const heroDog=makeDog($('hero'));
+act(heroDog,'wave',2600,'stand');
+$('hero').addEventListener('click',()=>act(heroDog,'happy',1600,'stand'));
+setInterval(()=>{if(heroDog.dataset.s==='stand'&&!document.hidden)act(heroDog,['tilt','wave','talk','bow'][Math.floor(Math.random()*4)],1700,'stand')},9000);
+
+// The tour
+let CH=[],SPOTS={},ci=0,si=0,seen=new Set();
+const stage=$('stage'),shot=$('shot'),ring=$('ring'),tip=$('tip'),dock=$('dock'),runner=$('runner');
+const dog=makeDog(runner);
+const stepsOf=c=>c.shots.flatMap((sh,p)=>sh.spots.map(([sel,words])=>({sh,p,sel,words,box:sh.boxes[sel]})));
+const KEY='dogai-tour';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({c:CH[ci].id,s:si,seen:[...seen]}))}catch(e){}};
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){return null}};
+
+function drawChaps(){$('chaps').innerHTML=CH.map((c,i)=>`<li><button type="button" data-c="${i}" aria-current="${i===ci}" class="${seen.has(c.id)?'seen':''}"><span class="n">${i+1}</span><span>${esc(c.name)}</span><span class="tick" aria-label="seen">✓</span></button></li>`).join('');
+ const cur=$('chaps').querySelector('[aria-current=true]');if(cur&&getComputedStyle($('chaps')).gridAutoFlow.startsWith('column'))cur.scrollIntoView({block:'nearest',inline:'nearest',behavior:still.matches?'auto':'smooth'})}
+$('chaps').addEventListener('click',e=>{const b=e.target.closest('button[data-c]');if(!b)return;go(+b.dataset.c,0)});
+
+let shownShot=null,pos=null,anim=null,timers=[];
+function go(c,s,fromHash){const moved=c!==ci;ci=clamp(c,0,CH.length-1);const steps=stepsOf(CH[ci]);si=clamp(s,0,steps.length-1);
+ seen.add(CH[ci].id);if(!fromHash&&location.hash!=='#'+CH[ci].id)history.pushState(null,'','#'+CH[ci].id);
+ save();render(moved)}
+function render(chapterMoved){const c=CH[ci],steps=stepsOf(c),st=steps[si];
+ $('ch-name').textContent=c.name;$('ch-intro').textContent=c.intro;document.title=`${c.name} · DOG.ai tour`;
+ $('where').textContent=st.sh.title;$('pic').textContent=c.shots.length>1?`Picture ${st.p+1} of ${c.shots.length}`:'';
+ drawChaps();
+ const last=ci===CH.length-1&&si===steps.length-1;
+ $('back').disabled=ci===0&&si===0;
+ $('next').textContent=last?'Start again':si===steps.length-1?`Next: ${CH[ci+1].name}`:'Next';
+ $('count').textContent=`Spot ${si+1} of ${steps.length}`;
+ const src=`img/${c.id}/${st.sh.shot}.png`;
+ if(shownShot!==src){shownShot=src;pos=chapterMoved?null:pos;shot.classList.add('fading');shot.alt=st.sh.title;
+  const im=new Image();im.src=src;(im.decode?im.decode():Promise.resolve()).catch(()=>{}).then(()=>{if(shownShot!==src)return;shot.src=src;shot.classList.remove('fading');drawSpots(st.sh);place()});
+  // the next picture, so stepping on doesn't wait
+  const nx=c.shots[st.p+1]?[c,c.shots[st.p+1]]:CH[ci+1]?[CH[ci+1],CH[ci+1].shots[0]]:null;if(nx)new Image().src=`img/${nx[0].id}/${nx[1].shot}.png`;
+ }else{markSpots();place()}}
+
+function drawSpots(sh){stage.querySelectorAll('.spot').forEach(b=>b.remove());const steps=stepsOf(CH[ci]);
+ steps.forEach((st,i)=>{if(st.sh!==sh||!st.box)return;const b=document.createElement('button');b.type='button';b.className='spot';b.dataset.i=i;
+  b.style.left=Math.min(st.box.x+st.box.w,.985)*100+'%';b.style.top=Math.max(st.box.y,.02)*100+'%';
+  b.setAttribute('aria-label',`Spot ${i+1}: ${st.words.replace(/\*\*/g,'')}`);b.addEventListener('click',()=>go(ci,i));stage.appendChild(b)});markSpots()}
+function markSpots(){stage.querySelectorAll('.spot').forEach(b=>b.setAttribute('aria-current',+b.dataset.i===si))}
+
+// Where the words and Scout go. The words sit beside the spot on the side with room; Scout goes to the
+// far side of them, facing the spot, or hops on top (when there's no room, and every third spot for fun).
+function place(instant){const st=stepsOf(CH[ci])[si];if(!st||!st.box)return;
+ const W=stage.clientWidth,H=stage.clientHeight;if(!W||!H)return;
+ const k=W/1000,m=6*Math.max(k,.6),g=14*Math.max(k,.6);
+ const b={x0:st.box.x*W,y0:st.box.y*H,x1:(st.box.x+st.box.w)*W,y1:(st.box.y+st.box.h)*H};b.cx=(b.x0+b.x1)/2;b.cy=(b.y0+b.y1)/2;
+ const pad=4;Object.assign(ring.style,{left:b.x0-pad+'px',top:b.y0-pad+'px',width:b.x1-b.x0+pad*2+'px',height:b.y1-b.y0+pad*2+'px'});ring.hidden=false;
+ stage.querySelectorAll('.spot').forEach(s=>s.style.setProperty('--d',clamp(22*k,12,24)+'px'));
+ const h=clamp(W*.085,40,92);runner.style.setProperty('--h',h+'px');const dw=h*1.1,dh=h*1.12;
+ const html=md(st.words);
+ const docked=W<560;tip.hidden=docked;dock.hidden=!docked;
+ let tx,ty,side,tw=0,th=0;
+ if(docked){dock.innerHTML=html;tip.innerHTML=''}else{dock.innerHTML='';tip.innerHTML=html;
+  tw=clamp(W*.3,200,310);tip.style.setProperty('--tw',tw+'px');th=tip.offsetHeight;
+  const right={side:'right',x:b.x1+g,y:clamp(b.cy-th/2,m,H-th-m)},left={side:'left',x:b.x0-g-tw,y:right.y},
+   below={side:'below',x:clamp(b.cx-tw/2,m,W-tw-m),y:b.y1+g},above={side:'above',x:below.x,y:b.y0-g-th};
+  const fits=o=>o.x>=m&&o.x+tw<=W-m&&o.y>=m&&o.y+th<=H-m;
+  const order=b.cx<W/2?[right,left,below,above]:[left,right,below,above];
+  let o=order.find(fits);
+  if(!o)o={side:'inside',x:clamp(b.x1-tw-12,m,W-tw-m),y:clamp(b.y1-th-12,m,H-th-m)};
+  side=o.side;tx=o.x;ty=o.y;tip.dataset.side=side;tip.style.left=tx+'px';tip.style.top=ty+'px';
+  if(side==='right'||side==='left')tip.style.setProperty('--a',clamp(b.cy-ty-7,12,th-26)+'px');
+  else tip.style.setProperty('--a',clamp(b.cx-tx-7,14,tw-28)+'px')}
+ // Scout's place
+ const over=(x,y)=>{const ox=Math.max(0,Math.min(x+dw,b.x1)-Math.max(x,b.x0)),oy=Math.max(0,Math.min(y+dh,b.y1)-Math.max(y,b.y0));return ox*oy/(dw*dh)};
+ const inStage=(x,y)=>x>=2&&x+dw<=W-2&&y>=0&&y+dh<=H;
+ // candidates in order of preference; the first that stays on the picture, off the spot and off the words wins
+ const overTip=(x,y)=>docked?0:Math.max(0,Math.min(x+dw,tx+tw)-Math.max(x,tx))*Math.max(0,Math.min(y+dh,ty+th)-Math.max(y,ty))/(dw*dh);
+ const C=[];
+ if(docked){const yb=clamp(b.y1-dh,0,H-dh);
+  C.push(['beside',b.x1+4,yb],['beside',b.x0-dw-4,yb],['top',clamp(b.cx-dw/2,2,W-dw-2),b.y0-dh-2],['under',clamp(b.cx-dw/2,2,W-dw-2),b.y1+2],['beside',2,H-dh],['beside',W-dw-2,H-dh]);
+  if(W-b.x1<b.x0)[C[0],C[1]]=[C[1],C[0]]}
+ else{const farRight=side==='right'||(side!=='left'&&tx+tw+dw+4<=W-2&&(b.cx<tx+tw/2||tx-dw-4<2));
+  const far=['beside',farRight?tx+tw+2:tx-dw-2,ty+th-dh],near=['beside',farRight?tx-dw-2:tx+tw+2,ty+th-dh],
+   top=['top',farRight?tx+tw-dw-10:tx+10,ty-dh+8],top2=['top',farRight?tx+10:tx+tw-dw-10,ty-dh+8],
+   under=['under',far[1],ty+th+2],under2=['under',farRight?tx+tw-dw:tx,ty+th+2];
+  C.push(...(si%3===2?[top,far]:[far,top]),top2,near,under,under2)}
+ const ok=([p,x,y])=>inStage(x,y)&&over(x,y)<.25&&(p==='top'?overTip(x,y)<.3:overTip(x,y)<.05);
+ let [perch,x,y]=C.find(ok)||C.find(([p,x,y])=>inStage(x,y)&&over(x,y)<.25)||C[0];
+ x=clamp(x,2,W-dw-2);y=clamp(y,0,H-dh);
+ const face=b.cx<x+dw/2?'left':'right';
+ const pose=perch==='top'?'peek':(b.cy<y+dh*.15&&perch==='beside'?'pointup':'point');
+ // what was worked out, for checking the layout from outside
+ stage.dataset.layout=JSON.stringify({step:`${CH[ci].id}/${si}`,W,H,docked,side,perch,box:[b.x0,b.y0,b.x1,b.y1].map(Math.round),tip:docked?null:[tx,ty,tx+tw,ty+th].map(Math.round),dog:[x,y,x+dw,y+dh].map(Math.round)});
+ move(x,y,face,pose,instant)}
+
+function clearTimers(){timers.forEach(clearTimeout);timers=[]}
+const later2=(f,ms)=>timers.push(setTimeout(f,ms));
+function settle(x,y){if(anim){anim.cancel();anim=null}runner.style.left=x+'px';runner.style.top=y+'px';pos={x,y}}
+function move(x,y,face,pose,instant){clearTimers();idleArm(pose);
+ const arrive=talkToo=>{runner.classList.toggle('flip',face==='left');act(dog,pose);if(talkToo&&!still.matches)later2(()=>act(dog,'talk',1600,pose),700)};
+ if(instant&&pos){settle(x,y);arrive(false);return}
+ // start from where Scout is now, even in the middle of a run
+ let from=pos;if(anim){const cs=getComputedStyle(runner);from={x:parseFloat(cs.left),y:parseFloat(cs.top)};anim.cancel();anim=null;runner.style.left=from.x+'px';runner.style.top=from.y+'px'}
+ if(!from||still.matches){settle(x,y);arrive(true);return}
+ const dx=x-from.x,dy=y-from.y,dist=Math.hypot(dx,dy),k=stage.clientWidth/1000;pos={x,y};
+ if(dist<4){settle(x,y);arrive(true);return}
+ runner.classList.toggle('flip',dx<0);
+ if(Math.abs(dy)>30*k){act(dog,'crouch');
+  later2(()=>{const ms=Math.round(clamp(420+dist/k*.55,480,950)),peak=Math.max(0,Math.min(from.y,y)-clamp(Math.abs(dx)*.12+40*k,30*k,110*k));act(dog,'jump');
+   anim=runner.animate([{left:from.x+'px',top:from.y+'px'},{left:from.x+dx*.5+'px',top:peak+'px',offset:.5},{left:x+'px',top:y+'px'}],{duration:ms,easing:'linear',fill:'forwards'});
+   anim.onfinish=()=>{settle(x,y);act(dog,'land');later2(()=>arrive(true),200)}},170)}
+ else{const ms=Math.round(Math.max(260,dist/(.6*k)));act(dog,'run');
+  anim=runner.animate([{left:from.x+'px',top:from.y+'px'},{left:x+'px',top:y+'px'}],{duration:ms,easing:'linear',fill:'forwards'});
+  anim.onfinish=()=>{settle(x,y);arrive(true)}}}
+
+// Left alone, Scout does something small now and then, lies down after a while and then naps.
+let idleT=[];
+function idleArm(pose){idleT.forEach(clearTimeout);idleT=[];if(still.matches)return;
+ const small=()=>{if(['point','pointup','peek'].includes(dog.dataset.s)&&!anim)act(dog,['tilt','wave','talk','happy'][Math.floor(Math.random()*4)],1600,pose)};
+ [8000,17000,26000].forEach(ms=>idleT.push(setTimeout(small,ms)));
+ idleT.push(setTimeout(()=>{if(!anim)act(dog,'lie')},40000),setTimeout(()=>{if(!anim)act(dog,'sleep')},55000))}
+
+const next=()=>{const n=stepsOf(CH[ci]).length;if(si<n-1)go(ci,si+1);else if(ci<CH.length-1)go(ci+1,0);else go(0,0)};
+const back=()=>{if(si>0)go(ci,si-1);else if(ci>0)go(ci-1,stepsOf(CH[ci-1]).length-1)};
+$('next').addEventListener('click',next);$('back').addEventListener('click',back);
+document.addEventListener('keydown',e=>{if(e.altKey||e.ctrlKey||e.metaKey||e.target.closest?.('input,textarea,select'))return;
+ if(e.key==='ArrowRight'){e.preventDefault();next()}else if(e.key==='ArrowLeft'){e.preventDefault();back()}});
+addEventListener('hashchange',()=>{const i=CH.findIndex(c=>'#'+c.id===location.hash);if(i>=0&&i!==ci)go(i,0,true)});
+let rz;new ResizeObserver(()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(()=>place(true))}).observe(stage);
+still.addEventListener?.('change',()=>place(true));
+
+Promise.all(['words.json','spots.json'].map(f=>fetch(f).then(r=>{if(!r.ok)throw new Error(f);return r.json()}))).then(([words,spots])=>{
+ const problems=[];
+ CH=words.chapters.map(c=>({...c,shots:c.shots.map(sh=>{const js=spots[sh.shot];const boxes={};
+  if(!js)problems.push(`no spots for the picture ${sh.shot}`);else js.spots.forEach(s=>boxes[s.sel]=s);
+  sh.spots.forEach(([sel])=>{if(js&&!boxes[sel])problems.push(`${sh.shot}: no place for ${sel}`)});
+  js&&js.spots.forEach(s=>{if(!sh.spots.some(([sel])=>sel===s.sel))problems.push(`${sh.shot}: no words for ${s.sel}`)});
+  return {...sh,boxes,spots:sh.spots.filter(([sel])=>boxes[sel])}})}));
+ if(problems.length){$('oops').hidden=false;$('oops').textContent='The tour is out of step with its pictures: '+problems.join('; ')+'.'}
+ const was=load();if(was?.seen)seen=new Set(was.seen);
+ const fromHash=CH.findIndex(c=>'#'+c.id===location.hash),fromSaved=CH.findIndex(c=>c.id===was?.c);
+ const c=fromHash>=0?fromHash:fromSaved>=0?fromSaved:0;
+ ci=c;go(c,c===fromSaved?(was.s||0):0,true);
+}).catch(()=>{$('ch-name').textContent='The tour didn’t load';$('ch-intro').textContent='Its pictures and words are files beside this page. Open the page again to try once more.'});
+}
+</script>
+</body>
+</html>
