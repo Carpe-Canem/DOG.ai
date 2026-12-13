@@ -250,7 +250,7 @@ public partial class VideoKindTests
         Assert.DoesNotContain("four", more);
         Assert.DoesNotContain("Wan", more);
         Assert.Equal("Makes a clip from a first frame and a sentence, in four steps.", VideoPanels.ModelAbout(VideoModelKind.Wan22I2vA14B));
-        Assert.Equal("2 to 15 seconds at 24 frames a second, without sound.", VideoPanels.AboutClipsOf(VideoModelKind.Ltx23));
+        Assert.Equal("Clips are 2 to 15 seconds long, at 24 frames a second, without sound.", VideoPanels.AboutClipsOf(VideoModelKind.Ltx23));
         Assert.Equal("LTX-2.3 requires a checkpoint you add. Where to put one is in", VideoPanels.NoCheckpoint(Ltx));
         Assert.Equal(VideoPanels.JoinOtherCheckpoint, "The clip before was made with another checkpoint. Only clips of the same checkpoint can be joined.");
     }

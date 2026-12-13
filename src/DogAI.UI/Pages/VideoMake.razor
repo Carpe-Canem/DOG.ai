@@ -345,7 +345,7 @@ else
                     <output class="video-length-value" id="video-length-value" for="video-length-pick">@VideoPanels.SecondsWords(Seconds)</output>
                 </div>
                 <input type="range" class="video-length-range" id="video-length-pick" @key="Model" min="0" max="@(Lengths.Count - 1)" step="1" value="@LengthIndex"
-                       aria-valuetext="@VideoPanels.SecondsWords(Seconds)" title="How long the video is" disabled="@Busy" @oninput="SetLengthAsync" />
+                       aria-valuetext="@VideoPanels.SecondsWords(Seconds)" title="How long the video is" disabled="@Busy" @oninput="ShowLength" @onchange="SaveLengthAsync" />
                 <div class="video-length-ends small" aria-hidden="true"><span>@VideoPanels.Length(Lengths[0].Seconds)</span><span>@VideoPanels.Length(Lengths[^1].Seconds)</span></div>
             </div>
             @if (Session.IsMaking && Session.Piece is { } making)
@@ -1055,7 +1055,11 @@ else
     /// How long the video is (M41): the length remembered for the model clips are made with, one it offers. Longer than
     /// the model makes in one go, <see cref="Build"/> is the first piece's request and <see cref="Pieces"/> says how many there are.
     /// </summary>
-    private int Seconds => VideoLengths.Held(Model, Model == _controls.Model ? _controls.Seconds : Choices.SecondsFor(Model));
+    private int Seconds => VideoLengths.Held(Model, _lengthShown is { } shown && shown.Model == Model ? shown.Seconds
+        : Model == _controls.Model ? _controls.Seconds : Choices.SecondsFor(Model));
+
+    /// <summary>The length the slider shows while it is dragged, before it is let go and saved (M41 step 4, from the review: one save per drag, not one per step).</summary>
+    private (VideoModelKind Model, int Seconds)? _lengthShown;
 
     private int Pieces => VideoLengths.Of(Model, Seconds).Pieces;
 
@@ -1073,16 +1077,29 @@ else
         }
     }
 
-    /// <summary>
-    /// The slider moved (M41 step 4): its place is one of the model's lengths. Remembered for the model shown, which is
-    /// the one clips are made with (the one chosen, or the first that can make a clip when that one can't).
-    /// </summary>
-    private async Task SetLengthAsync(ChangeEventArgs e)
+    /// <summary>The length at a place of the slider, or null for anything else.</summary>
+    private int? LengthAt(ChangeEventArgs e) =>
+        int.TryParse(Text(e), NumberStyles.Integer, CultureInfo.InvariantCulture, out var at) ? Lengths[Math.Clamp(at, 0, Lengths.Count - 1)].Seconds : null;
+
+    /// <summary>The slider is being dragged: its value and the time under it follow, and nothing is saved yet.</summary>
+    private void ShowLength(ChangeEventArgs e)
     {
-        if (Busy || !int.TryParse(Text(e), NumberStyles.Integer, CultureInfo.InvariantCulture, out var at)) return;
-        var seconds = Lengths[Math.Clamp(at, 0, Lengths.Count - 1)].Seconds;
-        if (seconds == Seconds) return;
-        await SetAsync(_controls with { Model = Model, Checkpoint = Checkpoint ?? _controls.Checkpoint, Seconds = seconds });
+        if (Busy || LengthAt(e) is not { } seconds) return;
+        _lengthShown = (Model, seconds);
+    }
+
+    /// <summary>
+    /// The slider was let go, or moved by a key (M41 step 4): its place is one of the model's lengths. Remembered for the
+    /// model shown, which is the one clips are made with; when that is not the model chosen (its files aren't here),
+    /// the length is kept for it without making it the choice, and the chosen model and checkpoint stay as they were.
+    /// </summary>
+    private async Task SaveLengthAsync(ChangeEventArgs e)
+    {
+        var shown = _lengthShown;
+        _lengthShown = null;
+        if (Busy || (LengthAt(e) ?? shown?.Seconds) is not { } seconds) return;
+        if (Model == _controls.Model) await SetAsync(_controls with { Seconds = seconds });
+        else await Choices.SetSecondsAsync(Model, seconds);
     }
 
     /// <summary>
@@ -1793,7 +1810,7 @@ else
         }
         _error = null;
         _note = VideoPanels.Continued(next, VideoMemory.CardCanMake(CardTotal, VideoQuality.Better), here ? null : Model,
-            here || Kind is not { FromCheckpoint: true } ? null : ModelTitle, ownName);
+            here || Kind is not { FromCheckpoint: true } ? null : ModelTitle, ownName, Seconds);
     }
 
     /// <summary>"Continue the clip" on the try shown.</summary>

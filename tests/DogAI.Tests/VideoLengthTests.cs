@@ -452,7 +452,8 @@ public sealed class VideoLengthTests
     {
         static string Source(params string[] parts) => File.ReadAllText(Path.Combine([TestPaths.Repo, "src", .. parts])).Replace("\r\n", "\n");
         var page = Source("DogAI.UI", "Pages", "VideoMake.razor");
-        Assert.Contains("private int Seconds => VideoLengths.Held(Model, Model == _controls.Model ? _controls.Seconds : Choices.SecondsFor(Model));", page);
+        Assert.Contains("private int Seconds => VideoLengths.Held(Model, _lengthShown is { } shown && shown.Model == Model ? shown.Seconds", page);
+        Assert.Contains(": Model == _controls.Model ? _controls.Seconds : Choices.SecondsFor(Model));", page);
         Assert.Contains("var pieces = new VideoPieces(Pieces, PieceLastFrameAsync);", page);
         // A finished part is said wherever a video can stop: Cancel, a failure, a paused queue; with the clip the strip let go for it.
         Assert.Contains("_note = \"Canceled.\" + FinishedPart();", page);

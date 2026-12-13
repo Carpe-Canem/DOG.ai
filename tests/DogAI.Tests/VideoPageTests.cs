@@ -387,7 +387,7 @@ public class VideoPageTests : IDisposable
         Assert.Equal(VideoPanels.Ready(quick, VideoQuality.Quick, PictureShape.Wide, true) + " · 2 LoRAs", VideoPanels.Ready(quick, VideoQuality.Quick, PictureShape.Wide, true, "2 LoRAs"));
         Assert.Equal("960 × 640", VideoPanels.SizeWords(A14B, VideoQuality.Better, PictureShape.Wide));
         Assert.Equal("1216 × 832", VideoPanels.SizeWords(FiveB, VideoQuality.Better, PictureShape.Wide));
-        Assert.Equal("2 to 15 seconds at 16 frames a second, without sound.", VideoPanels.AboutClipsOf(A14B));
+        Assert.Equal("Clips are 2 to 15 seconds long, at 16 frames a second, without sound.", VideoPanels.AboutClipsOf(A14B));
         Assert.Equal(VideoPanels.AboutClips, VideoPanels.AboutClipsOf(FiveB));
     }
 

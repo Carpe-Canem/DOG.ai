@@ -61,19 +61,44 @@ public sealed class VideoLengthScreenTests
     }
 
     [Fact]
+    public async Task A_length_set_for_a_model_that_isnt_the_choice_never_makes_it_the_choice()
+    {
+        // The page shows another model when the chosen one's files are not here (from the review): the slider keeps the
+        // length for the model shown, and the chosen model, checkpoint and their lengths stay as they were.
+        var choices = new VideoChoices();
+        await choices.SaveAsync(new VideoControls(VideoQuality.Quick, PictureShape.Wide, null, false, VideoModelKind.Wan22I2vA14B, null, 12));
+        await choices.SetSecondsAsync(VideoModelKind.Wan22Ti2v5B, 3);
+        Assert.Equal(VideoModelKind.Wan22I2vA14B, choices.Controls.Model);
+        Assert.Equal(12, choices.Controls.Seconds);
+        Assert.Equal(3, choices.SecondsFor(VideoModelKind.Wan22Ti2v5B));
+        Assert.Equal(12, choices.SecondsFor(VideoModelKind.Wan22I2vA14B));
+        // For the model chosen it is the controls' own length; a length the model doesn't offer is held to one it does.
+        await choices.SetSecondsAsync(VideoModelKind.Wan22I2vA14B, 9);
+        Assert.Equal(8, choices.Controls.Seconds);
+        await choices.SetSecondsAsync(VideoModelKind.Wan22Ti2v5B, 5);
+        Assert.Equal(5, choices.SecondsFor(VideoModelKind.Wan22Ti2v5B));
+
+        // The page saves once, when the slider is let go (or a key moves it), and never with the model shown as the choice.
+        var page = Page("Pages/VideoMake.razor");
+        Assert.Contains("@oninput=\"ShowLength\" @onchange=\"SaveLengthAsync\"", page);
+        Assert.Contains("else await Choices.SetSecondsAsync(Model, seconds);", page);
+        Assert.DoesNotContain("_controls with { Model = Model, Checkpoint = Checkpoint ?? _controls.Checkpoint, Seconds", page);
+    }
+
+    [Fact]
     public void A_length_made_in_pieces_has_a_line_of_its_own_and_its_piece_while_it_runs()
     {
         var line = VideoPanels.PiecesLine(3);
-        Assert.Equal("Made in 3 pieces that DOG.ai joins. The picture can soften a little at each one.", line);
+        Assert.Equal("DOG.ai makes it in 3 pieces and joins them. The picture can soften a little at each join.", line);
         Assert.True(line.Length <= 90);
         Assert.Equal("DOG.ai is making piece 2 of 3.", VideoPanels.MakingPiece((2, 3)));
     }
 
     [Theory]
-    [InlineData(VideoModelKind.Wan22Ti2v5B, "2 to 5 seconds at 24 frames a second, without sound.", "It makes clips of 2 to 5 seconds.")]
-    [InlineData(VideoModelKind.Wan22I2vA14B, "2 to 15 seconds at 16 frames a second, without sound.",
+    [InlineData(VideoModelKind.Wan22Ti2v5B, "Clips are 2 to 5 seconds long, at 24 frames a second, without sound.", "It makes clips of 2 to 5 seconds.")]
+    [InlineData(VideoModelKind.Wan22I2vA14B, "Clips are 2 to 15 seconds long, at 16 frames a second, without sound.",
         "It makes clips of 2 to 15 seconds. Clips up to 5 seconds are made in one go, and longer ones in pieces that DOG.ai joins.")]
-    [InlineData(VideoModelKind.Ltx23, "2 to 15 seconds at 24 frames a second, without sound.",
+    [InlineData(VideoModelKind.Ltx23, "Clips are 2 to 15 seconds long, at 24 frames a second, without sound.",
         "It makes clips of 2 to 15 seconds. Clips up to 8 seconds are made in one go, and longer ones in pieces that DOG.ai joins.")]
     public void About_clips_and_the_model_line_say_the_models_lengths(VideoModelKind model, string about, string lengths)
     {
@@ -121,6 +146,9 @@ public sealed class VideoLengthScreenTests
         Assert.Equal("video-123-15s.webm", VideoPanels.FileName(123, 3, true, 15.0));
         Assert.Equal("video-123-6s.webm", VideoPanels.FileName(123, 2, true, 6.0));
         Assert.Equal("video-123-joined.webm", VideoPanels.FileName(123, 2, false, 10.0));
+        // A 14B video of 7 seconds canceled after its first piece (57 frames at 16 a second) plays 3.5 s, as its tile says.
+        Assert.Equal("video-123-3.5s.webm", VideoPanels.FileName(123, 1, false, 56 / 16.0));
+        Assert.Equal("3.5 s", VideoPanels.TileLength(1, 56 / 16.0));
     }
 
     [Fact]
@@ -177,7 +205,10 @@ public sealed class VideoLengthScreenTests
         Assert.Null(problem);
         Assert.Equal(10, next!.Controls.Seconds);
         var note = ScreenNames.Plain(VideoPanels.Continued(next, true));
-        Assert.Contains("The next clip is 10 seconds long, like this one. Change that under Length.", note);
+        Assert.Contains("The next clip is 10 seconds long. Change that under Length.", note);
+        // When the page held it to another model's lengths (the 14B's files gone, the 5B here), the length set is said.
+        Assert.DoesNotContain("10 seconds", VideoPanels.Continued(next, true, VideoModelKind.Wan22Ti2v5B, null, null, 5));
+        Assert.Contains("The next clip is 3 seconds long.", ScreenNames.Plain(VideoPanels.Continued(next, true, VideoModelKind.Wan22Ti2v5B, null, null, 3)));
 
         var five = new VideoTry(1, request with { Frames = 81 }, new VideoResult(TestWebm.Make(960, 640, 81, 3), 960, 640, 81, 16, 7), TimeSpan.FromSeconds(80), 85);
         var (fiveNext, _) = VideoContinue.Of(five, frame);
@@ -190,7 +221,7 @@ public sealed class VideoLengthScreenTests
         var controls = new VideoControls(VideoQuality.Quick, PictureShape.Wide, null, false, VideoModelKind.Ltx23, null, 8);
         var like = new VideoLike(Sentence, controls, null, 2, 9, null, InPieces: true, SameLength: false);
         var note = ScreenNames.Plain(VideoPanels.PutBack(like, true));
-        Assert.Contains("sentence, model, shape and length are back", note);
+        Assert.Contains("sentence, model and shape are back", note);
         Assert.Contains("Length is set to 8 seconds, the nearest length this model makes.", note);
         Assert.DoesNotContain("for the same clip", note);
 

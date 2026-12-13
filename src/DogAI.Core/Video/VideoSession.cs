@@ -860,6 +860,28 @@ public sealed class VideoChoices(Models.IDocumentStore? documents = null)
     }
 
     /// <summary>
+    /// Remembers a length for a model without choosing that model (M41 step 4, from the review): the Length slider on a
+    /// page that shows another model than the one chosen (the chosen one's files are not here) must not make the shown
+    /// one the choice. For the model chosen, <see cref="SaveAsync"/> with the controls does the same.
+    /// </summary>
+    public async Task SetSecondsAsync(VideoModelKind model, int seconds, CancellationToken ct = default)
+    {
+        seconds = VideoLengths.Held(model, seconds);
+        if (model == _controls.Model)
+        {
+            await SaveAsync(_controls with { Seconds = seconds }, ct);
+            return;
+        }
+        if (SecondsFor(model) == seconds) return;
+        var lengths = new Dictionary<string, int>(_lengths, StringComparer.Ordinal);
+        if (seconds == VideoLengths.Default) lengths.Remove(model.ToString());
+        else lengths[model.ToString()] = seconds;
+        _lengths = lengths;
+        await WriteAsync(ct);
+        Changed?.Invoke();
+    }
+
+    /// <summary>
     /// Remembers the LoRAs in use with a model. A path that could leave the LoRA folder, a strength outside what a
     /// clip takes and a LoRA listed twice are left out.
     /// </summary>
@@ -1072,7 +1094,8 @@ public static class VideoPanels
         if (like.Frame is not null) things.Add("first frame");
         things.Add(kind is null ? "quality" : "model");
         things.Add("shape");
-        things.Add("length");
+        // The length goes back only when the model offers it; else the nearest is set, and said (M41 step 4).
+        if (like.SameLength) things.Add("length");
         if (like.Loras is { Count: > 0 }) things.Add("LoRAs");
         var what = VideoDownloads.Join(things);
         var faster = like.Controls.Faster && kind is null ? ", with **Faster** and a new seed" : ", with a new seed";
@@ -1155,7 +1178,7 @@ public static class VideoPanels
 
     /// <summary>Under the slider for a length made in pieces: what DOG.ai does, and what it costs.</summary>
     public static string PiecesLine(int pieces) =>
-        $"Made in {pieces.ToString(CultureInfo.InvariantCulture)} pieces that DOG.ai joins. The picture can soften a little at each one.";
+        $"DOG.ai makes it in {pieces.ToString(CultureInfo.InvariantCulture)} pieces and joins them. The picture can soften a little at each join.";
 
     /// <summary>Under the slider while a video in pieces is being made: "DOG.ai is making piece 2 of 3."</summary>
     public static string MakingPiece((int Number, int Of) piece) =>
@@ -1199,8 +1222,9 @@ public static class VideoPanels
     /// <param name="played">How long it plays (<see cref="Clip.Played"/>, <see cref="VideoTry.Played"/>); five seconds when not given.</param>
     public static string FileName(long seed, int parts, bool inPieces = false, double played = VideoLengths.Default)
     {
-        var seconds = (int)Math.Round(played);
-        var tail = parts > 1 && !inPieces ? "-joined" : seconds != VideoLengths.Default ? $"-{seconds.ToString(CultureInfo.InvariantCulture)}s" : "";
+        // As the tile says it: a 14B video of 7 seconds canceled after its first piece plays 3.5 s.
+        var seconds = Math.Round(played, 1);
+        var tail = parts > 1 && !inPieces ? "-joined" : Math.Abs(seconds - VideoLengths.Default) > 0.05 ? $"-{seconds.ToString("0.#", CultureInfo.InvariantCulture)}s" : "";
         return "video-" + seed.ToString(CultureInfo.InvariantCulture) + tail + ".webm";
     }
 
@@ -1370,7 +1394,7 @@ public static class VideoPanels
 
     /// <summary>The same for the model chosen: its lengths and its own frames a second ("2 to 15 seconds at 16 frames a second, without sound.").</summary>
     public static string AboutClipsOf(VideoModelKind model) =>
-        $"{LengthRange(model)} at {(VideoKinds.Of(model)?.Fps ?? 24).ToString(CultureInfo.InvariantCulture)} frames a second, without sound.";
+        $"Clips are {LengthRange(model)} long, at {(VideoKinds.Of(model)?.Fps ?? 24).ToString(CultureInfo.InvariantCulture)} frames a second, without sound.";
 
     public const string AboutClipsMore =
         "DOG.ai sets the chat model aside while a clip is made, and it comes back with your next message. Clips aren’t saved until you keep one. Kept clips stay in DOG.ai, locked with the rest of your data when the lock is on.";
@@ -1385,7 +1409,8 @@ public static class VideoPanels
     /// <param name="used">The model the next clip is made with, when the clip's own is not on this PC (M37 step 4: a clip is continued across models, since the frame is the clip's size); null when it is the clip's own.</param>
     /// <param name="usedName">What the next clip is made with, by name (a checkpoint's own: <see cref="ModelName"/>), when <paramref name="used"/> is given; else its title.</param>
     /// <param name="ownName">What the clip was made with, by name, when it was a checkpoint; else its title.</param>
-    public static string Continued(VideoContinue next, bool betterOffered, VideoModelKind? used = null, string? usedName = null, string? ownName = null) =>
+    /// <param name="seconds">The length the next clip is made at, when the page held it to another model's lengths (M41 step 4); else the clip's own.</param>
+    public static string Continued(VideoContinue next, bool betterOffered, VideoModelKind? used = null, string? usedName = null, string? ownName = null, int? seconds = null) =>
         Arrived(next.Frame)
         + (used is { } other && (other != next.Controls.Model || usedName is not null)
             ? $" It was made with {DogAI.Core.Text.ScreenNames.Value(ownName ?? VideoKinds.TitleOf(next.Controls.Model))}, which isn’t on this PC, so the next clip is made with {DogAI.Core.Text.ScreenNames.Value(usedName ?? VideoKinds.TitleOf(other))}."
@@ -1394,7 +1419,7 @@ public static class VideoPanels
             ? " It was made at **Better**, which this card can’t make, so the next clip is made at **Quick**."
             : "")
         // The next clip takes the clip's own length (M41): said when it isn't five seconds, the length every clip had.
-        + (next.Controls.Seconds != VideoLengths.Default ? $" The next clip is {SecondsWords(next.Controls.Seconds)} long, like this one. Change that under **Length**." : "")
+        + ((seconds ?? next.Controls.Seconds) is var length && length != VideoLengths.Default ? $" The next clip is {SecondsWords(length)} long. Change that under **Length**." : "")
         + (next.Parts >= VideoClips.MaxParts ? ContinuedFull : "");
 
     public static bool OpensByDefault(string id) => Folds.FirstOrDefault(f => f.Id == id) is { Id: not null } f ? f.Open : true;
