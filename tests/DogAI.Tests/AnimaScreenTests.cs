@@ -130,7 +130,7 @@ public class AnimaScreenTests
         Assert.Contains("kind: anima ? PictureModelKind.Anima : PictureModelKind.Sdxl", images);
         // The maker: the verdict for a new draw, the try's own kind for a redraw.
         var maker = Read("Components", "Images", "PictureMaker.razor");
-        Assert.Equal(2, Regex.Matches(maker, Regex.Escape("_tries.DrawAsync(_root!, _checkpoint.RelativePath, _checkpoint.Verdict, _settings!")).Count);
+        Assert.Equal(2, Regex.Matches(maker, Regex.Escape("_tries.DrawAsync(_root!, _checkpoint!.RelativePath, _checkpoint.Verdict, _settings!")).Count);
         Assert.Contains("PictureTries.ModelFor(_root!, checkpoint, settings, anima)", maker);
         // The test picture and its kept row.
         var tab = Read("Components", "Models", "ImagesTab.razor");

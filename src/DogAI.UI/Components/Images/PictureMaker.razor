@@ -706,7 +706,7 @@
             }
             // The plan job has ended: only now may the picture take the graphics card.
             var size = await StartSizeAsync(_checkpoint!, _settings!, planned.Request, cts.Token);
-            await DrawAsync(() => _tries.DrawAsync(_root!, _checkpoint.RelativePath, _checkpoint.Verdict, _settings!, planned.Request, _quality, _shape, size, scene.Moment, planned.Notes, Progress(), cts.Token,
+            await DrawAsync(() => _tries.DrawAsync(_root!, _checkpoint!.RelativePath, _checkpoint.Verdict, _settings!, planned.Request, _quality, _shape, size, scene.Moment, planned.Notes, Progress(), cts.Token,
                 place: planned.Place));
         }
         catch (OperationCanceledException)
@@ -773,7 +773,7 @@
                 return;
             }
             var size = await StartSizeAsync(_checkpoint!, _settings!, @base, cts.Token);
-            await DrawAsync(() => _tries.DrawAsync(_root!, _checkpoint.RelativePath, _checkpoint.Verdict, _settings!, @base, _quality, _shape, size,
+            await DrawAsync(() => _tries.DrawAsync(_root!, _checkpoint!.RelativePath, _checkpoint.Verdict, _settings!, @base, _quality, _shape, size,
                 changed ? null : review.Moment, review.Planned.Notes, Progress(), cts.Token, place: place));
         }
         catch (OperationCanceledException)
