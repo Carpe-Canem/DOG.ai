@@ -552,9 +552,10 @@ public partial class VideoKindTests
             Assert.Equal(plan, memory.PlanFor(memory.LeastCardFreeFor(LtxOf(seconds)), LtxOf(seconds)));
             Assert.Equal((long)((card + 1) * Gb), memory.LeastCardFreeFor(LtxOf(seconds, [new("a.safetensors")])));
         }
-        // Memory, the smaller of free RAM and free commit: 8 seconds slowed to 335 s with 34.6 GB free and took 219 to
-        // 236 with 36.1; 7 seconds 211 with 34.8; 6 seconds 189 with 34.2, which five seconds' line already holds.
-        foreach (var (seconds, ram) in new[] { (6, 33.5), (7, 34.5), (8, 36.0) })
+        // Memory, the smaller of free RAM and free commit: 8 seconds slowed to 335 s with 34.6 GB free and, beside
+        // another program, to 270 with 36.4, and took 196 and 233 with 37.2 and 37.3; 7 seconds 211 with 34.8; 6
+        // seconds 188 and 189 with 33.5 and 34.2, which five seconds' line already holds.
+        foreach (var (seconds, ram) in new[] { (6, 33.5), (7, 34.5), (8, 37.0) })
         {
             Assert.Equal((long)(ram * Gb), memory.RamNeedFor(LtxOf(seconds)));
             Assert.Equal((long)((ram + 1) * Gb), memory.RamNeedFor(LtxOf(seconds, [new("a.safetensors")])));

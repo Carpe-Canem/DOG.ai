@@ -1298,7 +1298,7 @@ public static class VideoPanels
     /// The line under the Faster tick. The M21 trial: a whole Quick clip 32 to 39% faster, a Better one 23 to 26%
     /// (decoding cannot be made faster); side by side the same clip, the finest hair lines a little softer at Quick.
     /// </summary>
-    public const string FasterAbout = "About a fifth faster at **Quick** and a little less at **Better**, and a little softer.";
+    public const string FasterAbout = "About a fifth faster, and a little softer.";
 
     /// <summary>Behind the ⓘ of <see cref="FasterAbout"/> (M28 step 4).</summary>
     public const string FasterMore =

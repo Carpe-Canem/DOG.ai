@@ -179,7 +179,7 @@ public class VideoSecondRoundTests
         Assert.InRange(quick.Total, 122 * 0.9, 122 * 1.1);
         Assert.InRange(betterFaster.Total, 305 * 0.9, 305 * 1.1);
         Assert.InRange(better.Total, 370 * 0.9, 370 * 1.1);
-        // A fifth faster at Quick and a little less at Better, as the owner is told.
+        // About a fifth faster at both (21% and 18%), as the owner is told.
         Assert.InRange(1 - quickFaster.Total / quick.Total, 0.17, 0.24);
         Assert.InRange(1 - betterFaster.Total / better.Total, 0.14, 0.2);
 
@@ -391,7 +391,7 @@ public class VideoSecondRoundTests
         Assert.Equal("Faster", VideoPanels.Title(VideoPanels.Faster));
         Assert.Equal("Off", VideoPanels.FasterSummary(false));
         Assert.Equal("On", VideoPanels.FasterSummary(true));
-        Assert.Contains("a fifth faster at Quick and a little less at Better", ScreenNames.Plain(VideoPanels.FasterAbout));
+        Assert.Contains("About a fifth faster", ScreenNames.Plain(VideoPanels.FasterAbout));
         Assert.Contains("a little softer", ScreenNames.Plain(VideoPanels.FasterAbout));
 
         // The line under the quality follows the choice; without it, it says what it said before M21.
