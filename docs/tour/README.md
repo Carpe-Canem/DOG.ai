@@ -4,6 +4,11 @@ A second guide, as a page: chapters, a screenshot each step, amber spots on the 
 
 - `index.html`: the page (M39 step 2). It reads `words.json` and `spots.json` beside it, so it needs a web server to open (`python -m http.server` in this folder); a file opened from the disk shows "The tour didn't load". Published as the private claude.ai artifact "DOG.ai tour" from `index.html`, both JSON files, `img/` and `scout/` (never `art/` or this README).
 - `words.json`: the chapters in the tour's order, each picture's place line, and what Scout says at each spot, keyed by the spot's selector. `**Name**` is a control's or place's name exactly as DOG.ai shows it. The page says so on screen when a spot has no words or words have no spot.
+- `checked/<shot>` (when there is one): a note that a tour picture flagged by `tools/guide-stale.ps1` was read against the app and is right as it is (`-CheckedTour <shot>`). Never published.
+
+## Kept current
+
+Like the guide, the tour is not changed as screens change: `pwsh tools/guide-stale.ps1` lists a tour picture once the sources of the guide pages that cover its address change, and the line goes into the plan's "Guide changes waiting" until the owner asks for an update. `TourTests` (tests/DogAI.Tests) fails when a spot names an id, class, attribute or link no `.razor` file has, when `words.json` and `spots.json` disagree, or when a bold name is no label on screen.
 
 ## What is here
 
