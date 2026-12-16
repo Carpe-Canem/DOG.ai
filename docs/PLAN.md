@@ -116,7 +116,12 @@
   - *Checked:* the build; the full test suite (see the results); all 144 spots walked at 1,400, 700 and 400 px, light and dark, in headless Edge from `docs/tour` served locally: nothing past the picture, no words on their spot, Scout never on the words or the spot; the republished `words.json`'s SHA-256 the repo's.
   - *Not checked:* the published page opened by me (claude.ai asks for a sign-in); the tour read in a live DOG.ai session (its pictures are of the build of that day, with no change to `src` since); a real phone; the tour's pictures in other looks.
   - *Guide:* not changed; nothing added to "Guide changes waiting" (no screen changed; the list now names the tour). *The owner's folders:* not used. Nothing downloaded. *Scratch:* `D:\dogai-b-data\m39s3` (`mark.ps1`, `marked\`, `walk.mjs`, `walk\`).
-- **Next: M40 step 1 (Sound in clips: the trial).** See "M40".
+- **M40 step 1, done 2026-12-16 (the trial; no app code).** LTX-2.3 clips with sound, listened to by the owner: the sound of 7 of 8 would be kept (the bar was 6), and both ten-second videos joined the second way, after the first way's joins failed. **No FFmpeg:** the engine hands back the silent video and the sound apart, and DOG.ai writes the sound track itself (Opus, through Concentus). The picture with sound is today's silent picture, byte for byte. Steps 2 to 4 are planned. See "M40 › Step 1: results".
+  - *Decided by the owner:* no FFmpeg; Concentus downloaded for the trial; sound on by default for LTX-2.3; a finished clip starts muted; the second round on joins.
+  - *Checked:* every clip made at the first try; the files played in Edge and in Windows' own player; Whisper heard both spoken lines; the same request gave the same sound, also at a plan of 12; one of the owner's LoRAs applied whole (counted, not looked at); no file written by the engine.
+  - *Not checked:* three pieces the second way; the sentence as an input of the script; Cancel and progress on the script route; less RAM or another program on the card; anything in the app (no app code).
+  - *Guide:* not changed; nothing added to "Guide changes waiting" (no screen changed). *The owner's folders:* nothing written to `D:\DOG.ai`; Whisper read from its models. *Downloaded:* Concentus 2.2.3 (0.9 MB, nuget.org) into the scratch folder. *Scratch:* `D:\dogai-b-data\m40`.
+- **Next: M40 step 2 (Sound in clips: Core, storage and engine).** See "M40 › Steps 2 to 4, planned in detail".
 - **The tour, M39 (after M41):** planned with the owner 2026-12-12: the tour (a second guide as a private claude.ai page, guided over fresh screenshots by Scout, a dog drawn by Leonardo), then M40 (sound in clips, a trial first); the update of `docs/guide` waits ("Possible later additions"). The design was chosen from mock-ups: [DOG.ai guide mock-ups](https://claude.ai/artifact/646bGmerTJ6LkiheYLYZdu), tab **B · Guided tour**, with Scout. Scout's sheets, frames and scripts are in `D:\dogai-b-data\m39`. See "M39".
 - **Wording changes asked for by the owner (2026-11-24, done between milestones, commit `748081b`):** Home says only "No model is loaded yet."; General with no model shows **Load a model to start** and **Choose a model** without the line under them; the empty Images and Video Make tabs show only their icon (no line, no ⓘ); "Sent exactly as typed." under Images' boxes is gone; requirements read "Requires …" (Models › Engines' two warnings, Settings › Windows' ⓘ). Checked in Workbench dark and Playhouse; the other looks and 700 px not looked at (lines removed only). The rest of the owner's wording request is M32.
 - **Wording changes asked for by the owner (2026-11-22, done between milestones):** in Images › Make the LoRA finder's "Used lately" is **Recently used**, the LoRAs group's line is "Click trigger words to add to prompt.", the Model group's line under **VAE** is "Changes will be saved." (it was "Changes are kept for this checkpoint."); in Video the line "It follows the first frame (Wide); remove it to choose another" is gone (the shape buttons are still off while a first frame is held). **American spelling** in every text shown on screen (summarize, color, favorite, canceled, license, recognize, gray, humor, minimize, toward): Settings' **Color spoken lines and actions** and the category line "Speech colors, thinking" (Ctrl+K and Settings' search still find the British words too), the LoRA finder's **Favorites**, the Memory panel's "Summarize older messages…", the status "Summarizing older messages", every "Canceled." note, the starter prompt **Summarize text** and its text. **Left in British spelling on purpose:** text sent to a model (the picture and video planners' forms, the story rules, the summary instruction: each was tuned by trials and changes only with a new one; Danbooru's own tags say "grey"), code names, ids and saved settings' names, the log's older lines, and the guide (logged below, decision 4 of M28). **A starter prompt already in a data folder keeps its name** (the owner's **Summarise text** is stored data; rename it in General › Assistants and prompts, or delete it). Tests pass (1,833). Looked at in the app, Workbench dark at 1,400 px only: the LoRAs group (**Recently used** after a Draw with a LoRA, **Favorites** after a star, the new line), the Model group's line, Video with a first frame held (line gone, shape buttons off), Settings › Chats and stories, the starter prompts in a new folder. Not looked at: the other five looks, the Memory panel's label, the "Summarizing…" status, the "Canceled." notes, the star's titles (the last four seen in M29 step 5, Workbench dark). The owner's models folder: 1,212 files, 220,765,096,273 bytes (as before).
@@ -1596,7 +1601,7 @@ Each ends with a runnable app, passing tests, and a git commit.
 
 | M41 | Longer clips, with a length slider | Clips longer (and shorter) than today's five seconds, chosen with a **Length** slider on the Video page, for the 5B, the 14B and LTX-2.3. Trial first: how long each model makes a clip well in one go, against the same length made in pieces (continued and joined), what it costs in time and memory, and the owner's blind verdict; then the memory lines at each length and the slider. After M38, **before M39** (it keeps the next free number). Details below. Chosen by the owner 2026-12-12 |
 | M39 | The DOG.ai tour | A second guide as a private claude.ai page: a guided tour over fresh screenshots of every area of the app, in chapters, with glowing spots to press and **Scout**, a helper dog drawn by Leonardo, who walks to each spot and explains it. It is the first place the features of M29 to M38 are explained (the guide update waits). After M41. Details below. Planned with the owner 2026-12-12 |
-| M40 | Sound in clips | Clips with sound, starting with a trial: LTX-2.3 clips with sound to listen to, and how FFmpeg would come in (the pinned picture engine can't write sound without it). Steps are written after the trial's verdict. After M39. Details below. Chosen by the owner 2026-12-12 |
+| M40 | Sound in clips | LTX-2.3 clips with sound. Step 1 (the trial, done 2026-12-16) passed without FFmpeg: the engine hands back the sound beside the silent video and DOG.ai writes the track itself; joined videos carry the sound on from piece to piece. Steps 2 to 4 (Core, the screens, sentences and finish) are planned. After M39. Details below. Chosen by the owner 2026-12-12 |
 
 Possible later additions, not planned: **bring the user guide up to date** (the owner, 2026-12-12: first chosen as the next milestone, then set aside for the tour; its scope is **only what's out of date**: every flagged line and picture, and American spelling, with no pages or pictures for the features added since M28, which the tour explains; the owner's yes to download Qwen3.5 9B again for its pictures stands, and M39 step 1 does that download; "Guide changes waiting" in the Status is its list); local OpenAI-compatible API for other tools; a comic page of several pictures from a story's passages (after M34); how a line is said by a cloned voice (tone, emotion; the owner asked on 2026-12-06 whether it exists: it does not, and nothing about it has been tried). (Image understanding became M17; lettering became M34; a speed for the voices became M36.)
 
@@ -1967,17 +1972,105 @@ A video's pieces are equal (a row can't describe others), so **9, 11, 13 and 14 
 - **The page, walked again** (`D:\dogai-b-data\m39s3\walk.mjs`): all 144 spots at 1,400, 700 and 400 px, light and dark, reduced motion: no page wider than the window, nothing past the picture, no words on their spot, Scout never on the words or the spot (at 400 px the words sit in the box under the picture, the tallest 137 px); the changed spots looked at in pictures. **Republished:** `words.json` alone (version `1797159228-191f`), its SHA-256 the repo's; the artifact stays private.
 - **Checked:** `dotnet build` (the three warnings of before) and `dotnet test`: **2,497 passed** (6 new).
 
-## M40: Sound in clips (chosen by the owner 2026-12-12; after M39)
+## M40: Sound in clips (chosen by the owner 2026-12-12; after M39; step 1 done 2026-12-16)
 
 **Why.** The owner (2026-12-11, after M38's verdict: "silent now, sound a milestone of its own later"; chosen 2026-12-12 as the milestone after the tour): a trial first, with clips with sound to listen to and how FFmpeg would come in.
 
 **What is there today.** LTX-2.3 makes picture and sound; DOG.ai's copy of a checkpoint leaves out the `audio_vae.` and `vocoder.` tensors on purpose (M38 step 3). The pinned picture engine (master-1221-9e2415c) fails at the end of a clip with sound ("WebM audio encoding requires FFmpeg"). `WebmInfo` refuses a sound track, and the clip check, **Join**, **Continue the clip**, the players, **Save as a file…** and the leak checks all assume silence. The 5B and the 14B make no sound.
 
-**Planned at its start, with the owner:** the trial's criteria and the bar (written and confirmed before the first clip); which FFmpeg (or none: DOG.ai writing the sound track itself, as it joins clips itself), its licence and where it would come from; then the verdict and the steps.
+**Planned at its start, with the owner:** the trial's criteria and the bar, and which FFmpeg or none: both decided 2026-12-16 (below). The steps are in "Steps 2 to 4, planned in detail".
+
+### Step 1: results (2026-12-16; no app code). **Sound passes: the owner would keep 7 of 8 clips' sound, and both joined videos made the second way. No FFmpeg.**
+
+**The criteria** were confirmed by the owner before the first clip and frozen (`D:\dogai-b-data\m40\criteria.md`): sound is built when the sound of at least 6 of 8 clips would be kept; a kind of sound is named on the screen only when both of its two are; the picture may not suffer (3 of 4 muted pairs); sound in videos in pieces only when both joined ones would be kept; one seed, no clip made again because it came out badly; one planted clip with another clip's sound. A second round on joins was written down before its first clip, after the first round's joins failed.
+
+**The owner's decisions (2026-12-16):** (1) **no FFmpeg**: DOG.ai writes the sound track itself; (2) **Concentus 2.2.3** (Opus in C#, BSD 3-clause, 0.9 MB from nuget.org, a 0.4 MB DLL) downloaded for the trial; (3) new LTX-2.3 clips have sound **on by default**, with a switch DOG.ai remembers; (4) a finished clip **starts muted**, one press turns the sound on, remembered until DOG.ai closes; (5) the second round on joins was worth trying.
+
+**Why no FFmpeg** (the engine's source at the pinned commit, `src/dgl/ops/ffmpeg.cpp`): with it the engine writes VP9, not today's VP8 with every frame a key frame, so **Join**, **Continue the clip**, the frame reader and videos in pieces would all need rebuilding. The LGPL build found (BtbN, 83 MB zipped) is deleted after two years at most, which a pin can't live with; the other maker looked at (Gyan) is GPL. Left out, the engine's own AVI has sound but holds the picture as JPEGs.
+
+**How the sound comes out.** The engine's script route (`POST /sdcpp/v1/dgl/jobs`) returns the silent VP8 WebM and the sound as a WAV (48 kHz, stereo, 16 bits) from one run. The script is the engine's own for this request (it gives it back as `generation_info`) with only its ending changed. DOG.ai's trial tool encoded the WAV as Opus (128 kbit/s) and wrote it as a second track beside the untouched frames.
+
+**What the owner heard**
+
+| | Fits | Clean | Verdict |
+|---|---|---|---|
+| Place: the lake with a waterfall | no (it played music) | yes | mute |
+| Place: a campfire at night | yes | yes | keep |
+| Action: a galloping horse | yes | small faults | keep |
+| Action: a blacksmith's blows | yes | yes | keep |
+| Speech: the girl (drawn, from a picture) | yes, lips too | yes | keep |
+| Speech: the fisherman (from words) | yes, lips too | yes | keep |
+| Music: a guitar / a violin | yes / yes | yes / yes | keep / keep |
+| The planted one (violin with the guitar's sound) | no | small faults | mute |
+
+- **By the rule:** actions, speech and music are named on the screen as what LTX-2.3 does; places are not.
+- **Describing the sound** in the sentence: better twice (campfire, horse), as good twice (lake, blacksmith), never worse.
+- **Eight seconds in one go:** both kept (horse, guitar).
+- **Joined, the first way** (each piece with a sound of its own, a 40 ms fade): the join spoiled both, both muted (lake, guitar).
+- **Joined, the second way:** the second piece starts a second early, is given the first piece's last second (25 frames, and the model's own sound data for it), keeps both and goes on; its first second is left out. **No join heard, no jump seen, both kept** (guitar, campfire). The campfire took the lake's place, whose own sound was muted already; written down before anything of the round was made.
+
+**What was measured**
+
+1. **The picture with sound is the silent picture, byte for byte:** 121 of 121 coded frames in all four pairs (from words and from a first frame). LTX-2.3 works the sound out in every clip already; today it is thrown away. So the muted pairs had nothing to judge and were left off the page, and **a silent clip kept before can be made again with its sound and the same picture.**
+2. **It costs almost nothing:** decoding the sound takes about 3 s (under 4 at eight seconds); the four clips made both ways took 94 to 151 s with sound and 96 to 147 s without, each within 8 s either way. Card, RAM and commit as without.
+3. **It repeats:** the same request gave the same sound bytes twice; also at a plan of 12 (card peak 15.2 GiB), with the same frames.
+4. **The sound parts can be a file of their own** (`audio_vae.` and `vocoder.`, 1,329 tensors, 348 MB) beside DOG.ai's copy, which stays as it is.
+5. **The file plays:** Edge (what the app's window is) and Windows' own player (Opus and VP8 both fully supported), to the end, with seeks; the sound decoded from the WebM is 0.997 to 0.999 alike to the WAV and half a millisecond off. The sound is 5.050 s beside a picture of 5.042.
+6. **Speech:** Whisper heard both lines word for word.
+7. **Loudness is all over the place:** −12 to −44 dB between clips; a few samples at full scale in three of them. Left as the model makes it.
+8. **One of the owner's LoRAs** applied whole (960 of 960) and its clip has sound (counted, not looked at).
+9. **The second way of joining:** the second the pieces share is 0.94 (guitar) and 0.88 (campfire) alike; the picture's step at the join is no larger than its neighbours'. The second piece is 6 s instead of 5 (165 s), and Windows had 0.6 to 0.8 GB of commit left at its lowest (2.7 to 3.1 with five-second pieces; 0.1 to 0.7 at eight seconds in one go, as silent clips did in M41).
+10. **Nothing written:** the engine wrote no file into its folder or TEMP in any run.
+
+**Found on the way, for the steps below**
+
+- **A clip encoded by a script carries the whole script, sentence included, in a tag,** although the program was started with `--disable-image-metadata`: `video::encode(…, metadata = "")` leaves it out. `WebmInfo` refused such a clip, as it should.
+- **The engine can't read sound back in for LTX** (its `encode` is empty), so going on from a sound needs the model's own sound data (64 KB for five seconds) from the run that made it. It comes out of the script as a 16-channel WAV of floats.
+- **A browser won't start a video with sound by itself** before the page was clicked (`NotAllowedError`): another reason to start muted.
+- **The model adds music** where none was asked for (the lake, with and without its sound described). At guidance 1 a negative prompt does nothing, so only the sentence can say otherwise; whether "no music" helps was not tried.
+
+**Not tried:** three pieces (12 and 15 s) the second way; a piece going on from an eight-second clip; a sentence passed as an input instead of written into the script; Cancel and the progress stages on the script route; less RAM, another program on the card, the app's own window (step 2 and 3 measure in the app); other checkpoints than the owner's.
+
+**How sure this is.** One seed, one listener, two clips a kind: enough to build by, not to promise every clip.
+
+*Scratch:* `D:\dogai-b-data\m40` (`criteria.md`, `src\` the engine's sources read, `scripts\` every script sent, `tools\Trial40` (`run`, `mux`, `join`, `tail`, `extend`, `facts`, `hear`), `tools\scripts.py` with `make`, `handover` and `carry`, `tools\jobs.py` with every set, `tools\play.mjs`, `tools\WinPlay`, `tools\joinlook.mjs`, `judge`, `judge2`, the answers and keys). *Downloaded:* Concentus only (SHA-256 `48a1a120…2907`). *The owner's folders:* not written to; Whisper read from `D:\DOG.ai\Models`, the checkpoint and LoRA through hard links of earlier steps.
+
+### Steps 2 to 4, planned in detail (2026-12-16)
+
+**Defaults chosen here (say so to change one).** (a) **The kept video file stays the silent WebM the engine wrote; the sound is kept beside it** in a column of its own, as the WAV the engine gave (about 1 MB for five seconds, beside a picture of 3 to 6 MB). DOG.ai puts the two together only for the player and for **Save as a file…**. So `WebmInfo`, `WebmJoin`, the clip check and the frame reader stay as they are, and sounds are joined without being compressed twice. (b) **With sound off, everything is as today**: the same request, the same start list, the same silent pieces. (c) The level of a sound is left as the model makes it. (d) The sound file (348 MB) is made by **Make the copy** together with the copy; for a copy made before, DOG.ai makes the sound file by itself the first time it's needed (seconds), and says so. (e) A checkpoint without sound parts makes silent clips, and the switch says why. (f) The 5B and the 14B stay silent, and their screens don't show the switch. (g) Silent videos in pieces keep today's joins, although the second way's showed no jump; moving them over is the owner's to ask for.
 
 | # | Step | Delivers | Model / effort |
 |---|---|---|---|
-| 1 | **Trial** | Criteria and the bar confirmed with the owner first; clips with sound from LTX-2.3 (the engine with FFmpeg, or DOG.ai writing the sound track) for the owner to listen to; the verdict; steps 2 onwards written here. No app code. | Fable 5.2, high |
+| 1 | **Trial** (done 2026-12-16) | The results above. | |
+| 2 | **Core, storage and engine** (no screen) | A clip with its sound from the pinned engine, checked, joined, kept and written into a WebM; videos in pieces that carry the sound on; memory lines in the app. | Fable 5.2, high |
+| 3 | **The screens** | The **Sound** switch, the players, **Save as a file…**, **Continue the clip**, **Join**, **Make one like this**, the queue, Kept videos, Models' sound file. | Fable 5.2, high |
+| 4 | **Sentences, and finish** | **Write it for me** with sound (a trial of its own), the review, the recordings, the leak check, the upgrade. | Fable 5.2, high |
+
+**Step 2: Core, storage and engine.**
+
+1. *The request:* `VideoRequest.Sound` (last, off by default; `Problems` refuses it for a kind without sound). Off: `SdApi.OneModelVideoBody` and `CheckpointArguments` byte for byte as pinned. On: the script route. **The script is one constant text per case** (from words, from a first frame, with LoRAs, a piece that goes on), pinned whole by tests, taken from the trial's `scripts\`; the sentence, every path and every picture go in as **inputs**, never into the text (a typed quotation mark must not become script). `metadata = ""` in every `video::encode`. Check first that a script with inputs gives the trial's bytes (P1, A1: `tools\frames.py`, `cmp`).
+2. *The start list for sound:* the pinned one with the sound file's folder allowed for reading (`--model-dir`) and `--no-media-view`; find out which of the trial's extra switches are needed (`--audio-vae` may not be). Cancel, progress stages (`audio_decode` is new) and every error on the script route, with the log filter told the sentence first. `SD_FFMPEG_PATH` and PATH: a PC with FFmpeg on it must get the same clip (the script never asks for a WebM with sound, so it should).
+3. *The sound file:* `LtxCheckpointLibrary` writes `<hash>.sound.safetensors` beside the copy from the sound tensors (read back and checked as the copy is, a stamp, orphans deleted with the copy). `LtxCheckpointVerdict.HasSound` decides.
+4. *What a sound must be* (`ClipSound`, Core): a WAV of 48 kHz, stereo, 16 bits, a bare header, its length within a frame of the picture's; the model's sound data finite and of the expected count. Anything else is refused in words.
+5. *The writer* (`WebmSound`, Core): the silent file's frames and the WAV as Opus into one WebM (VP8 and A_OPUS, pre-skip and seek pre-roll as the trial wrote them), read back and compared. Concentus in `DogAI.Core`, its license in `THIRD-PARTY-NOTICES.txt`. Encoding and writing eight seconds took half a second in the trial. Note the engine's files count time in microseconds and older kept ones in milliseconds.
+6. *Pieces and going on:* with sound, a later piece starts one second early from the last 25 frames and 25 steps of sound data of the one before (`carry` in the trial's `scripts.py`: the video mask 0 over the first four latent frames, the sound mask 0 over the first 25), and its first 24 frames are left out of its file (a new operation on the silent WebM, checked as a join is): 5 + 6 s, 4 + 5 + 5, 5 + 6 + 6, so 10, 12 and 15 s keep today's frame counts. The shared frame stays, so `WebmJoin` joins as it does today; the sounds change over in the 42 ms both have (the trial faded 50 ms further back: compare the two by ear and by likeness before choosing). **Three pieces were never tried: try 15 s early, and have the owner hear it.**
+7. *Kept:* `Clips.Sound` (the WAV) and what a later **Continue the clip** and **Make one like this** need: the last second of sound data (about 13 KB) and, for a clip that went on from another, the 25 frames and sound data it was given. A rebuild by hand as the migrations before it, blobs last, the three triggers again; every store list without the blobs.
+8. *Memory, in the app:* a piece that goes on is six seconds and encodes 25 frames first; with 64 GB it left 0.6 GB of commit. Its lines are measured with a holder and RAM locked, twice at the edge (M41 step 3's way), and a video in pieces with sound is refused in words where a silent one would fit.
+9. *Checks:* the tests and pins, a short real run, M41's recordings for sound off.
+
+**Step 3: The screens.**
+
+1. **Sound** on the Video page, for LTX-2.3 only: a group with a switch, on by default, remembered; one line on what it does (actions, speech and music are named, places aren't promised) and that describing the sound helps. Its words through `docs/wording.md`; "without sound" in `VideoPanels.AboutClipsOf` goes for LTX-2.3.
+2. *The players* (Make, Kept videos): muted at the start; the player's own button turns the sound on, remembered until DOG.ai closes; if the browser refuses to start with sound it starts muted. The tiles and facts say "with sound".
+3. **Save as a file…** writes the WebM with its sound. **Make one like this** brings the switch back; on a clip kept silent, **Sound** on and **Keep** under **Seed** gives the same picture with its sound.
+4. **Continue the clip** and **Join**: two clips with sound join as above; one with and one without join with silence for that part, said before the press; a clip without sound data goes on from its last frame only, and its line says the sound starts anew.
+5. *The queue* keeps the switch per entry. *Models:* the sound file in On this PC › Video (size, made or not, deleted with the copy); the copy's words no longer say the sound is left out for good.
+6. *Looks:* six, at 1,400 and 700 px. The guide's and tour's changes logged.
+
+**Step 4: Sentences, and finish.**
+
+1. *Write it for me* for LTX-2.3 with sound: a form of its own that describes the sound and puts spoken words in quotation marks, chosen by a trial of 20 or more answers a case (criteria first; the forms for silent clips stay byte for byte). In the same trial, whether a sentence can keep music out (the lake, "no music" against without).
+2. *Finish:* the review; what the engine is sent, recorded against M41's build (sound off: the same); the leak check plain and locked with sound (the WAV, its Opus, the sound data, a try not kept, one kept then removed); the upgrade from M39's build, plain and locked, with a silent kept clip made again with its sound; backup and restore; DOG.ai's own memory while sounds are written.
 
 ## M38: LTX-2.3 and its LoRAs (planned with the owner 2026-12-10; after M37)
 
