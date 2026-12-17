@@ -64,7 +64,7 @@ public class GroupLevelsTests
         const string before = "/* ───────── 2. Shared components ───────── */\n" +
             ".list-head h3, .panel h4, .settings h3 { font-size: .78em; font-weight: 600; }\n" +
             ".field-label { font-weight: 600; font-size: .92em; }\n" +
-            ".skin-fireside .fold-name { font: italic 1.15em var(--read); }\n" +
+            ".skin-workbench .fold-name { font: italic 1.15em var(--read); }\n" +
             ".editor label, .form-grid label { display: grid; font-size: .92em; }\n" +
             "@media (max-width: 700px) { .lora-head { font-size: .76em; } }\n" +
             ".lora-head-count { font-size: .9em; }\n" +
@@ -80,7 +80,7 @@ public class GroupLevelsTests
     {
         var css = Css;
         var tokens = css[..css.IndexOf("───────── 2. Shared components", StringComparison.Ordinal)];
-        foreach (var skin in new[] { "workbench", "fireside", "playhouse" })
+        foreach (var skin in new[] { "workbench" })
         {
             var block = Regex.Matches(tokens, @"\.skin-" + skin + @" \{([^}]*)\}").Select(m => m.Groups[1].Value).FirstOrDefault(b => b.Contains("--group-face"));
             Assert.True(block is not null, $"{skin} has no level tokens.");

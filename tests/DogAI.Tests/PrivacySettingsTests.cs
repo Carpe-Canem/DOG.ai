@@ -21,7 +21,7 @@ public sealed class PrivacySettingsTests : IDisposable
         try { Directory.Delete(_root, true); } catch (IOException) { }
     }
 
-    private static readonly LockLook Look = new("fireside", "light", true);
+    private static readonly LockLook Look = new(true);
 
     /// <summary>Turns the lock on as Settings does, then gives a PrivacyLock for a run unlocked with the key.</summary>
     private async Task<(PrivacyLock Lock, NewLock Made)> LockedAsync(PrivacySettingsTests.Hello? hello = null)
@@ -54,7 +54,7 @@ public sealed class PrivacySettingsTests : IDisposable
         var file = LockFile.Read(_paths.LockFile)!;
         Assert.NotNull(file.OpenWithPassword("correct horse"));
         Assert.NotNull(file.OpenWithRecoveryKey(made.RecoveryKey));
-        Assert.Equal(("fireside", "light", true), (file.Skin, file.Theme, file.Tray));
+        Assert.True(file.Tray);
         Assert.False(off.CanLock);
     }
 
@@ -82,7 +82,6 @@ public sealed class PrivacySettingsTests : IDisposable
         Assert.Null(file.OpenWithPassword("correct horse"));
         Assert.Equal(made.DatabaseKey, file.OpenWithPassword("new password 1"));
         Assert.Equal(made.DatabaseKey, file.OpenWithRecoveryKey(made.RecoveryKey));
-        Assert.Equal("fireside", file.Skin);
     }
 
     [Fact]
@@ -168,9 +167,9 @@ public sealed class PrivacySettingsTests : IDisposable
 
         var (on, _) = await LockedAsync();
         Assert.False(on.SaveLook(Look));
-        Assert.True(on.SaveLook(new LockLook("playhouse", null, false)));
+        Assert.True(on.SaveLook(new LockLook(false)));
         var file = LockFile.Read(_paths.LockFile)!;
-        Assert.Equal(("playhouse", (string?)null, false), (file.Skin, file.Theme, file.Tray));
+        Assert.False(file.Tray);
     }
 
     [Fact]

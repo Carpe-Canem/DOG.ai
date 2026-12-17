@@ -60,10 +60,8 @@ public sealed record RecoveryCheck(int First, int Second)
 }
 
 /// <summary>What the lock screen needs to look like the app, copied into <c>lock.json</c> because the settings are locked away.</summary>
-/// <param name="Skin">Skin id.</param>
-/// <param name="Theme">"dark" or "light"; null when DOG.ai follows Windows.</param>
-/// <param name="Tray">The tray icon is on.</param>
-public sealed record LockLook(string Skin, string? Theme, bool Tray);
+/// <param name="Tray">The tray icon is on. (Until M42 it also held the look; a <c>lock.json</c> written before still has its <c>Skin</c> and <c>Theme</c>, which are ignored and left out at the next write.)</param>
+public sealed record LockLook(bool Tray);
 
 /// <summary>
 /// The lock as the running DOG.ai changes it (Settings → Privacy). Every change re-reads <c>lock.json</c> from disk first,
@@ -197,7 +195,7 @@ public sealed class PrivacyLock(AppPaths paths, DatabaseKey key, IHelloSigner? h
     public bool SaveLook(LockLook look)
     {
         if (Read() is not { } file) return false;
-        if (file.Skin == look.Skin && file.Theme == look.Theme && file.Tray == look.Tray) return false;
+        if (file.Tray == look.Tray) return false;
         Apply(file, look);
         file.Write(paths.LockFile);
         return true;
@@ -205,8 +203,6 @@ public sealed class PrivacyLock(AppPaths paths, DatabaseKey key, IHelloSigner? h
 
     private static void Apply(LockFile file, LockLook look)
     {
-        file.Skin = look.Skin;
-        file.Theme = look.Theme;
         file.Tray = look.Tray;
     }
 

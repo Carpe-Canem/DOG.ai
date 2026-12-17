@@ -26,11 +26,11 @@ public sealed class SettingsStoreTests : IDisposable
 
         Assert.Equal(new AppSettings(), await store.LoadAsync());
 
-        var saved = new AppSettings { ModelsDirectory = @"D:\DOG-AI\Models", Theme = "dark" };
+        var saved = new AppSettings { ModelsDirectory = @"D:\DOG-AI\Models", SpeechLanguage = "de" };
         await store.SaveAsync(saved);
-        await store.SaveAsync(saved with { Theme = "light" });
+        await store.SaveAsync(saved with { SpeechLanguage = "fr" });
 
-        Assert.Equal(saved with { Theme = "light" }, await store.LoadAsync());
+        Assert.Equal(saved with { SpeechLanguage = "fr" }, await store.LoadAsync());
     }
 
     [Fact]

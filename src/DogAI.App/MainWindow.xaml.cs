@@ -73,9 +73,7 @@ public partial class MainWindow : Window
             jumpKey.Ask();
         };
 
-        var appearance = services.GetRequiredService<AppearanceState>();
-        SourceInitialized += (_, _) => ApplyTitleBar(appearance);
-        appearance.Changed += () => Dispatcher.Invoke(() => ApplyTitleBar(appearance));
+        SourceInitialized += (_, _) => ApplyTitleBar();
 
         WebView.Services = services;
         WebView.RootComponents.Add(new RootComponent { Selector = "#app", ComponentType = typeof(Root) });
@@ -114,12 +112,12 @@ public partial class MainWindow : Window
         core.DownloadStarting += (_, e) => e.Cancel = true;
     }
 
-    /// <summary>Makes the Windows title bar dark or light to match the app.</summary>
-    private void ApplyTitleBar(AppearanceState appearance)
+    /// <summary>Makes the Windows title bar dark to match the app.</summary>
+    private void ApplyTitleBar()
     {
         var handle = new WindowInteropHelper(this).Handle;
         if (handle == IntPtr.Zero) return;
-        var dark = appearance.EffectiveTheme == Themes.Dark ? 1 : 0;
+        var dark = 1;
         _ = DwmSetWindowAttribute(handle, UseImmersiveDarkMode, ref dark, sizeof(int));
     }
 

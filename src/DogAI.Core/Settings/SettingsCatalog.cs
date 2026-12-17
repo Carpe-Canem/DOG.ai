@@ -13,12 +13,11 @@ public sealed record SettingsEntry(string Category, string Anchor, string Title,
 /// </summary>
 public static class SettingsCatalog
 {
-    public const string Appearance = "appearance", Chats = "chats", Voice = "voice", Pictures = "pictures",
+    public const string Chats = "chats", Voice = "voice", Pictures = "pictures",
         Privacy = "privacy", Windows = "windows", Backup = "backup", About = "about";
 
     public static IReadOnlyList<SettingsCategory> Categories { get; } =
     [
-        new(Appearance, "Appearance", "Look, light or dark"),
         new(Chats, "Chats and stories", "Speech colors, thinking"),
         new(Voice, "Voice", "Voices, speakers, microphone"),
         new(Pictures, "Pictures", "Checkpoint, size, quality, rating"),
@@ -30,8 +29,6 @@ public static class SettingsCatalog
 
     public static IReadOnlyList<SettingsEntry> Entries { get; } =
     [
-        new(Appearance, "look-label", "Look", "skin workbench fireside playhouse style layout"),
-        new(Appearance, "theme-label", "Light or dark", "theme dark mode light mode windows colors colours"),
         new(Chats, "set-speech-colours", "Color spoken lines and actions", "speech color colour quotes dialogue roleplay group reading"),
         new(Chats, Chat.ChatOptions.GeneralAnchor, Chat.ChatOptions.GeneralSwitch, "thinking reasoning general chat slow empty answer level limit budget short long answer now"),
         new(Chats, Chat.ChatOptions.RoleplayAnchor, Chat.ChatOptions.RoleplaySwitch, "thinking reasoning character group roleplay slow empty answer level limit budget short long answer now"),
@@ -59,9 +56,9 @@ public static class SettingsCatalog
         new(About, "set-about", "About this install", "version data folder models folder portable network offline blocked"),
     ];
 
-    /// <summary>A known category: the id itself when known, else Appearance.</summary>
+    /// <summary>A known category: the id itself when known, else Chats.</summary>
     public static string Category(string? id) =>
-        Categories.Any(c => c.Id == id) ? id! : Appearance;
+        Categories.Any(c => c.Id == id) ? id! : Chats;
 
     public static SettingsCategory Find(string? id) => Categories.First(c => c.Id == Category(id));
 

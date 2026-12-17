@@ -59,37 +59,6 @@
 <PageTabs Class="narrow-only settings-tabs" Label="Settings categories" Current="@Current.Id"
           Items="@(SettingsCatalog.Categories.Select(c => (c.Id, c.Title)).ToList())" Href="@(id => $"settings/{id}")" />
 
-<div class="settings" data-category="appearance" hidden="@Hidden(SettingsCatalog.Appearance)">
-    <section>
-        <GroupHead Level="3" id="look-label" Title="Look" IconName="palette" />
-        <div class="choice-grid" role="radiogroup" aria-labelledby="look-label">
-            @foreach (var skin in Skins.All)
-            {
-                var active = skin.Id == Appearance.Skin;
-                <label class="choice-card @(active ? "active" : "")">
-                    <input type="radio" name="skin" value="@skin.Id" checked="@active" @onchange="() => Appearance.SetSkinAsync(skin.Id)" />
-                    <svg viewBox="0 0 120 68" aria-hidden="true" fill="currentColor">@((MarkupString)Sketch[skin.Id])</svg>
-                    <b>@skin.Name @if (skin.Id == Skins.Default) { <span class="chip">Default</span> }</b>
-                    <span class="desc">@skin.Description</span>
-                </label>
-            }
-        </div>
-    </section>
-
-    <section>
-        <GroupHead Level="3" id="theme-label" Title="Light or dark" IconName="theme" />
-        <div class="seg" role="radiogroup" aria-labelledby="theme-label">
-            @foreach (var (id, label) in ThemeChoices)
-            {
-                var active = id == Appearance.Theme;
-                <label class="@(active ? "active" : "")">
-                    <input type="radio" name="theme" value="@id" checked="@active" @onchange="() => Appearance.SetThemeAsync(id)" />@label
-                </label>
-            }
-        </div>
-    </section>
-</div>
-
 <div class="settings" data-category="chats" hidden="@Hidden(SettingsCatalog.Chats)">
     <section>
         <GroupHead Level="3" Title="Reading" IconName="general" />
@@ -205,7 +174,7 @@
     private string? _scrollTo;
     private IJSObjectReference? _module;
 
-    /// <summary>The category in the address; with none, the one shown last (Appearance the first time).</summary>
+    /// <summary>The category in the address; with none, the one shown last (Chats and stories the first time).</summary>
     private SettingsCategory Current => SettingsCatalog.Find(Category ?? Memory.SettingsCategory);
 
     private bool Hidden(string category) => Current.Id != category;
@@ -214,23 +183,11 @@
     private static ThinkingLevel LevelOf(ChangeEventArgs e) =>
         Enum.TryParse<ThinkingLevel>(e.Value?.ToString(), out var level) && Enum.IsDefined(level) ? level : ThinkingLevel.Off;
 
-    private static readonly (string Id, string Label)[] ThemeChoices =
-        [(Themes.System, "Match Windows"), (Themes.Dark, "Dark"), (Themes.Light, "Light")];
-
-    // Tiny layout diagrams for each skin; "hot" marks where the navigation lives.
-    private static readonly Dictionary<string, string> Sketch = new()
-    {
-        [Skins.Workbench] = "<rect class='hot' x='6' y='6' width='8' height='56' rx='2'/><rect x='18' y='6' width='24' height='56' rx='2' opacity='.5'/><rect x='46' y='6' width='44' height='56' rx='2' opacity='.3'/><rect x='94' y='6' width='20' height='56' rx='2' opacity='.5'/>",
-        [Skins.Fireside] = "<rect class='hot' x='38' y='6' width='44' height='6' rx='3'/><rect x='6' y='18' width='20' height='44' rx='2' opacity='.3'/><rect x='34' y='18' width='52' height='44' rx='2' opacity='.5'/><rect x='94' y='18' width='20' height='44' rx='2' opacity='.3'/>",
-        [Skins.Playhouse] = "<rect class='hot' x='34' y='6' width='52' height='9' rx='4.5'/><rect x='6' y='21' width='24' height='41' rx='7' opacity='.5'/><rect x='34' y='21' width='52' height='41' rx='7' opacity='.4'/><rect x='90' y='21' width='24' height='41' rx='7' opacity='.5'/>",
-    };
-
     private static string Version =>
         System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "dev";
 
     protected override async Task OnInitializedAsync()
     {
-        Appearance.Changed += Refresh;
         _settings = await SettingsStore.LoadAsync();
     }
 
@@ -263,11 +220,8 @@
         await _module.InvokeVoidAsync("scrollToSetting", id);
     }
 
-    private void Refresh() => InvokeAsync(StateHasChanged);
-
     public void Dispose()
     {
-        Appearance.Changed -= Refresh;
         _ = _module?.DisposeAsync();
     }
 }

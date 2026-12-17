@@ -3,7 +3,6 @@
 @using DogAI.Core.Privacy
 @inject PrivacyLock Lock
 @inject IAppLock AppLock
-@inject AppearanceState Appearance
 @inject ISettingsStore SettingsStore
 @inject IDesktopShell Desktop
 @inject IJSRuntime JS
@@ -348,8 +347,7 @@
             if (_flow == Flow.TurnOn && _made is not null)
             {
                 var settings = await SettingsStore.LoadAsync();
-                var theme = Appearance.Theme == Themes.System ? null : Appearance.Theme;
-                Lock.TurnOn(_made, new LockLook(Appearance.Skin, theme, settings.TrayIcon));
+                Lock.TurnOn(_made, new LockLook(settings.TrayIcon));
                 _busy = false;
                 CloseFlow();
                 Refresh();

@@ -1,6 +1,6 @@
 /* DOG.ai stylesheet.
-   Structure: (1) tokens per skin and theme, (2) shared components that only use tokens,
-   (3) per-skin layout and signature overrides. New screens should need only section 2. */
+   Structure: (1) tokens (Workbench dark, the one look since M42), (2) shared components that only use tokens,
+   (3) layout of the one shell. New screens should need only section 2. */
 
 /* The lettering fonts (M34), bundled unchanged (SIL Open Font License 1.1; app\licenses\THIRD-PARTY-NOTICES.txt). Letters
    they lack come from Windows' own fonts (lettering.js names them after these). */
@@ -20,38 +20,7 @@ html, body { margin: 0; height: 100%; background: #16181c; }
   --bg: #16181c; --surface: #1c1f24; --surface2: #262a31; --line: #2f343c; --text: #e6e8eb; --muted: #8d95a2;
   --accent: #f2a93b; --ink: #1a1206; --ok: #5fd38d; --warn: #f0b84a; --bad: #f28b82;
 }
-.skin-workbench[data-theme=light] {
-  --bg: #f3f4f6; --surface: #fff; --surface2: #e9ebef; --line: #d7dbe1; --text: #1b1e23; --muted: #5d6673;
-  --accent: #a35f00; --ink: #fff; --ok: #17794a; --warn: #8a5a00; --bad: #b3261e;
-}
-.skin-fireside {
-  --ui: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; --read: Georgia, Cambria, "Times New Roman", serif; --mono: "Cascadia Code", Consolas, monospace;
-  --fs: 14px; --readfs: 18px; --r: 10px;
-  --bg: #1c1713; --surface: #241e19; --surface2: #30281f; --line: #3d3229; --text: #ede4d8; --muted: #a69886;
-  --accent: #e08a5c; --ink: #1c1713; --ok: #8fcf9a; --warn: #e6b866; --bad: #ef9a8c;
-}
-.skin-fireside[data-theme=light] {
-  --bg: #f5efe4; --surface: #fbf7ef; --surface2: #ece3d3; --line: #dccfba; --text: #2b241d; --muted: #75675a;
-  --accent: #a8481f; --ink: #fff; --ok: #2c6e3c; --warn: #855600; --bad: #a8321f;
-}
-.skin-playhouse {
-  --ui: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; --read: var(--ui); --mono: "Cascadia Code", Consolas, monospace;
-  --fs: 15px; --readfs: 17px; --r: 18px;
-  --bg: #16132b; --surface: #201c3b; --surface2: #2c2752; --line: #3a3468; --text: #f4f1ff; --muted: #aaa4d1;
-  --ink: #12102a; --ok: #5fe0a8; --warn: #ffc864; --bad: #ff8f9c;
-  --c-general: #6cb2ff; --c-characters: #ff86a5; --c-story: #bb95ff; --c-images: #ffb35c; --c-video: #ff8f73; --c-models: #5fe0a8;
-  --accent: var(--c-general);
-}
-.skin-playhouse[data-theme=light] {
-  --bg: #f2efff; --surface: #fff; --surface2: #ece8ff; --line: #d9d2f6; --text: #211c3c; --muted: #655f88;
-  --ink: #fff; --ok: #11794f; --warn: #855600; --bad: #b3264a;
-  --c-general: #1c69c9; --c-characters: #c8325e; --c-story: #7140cf; --c-images: #a85a00; --c-video: #b8432a; --c-models: #11794f;
-}
-.skin-playhouse[data-screen=characters] { --accent: var(--c-characters); }
-.skin-playhouse[data-screen=story] { --accent: var(--c-story); }
-.skin-playhouse[data-screen=images] { --accent: var(--c-images); }
-.skin-playhouse[data-screen=video] { --accent: var(--c-video); }
-.skin-playhouse[data-screen=models] { --accent: var(--c-models); }
+
 /* The three levels inside a group (M28 item B): a group's heading, a part of a group, a field label. Sizes, weights and
    the group's face per look; colours mixed from each look's own tokens, so dark and light follow by themselves. Component
    rules use these and never set a level's size themselves (GroupLevelsTests reads this file). Also the group card, the
@@ -60,14 +29,7 @@ html, body { margin: 0; height: 100%; background: #16181c; }
   --group-face: normal 600 1.05em var(--ui); --part-size: .72em; --part-weight: 700; --part-track: .09em;
   --field-size: .92em; --field-weight: 400;
 }
-.skin-fireside {
-  --group-face: italic 400 1.12em var(--read); --part-size: .72em; --part-weight: 700; --part-track: .1em;
-  --field-size: .92em; --field-weight: 400;
-}
-.skin-playhouse {
-  --group-face: normal 700 1.05em var(--ui); --part-size: .72em; --part-weight: 800; --part-track: .08em;
-  --field-size: .92em; --field-weight: 500;
-}
+
 .shell {
   --group-colour: var(--text); --part-colour: var(--muted); --field-colour: color-mix(in srgb, var(--text) 78%, var(--muted));
   --card-bg: color-mix(in srgb, var(--surface2) 50%, var(--surface)); --card-line: var(--line); --card-radius: min(var(--r), 12px);
@@ -81,27 +43,19 @@ html, body { margin: 0; height: 100%; background: #16181c; }
 /* ───────── 2. Shared components ───────── */
 .shell { height: 100vh; background: var(--bg); color: var(--text); font: var(--fs)/1.5 var(--ui); overflow: hidden; }
 .shell[data-theme=dark] { color-scheme: dark; }
-.shell[data-theme=light] { color-scheme: light; }
+
 /* Speech and action colours, the same in every skin: speech follows the accent, group members get one of six. */
 .shell {
   --say: var(--accent); --act: var(--muted);
   --say-1: #6cb2ff; --say-2: #ff86a5; --say-3: #5fe0a8; --say-4: #f2c14e; --say-5: #bb95ff; --say-6: #ff9d5c;
 }
-.shell[data-theme=light] {
-  --say-1: #1c69c9; --say-2: #c8325e; --say-3: #11794f; --say-4: #855600; --say-5: #7140cf; --say-6: #b0471a;
-}
+
 /* A speaker colour must never look like plain speech (the accent), or a story's unsure lines read as that character's.
    Where one would, it is swapped for a spare: lime #b5e05a or cyan #4fd6e0 in dark, teal #1f6e7a or plum #8a2a72 in
    light. Chosen by measured colour difference (CIEDE2000 at least 19 from the accent, 17 from each other) and at least
    4.5:1 contrast. Playhouse's accent follows the screen, so only the screens that show speaker colours are covered. */
 .shell.skin-workbench { --say-4: #b5e05a; --say-6: #4fd6e0; }
-.shell.skin-workbench[data-theme=light] { --say-4: #1f6e7a; --say-6: #8a2a72; }
-.shell.skin-fireside { --say-6: #b5e05a; }
-.shell.skin-fireside[data-theme=light] { --say-4: #8a2a72; --say-6: #1f6e7a; }
-.shell.skin-playhouse[data-screen=story] { --say-5: #b5e05a; }
-.shell.skin-playhouse[data-screen=story][data-theme=light] { --say-5: #1f6e7a; }
-.shell.skin-playhouse[data-screen=characters] { --say-2: #b5e05a; }
-.shell.skin-playhouse[data-screen=characters][data-theme=light] { --say-2: #1f6e7a; }
+
 .shell *, .shell *::before, .shell *::after { box-sizing: border-box; }
 :where(.shell) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 :where(.shell) a { color: inherit; text-decoration: none; }
@@ -604,7 +558,7 @@ button.cite:hover { border-color: var(--accent); }
 /* The bar reaches down over the main area's own bottom padding (20 px), so nothing scrolls by underneath it. */
 .editor-foot.save-bar { position: sticky; bottom: -20px; z-index: 2; margin-bottom: -20px; padding: 10px 0 28px; background: var(--bg); border-top: 1px solid var(--line); }
 .save-bar .notice { flex-basis: 100%; margin: 0; }
-.skin-playhouse .editor-foot.save-bar { background: var(--surface); }
+
 .more-menu { position: relative; display: inline-flex; }
 .more-btn { display: inline-flex; align-items: center; justify-content: center; padding: 4px 8px; color: var(--muted); }
 .more-btn:hover, .more-menu.open .more-btn { color: var(--text); }
@@ -668,12 +622,12 @@ span.warn > .icon { margin-right: 4px; }
 @media (max-width: 1050px) {
   .aside-drawer-btn { display: inline-flex !important; }
   .shell.drawer-open .aside:not(:empty) { display: block; position: fixed; z-index: 18; top: 0; right: 0; bottom: 0; width: min(340px, calc(100vw - 48px)); padding: 0 16px 18px; overflow-y: auto; background: var(--surface); border: 0; border-left: 1px solid var(--line); border-radius: 0; box-shadow: -12px 0 36px rgb(0 0 0 / .35); }
-  .shell.skin-playhouse.drawer-open .aside:not(:empty) { top: 12px; right: 12px; bottom: 12px; border: 1px solid var(--line); border-radius: 22px; }
+  
   .shell.drawer-open .drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; position: sticky; top: 0; z-index: 3; margin: 0 -16px 10px; padding: 10px 10px 10px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
   .shell.drawer-open .drawer-back { display: block; position: fixed; inset: 0; z-index: 17; background: rgb(0 0 0 / .45); }
 }
 .drawer-title { font-size: .78em; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.skin-fireside .drawer-title { font: italic 1.15em var(--read); text-transform: none; letter-spacing: 0; }
+
 @media (max-width: 760px) { .shell .list { display: none; } .choice-grid { grid-template-columns: 1fr; } }
 /* Assistants and prompts below 760 px: a picker in the page stands in for the hidden list (M26 step 4). */
 .library-narrow { display: none; }
@@ -987,109 +941,6 @@ button.lora-head:hover, button.lora-head:focus-visible { color: var(--text); }
 .skin-workbench .aside { flex: none; width: 290px; background: var(--surface); border-left: 1px solid var(--line); }
 .skin-workbench .li.active { box-shadow: inset 2px 0 0 var(--accent); }
 
-/* ───────── 3b. Fireside ───────── */
-.skin-fireside { display: flex; flex-direction: column; }
-.skin-fireside .top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 10px 24px; border-bottom: 1px solid var(--line); }
-.skin-fireside .brand { display: flex; align-items: center; gap: 10px; }
-.skin-fireside .word { font: 600 1.25em var(--read); letter-spacing: .02em; }
-.skin-fireside .top-tools { justify-self: end; display: flex; align-items: center; gap: 12px; }
-.skin-fireside .nav-btn { border-radius: 0; padding: 8px 14px; border-bottom: 2px solid transparent; }
-.skin-fireside .nav .nav-btn .icon { display: none; }
-.skin-fireside .nav-btn.active { border-bottom-color: var(--accent); color: var(--text); font-weight: 600; }
-.skin-fireside .top-tools .nav-btn { padding: 6px; border: 0; }
-.skin-fireside .top-tools .nav-btn span { display: none; }
-.skin-fireside .top-tools .nav-btn.active { color: var(--accent); }
-.skin-fireside .body { flex: 1; min-height: 0; display: flex; }
-.skin-fireside .list { flex: none; width: 230px; padding: 22px 14px; }
-.skin-fireside .aside { flex: none; width: 250px; padding: 30px 22px 20px 6px; font-size: .88em; }
-.skin-fireside .head { border: 0; text-align: center; padding: 26px 20px 4px; }
-.skin-fireside .head h2 { font: 600 1.6em var(--read); }
-.skin-fireside .main { padding: 18px 28px; }
-.skin-fireside .empty h3 { font: 600 1.4em var(--read); }
-.skin-fireside .btn, .skin-fireside .seg, .skin-fireside .seg label, .skin-fireside .seg button { border-radius: 999px; }
-.skin-fireside .panel { border-top: 1px solid var(--line); padding-top: 10px; }
-.skin-fireside .head-row { flex-direction: column; gap: 10px; }
-/* The header is centred here, so the downloads list opens centred under its button: it stays on the page at any width. */
-.skin-fireside .tray-pop { right: auto; left: 50%; transform: translateX(-50%); }
-.skin-fireside .li.active { background: none; box-shadow: inset 3px 0 0 var(--accent); border-radius: 0; }
-.skin-fireside .thread { max-width: 680px; gap: 26px; }
-.skin-fireside .msg .avatar { display: none; }
-.skin-fireside .msg.user { padding-left: 18px; border-left: 3px solid var(--accent); }
-.skin-fireside .msg.user .msg-body { color: var(--muted); font-style: italic; }
-.skin-fireside .msg-name { font-size: .72em; letter-spacing: .1em; text-transform: uppercase; }
-.skin-fireside .composer { max-width: 680px; border-radius: 24px; padding: 6px 6px 6px 18px; box-shadow: 0 1px 0 var(--line); }
-.skin-fireside .images-composer { border-radius: 20px; padding: 10px 14px; }
-.skin-fireside .ctx { max-width: 680px; padding-left: 18px; }
-.skin-fireside .modal-head h3 { font: 600 1.25em var(--read); }
-.skin-fireside .thread.story { gap: 18px; }
-.skin-fireside .choice { background: none; }
-.skin-fireside .speak-row, .skin-fireside .select-bar { max-width: 680px; }
-
-/* ───────── 3c. Playhouse ───────── */
-.skin-playhouse { display: flex; flex-direction: column;
-  background: radial-gradient(900px 500px at 85% -10%, color-mix(in srgb, var(--accent) 22%, transparent), transparent), var(--bg); }
-.skin-playhouse .top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 12px 18px; }
-.skin-playhouse .brand { display: flex; align-items: center; gap: 10px; justify-self: start; }
-.skin-playhouse .word { font-weight: 800; font-size: 1.15em; }
-.skin-playhouse .logo svg { width: 34px; height: 34px; }
-.skin-playhouse .top-tools { justify-self: end; display: flex; align-items: center; gap: 12px; }
-.skin-playhouse .nav { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px; }
-.skin-playhouse .nav-btn { border-radius: 999px; padding: 8px 14px; font-weight: 600; }
-.skin-playhouse .nav-btn.active { background: var(--accent); color: var(--ink); }
-.skin-playhouse .top-tools .nav-btn { padding: 8px; }
-.skin-playhouse .top-tools .nav-btn span { display: none; }
-.skin-playhouse .body { flex: 1; min-height: 0; display: flex; gap: 14px; padding: 0 18px 18px; }
-.skin-playhouse .card { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; }
-.skin-playhouse .list { flex: none; width: 260px; }
-.skin-playhouse .aside { flex: none; width: 290px; }
-.skin-playhouse .head { border: 0; padding: 16px 22px 0; }
-.skin-playhouse .head h2 { font-size: 1.25em; font-weight: 800; }
-.skin-playhouse .btn, .skin-playhouse .seg, .skin-playhouse .seg label, .skin-playhouse .seg button { border-radius: 999px; }
-.skin-playhouse .about { background: var(--surface2); }
-.skin-playhouse .li { border-radius: 14px; }
-.skin-playhouse .li.active { background: color-mix(in srgb, var(--accent) 20%, var(--surface)); }
-.skin-playhouse .avatar { width: 38px; height: 38px; background: color-mix(in srgb, var(--accent) 25%, var(--surface2)); }
-.skin-playhouse .msg.user { flex-direction: row-reverse; }
-.skin-playhouse .msg.user .msg-col { display: flex; flex-direction: column; align-items: flex-end; }
-.skin-playhouse .msg-body { background: var(--surface2); padding: 10px 14px; border-radius: 18px; border-top-left-radius: 6px; max-width: 100%; }
-.skin-playhouse .msg.user .msg-body { background: var(--accent); color: var(--ink); border-radius: 18px; border-top-right-radius: 6px; }
-.skin-playhouse .msg-body > :last-child { margin-bottom: .2em; }
-.skin-playhouse .card-text .msg-body { background: none; padding: 0; border-radius: 0; }
-.skin-playhouse .msg-body .code { background: var(--bg); }
-.skin-playhouse .msg-body :not(pre) > code { background: var(--bg); }
-.skin-playhouse .msg-actions { margin-top: 6px; }
-.skin-playhouse .edit { width: 100%; }
-.skin-playhouse .composer { border-radius: 26px; padding: 6px 6px 6px 18px; background: var(--surface2); }
-.skin-playhouse .images-composer { border-radius: 22px; padding: 10px 14px; background: var(--surface2); }
-.skin-playhouse .ctx { padding-left: 18px; }
-.skin-playhouse .modal { border-radius: 22px; }
-.skin-playhouse .page-tabs { border: 0; }
-.skin-playhouse .page-tab { margin: 0; border: 0; border-radius: 999px; }
-.skin-playhouse .page-tab.active { background: var(--accent); color: var(--ink); }
-.skin-playhouse .menu-pop { border-radius: 16px; }
-.skin-playhouse .menu-item { border-radius: 12px; }
-.skin-playhouse .choice { border-radius: 16px; padding: 12px 16px; font-weight: 600; align-items: center; }
-.skin-playhouse .choice b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--ink); }
-.skin-playhouse .passage .msg-body { border-radius: 18px; }
-.skin-playhouse .select-bar, .skin-playhouse .chapter-edit { border-radius: 18px; }
-.skin-playhouse .status { display: none; }
-.skin-playhouse .home { flex: 1; overflow: auto; padding: 3vh 24px 24px; }
-.home-inner { max-width: 920px; margin: 0 auto; }
-.home-inner h1 { font-size: 2.1em; font-weight: 800; }
-.home-inner .sub { color: var(--muted); margin: 4px 0 24px; }
-.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.tile { display: block; padding: 22px; border-radius: 26px; background: var(--surface); border: 1px solid var(--line); position: relative; overflow: hidden; }
-.tile::after { content: ""; position: absolute; right: -40px; top: -40px; width: 150px; height: 150px; border-radius: 50%; background: var(--tc); opacity: .18; }
-.tile:hover { border-color: var(--tc); }
-/* Five areas: the last tile takes the whole row rather than sitting alone in half of it. */
-.tiles .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.tile .icon { width: 34px; height: 34px; color: var(--tc); }
-.tile h3 { margin: 10px 0 2px; font-size: 1.3em; font-weight: 800; }
-.tile p { color: var(--muted); }
-@media (max-width: 760px) { .tiles { grid-template-columns: 1fr; } .skin-playhouse .nav-btn span, .skin-fireside .word { display: none; } }
-/* Playhouse's bar has seven places since Video (M20): with their words it needs about 1,050 px (and looks crowded
-   until 1,100), and under that it pushed Search and Settings off the edge. So the words go below 1,100 px. */
-@media (max-width: 1100px) { .skin-playhouse .nav .nav-btn span { display: none; } }
 .link-text { color: var(--accent); text-decoration: underline; }
 
 /* ---- M7: search, assistants and prompts, backup, link prompt (shared components, tokens only) ---- */
@@ -1114,7 +965,7 @@ button.li { background: none; border: 0; color: inherit; font: inherit; cursor: 
 
 /* ---- code colours (highlight.js classes) and maths (KaTeX) ---- */
 .shell { --hl-kw: #c678dd; --hl-str: #98c379; --hl-num: #d19a66; --hl-fn: #61afef; --hl-com: #7f8896; --hl-type: #e5c07b; --hl-var: #e06c75; }
-.shell[data-theme=light] { --hl-kw: #a626a4; --hl-str: #3f7a2a; --hl-num: #986801; --hl-fn: #2f5fb3; --hl-com: #6a737d; --hl-type: #8a6200; --hl-var: #b3262c; }
+
 .hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-doctag, .hljs-meta .hljs-keyword { color: var(--hl-kw); }
 .hljs-string, .hljs-regexp, .hljs-addition, .hljs-meta .hljs-string { color: var(--hl-str); }
 .hljs-number, .hljs-symbol, .hljs-bullet, .hljs-link { color: var(--hl-num); }
@@ -1285,8 +1136,6 @@ kbd { display: inline-block; padding: 0 5px; border: 1px solid var(--line); bord
 .modal.attached-view { width: min(1200px, 100%); max-height: calc(100vh - 48px); }
 .attached-view .modal-body { min-height: 0; gap: 10px; }
 .attached-view .row .small { margin-left: auto; }
-.skin-fireside .composer-pictures, .skin-fireside .ctx.composer-pictures-help { max-width: 680px; padding-left: 18px; }
-.skin-playhouse .composer-pictures { padding-left: 18px; }
 
 /* ───────── 4. Groups (M28 items A, B, E and F; step 1 drew them for Images only, step 3 everywhere) ─────────
    Every group is a card (the owner's pick of three in step 1, 2026-11-21: "A, cards"): every Fold (the side panels of
@@ -1331,11 +1180,10 @@ kbd { display: inline-block; padding: 0 5px; border: 1px solid var(--line); bord
 .seg label.active, .seg button.active { font-weight: 700; box-shadow: 0 1px 2px rgb(0 0 0 / .28), inset 0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent); }
 .seg label:not(.active):hover, .seg button:not(.active):not(:disabled):hover { color: var(--text); background: var(--surface2); }
 .page-tab.active { border-bottom-width: 3px; padding-bottom: 6px; }
-.shell.skin-playhouse .page-tabs:not(.sub) .page-tab.active { padding-bottom: 7px; } /* a pill with no line: the same height as the others */
+ /* a pill with no line: the same height as the others */
 .page-tabs.sub .page-tab.active { border-bottom-width: 1px; padding-bottom: 3px; background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 600; }
 .shell.skin-workbench .li.active { box-shadow: inset 3px 0 0 var(--accent); }
-.shell.skin-fireside .li.active { background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.shell.skin-playhouse .li.active { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
+
 .li.active .li-title { color: var(--text); }
 .images-lora, .lora-chosen { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); box-shadow: inset 3px 0 0 var(--accent); padding-left: 12px; }
 .images-lora.gone, .lora-chosen.gone { border-color: var(--bad); box-shadow: inset 3px 0 0 var(--bad); }

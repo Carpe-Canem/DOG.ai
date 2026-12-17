@@ -130,7 +130,7 @@ public sealed class LockedDataTests : IDisposable
         {
             await AddChat(s, "First chat", $"what is a {Marker}", "an animal with a tune");
             await AddChat(s, "Second chat", "and a heron", "a bird");
-            await s.GetRequiredService<ISettingsStore>().SaveAsync(new AppSettings { Skin = "fireside", ModelsDirectory = @"Z:\models" });
+            await s.GetRequiredService<ISettingsStore>().SaveAsync(new AppSettings { SpeechLanguage = "de", ModelsDirectory = @"Z:\models" });
             await s.GetRequiredService<IModelRecordStore>().SaveAsync(new ModelRecord { Path = @"Z:\models\q.gguf", Repo = "x/q", Quant = "Q4", UseCase = "general" });
         });
         var key = LockFile.Create("pw", Rounds).DatabaseKey;
@@ -151,7 +151,7 @@ public sealed class LockedDataTests : IDisposable
         {
             Assert.Equal(["First chat", "Second chat"], await ChatTitles(s));
             Assert.Equal(1, await Hits(s, Marker));
-            Assert.Equal("fireside", (await s.GetRequiredService<ISettingsStore>().LoadAsync()).Skin);
+            Assert.Equal("de", (await s.GetRequiredService<ISettingsStore>().LoadAsync()).SpeechLanguage);
             Assert.Single(await s.GetRequiredService<IModelRecordStore>().AllAsync());
         });
 
@@ -461,7 +461,7 @@ public sealed class LockedDataTests : IDisposable
         await Use(paths, key, async s =>
         {
             await AddChat(s, $"Title {Marker}", $"question {Marker}", $"answer {Marker}");
-            await s.GetRequiredService<ISettingsStore>().SaveAsync(new AppSettings { HfTokenProtected = "token-" + Marker, Skin = "fireside" });
+            await s.GetRequiredService<ISettingsStore>().SaveAsync(new AppSettings { HfTokenProtected = "token-" + Marker, SpeechLanguage = "zulu" });
         });
         var zip = Path.Combine(_root, "locked.zip");
 
@@ -518,7 +518,7 @@ public sealed class LockedDataTests : IDisposable
             command.CommandText = "SELECT Json FROM Settings WHERE Key = 'app'";
             var json = (string)command.ExecuteScalar()!;
             Assert.DoesNotContain("token-", json);
-            Assert.Contains("fireside", json);
+            Assert.Contains("zulu", json);
         }
         SqliteConnection.ClearAllPools();
         // Nothing was left beside the backup or in the data folder.
@@ -558,12 +558,12 @@ public sealed class LockedDataTests : IDisposable
 
     // ---- The four restore cases ----
 
-    private static readonly AppSettings ThisPc = new() { ModelsDirectory = @"Y:\this-pc\models", HfTokenProtected = "this-pcs-token", Skin = "playhouse" };
+    private static readonly AppSettings ThisPc = new() { ModelsDirectory = @"Y:\this-pc\models", HfTokenProtected = "this-pcs-token", SpeechLanguage = "fr" };
 
     private static async Task Fill(IServiceProvider services, string title)
     {
         await AddChat(services, title, $"question {Marker}", "answer");
-        await services.GetRequiredService<ISettingsStore>().SaveAsync(new AppSettings { ModelsDirectory = @"Z:\backup-pc\models", HfTokenProtected = "backup-pcs-token", Skin = "fireside" });
+        await services.GetRequiredService<ISettingsStore>().SaveAsync(new AppSettings { ModelsDirectory = @"Z:\backup-pc\models", HfTokenProtected = "backup-pcs-token", SpeechLanguage = "de" });
     }
 
     private static async Task AssertRestored(IServiceProvider services, string title)
@@ -571,7 +571,7 @@ public sealed class LockedDataTests : IDisposable
         Assert.Equal([title], await ChatTitles(services));
         Assert.Equal(1, await Hits(services, Marker));
         var settings = await services.GetRequiredService<ISettingsStore>().LoadAsync();
-        Assert.Equal("fireside", settings.Skin);                      // what the backup held
+        Assert.Equal("de", settings.SpeechLanguage);                      // what the backup held
         Assert.Equal(@"Y:\this-pc\models", settings.ModelsDirectory); // what belongs to this PC
         Assert.Equal("this-pcs-token", settings.HfTokenProtected);
     }
@@ -760,7 +760,7 @@ public sealed class LockedDataTests : IDisposable
         await Use(here, key, async s =>
         {
             await AddChat(s, "Backed up", $"question {Marker}", "answer");
-            await s.GetRequiredService<ISettingsStore>().SaveAsync(ThisPc with { Skin = "fireside" });
+            await s.GetRequiredService<ISettingsStore>().SaveAsync(ThisPc with { SpeechLanguage = "de" });
         });
         var zip = Path.Combine(_root, "backup.zip");
         await DatabaseBackup.CreateAsync(here, zip, "1.0.0", key: key);

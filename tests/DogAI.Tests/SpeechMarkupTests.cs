@@ -103,7 +103,7 @@ public class SpeechMarkupTests
     public async Task The_setting_is_on_by_default_and_is_saved()
     {
         var store = new MemoryStore();
-        var state = new AppearanceState(store, new FixedTheme());
+        var state = new AppearanceState(store);
         await state.LoadAsync();
         Assert.True(state.SpeechColours);
 
@@ -114,7 +114,7 @@ public class SpeechMarkupTests
         Assert.Equal(1, changes);
         Assert.False(store.Value.SpeechColours);
 
-        var again = new AppearanceState(store, new FixedTheme());
+        var again = new AppearanceState(store);
         await again.LoadAsync();
         Assert.False(again.SpeechColours);
     }
@@ -126,11 +126,5 @@ public class SpeechMarkupTests
         public AppSettings Value { get; set; } = new();
         public Task<AppSettings> LoadAsync(CancellationToken ct = default) => Task.FromResult(Value);
         public Task SaveAsync(AppSettings settings, CancellationToken ct = default) { Value = settings; return Task.CompletedTask; }
-    }
-
-    private sealed class FixedTheme : ISystemTheme
-    {
-        public bool IsDark => true;
-        public event Action? Changed { add { } remove { } }
     }
 }

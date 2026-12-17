@@ -1,4 +1,4 @@
-<!-- covers: search, settings/appearance -->
+<!-- covers: search -->
 <!-- sources: src/DogAI.UI/Layout/**, src/DogAI.UI/Components/{AsideDrawer,ChangedDot,EmptyState,EngineStatus,Fold,GroupHead,Hint,Icon,InfoButton,JumpBox,LinkGuard,Logo,Marked,Modal,MoreMenu,NavButtons,OfflineBadge,PageTabs,UiName,Warn}.razor, src/DogAI.UI/Components/Modes.cs, src/DogAI.UI/Components/Chat/{AsideRegion,AsideToggle,SidePanel}.razor, src/DogAI.UI/Pages/{Home,Search}.razor, src/DogAI.Core/Search/**, src/DogAI.Core/Appearance/AppearanceState.cs, src/DogAI.Core/Settings/SettingsCatalog.cs -->
 # Finding your way
 

@@ -104,8 +104,7 @@ public sealed class AppLock : IAppLock, IDisposable
     {
         try
         {
-            var theme = _appearance.Theme == Themes.System ? null : _appearance.Theme;
-            _lock.SaveLook(new LockLook(_appearance.Skin, theme, _tray));
+            _lock.SaveLook(new LockLook(_tray));
         }
         catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or LockFileException)
         {

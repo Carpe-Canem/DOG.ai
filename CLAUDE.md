@@ -441,13 +441,13 @@ The results are in `docs/PLAN.md` ("M26 › Step 2: the M24 checks, run"). One l
 
 ## How the looks work
 
-Three skins (`workbench` default, `fireside`, `playhouse`), each in dark and light. State is `AppearanceState` in Core; the choice is saved in settings.
+**One look since M42 (the owner, 2026-12-17): Workbench dark.** Fireside, Playhouse and Workbench light were removed; the last commit with all six is the tag `looks-before-m42` (`docs/looks-before-m42.md` says what went and how to bring it back). `AppearanceState` (Core) is only the speech-colors switch. Settings saved with another look or theme, and a `lock.json` or backup that holds one, still open (the fields are ignored). The look scripts and the guide's and tour's pictures in other looks are M42 step 2's to retire; until then `tools/guide-*.ps1` still click `name=skin` and `name=theme`.
 
-- `MainLayout.razor` puts `skin-<id>`, `data-theme` and `data-screen` on the root and picks a shell component (`Layout/*Shell.razor`).
-- Pages do not know which skin is active. They fill named regions with `<SectionContent SectionName="...">`: `title`, `list`, `composer`, `aside`. The page body is the main area. Empty regions collapse via `:empty`, so keep outlet wrappers free of whitespace.
+- `MainLayout.razor` puts `skin-workbench`, `data-theme="dark"` and `data-screen` on the root and uses `WorkbenchShell` (`Layout/`). The class names stay, so the rules in `app.css` still say `.skin-workbench`.
+- Pages fill named regions with `<SectionContent SectionName="...">`: `title`, `list`, `composer`, `aside`. The page body is the main area. Empty regions collapse via `:empty`, so keep outlet wrappers free of whitespace.
 - **A page that fills regions declares no variable at its top:** no `@if (_x is { } x)` or `out var` in a top-level `@if`, and no top-level `@{ }`. Test the field (`_x is not null`) and declare the variable inside the block. Such a variable belongs to the whole page; once a handler uses it, the compiler hangs every lambda of the page off an object made anew on each render, and `SectionOutlet` keys a region's content by its lambda, so title and composer are rebuilt on every render (the Images page's prompt boxes lost the focus after every key; found after M16). `ChatPanelTests` checks every `.razor` with a `<SectionContent`. A script `input` event does not show it: check typing with a `mouse` step, then `type` one letter at a time, and read `document.activeElement`.
-- `app.css` has three parts: tokens per skin/theme, shared components that use only tokens, and per-skin layout overrides. New screens should need only shared components; add per-skin overrides sparingly.
-- Fireside uses a serif (`--read`) for reading text. Playhouse has a home screen at `/` and a colour per mode; the other skins redirect `/` to `/general`.
+- `app.css` has three parts: tokens (Workbench dark), shared components that use only tokens, and the shell's layout. New screens should need only shared components. There is no home screen: `/` goes to `/general`.
+- The lock screen has one palette (`LockPalette.Workbench`), copied from the tokens at the top of `app.css`: change both together.
 - In `.razor` `@code`, avoid switch-expression arms that start with `<` (Razor parses them as tags).
 
 ## Shared interface pieces, defaults and Settings (M10)

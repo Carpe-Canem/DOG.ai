@@ -252,6 +252,33 @@ public sealed class PrivacyTests
     }
 
     [Fact]
+    public void A_lock_file_written_before_M42_with_a_look_still_opens_and_leaves_the_look_out_when_written_again()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "dogai-lock-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var path = Path.Combine(folder, LockFile.FileName);
+            var made = LockFile.Create("correct horse", Rounds);
+            var old = made.File.ToJson().TrimEnd().TrimEnd('}').TrimEnd() + ",\n  \"Skin\": \"playhouse\",\n  \"Theme\": \"light\"\n}";
+            File.WriteAllText(path, old);
+
+            var read = LockFile.Read(path);
+            Assert.NotNull(read);
+            Assert.Equal(made.DatabaseKey, read.OpenWithPassword("correct horse"));
+            read.Write(path);
+            var text = File.ReadAllText(path);
+            Assert.DoesNotContain("Skin", text);
+            Assert.DoesNotContain("Theme", text);
+            Assert.Equal(made.DatabaseKey, LockFile.Read(path)!.OpenWithPassword("correct horse"));
+        }
+        finally
+        {
+            try { Directory.Delete(folder, true); } catch (IOException) { }
+        }
+    }
+
+    [Fact]
     public async Task The_lock_file_survives_being_saved_and_read_back()
     {
         var folder = Path.Combine(Path.GetTempPath(), "dogai-lock-" + Guid.NewGuid().ToString("N"));
@@ -264,8 +291,7 @@ public sealed class PrivacyTests
             var made = LockFile.Create("correct horse", Rounds);
             var hello = new FakeHello("pc-one");
             await made.File.AddHelloAsync(hello, made.DatabaseKey);
-            made.File.Skin = "fireside";
-            made.File.Theme = "light";
+            made.File.Tray = true;
             made.File.Pending = LockPending.TurnOff;
             made.File.Write(path);
             made.File.Write(path);
@@ -275,8 +301,7 @@ public sealed class PrivacyTests
             Assert.Equal(made.DatabaseKey, read.OpenWithPassword("correct horse"));
             Assert.Equal(made.DatabaseKey, read.OpenWithRecoveryKey(made.RecoveryKey));
             Assert.Equal(made.DatabaseKey, await read.OpenWithHelloAsync(hello));
-            Assert.Equal("fireside", read.Skin);
-            Assert.Equal("light", read.Theme);
+            Assert.True(read.Tray);
             Assert.Equal(LockPending.TurnOff, read.Pending);
             Assert.Equal(made.File.ToJson(), read.ToJson());
             Assert.Equal([path], Directory.GetFiles(folder));

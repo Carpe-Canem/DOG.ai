@@ -406,7 +406,7 @@ public sealed class ImagesCoreTests : IDisposable
             await memory.LoadAsync();
             await memory.SaveAsync(Checkpoint, Card, memory.For(Checkpoint, Card, PictureSize.Normal) with { Count = 3 }, PictureSize.Normal);
             // A screen saves the settings it loaded before the controls changed.
-            await settings.SaveAsync(copy with { Skin = "fireside" });
+            await settings.SaveAsync(copy with { SpeechLanguage = "de" });
         }
         SqliteConnection.ClearAllPools();
 
@@ -415,7 +415,7 @@ public sealed class ImagesCoreTests : IDisposable
             var memory = new ImagesMemory(services.GetRequiredService<IDocumentStore>());
             await memory.LoadAsync();
             Assert.Equal(3, memory.For(Checkpoint, Card, PictureSize.Normal).Count);
-            Assert.Equal("fireside", (await services.GetRequiredService<ISettingsStore>().LoadAsync()).Skin);
+            Assert.Equal("de", (await services.GetRequiredService<ISettingsStore>().LoadAsync()).SpeechLanguage);
         }
     }
 

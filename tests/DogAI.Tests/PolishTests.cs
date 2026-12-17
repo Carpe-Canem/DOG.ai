@@ -286,7 +286,7 @@ public sealed class DatabaseFeatureTests : IDisposable
     {
         await _services.MigrateDogDatabaseAsync();
         var settings = _services.GetRequiredService<ISettingsStore>();
-        await settings.SaveAsync(new AppSettings { ModelsDirectory = @"Z:\original\models", HfTokenProtected = "secret-token", Skin = "fireside" });
+        await settings.SaveAsync(new AppSettings { ModelsDirectory = @"Z:\original\models", HfTokenProtected = "secret-token", SpeechLanguage = "de" });
         await AddChatAsync("Keep me", "precious question", "precious answer");
         var zip = Path.Combine(_root, "backup.zip");
 
@@ -301,7 +301,7 @@ public sealed class DatabaseFeatureTests : IDisposable
         // Change things after the backup, as a later day would.
         await Chats.DeleteAsync((await Chats.ListAsync("general")).Single().Id);
         await AddChatAsync("Newer", "later question", "later answer");
-        await settings.SaveAsync(new AppSettings { ModelsDirectory = @"Y:\this-pc\models", HfTokenProtected = "this-pcs-token", Skin = "playhouse" });
+        await settings.SaveAsync(new AppSettings { ModelsDirectory = @"Y:\this-pc\models", HfTokenProtected = "this-pcs-token", SpeechLanguage = "fr" });
 
         var staged = await DatabaseBackup.StageAsync(_paths, zip);
         Assert.Equal("9.9.9", staged.Version);
@@ -321,7 +321,7 @@ public sealed class DatabaseFeatureTests : IDisposable
         Assert.Equal("Keep me", Assert.Single(await after.GetRequiredService<IChatStore>().ListAsync("general")).Title);
         Assert.Equal(2, (await after.GetRequiredService<ISearchStore>().SearchAsync("precious")).Count);
         var restored = await after.GetRequiredService<ISettingsStore>().LoadAsync();
-        Assert.Equal("fireside", restored.Skin);                      // what the backup held
+        Assert.Equal("de", restored.SpeechLanguage);                      // what the backup held
         Assert.Equal(@"Y:\this-pc\models", restored.ModelsDirectory); // what belongs to this PC
         Assert.Equal("this-pcs-token", restored.HfTokenProtected);
     }

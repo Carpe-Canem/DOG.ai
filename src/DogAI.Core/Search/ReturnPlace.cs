@@ -46,7 +46,7 @@ public sealed class ReturnPlace
     public static string NameOf(string address)
     {
         var path = Path(Clean(address));
-        if (path.Length == 0) return "Home"; // only Playhouse stays there; the other looks move on to General at once
+        if (path.Length == 0) return "Home"; // the empty address moves on to General at once (no home screen since M42)
         if (QuickJump.Screens.FirstOrDefault(s => s.Kind == JumpKind.Screen && s.Route.Equals(path, StringComparison.OrdinalIgnoreCase)) is { } screen)
             return screen.Title;
         foreach (var (pattern, name) in Kinds)

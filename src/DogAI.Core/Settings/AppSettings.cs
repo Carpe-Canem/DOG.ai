@@ -6,12 +6,6 @@ public sealed record AppSettings
     /// <summary>Folder that holds downloaded models. Null until first run picks a default.</summary>
     public string? ModelsDirectory { get; init; }
 
-    /// <summary>"system", "dark" or "light".</summary>
-    public string Theme { get; init; } = "system";
-
-    /// <summary>"workbench", "fireside" or "playhouse".</summary>
-    public string Skin { get; init; } = "workbench";
-
     /// <summary>Colour spoken lines and actions in character chats, group chats and stories.</summary>
     public bool SpeechColours { get; init; } = true;
 
@@ -97,7 +91,7 @@ public sealed record AppSettings
     /// <summary>Compares lists and dictionaries by content, so two loads of the same settings are equal.</summary>
     public bool Equals(AppSettings? other) =>
         other is not null &&
-        ModelsDirectory == other.ModelsDirectory && Theme == other.Theme && Skin == other.Skin &&
+        ModelsDirectory == other.ModelsDirectory &&
         ContextLength == other.ContextLength && LastModelPath == other.LastModelPath &&
         IdleUnloadMinutes == other.IdleUnloadMinutes && HfTokenProtected == other.HfTokenProtected &&
         SpeechModel == other.SpeechModel && SpeechLanguage == other.SpeechLanguage && Microphone == other.Microphone &&
@@ -113,7 +107,7 @@ public sealed record AppSettings
         DefaultModels.All(kv => other.DefaultModels.TryGetValue(kv.Key, out var v) && v == kv.Value);
 
     public override int GetHashCode() => HashCode.Combine(
-        HashCode.Combine(ModelsDirectory, Theme, Skin, ContextLength, LastModelPath, IdleUnloadMinutes),
+        HashCode.Combine(ModelsDirectory, ContextLength, LastModelPath, IdleUnloadMinutes),
         HashCode.Combine(SpeechModel, SpeechLanguage, Microphone, Speakers, Voice, VoiceSpeed, ReadRepliesAloud, HandsFreeSensitivity),
         HashCode.Combine(TrayIcon, CloseToTray, DictateAnywhere, ModelsShowAll, ModelsFilter, StoryThinkingLevel, IdleLockMinutes, PlainExportNoted),
         HashCode.Combine(GeneralThinking, GeneralThinkingLevel, RoleplayThinkingLevel));

@@ -425,7 +425,7 @@ public sealed class RemovedDataTests : IDisposable
         await using (var services = Open(paths))
         {
             await services.MigrateDogDatabaseAsync();
-            await services.GetRequiredService<ISettingsStore>().SaveAsync(new AppSettings { HfTokenProtected = "token-" + Removed, Skin = "fireside" });
+            await services.GetRequiredService<ISettingsStore>().SaveAsync(new AppSettings { HfTokenProtected = "token-" + Removed, SpeechLanguage = "zulu" });
         }
         SqliteConnection.ClearAllPools();
         var zip = Path.Combine(_root, "backup.zip");
@@ -437,6 +437,6 @@ public sealed class RemovedDataTests : IDisposable
         using var memory = new MemoryStream();
         stream.CopyTo(memory);
         Assert.False(HoldsWord(memory.ToArray(), Removed));
-        Assert.True(HoldsWord(memory.ToArray(), "fireside"));
+        Assert.True(HoldsWord(memory.ToArray(), "zulu"));
     }
 }

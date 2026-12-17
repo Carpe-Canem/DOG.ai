@@ -28,7 +28,6 @@ public sealed class LockWindow : Window
     private DataLockState _state;
     private readonly Unlocker _unlocker;
     private readonly LockPalette _look;
-    private readonly bool _dark;
 
     private readonly TextBlock _heading = new() { FontSize = 24, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _explanation = new() { TextWrapping = TextWrapping.Wrap, LineHeight = 21 };
@@ -65,9 +64,7 @@ public sealed class LockWindow : Window
         _paths = paths;
         _state = state;
         _unlocker = new Unlocker(file, paths.LockFile, paths.UnlockTriesFile, hello);
-        // The look saved with the lock; "Match Windows" (no theme saved) follows what Windows is set to.
-        using (var windows = new WindowsSystemTheme()) _dark = file.Theme switch { "dark" => true, "light" => false, _ => windows.IsDark };
-        _look = LockPalette.For(file.Skin, _dark);
+        _look = LockPalette.Workbench;
         Resources.MergedDictionaries.Add((ResourceDictionary)Application.LoadComponent(new Uri("/DOG.ai;component/LockStyles.xaml", UriKind.Relative)));
         _look.ApplyTo(this);
 
@@ -483,7 +480,7 @@ public sealed class LockWindow : Window
     {
         var handle = new WindowInteropHelper(this).Handle;
         if (handle == IntPtr.Zero) return;
-        var dark = _dark ? 1 : 0;
+        var dark = 1;
         _ = DwmSetWindowAttribute(handle, 20, ref dark, sizeof(int));
     }
 

@@ -1,26 +1,14 @@
 @inherits LayoutComponentBase
 @implements IDisposable
-@inject AppearanceState Appearance
 @inject NavigationManager Nav
 @inject SidePanelDrawer Drawer
 @inject ReturnPlace Return
 @inject IJSRuntime JS
 
-@* Pages fill named regions (title, list, composer, aside) plus the body; the active skin decides where they go. *@
-<div class="@ShellClass" data-theme="@Appearance.EffectiveTheme" data-screen="@Screen">
+@* Pages fill named regions (title, list, composer, aside) plus the body; the shell decides where they go. There is one look since M42: Workbench, dark. *@
+<div class="@ShellClass" data-theme="dark" data-screen="@Screen">
     <CascadingValue Name="Screen" Value="@Screen">
-        @switch (Appearance.Skin)
-        {
-            case Skins.Fireside:
-                <FiresideShell>@Body</FiresideShell>
-                break;
-            case Skins.Playhouse:
-                <PlayhouseShell>@Body</PlayhouseShell>
-                break;
-            default:
-                <WorkbenchShell>@Body</WorkbenchShell>
-                break;
-        }
+        <WorkbenchShell>@Body</WorkbenchShell>
     </CascadingValue>
     <LinkGuard />
     <LockKey />
@@ -29,7 +17,7 @@
 </div>
 
 @code {
-    private string ShellClass => $"shell skin-{Appearance.Skin}{(Drawer.Open ? " drawer-open" : "")}";
+    private string ShellClass => $"shell skin-workbench{(Drawer.Open ? " drawer-open" : "")}";
 
     /// <summary>First segment of the current route, or "home" at the root.</summary>
     private string Screen
@@ -43,7 +31,6 @@
 
     protected override void OnInitialized()
     {
-        Appearance.Changed += Refresh;
         Drawer.Changed += Refresh;
         Nav.LocationChanged += OnLocationChanged;
         // The first address raises no LocationChanged: remember it too, so Settings can go back to it.
@@ -89,7 +76,6 @@
 
     public void Dispose()
     {
-        Appearance.Changed -= Refresh;
         Drawer.Changed -= Refresh;
         Nav.LocationChanged -= OnLocationChanged;
     }

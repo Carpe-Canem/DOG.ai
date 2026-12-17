@@ -162,7 +162,7 @@ public sealed class ThinkingLevelTests
     /// <summary>The settings document as it was written before M18.</summary>
     private sealed class OldSettings
     {
-        public string Skin { get; set; } = "fireside";
+        public string SpeechLanguage { get; set; } = "de";
         public bool GeneralThinking { get; set; }
         public bool RoleplayThinking { get; set; } = true;
         public bool StoryThinking { get; set; } = true;
@@ -188,7 +188,7 @@ public sealed class ThinkingLevelTests
             Assert.Equal(ThinkingLevel.Off, chats.General);
             Assert.Equal(ThinkingLevel.Short, chats.Roleplay);
             Assert.Equal(ThinkingLevel.Short, stories.Level);
-            Assert.Equal("fireside", (await store.LoadAsync()).Skin);
+            Assert.Equal("de", (await store.LoadAsync()).SpeechLanguage);
 
             await chats.SetRoleplayAsync(ThinkingLevel.NoLimit);
             await stories.SetLevelAsync(ThinkingLevel.Long);

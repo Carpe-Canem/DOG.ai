@@ -75,12 +75,6 @@ public sealed class LockFile
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public LockPending Pending { get; set; }
 
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public string? Skin { get; set; }
-
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public string? Theme { get; set; }
-
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool Tray { get; set; }
 
@@ -222,20 +216,6 @@ public sealed class LockFile
     {
         get => _doc.Pending;
         set => _doc.Pending = value;
-    }
-
-    /// <summary>The look of the app (skin id), copied here so the lock screen can match before the settings can be read.</summary>
-    public string? Skin
-    {
-        get => _doc.Skin;
-        set => _doc.Skin = value;
-    }
-
-    /// <summary>"dark" or "light", copied here like <see cref="Skin"/>; null follows Windows.</summary>
-    public string? Theme
-    {
-        get => _doc.Theme;
-        set => _doc.Theme = value;
     }
 
     /// <summary>The tray icon is on in Settings, copied here so a locked DOG.ai can show it (with Quit only).</summary>

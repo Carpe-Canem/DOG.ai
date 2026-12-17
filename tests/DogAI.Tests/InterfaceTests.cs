@@ -63,20 +63,20 @@ public class InterfaceTests
     }
 
     [Fact]
-    public async Task The_last_settings_category_is_remembered_and_an_unknown_one_opens_appearance()
+    public async Task The_last_settings_category_is_remembered_and_an_unknown_one_opens_chats()
     {
         var docs = new MemoryDocumentStore();
         var memory = new InterfaceMemory(docs);
         await memory.LoadAsync();
         Assert.Null(memory.SettingsCategory);
-        Assert.Equal(SettingsCatalog.Appearance, SettingsCatalog.Category(memory.SettingsCategory));
+        Assert.Equal(SettingsCatalog.Chats, SettingsCatalog.Category(memory.SettingsCategory));
 
         await memory.SetSettingsCategoryAsync("voice");
         var again = new InterfaceMemory(docs);
         await again.LoadAsync();
         Assert.Equal("voice", again.SettingsCategory);
 
-        Assert.Equal(SettingsCatalog.Appearance, SettingsCatalog.Category("no-such-category"));
+        Assert.Equal(SettingsCatalog.Chats, SettingsCatalog.Category("no-such-category"));
         Assert.Equal(SettingsCatalog.Privacy, SettingsCatalog.Category("privacy"));
     }
 
@@ -136,7 +136,6 @@ public class InterfaceTests
     }
 
     [Theory]
-    [InlineData("dark", "theme-label")]
     [InlineData("MICRO", "set-microphone")]
     [InlineData("tray", "set-tray")]
     [InlineData("ctrl+alt", "set-dictate-anywhere")]
@@ -144,7 +143,6 @@ public class InterfaceTests
     [InlineData("rating", "rating-label")]
     [InlineData("restore", "set-backup")]
     [InlineData("data folder", "set-about")]
-    [InlineData("fireside", "look-label")]
     public void Search_finds_a_setting_by_name_or_other_words(string query, string anchor) =>
         Assert.Contains(SettingsCatalog.Search(query), e => e.Anchor == anchor);
 

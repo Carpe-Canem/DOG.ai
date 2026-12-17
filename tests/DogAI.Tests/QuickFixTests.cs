@@ -187,7 +187,7 @@ public sealed class QuickFixTests
     public void Every_shell_uses_the_buttons_that_go_back()
     {
         var layout = Path.Combine(SolutionRoot(), "src", "DogAI.UI", "Layout");
-        foreach (var shell in new[] { "WorkbenchShell.razor", "FiresideShell.razor", "PlayhouseShell.razor" })
+        foreach (var shell in new[] { "WorkbenchShell.razor" })
         {
             var text = File.ReadAllText(Path.Combine(layout, shell));
             Assert.Contains("<PlaceButton Place=\"@ReturnPlace.Settings\"", text);

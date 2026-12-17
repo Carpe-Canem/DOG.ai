@@ -272,7 +272,6 @@ public partial class App : Application
         services.AddSingleton<ModelLauncher>();
         services.AddSingleton<ModelBenchmark>();
         services.AddSingleton<DogAI.UI.ModelsContext>();
-        services.AddSingleton<ISystemTheme, WindowsSystemTheme>();
         services.AddSingleton<AppearanceState>();
         services.AddSingleton<IDesktopShell, WpfDesktopShell>();
         services.AddSingleton<LoopbackHttp>();
