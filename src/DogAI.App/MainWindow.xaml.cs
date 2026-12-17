@@ -155,7 +155,11 @@ public partial class MainWindow : Window
             view.ZoomFactor = percent / 100.0;
             return;
         }
-        if (percent != size.Percent) _ = size.SetAsync(percent);
+        if (percent == size.Percent) return;
+        // A zoom by the wheel is the page's own until DOG.ai sets it too: set by the user only, a reload of the page
+        // went back to the size DOG.ai set last.
+        view.ZoomFactor = percent / 100.0;
+        _ = size.SetAsync(percent);
     }
 
     /// <summary>Makes the Windows title bar dark to match the app.</summary>

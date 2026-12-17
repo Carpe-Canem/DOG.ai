@@ -63,7 +63,7 @@ See [Privacy and backups](privacy-and-backups.md).
 ### Windows
 
 **Interface size** draws everything in the window larger or smaller, from 90 % to 150 % (100 % at first).
-**Ctrl+=** and **Ctrl+−** change it too, **Ctrl+0** sets 100 %, and so does holding Ctrl while turning the mouse wheel.
+**Ctrl+=** and **Ctrl+−** change it too, and so does turning the mouse wheel while holding Ctrl. **Ctrl+0** sets 100 %.
 Each PC keeps its own size: a backup restored on another PC leaves that PC's size as it was.
 
 The three below are off until you turn them on.

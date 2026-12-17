@@ -82,6 +82,33 @@ public class InterfaceSizeTests
         Assert.Equal(125, again.Percent);
     }
 
+    private sealed class SlowStore : ISettingsStore
+    {
+        public AppSettings Current { get; private set; } = new();
+        private int _calls;
+        public async Task<AppSettings> LoadAsync(CancellationToken ct = default)
+        {
+            // The first load takes longest, so an unordered save of the first size would finish last.
+            await Task.Delay(Interlocked.Increment(ref _calls) == 1 ? 120 : 5, ct);
+            return Current;
+        }
+        public Task SaveAsync(AppSettings settings, CancellationToken ct = default)
+        {
+            Current = settings;
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task A_quick_turn_of_the_wheel_leaves_the_last_size_saved()
+    {
+        var store = new SlowStore();
+        var size = new InterfaceSize(store);
+        await Task.WhenAll(size.SetAsync(110), size.SetAsync(125), size.SetAsync(150));
+        Assert.Equal(150, size.Percent);
+        Assert.Equal(150, store.Current.InterfaceSize);
+    }
+
     [Fact]
     public async Task One_press_reported_by_the_window_and_the_page_steps_once()
     {

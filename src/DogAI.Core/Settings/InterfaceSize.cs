@@ -68,9 +68,16 @@ public sealed class InterfaceSize(ISettingsStore? store = null)
         if (next == Percent) return;
         Percent = next;
         Changed?.Invoke();
-        // Load again first and change only this setting, so a copy read earlier never undoes another one.
-        if (store is not null) await store.SaveAsync(await store.LoadAsync(ct) with { InterfaceSize = next }, ct);
+        if (store is null) return;
+        // One save at a time, each writing the size as it is then: a quick turn of the wheel sends many changes, and
+        // saves finishing out of order must not leave an older size saved. Load again first and change only this
+        // setting, so a copy read earlier never undoes another one.
+        await _saving.WaitAsync(ct);
+        try { await store.SaveAsync(await store.LoadAsync(ct) with { InterfaceSize = Percent }, ct); }
+        finally { _saving.Release(); }
     }
+
+    private readonly SemaphoreSlim _saving = new(1, 1);
 
     /// <summary>
     /// A size key, reported by the window (<paramref name="from"/> "window") or the page ("page"). The browser control
