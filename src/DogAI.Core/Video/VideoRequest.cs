@@ -135,9 +135,9 @@ public sealed record VideoModel(string DiffusionPath, string VaePath, string Tex
 /// Only with <paramref name="Sound"/>: the last second of the clip this one goes on from, picture and sound. The clip
 /// then goes on from it and not from <paramref name="StartFrame"/>, which is only shown.
 /// </param>
-/// <param name="GoesOn">
-/// Only with <paramref name="Sound"/>: another piece of the same video will go on from this one. Never sent; the memory
-/// asked for is then the later, longer piece's, so a video that can't be finished is refused before it is begun.
+/// <param name="Piece">
+/// Only with <paramref name="Sound"/>: which piece of a video made in pieces this is. Never sent; the memory asked for is
+/// the later, longer pieces', so a video that can't be finished is refused before it is begun, and by its whole length.
 /// </param>
 public sealed record VideoRequest(
     string Prompt,
@@ -163,7 +163,7 @@ public sealed record VideoRequest(
     string? Checkpoint = null,
     bool Sound = false,
     VideoLead? Lead = null,
-    bool GoesOn = false)
+    VideoPiece? Piece = null)
 {
     /// <summary>
     /// The frames the engine is asked for: <see cref="Frames"/>, and for a clip that goes on from a second of another
@@ -172,7 +172,7 @@ public sealed record VideoRequest(
     public int EngineFrames => Lead is null ? Frames : Frames + SoundData.LeadFrames - 1;
 
     /// <summary>The frames the clip's memory is judged by: the engine's, or those of the piece that goes on from it.</summary>
-    public int MemoryFrames => Lead is null && !(Sound && GoesOn) ? Frames : Frames + SoundData.LeadFrames - 1;
+    public int MemoryFrames => Lead is null && !(Sound && Piece is { Of: > 1 }) ? Frames : Frames + SoundData.LeadFrames - 1;
 
     /// <summary>121 frames at 24 a second. The most a model makes in one go is its own (<see cref="VideoLengths.MaxFrames"/>, M41).</summary>
     public const int FiveSeconds = 121;
@@ -373,6 +373,9 @@ public static class VideoStages
 
     /// <summary>Between two pieces of a video DOG.ai makes in pieces (M41): the last frame of the one before is read in the page.</summary>
     public const string NextPiece = "next_piece";
+
+    /// <summary>The same for a video with sound (M40), whose pieces go on from a whole second.</summary>
+    public const string NextPieceWithSound = "next_piece_sound";
 
     /// <summary>Reading the first frame (only with one).</summary>
     public const string ReadingFrame = "vae_encode";

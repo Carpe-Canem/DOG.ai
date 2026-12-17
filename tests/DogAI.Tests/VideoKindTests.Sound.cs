@@ -48,8 +48,8 @@ public partial class VideoKindTests
         var on = SoundAsked(lead: TestSound.Lead());
         Assert.Equal((121, 121, 121), (SoundAsked().Frames, SoundAsked().EngineFrames, SoundAsked().MemoryFrames));
         Assert.Equal((121, 145, 145), (on.Frames, on.EngineFrames, on.MemoryFrames));
-        Assert.Equal((121, 145), ((SoundAsked() with { GoesOn = true }).EngineFrames, (SoundAsked() with { GoesOn = true }).MemoryFrames));
-        Assert.Equal(121, (LtxAsked() with { GoesOn = true }).MemoryFrames);
+        Assert.Equal((121, 145), ((SoundAsked() with { Piece = new VideoPiece(1, 2) }).EngineFrames, (SoundAsked() with { Piece = new VideoPiece(1, 2) }).MemoryFrames));
+        Assert.Equal(121, (LtxAsked() with { Piece = new VideoPiece(1, 2) }).MemoryFrames);
         Assert.Empty(SoundAsked(lead: TestSound.Lead(), frames: 169).Problems());
         Assert.Contains("A clip that goes on from another’s last second can be at most 7 seconds long.", SoundAsked(lead: TestSound.Lead(), frames: 193).Problems());
         Assert.Empty(SoundAsked(frames: 193).Problems());
@@ -209,8 +209,8 @@ public partial class VideoKindTests
 
         // A path is written as a string of the script; one that could end it early is refused (Windows has no such name).
         Assert.Equal("\"D:\\\\a b\\\\Ünï (1).safetensors\"", SoundScript.Literal(@"D:\a b\Ünï (1).safetensors"));
-        Assert.Throws<ArgumentException>(() => SoundScript.Literal("D:\\a\"b"));
-        Assert.Throws<ArgumentException>(() => SoundScript.Literal("D:\\a\nb"));
+        Assert.Throws<VideoEngineException>(() => SoundScript.Literal("D:\\a\"b"));
+        Assert.Throws<VideoEngineException>(() => SoundScript.Literal("D:\\a\nb"));
     }
 
     // ---- The start list ----
@@ -422,7 +422,7 @@ public partial class VideoKindTests
     {
         var memory = Ltx.Memory;
         var model = LtxStandIn();
-        var (alone, followed, on) = (SoundAsked(), SoundAsked() with { GoesOn = true }, SoundAsked(lead: TestSound.Lead()));
+        var (alone, followed, on) = (SoundAsked(), SoundAsked() with { Piece = new VideoPiece(1, 2) }, SoundAsked(lead: TestSound.Lead()));
         // A piece that goes on from a second is judged by the six seconds it draws, and so is the piece before it.
         Assert.Equal(memory.LeastCardFreeFor(LtxAsked() with { Frames = 145 }), memory.LeastCardFreeFor(on));
         Assert.Equal((memory.LeastCardFreeFor(on), memory.RamNeedFor(on)), (memory.LeastCardFreeFor(followed), memory.RamNeedFor(followed)));
@@ -440,6 +440,47 @@ public partial class VideoKindTests
         await session.MakeAsync(rig.Engine, model, alone with { Sound = false }, VideoEstimate.For(LtxAsked()), default,
             new VideoPieces(2, _ => Task.FromResult<byte[]?>(TestJpegs.Make(960, 640, seed: 1))));
         Assert.Equal(3, rig.Video.Made.Count);
+    }
+
+    [Fact]
+    public void A_refusal_for_sound_names_the_whole_length_and_a_shorter_one_that_fits()
+    {
+        VideoRequest Of(int seconds) => VideoRequests.For(VideoModelKind.Ltx23, Typed, VideoQuality.Quick, PictureShape.Wide, 1, checkpoint: Checkpoint, seconds: seconds, sound: true);
+        Assert.Equal((true, new VideoPiece(1, 2)), (Of(10).Sound, Of(10).Piece!.Value));
+        Assert.Null(Of(8).Piece);
+        Assert.False(VideoRequests.For(VideoModelKind.Wan22I2vA14B, Typed, VideoQuality.Quick, PictureShape.Wide, seconds: 10, sound: true) is { Sound: true } or { Piece: not null });
+
+        // Ten seconds need what six do. With 14 GB free five seconds fit; fifteen can be twelve, whose pieces are shorter.
+        var ten = VideoKindWords.TooLittleCard(Ltx, Of(10), 14 * Gb, null, "", after: true);
+        Assert.Contains(" of graphics memory for 10 seconds with sound, and only ", ten);
+        Assert.EndsWith(" Or choose 5 seconds, which fits as things are.", ten);
+        Assert.EndsWith(" Or choose 12 seconds, which fits as things are.", VideoKindWords.TooLittleCard(Ltx, Of(15), 14 * Gb, null, "", after: true));
+        // Shorter pieces need no more than a clip by itself, and their refusal says nothing of a length.
+        Assert.DoesNotContain("seconds", VideoKindWords.TooLittleCard(Ltx, Of(12), 10 * Gb, null, "", after: true));
+        // Once the first piece is made there is no other length to choose.
+        Assert.DoesNotContain("Or choose", VideoKindWords.TooLittleCard(Ltx, SoundAsked(lead: TestSound.Lead()) with { Piece = new VideoPiece(2, 3) }, 14 * Gb, null, "", after: true));
+        // A clip that goes on from another: a shorter one of its own.
+        Assert.EndsWith(" Or choose 4 seconds, which fits as things are.", VideoKindWords.TooLittleCard(Ltx, SoundAsked(lead: TestSound.Lead()), 14 * Gb, null, "", after: true));
+    }
+
+    [Fact]
+    public async Task What_stops_a_sound_file_is_said_without_the_checkpoints_name()
+    {
+        var path = WriteLtxCheckpoint();
+        Assert.Null(await LtxCheckpointLibrary.MakeCopyAsync(Video, Checkpoint));
+        var sound = LtxCheckpoints.SoundFileOf(LtxCheckpoints.CopyPath(Video, Checkpoint));
+        File.Delete(sound);
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            Assert.Equal(LtxCheckpoints.SoundNotMade, await LtxCheckpointLibrary.EnsureSoundAsync(Video, Checkpoint));
+        var full = await LtxCheckpointLibrary.EnsureSoundAsync(Video, Checkpoint, freeSpace: _ => 0);
+        Assert.StartsWith("This checkpoint’s sound file needs about ", full);
+        Assert.DoesNotContain("Zqxfjord", full);
+        Assert.Null(await LtxCheckpointLibrary.EnsureSoundAsync(Video, Checkpoint));
+        Assert.True(File.Exists(sound));
+        // One of the two sound parts alone makes no sound.
+        var half = LtxTensorShapes();
+        half.Remove("vocoder.conv_pre.weight");
+        Assert.False(LtxCheckpoints.Classify(LtxHeader(half))!.HasSound);
     }
 
     [Fact]
@@ -478,7 +519,7 @@ public partial class VideoKindTests
         var made = await session.MakeAsync(engine, SoundModel, first, VideoEstimate.For(first), default, new VideoPieces(3, null));
 
         Assert.Equal([Seed, Seed + 1, Seed + 2], engine.Made.Select(m => m.Request.Seed));
-        Assert.Equal([true, true, false], engine.Made.Select(m => m.Request.GoesOn));
+        Assert.Equal([new VideoPiece(1, 3), new(2, 3), new(3, 3)], engine.Made.Select(m => m.Request.Piece!.Value));
         Assert.All(engine.Made, m => Assert.Equal((121, true), (m.Request.Frames, m.Request.Sound)));
         Assert.Same(first.StartFrame, engine.Made[0].Request.StartFrame);
         for (var piece = 2; piece <= 3; piece++)
@@ -491,7 +532,7 @@ public partial class VideoKindTests
         Assert.Equal((361, 3, true), (made.Result.Frames, made.Parts, made.InPieces));
         Assert.Null(made.Result.Sound!.Problem(361, 24));
         Assert.Equal(TestSound.End(3), made.Result.SoundEnd);
-        Assert.False(made.Request.GoesOn || made.LastPiece!.GoesOn);
+        Assert.True(made.Request.Piece is null && made.LastPiece!.Piece is null);
 
         // Kept: the first piece's request, the whole sound, the end to go on from. It asks for the same video again.
         var clip = made.ToKeep();

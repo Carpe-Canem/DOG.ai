@@ -93,7 +93,8 @@ public static class LtxCheckpoints
             return new(false, $"An LTX-2.3 checkpoint stored as {Shown(other)}, a form DOG.ai hasn’t tried.");
         if (header.Types is { } quantized && (quantized.Contains("F8_E4M3") || quantized.Contains("U8")) && !TriedQuantizationOnly(header))
             return new(false, "An LTX-2.3 checkpoint repacked in a form DOG.ai hasn’t tried.");
-        var sound = t.Keys.Any(IsSound);
+        // Both parts, or none: with one alone no sound can be made.
+        var sound = SoundPrefixes.All(p => t.Keys.Any(k => k.StartsWith(p, StringComparison.Ordinal)));
         return new(true, sound ? "An LTX-2.3 checkpoint. DOG.ai runs a copy of it without its sound parts." : "An LTX-2.3 checkpoint.", sound);
     }
 
@@ -217,6 +218,16 @@ public static class LtxCheckpoints
 
     /// <summary>Said of a checkpoint without sound parts when a clip with sound is asked of it.</summary>
     public const string NoSound = "This checkpoint has no sound parts, so its clips are silent.";
+
+    /// <summary>
+    /// Said when a checkpoint's sound file can't be made while a clip is asked for, whatever the reason: Windows' own
+    /// words would name the checkpoint by its full path on the Video page.
+    /// </summary>
+    public const string SoundNotMade = "DOG.ai couldn’t make this checkpoint’s sound file. Another program may be using the checkpoint. Try again in a moment.";
+
+    /// <summary>Said when the disk has too little room for a checkpoint's sound file.</summary>
+    public static string TooLittleDiskForSound(long bytes, long free) =>
+        $"This checkpoint’s sound file needs about {Models.Sizes.Gb(bytes)} on the disk, and only {Models.Sizes.Gb(free)} is free there.";
 
     /// <summary>Said when the checkpoint is not there (by no name: the screen that lists checkpoints names them).</summary>
     public const string Gone = "The checkpoint isn’t in the video checkpoints folder anymore.";

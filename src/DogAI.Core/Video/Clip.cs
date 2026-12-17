@@ -271,7 +271,7 @@ public sealed class Clip
         if (Sound is not null && new ClipSound(Sound).Problem(TotalFrames, Fps) is { } unsound) problems.Add(unsound);
         if (WithSound && Sound is null) problems.Add("The video’s sound is missing.");
         if (SoundEnd is not null && (Sound is null ? "The video’s sound is missing." : SoundData.LeadProblem(SoundEnd)) is { } end) problems.Add(end);
-        if ((LeadClip is null) != (LeadSound is null)) problems.Add("The second this clip goes on from can’t be read.");
+        if ((LeadClip is null) != (LeadSound is null)) problems.Add("The last second of the clip before can’t be read.");
         if (Seed < 0) problems.Add("The video’s seed isn’t known.");
         // The first frame is checked with the request it is part of.
         problems.AddRange(ToRequest().Problems());

@@ -255,11 +255,17 @@ public static class VideoRequests
     /// length made in pieces this is the <b>first</b> piece's request, and <see cref="VideoLength.Pieces"/> says how many
     /// there are: <see cref="VideoSession.MakeAsync"/> makes the rest and joins them.
     /// </param>
+    /// <param name="sound">With sound (M40), for a model that makes any; ignored for the others.</param>
     public static VideoRequest For(VideoModelKind model, string sentence, VideoQuality quality, PictureShape shape, long seed = -1,
-        byte[]? startFrame = null, bool faster = false, IReadOnlyList<VideoLora>? loras = null, string? checkpoint = null, int seconds = VideoLengths.Default)
+        byte[]? startFrame = null, bool faster = false, IReadOnlyList<VideoLora>? loras = null, string? checkpoint = null, int seconds = VideoLengths.Default, bool sound = false)
     {
-        var frames = VideoLengths.Of(model, seconds).Frames;
-        if (VideoKinds.Of(model) is { } kind) return kind.Request(sentence, shape, seed, startFrame, loras, checkpoint) with { Frames = frames };
+        var length = VideoLengths.Of(model, seconds);
+        var frames = length.Frames;
+        if (VideoKinds.Of(model) is { } kind)
+        {
+            var asked = kind.Request(sentence, shape, seed, startFrame, loras, checkpoint) with { Frames = frames };
+            return sound && kind.HasSound ? asked with { Sound = true, Piece = length.InPieces ? new VideoPiece(1, length.Pieces) : null } : asked;
+        }
         var request = VideoRequest.For(sentence, quality, shape, seed, startFrame, faster) with { Frames = frames };
         return loras is { Count: > 0 } ? request with { Loras = [.. loras] } : request;
     }

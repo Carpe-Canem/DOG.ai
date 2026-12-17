@@ -528,8 +528,8 @@ public sealed class VideoSession
         VideoTry? done = null;
         try
         {
-            // The first piece of a video with sound says that longer ones follow: its memory is judged by theirs.
-            if (request.Sound) request = request with { GoesOn = count > 1 };
+            // A piece of a video with sound says which it is: the first one's memory is judged by the longer ones that follow.
+            if (request.Sound) request = request with { Piece = count > 1 ? new VideoPiece(1, count) : null };
             Estimate = estimate.Pieces is null ? estimate.InPieces(request, count) : estimate;
             StartedAt = DateTime.UtcNow;
             _bar = 0;
@@ -538,11 +538,11 @@ public sealed class VideoSession
             {
                 Piece = count > 1 ? (number, count) : null;
                 var result = await MakePieceAsync(engine, model, next, run, number, cts.Token).ConfigureAwait(false);
-                var made = next with { Seed = result.Seed, Preview = false, GoesOn = false };
+                var made = next with { Seed = result.Seed, Preview = false, Piece = null };
                 done = done is null ? new VideoTry(0, made, result, default, 0, Continues: continues, Asked: count) : Append(done, made, result);
                 if (number == count) break;
                 next = await NextPieceAsync(made, result, pieces!.LastFrame, cts.Token).ConfigureAwait(false);
-                if (number + 1 < count && next.Sound) next = next with { GoesOn = true };
+                if (next.Sound) next = next with { Piece = new VideoPiece(number + 1, count) };
             }
             return Finish();
         }
@@ -616,7 +616,7 @@ public sealed class VideoSession
     /// </summary>
     private async Task<VideoRequest> NextPieceAsync(VideoRequest made, VideoResult result, Func<VideoResult, Task<byte[]?>>? lastFrame, CancellationToken ct)
     {
-        (_part, _partSince, Progress, Preview) = (VideoPart.None, DateTime.UtcNow, new VideoProgress(VideoStages.NextPiece), null);
+        (_part, _partSince, Progress, Preview) = (VideoPart.None, DateTime.UtcNow, new VideoProgress(made.Sound ? VideoStages.NextPieceWithSound : VideoStages.NextPiece), null);
         _stepSince = null;
         Changed?.Invoke();
         ct.ThrowIfCancellationRequested();
@@ -1541,6 +1541,7 @@ public static class VideoPanels
         VideoStages.Decoding => "Turning it into frames…",
         VideoStages.Encoding => "Writing the video…",
         VideoStages.NextPiece => "Starting the next piece from the last frame…",
+        VideoStages.NextPieceWithSound => "Starting the next piece from the last second…",
         VideoStages.SoundFile => "Making this checkpoint’s sound file, once…",
         _ => "Working…",
     };

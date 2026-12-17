@@ -112,11 +112,13 @@ public sealed record VideoKindMemory(long WholeCardFree, long LeastCardFree, lon
     /// </summary>
     /// <param name="cardTotal">The card's size, when the card itself is too small for the clip.</param>
     public VideoLength? LengthThatFits(VideoRequest request, long? cardTotal, long? cardFree, long? hostFree) =>
-        VideoLengths.Match(request.Kind, request.Frames) is not { } asked || LongerFor(request.MemoryFrames) == VideoLongerNeed.None ? null
+        // A video in pieces with sound is asked for by its first piece (M40); once that is made, the length is chosen.
+        request.Piece is { Number: > 1 } || VideoLengths.Match(request.Kind, request.Frames, request.Piece?.Of ?? 1) is not { } asked || LongerFor(request.MemoryFrames) == VideoLongerNeed.None ? null
         : VideoLengths.For(request.Kind).LastOrDefault(l =>
         {
             if (l.Seconds >= asked.Seconds) return false;
-            var shorter = request with { Frames = l.Frames };
+            if (request.Lead is not null && l.InPieces) return false;
+            var shorter = request with { Frames = l.Frames, Piece = request.Sound && l.InPieces ? new VideoPiece(1, l.Pieces) : null };
             return CardCanMake(cardTotal, shorter) && !(cardFree < LeastCardFreeFor(shorter)) && !(hostFree < RamNeedFor(shorter));
         });
 
@@ -553,9 +555,13 @@ public static class VideoKindWords
 
     private static string WithLora(VideoRequest request) => request.Loras is { Count: > 0 } ? " with a LoRA" : "";
 
-    /// <summary>" for 8 seconds", for a length that needs more than the others (M41); nothing for the rest.</summary>
+    /// <summary>
+    /// " for 8 seconds", for a length that needs more than the others (M41); nothing for the rest. With sound (M40) a video
+    /// in pieces and a clip that goes on from another need more too, for the second their pieces share, and say so.
+    /// </summary>
     private static string ForLength(VideoKind kind, VideoRequest request) =>
-        request.Frames > kind.Frames ? $" for {VideoLengths.PlayedSeconds(request.Frames, request.Fps):0} seconds" : "";
+        request.MemoryFrames <= kind.Frames ? ""
+        : $" for {VideoLengths.PlayedSeconds(request.Frames, request.Fps, request.Piece?.Of ?? 1):0} seconds" + (request.Frames > kind.Frames ? "" : " with sound");
 
     /// <summary>What a refusal for memory ends with when a shorter length fits (M41), else nothing.</summary>
     private static string OrShorter(VideoKind kind, VideoRequest request, long? card, long? host) =>

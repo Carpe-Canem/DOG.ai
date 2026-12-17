@@ -29,6 +29,9 @@ public static class LtxCheckpointLibrary
     private static readonly ConcurrentDictionary<string, (long Size, DateTime Written, LtxCheckpointVerdict Verdict)> Known = new(StringComparer.OrdinalIgnoreCase);
     private static readonly SemaphoreSlim Copying = new(1, 1);
 
+    /// <summary>Who writes a checkpoint's copy or sound file, by the copy's path: the two are never written twice at once.</summary>
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> ByCheckpoint = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>The bytes read and written at a time.</summary>
     private const int Chunk = 16 << 20;
 
@@ -190,12 +193,21 @@ public static class LtxCheckpointLibrary
             return "That file isn’t in the video checkpoints folder.";
         if (!source.Exists) return LtxCheckpoints.Gone;
         var verdict = Recognise(source);
-        if (!verdict.Usable) return verdict.Note;
+        // While a clip is asked for (the sound file alone) no words of Windows' are passed on: they name the file.
+        if (!verdict.Usable) return copy ? verdict.Note : LtxCheckpoints.SoundNotMade;
         if (!copy && !verdict.HasSound) return LtxCheckpoints.NoSound;
 
-        await Copying.WaitAsync(ct).ConfigureAwait(false);
         var copyPath = LtxCheckpoints.CopyPath(root, relative);
         var soundPath = LtxCheckpoints.SoundFileOf(copyPath);
+        // One copy at a time; a sound file waits only for work on its own checkpoint, never minutes for another's copy.
+        var own = ByCheckpoint.GetOrAdd(copyPath, _ => new SemaphoreSlim(1, 1));
+        if (copy) await Copying.WaitAsync(ct).ConfigureAwait(false);
+        try { await own.WaitAsync(ct).ConfigureAwait(false); }
+        catch
+        {
+            if (copy) Copying.Release();
+            throw;
+        }
         try
         {
             source.Refresh();
@@ -221,13 +233,13 @@ public static class LtxCheckpointLibrary
                 {
                     foreach (var (path, keep) in wanted) plans.Add((path, ReadPlan(input, size, keep)));
                 }
-                catch (Exception e) when (IsDamaged(e)) { return "The checkpoint can’t be copied: " + e.Message; }
+                catch (Exception e) when (IsDamaged(e)) { return copy ? "The checkpoint can’t be copied: " + e.Message : LtxCheckpoints.SoundNotMade; }
 
                 // What the disk has free (a test may say), and what a copy cut short already holds there.
                 var needs = plans.Sum(p => p.Plan.CopyBytes);
                 var free = (freeSpace?.Invoke(copyPath) ?? new DriveInfo(System.IO.Path.GetPathRoot(System.IO.Path.GetFullPath(copyPath))!).AvailableFreeSpace)
                     + plans.Sum(p => File.Exists(p.Path + ".part") ? new FileInfo(p.Path + ".part").Length : 0);
-                if (free < needs + LtxCheckpoints.DiskMargin) return LtxCheckpoints.TooLittleDisk(needs, free);
+                if (free < needs + LtxCheckpoints.DiskMargin) return copy ? LtxCheckpoints.TooLittleDisk(needs, free) : LtxCheckpoints.TooLittleDiskForSound(needs, free);
 
                 var total = plans.Sum(p => p.Plan.DataBytes);
                 long done = 0;
@@ -243,12 +255,12 @@ public static class LtxCheckpointLibrary
                 {
                     var (path, plan) = plans[i];
                     if (await CheckAsync(path + ".part", plan, hashes[i], n => progress?.Report(new LtxCopyProgress(true, done + n, total)), ct).ConfigureAwait(false) is { } wrong)
-                        return "DOG.ai’s copy of the checkpoint didn’t come out right, so it was deleted: " + wrong;
+                        return !copy ? LtxCheckpoints.SoundNotMade : "DOG.ai’s copy of the checkpoint didn’t come out right, so it was deleted: " + wrong;
                     done += plan.DataBytes;
                 }
             }
             source.Refresh();
-            if (source.Length != size || source.LastWriteTimeUtc != written) return "The checkpoint changed while DOG.ai was copying it. Try again once it’s finished copying.";
+            if (source.Length != size || source.LastWriteTimeUtc != written) return !copy ? LtxCheckpoints.SoundNotMade : "The checkpoint changed while DOG.ai was copying it. Try again once it’s finished copying.";
             foreach (var (path, plan) in plans)
             {
                 File.Move(path + ".part", path, overwrite: true);
@@ -260,14 +272,15 @@ public static class LtxCheckpointLibrary
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return "DOG.ai couldn’t copy the checkpoint: " + e.Message;
+            return copy ? "DOG.ai couldn’t copy the checkpoint: " + e.Message : LtxCheckpoints.SoundNotMade;
         }
         finally
         {
             // Nothing half made stays: after a success there is none.
             DeleteQuietly(copyPath + ".part");
             DeleteQuietly(soundPath + ".part");
-            Copying.Release();
+            own.Release();
+            if (copy) Copying.Release();
         }
     }
 

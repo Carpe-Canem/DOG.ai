@@ -105,7 +105,7 @@ public static class SoundScript
     /// <summary>A path as a string of the script (JSON's escapes). One that could end the string early, or the line, is refused.</summary>
     internal static string Literal(string path)
     {
-        if (path.Any(char.IsControl) || path.Contains('"')) throw new ArgumentException("A file’s path holds a character DOG.ai can’t pass on to the video engine.");
+        if (path.Any(char.IsControl) || path.Contains('"')) throw new VideoEngineException("The name of a model’s or a LoRA’s file holds a character DOG.ai can’t pass on to the video engine. Rename the file, then try again.");
         return "\"" + path.Replace("\\", "\\\\") + "\"";
     }
 

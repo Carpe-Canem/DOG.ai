@@ -2,6 +2,9 @@ using System.Buffers.Binary;
 
 namespace DogAI.Core.Video;
 
+/// <summary>A piece of a video DOG.ai makes in pieces (M41): which one, from 1, of how many.</summary>
+public readonly record struct VideoPiece(int Number, int Of);
+
 /// <summary>
 /// The last second of a clip with sound (M40): its last <see cref="SoundData.LeadFrames"/> frames as a silent WebM and
 /// the model's own sound data for them. A clip that is given one starts with that very second, picture and sound both
@@ -19,7 +22,7 @@ public sealed record VideoLead(byte[] Webm, byte[] Sound)
         if ((problem = SoundData.LeadProblem(soundEnd)) is not null) return null;
         if (webm is null || WebmInfo.Read(webm) is not { } info || info.Frames < SoundData.LeadFrames)
         {
-            problem = "The second this clip goes on from can’t be read.";
+            problem = "The last second of the clip before can’t be read.";
             return null;
         }
         return WebmJoin.Cut(webm, info.Frames - SoundData.LeadFrames, out problem) is { } end ? new VideoLead(end, soundEnd!) : null;
@@ -27,7 +30,7 @@ public sealed record VideoLead(byte[] Webm, byte[] Sound)
 
     /// <summary>What stops this from being the second a clip of this size goes on from, in words, or null.</summary>
     public string? Problem(int width, int height) =>
-        VideoClips.Problem(Webm, width, height, SoundData.LeadFrames) is { } wrong ? "The second this clip goes on from can’t be read. " + wrong
+        VideoClips.Problem(Webm, width, height, SoundData.LeadFrames) is { } wrong ? "The last second of the clip before can’t be read. " + wrong
         : SoundData.LeadProblem(Sound);
 }
 
