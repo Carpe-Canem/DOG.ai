@@ -167,7 +167,8 @@ public class VideoKindSmokeTests(ITestOutputHelper output)
 
             string[] kept;
             lock (logged) kept = [.. logged];
-            foreach (var word in new[] { "zqxpebbles", "Zqxquiet", Path.GetFileNameWithoutExtension(checkpoint.Path), root })
+            // (The engine says which of DOG.ai's own files it loads, with the models folder's path, with sound and without.)
+            foreach (var word in new[] { "zqxpebbles", "Zqxquiet", Path.GetFileNameWithoutExtension(checkpoint.Path) })
                 Assert.DoesNotContain(kept, l => l.Contains(word, StringComparison.OrdinalIgnoreCase));
             Assert.False(server.IsRunning);
         }
