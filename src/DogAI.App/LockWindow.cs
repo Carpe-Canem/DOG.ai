@@ -17,7 +17,7 @@ namespace DogAI.App;
 /// The lock screen: the only thing DOG.ai shows while its data is locked. Nothing else is running behind it: no database,
 /// no web view, no global key, no model (a tray icon with Quit only, when the tray icon is on). It asks for the password,
 /// offers Windows Hello when that is on for this PC, and lets a forgotten password be replaced through the recovery key.
-/// It wears the look chosen in Settings (copied into <c>lock.json</c>, since the settings themselves are locked away).
+/// It wears the one look, Workbench dark (<c>LockPalette.Workbench</c>).
 ///
 /// The same screen finishes turning the lock on (the database is encrypted the first time the new password is entered
 /// here, so data is never encrypted under a password the owner cannot repeat) and off.

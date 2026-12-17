@@ -4,8 +4,8 @@ namespace DogAI.Core.Search;
 
 /// <summary>
 /// The Settings and Search buttons go back (M14): clicking one while already there (any <c>settings/&lt;category&gt;</c>,
-/// or Search) returns to the last screen that was neither; with nothing remembered it goes to the look's start page
-/// (the empty address: Playhouse's home, a redirect to General in the other looks). <c>MainLayout</c> reports every
+/// or Search) returns to the last screen that was neither; with nothing remembered it goes to the start page
+/// (the empty address, a redirect to General). <c>MainLayout</c> reports every
 /// address with <see cref="Visited"/>; the buttons ask <see cref="Target"/> and <see cref="Title"/>. Memory only, never
 /// saved: a restart starts afresh. Escape is not involved (dialogs and the drawer use it).
 /// </summary>

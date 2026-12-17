@@ -20,7 +20,6 @@ public sealed class AppLock : IAppLock, IDisposable
 {
     private readonly PrivacyLock _lock;
     private readonly ISettingsStore _settings;
-    private readonly AppearanceState _appearance;
     private readonly ChatService _chat;
     private readonly ReadAloud _reader;
     private readonly Dictation _dictation;
@@ -36,7 +35,7 @@ public sealed class AppLock : IAppLock, IDisposable
     private bool _locking;
     private long _startedMs = Environment.TickCount64;
 
-    public AppLock(PrivacyLock privacyLock, ISettingsStore settings, AppearanceState appearance, ChatService chat, ReadAloud reader,
+    public AppLock(PrivacyLock privacyLock, ISettingsStore settings, ChatService chat, ReadAloud reader,
         Dictation dictation, EngineManager engine, DogAI.Hub.DownloadManager downloads, DogAI.Core.Images.IImageEngine pictures, DogAI.Core.Video.VideoQueue queue, DogAI.Core.Video.VideoSession video, ILogger<AppLock> log)
     {
         _video = video;
@@ -44,7 +43,6 @@ public sealed class AppLock : IAppLock, IDisposable
         _pictures = pictures;
         _lock = privacyLock;
         _settings = settings;
-        _appearance = appearance;
         _chat = chat;
         _reader = reader;
         _dictation = dictation;
@@ -52,7 +50,6 @@ public sealed class AppLock : IAppLock, IDisposable
         _downloads = downloads;
         _log = log;
         _timer.Tick += (_, _) => CheckIdle();
-        _appearance.Changed += SaveLook;
     }
 
     public bool CanLock => _lock.CanLock;
@@ -134,6 +131,5 @@ public sealed class AppLock : IAppLock, IDisposable
     public void Dispose()
     {
         _timer.Stop();
-        _appearance.Changed -= SaveLook;
     }
 }

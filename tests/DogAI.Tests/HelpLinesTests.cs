@@ -218,7 +218,7 @@ public class HelpLinesTests
     [Fact]
     public void An_info_button_after_text_stays_on_the_last_word()
     {
-        // M28 step 6: in Fireside the empty Video › Make page's ⓘ fell onto a line of its own. Written after text, an
+        // M28 step 6: in a narrow side panel the empty Video › Make page's ⓘ fell onto a line of its own. Written after text, an
         // InfoButton goes in <span class="hint-tail"> <InfoButton…/></span> (white-space: nowrap), as Hint does it.
         var loose = Directory.GetFiles(Path.Combine(Root, "src", "DogAI.UI"), "*.razor", SearchOption.AllDirectories)
             .Where(f => !f.EndsWith("Hint.razor", StringComparison.Ordinal) && !f.EndsWith("InfoButton.razor", StringComparison.Ordinal))
@@ -233,12 +233,12 @@ public class HelpLinesTests
     public void A_closed_panels_pill_leads_with_the_warning_inside_it()
     {
         // M28 step 6: the Assistant panel starts closed, so its warning (the model file is not on this PC) went unseen; a
-        // warning in a closed panel shows in its summary too (M12). It goes first: Fireside's and Playhouse's narrow side
+        // warning in a closed panel shows in its summary too (M12). It goes first: the narrow side
         // panels cut the pill at its end, and "1 collection · cannot search" lost its warning there.
         Assert.Equal("Model gone · Coder", ChatPanels.Warned("Coder", ChatPanels.ModelGone));
         Assert.Equal("Cannot search · 1 collection", ChatPanels.Warned(ChatPanels.DocumentsSummary(0, 1), ChatPanels.CannotSearch));
         Assert.Equal("Coder", ChatPanels.Warned("Coder", null));
-        Assert.True(ChatPanels.ModelGone.Length <= 13 && ChatPanels.CannotSearch.Length <= 13, "a warning must fit Fireside's narrowest pill");
+        Assert.True(ChatPanels.ModelGone.Length <= 13 && ChatPanels.CannotSearch.Length <= 13, "a warning must fit the side panel's narrowest pill");
 
         var assistant = Ui("Components/Library/AssistantPanel.razor");
         Assert.Contains("Summary=\"@Summary\"", assistant);

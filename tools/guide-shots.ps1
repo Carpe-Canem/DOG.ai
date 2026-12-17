@@ -187,7 +187,7 @@ function Prepare-Home($folder, $links = @()) {
 # Locks the filled folder as Settings > Privacy leaves it before its restart: lock.json beside the still plain database.
 # Written by a pwsh of its own, so this one never holds DogAI.Core.dll open.
 function Lock-Home($password) {
-    $script = "Add-Type -Path '$publish\app\DogAI.Core.dll'; `$f = [DogAI.Core.Privacy.LockFile]::Create('$password').File; `$f.Skin = 'workbench'; `$f.Theme = 'dark'; [IO.File]::WriteAllText('$GuideHome\data\lock.json', `$f.ToJson())"
+    $script = "Add-Type -Path '$publish\app\DogAI.Core.dll'; `$f = [DogAI.Core.Privacy.LockFile]::Create('$password').File; [IO.File]::WriteAllText('$GuideHome\data\lock.json', `$f.ToJson())"
     pwsh -NoProfile -Command $script
     if ($LASTEXITCODE -or -not (Test-Path "$GuideHome\data\lock.json")) { throw "The guide folder could not be locked." }
 }
@@ -326,16 +326,6 @@ foreach ($group in $groups) {
         $steps.Add(@{ shot = $shot.name })
         $steps.Add(@{ eval = "document.getElementById('guide-marks')?.remove(); document.getElementById('guide-nohover')?.remove(); 'unmarked'" })
         foreach ($s in $shot.after) { $steps.Add((Step-Of $s)) }
-        # A shot that changes the look puts back the one a new folder starts with (Workbench, Match Windows), or every shot after it in the
-        # same run would show the look it left.
-        if (($shot.steps | ConvertTo-Json -Depth 5 -Compress) -match 'name=(skin|theme)') {
-            $steps.Add(@{ eval = "Blazor.navigateTo('settings/appearance'); 'GUIDE-NAV'" })
-            $steps.Add(@{ wait = 1200 })
-            $steps.Add(@{ eval = "document.querySelector('input[name=skin][value=workbench]').click(); 'ok'" })
-            $steps.Add(@{ wait = 800 })
-            $steps.Add(@{ eval = "document.querySelector('input[name=theme][value=system]').click(); 'ok'" })
-            $steps.Add(@{ wait = 1200 })
-        }
     }
     $log = & (Join-Path $PSScriptRoot 'walkthrough.ps1') -Exe "$GuideHome\app\DOG.ai.exe" -Portable -OutDir $work -Width $w -Height $h -Port $Port -LockSteps $lockSteps -Steps $steps.ToArray() *>&1 | Out-String -Width 100000
     # The lock screen itself: DOG.ai started again on the now encrypted folder and left at its lock screen.

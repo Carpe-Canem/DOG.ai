@@ -3,9 +3,8 @@
 #
 #   pwsh tools/guide-shots.ps1 -Prepare made-up -Links voice     first: the made-up folder, with the voice models
 #   pwsh tools/guide-read.ps1                                    walk, save the text, compare
-#   pwsh tools/guide-read.ps1 -Skin fireside-dark -Shots         the same walk in another look (workbench | fireside |
-#                                                                playhouse, then dark | light), a picture of each screen
-#   pwsh tools/guide-read.ps1 -Width 700 -Skin workbench-dark -Shots     at a narrow page
+#   pwsh tools/guide-read.ps1 -Shots                             the same walk with a picture of each screen
+#   pwsh tools/guide-read.ps1 -Width 700 -Shots                  at a narrow page (there is one look since M42)
 #   pwsh tools/guide-read.ps1 -CompareOnly                       compare again with the text saved by the last walk
 #
 # What it writes into -Out (never into the repo): <screen>.txt (what is visible, every text on the page hidden parts
@@ -21,7 +20,6 @@
 param(
     [string]$Out = 'D:\Apps\guide-read',
     [int]$Width = 1400,
-    [string]$Skin = '',
     [switch]$Shots,
     [switch]$CompareOnly,
     [string]$GuideHome = 'D:\Apps\DOG.ai',
@@ -60,10 +58,6 @@ window.W = {
     $steps.Add(@{ eval = $helpers })
     # Opening DOG.ai loads the General default by itself: the message box says when it is in.
     $steps.Add(@{ eval = '(async () => { for (let i = 0; i < 120; i++) { if (document.querySelector(".composer textarea")?.placeholder?.startsWith("Message")) return "model in"; await W.sleep(500); } return "not loaded"; })()' })
-    if ($Skin) {
-        $skinName, $theme = $Skin -split '-'
-        $steps.Add(@{ eval = "(async () => { await W.go(`"settings/appearance`", `"#settings-search`"); document.querySelector(`"input[name=skin][value=$skinName]`").click(); await W.sleep(800); document.querySelector(`"input[name=theme][value=$theme]`").click(); await W.sleep(1000); return `"look $Skin`"; })()" })
-    }
     function Screen($name, $js) {
         $steps.Add(@{ eval = "(async () => { $js; return 'ok $name'; })()" })
         $steps.Add(@{ eval = 'W.dump()'; save = (Join-Path $Out "$name.txt") })

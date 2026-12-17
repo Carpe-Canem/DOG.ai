@@ -53,7 +53,7 @@ html, body { margin: 0; height: 100%; background: #16181c; }
 /* A speaker colour must never look like plain speech (the accent), or a story's unsure lines read as that character's.
    Where one would, it is swapped for a spare: lime #b5e05a or cyan #4fd6e0 in dark, teal #1f6e7a or plum #8a2a72 in
    light. Chosen by measured colour difference (CIEDE2000 at least 19 from the accent, 17 from each other) and at least
-   4.5:1 contrast. Playhouse's accent follows the screen, so only the screens that show speaker colours are covered. */
+   4.5:1 contrast. */
 .shell.skin-workbench { --say-4: #b5e05a; --say-6: #4fd6e0; }
 
 .shell *, .shell *::before, .shell *::after { box-sizing: border-box; }
@@ -837,7 +837,7 @@ button.lora-head:hover, button.lora-head:focus-visible { color: var(--text); }
 .kept-foot { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; }
 .kept-foot:empty { display: none; }
 /* The large view fits the window whatever its facts and buttons take (two lines of facts and two rows of buttons in a
-   narrow window, more in Playhouse): the picture is the one part that gives way, down to 160 px. */
+   narrow window): the picture is the one part that gives way, down to 160 px. */
 .kept-view .modal-body { display: flex; flex-direction: column; }
 .kept-view .modal-body > * { flex: none; }
 .kept-view .modal-body > .picture-large { flex: 0 1 auto; min-height: 160px; object-fit: contain; }
@@ -1142,8 +1142,8 @@ kbd { display: inline-block; padding: 0 5px; border: 1px solid var(--line); bord
    chats, stories, Images, Video and Documents; Models' Default models, Folders, Test picture and Other files), every plain
    panel of a side panel (Models, Documents, Kept pictures and videos), and every section of a Settings category. The
    heading is in normal case with an icon; a closed fold's summary is a pill on the right; an open fold has a stripe on its
-   left. Each look draws them with its own tokens (default 8). The rules start with .shell so they outrank a look's own
-   .panel (Fireside's line above each panel): keep a new rule here at least as specific. */
+   left. The look draws them with its own tokens (default 8). The rules start with .shell so they outrank the look's own
+   .panel: keep a new rule here at least as specific. */
 .shell .fold, .shell .aside .panel, .shell .settings > section {
   padding: 0; border: 1px solid var(--card-line); border-radius: var(--card-radius); background: var(--card-bg); }
 .shell .aside .fold, .shell .aside .panel { margin: 0 0 8px; }
@@ -1180,7 +1180,7 @@ kbd { display: inline-block; padding: 0 5px; border: 1px solid var(--line); bord
 .seg label.active, .seg button.active { font-weight: 700; box-shadow: 0 1px 2px rgb(0 0 0 / .28), inset 0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent); }
 .seg label:not(.active):hover, .seg button:not(.active):not(:disabled):hover { color: var(--text); background: var(--surface2); }
 .page-tab.active { border-bottom-width: 3px; padding-bottom: 6px; }
- /* a pill with no line: the same height as the others */
+ /* a sub-tab pill: the same height as the others */
 .page-tabs.sub .page-tab.active { border-bottom-width: 1px; padding-bottom: 3px; background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 600; }
 .shell.skin-workbench .li.active { box-shadow: inset 3px 0 0 var(--accent); }
 
