@@ -69,7 +69,7 @@
      "title": "Settings › Appearance",
      "spots": [
       ["#look-label", "DOG.ai has three looks: **Workbench**, **Fireside** and **Playhouse**. This tour shows Workbench, so in the others a few things sit elsewhere."],
-      ["#theme-label", "Pick **Dark** or **Light**, or **Match Windows** to follow your PC."],
+      ["#theme-label", "Pick Dark or Light, or Match Windows to follow your PC."],
       ["#settings-search", "Type here to find any setting by its name."]
      ]
     }
@@ -141,7 +141,7 @@
      "spots": [
       [".editor-tabs [data-tab=looks]", "**Looks and voice** says how the character is drawn and how they sound."],
       ["#looks-tags", "Every picture of Biscuit starts with these words, exactly as you typed them."],
-      ["#looks-from-portrait", "**Draft from the portrait** has a model that sees pictures write the looks from the character's picture."],
+      ["#looks-from-portrait", "**From portrait** has a model that sees pictures write the looks from the character's picture."],
       ["#voice-own-speed", "**Speed of this voice** sets how fast the voice picked above talks, everywhere. That voice reads their replies aloud."],
       ["#editor-save", "**Save** keeps the card. If you leave without saving, DOG.ai keeps your typing until it closes."]
      ]
@@ -211,7 +211,7 @@
      "spots": [
       ["#fold-story-outline", "In a written story you're the author. The model writes passage by passage and follows your **Outline**."],
       ["#composer-send", "Say what should happen next, or leave the box empty, and press **Write next**. **Rewrite** under a passage tries it again."],
-      ["#fold-story-export", "**Save a copy** saves the story as **Markdown**, a **Web page** or an **EPUB**. The web page and the EPUB keep its pictures."]
+      ["#fold-story-export", "**Export** saves the story as **Markdown**, a **Web page** or an **EPUB**. The web page and the EPUB keep its pictures."]
      ]
     }
    ]

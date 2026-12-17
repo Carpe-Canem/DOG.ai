@@ -85,7 +85,7 @@ The three below are off until you turn them on.
 
 ### About
 
-**About this install** shows the version, where DOG.ai keeps its data and its models, whether it is online, and how
+**About** shows the version, where DOG.ai keeps its data and its models, whether it is online, and how
 many connections it refused since it started:
 
 ![Settings, About](img/settings-and-help/settings-about.png)

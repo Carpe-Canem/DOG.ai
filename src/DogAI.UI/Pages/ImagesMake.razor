@@ -205,7 +205,7 @@ else
                 }
                 else
                 {
-                    <button class="btn primary" id="images-draw" disabled="@(Problems.Count > 0)" title="@(Problems.Count > 0 ? ScreenNames.Plain(string.Join(" ", Problems)) : "Draw what is typed")"
+                    <button class="btn primary" id="images-draw" disabled="@(Problems.Count > 0)" title="@(Problems.Count > 0 ? ScreenNames.Plain(string.Join(" ", Problems)) : "Generate what is typed")"
                             @onclick="DrawAsync">@(_controls.Count > 1 ? $"Generate {_controls.Count}" : "Generate")</button>
                 }
             </div>

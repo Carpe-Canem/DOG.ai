@@ -168,7 +168,7 @@
     { "name": "picture-maker", "page": "images", "folder": "made-up", "kind": "plain", "address": "story", "waitFor": ".list .li", "width": 1400, "height": 860, "shows": ["characters"],
       "steps": [ {"eval": "[...document.querySelectorAll('a.li')].find(a => a.querySelector('.li-title')?.textContent.trim() === 'The Island Ferry')?.click(); 'opened'"},
         {"wait": 2000},
-        {"eval": "[...document.querySelectorAll('button.illustrate')].find(b => b.textContent.includes('Redraw')).click(); 'redraw'"},
+        {"eval": "[...document.querySelectorAll('button.illustrate')].find(b => b.textContent.includes('Regenerate')).click(); 'redraw'"},
         {"eval": "(async () => { for (let i = 0; i < 150; i++) { if (document.querySelector(\"#maker-use\")) return 'ready'; await new Promise(r => setTimeout(r, 200)); } return 'GUIDE-TIMEOUT #maker-use'; })()"},
         {"wait": 1500} ],
       "marks": ["#maker-draw", "#maker-again", "#maker-larger", "#maker-edit", "#maker-use"] },

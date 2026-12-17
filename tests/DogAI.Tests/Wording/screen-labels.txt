@@ -2,12 +2,10 @@
 # ScreenNamesTests: a name set apart in wording must be one of these, a literal label in a .razor file, a Settings or
 # Models name, or listed in ScreenNamesTests.Unwalked. Made again with the script; never edited by hand.
 +
-ASSISTANTS
+ANIMA CHECKPOINTS
 About
 About Mara
-About clips
-About this install
-Adam (American English, male)
+About fit
 Add
 Add a character…
 Add a folder…
@@ -16,30 +14,22 @@ Add a group greeting
 Add an entry
 Add files…
 Add picture
+Add text…
 Add the full tag list…
-Add to queue
 Advanced
 Adventure rules
-Alex (Brazilian Portuguese, male)
-Alex (Spanish, male)
-Alice (British English, female)
 Align Your Steps
 All
-Alloy (American English, female)
-Alpha (Hindi, female)
-Alpha (Japanese, female)
-Also find earlier passages that matter to what happens next
-Also find older messages that matter to the newest one
 Always included
-Animate…
+Answer now | Answer now (beside Stop) ends the thinking and makes the model answer.
 Anyone
-Aoede (American English, female)
-Appearance
 Arabic
-Ask anything
 Assistant
+AssistantNone
+Assistants
 Assistants and prompts
 Author's note
+Author's noteNone
 Back to chats
 Back up now…
 Backup
@@ -47,67 +37,71 @@ Backup and restore
 Balanced
 Balanced (the default)
 Basics
-Bella (American English, female)
-Beta (Hindi, female)
-Better
 Biscuit
 Biscuit and Mara
 Biscuit's lore
 Branch map
 Browse Hugging Face
+Bubbles
 By name
 CHARACTERS
 CHAT ENGINE
 CHAT ENGINE UPDATES
 CHATS
 CHECKPOINTS
-COLLECTIONS
 Cancel
-Carrying
+Carrying one per line
 Cast
 Cast One per line, the main character (you) first.
 Change
 Characters
 Chat models
+Chats
 Chats and stories
 Check tags
 Checkpoint
 Checkpoints
 Chinese
 Choose a file…
+Choose a model
+Clear summary
 Clip skip
 Close
 Coastal walk this weekend
 Coder
-Color spoken lines and actions
+Collections
+Color dialogue and actions
 Connection
+Connection | Requires your Hugging Face token. Accept its license on its Hugging Face page first, then add your token under Connection.
 Context size
 Continue
 Copy passage
+Create
+Create a voice…
+Create another like this
 Create character
 Create story
 Creative
 Creator
-Creator's notesNever sent to the model.
+Creator's notesThe model never sees these.
 Crop
 DDIM
 DETAIL
 DOCUMENT SEARCH
 DRY
-Daniel (British English, male)
-Dark
 David Desktop (English (United States), male)
 Default models
+Default quality
+Default size
 Default voice
 Delete
 Delete chat
 Delete collection
 Delete story
-Delete the video model…
 Delete…
 Description
-Description One line for the list.
-Description Optional; the character sees it.
+Description Optional. The character sees it.
+Description The list shows this line under the name.
 DescriptionThe most important part.
 Detect it each time
 Discrete
@@ -115,35 +109,29 @@ Do it
 Document search
 Document search model
 Documents
-Dora (Brazilian Portuguese, female)
-Dora (Spanish, female)
+DocumentsNone
 Download
+Download the text encoder
 Downloads
 Draft
-Draft from the description
-Draft from the portrait
 Draft the card
 Draft the story bible
-Generate
-Draw a test picture
-Draw it larger, then refine it
+Duplicate
 Dutch
 EPUB
 EXTRA TAGS
-Echo (American English, male)
 Edit
 Edit Biscuit
 Edit styles…
 Editor
-Emma (British English, female)
 Engine default
 Engines
 English
 Enlarge by
 Enlarge only
 Enlarge with
+Enlarge, then refine
 Entries can bring in other entries
-Eric (American English, male)
 Euler
 Euler a
 Every checkpoint
@@ -152,124 +140,121 @@ Everyone in turn
 Example dialogueStart each one with <START>.
 Explicit
 Exponential
+Export
+Export JSON
+Export card
+Export markdown
+ExportMarkdown, web, EPUB
+Export…
 Extra instructions
+Extra instructionsNone
 Extra tags
 FILES
-Fable (British English, male)
-Facts
-Faster
-Fenrir (American English, male)
+Facts one per line
 Ferry times to the island
-Final instructionAdded after everything else.
+Final instructionDOG.ai adds this after everything else.
 Fine
 First message
 Folder
 Folders
-Clear summary
 French
 From a picture
-From the first frame
+From description
+From portrait
 From words
 GENERAL
-GROUP CHATS
 General
+Generate
+Generate a test picture
 Generate picture
 Genre
-George (British English, male)
 German
 Get models
 Get models › Video
+Get models › Voice
 Go online
 Go online to browse
-Gongitsune (Japanese, female)
+Go online | Go online at the top of this page to check for newer engines.
+Go online | Go online at the top of this page to check it.
+Go online | Press Go online at the top. Leaving Models goes offline again.
 Graphics memory
+Group chats
 Guidance
 Harbour seeded loaf
-Heart (American English, female)
 Height
 Heun
 Hindi
 Hires fix
-About fit
-How it was drawn
+Hires fixOff
 How it works
+How it worksEverything stays on this PC
 IMAGE MODELS FOLDER
 INSTALLED MODELS
 Image models folder
 Images
+Images › Upscale | An upscaler: Images › Upscale makes a picture four times larger with it.
 Import
 Import lore…
+Installed
+Installed › Chat models › Default models
+Installed › Pictures
+Installed › Video
+Installed › Voice
 Instructions
-Instructions Sent ahead of every chat it starts.
+InstructionsNone
 Interactive adventure
-Isabella (British English, female)
+Interface size
 Italian
 Japanese
-Jessica (American English, female)
 Jump to… Ctrl+K
 Karras
-Save
-Kept picture
-Saved pictures
-Kept video
-Saved videos
-Keywords Separated by commas.
+Keywords Separate them with commas.
 Kitchen
-Kore (American English, female)
 Korean
-Kumo (Japanese, male)
 LCM
 LISTENING
 LORAS
 Lanczos
+Larger
 Largest first
 Latent
-Lewis (British English, male)
-Liam (American English, male)
-Light
-Light or dark
-Lily (British English, female)
 Listen
 LoRAs
-Load
+LoRAsNone
+Load a model to start
 Location
 Lock DOG.ai with a password…
-Look
-Refresh
 Looks and voice
 M
-MODELS
 Main instructionLeave empty to use DOG.ai's default.
-Create
-Duplicate
-Create a voice…
-Faster
-Larger
-Create another like this
 Manage collections
 Mara
 Markdown
-Match Windows
 Match capitals exactly
-Re-measure
 Members
+MembersBiscuit and Mara
 Memory
+MemoryOn
+MemoryOn · summary written
 Messages
 Messages searched
-Michael (American English, male)
 Min-P
 Model
-Model Optional; you are asked before a model is swapped.
+Model Optional. DOG.ai asks before swapping models.
 Models
+Models | Press Go online at the top. Leaving Models goes offline again.
+Models › Get models › Pictures
+Models › Get models › Video
 Models › Get models › Voice
-Models › On this PC › Chat models
-Models › On this PC › Chat models › Default models
-Models › On this PC › Pictures
-Models › On this PC › Voice
+Models › Installed › Chat models
+Models › Installed › Chat models › Default models
+Models › Installed › Pictures
+Models › Installed › Video | Before a checkpoint is used, DOG.ai makes its own copy of it and runs that. The sound parts go into a file of their own beside the copy. Together they’re almost
 Most tokens for lore
 Mute
+NAMES:
 Name
-Name For you; not sent to the model.
+Name For you. The model never sees it.
 Natural
 Needs a second keyword
 Negative
@@ -287,31 +272,21 @@ New seed
 New story
 Newest file first
 Next passage goes in
-Nezumi (Japanese, female)
-Nicola (Italian, male)
-Nicole (American English, female)
 No default
 No limit
 Noisy room: only clear, loud speech
 None
 Normal
 Notes
-Nova (American English, female)
+OPTIONAL DOWNLOADS
 Off
-Omega (Hindi, male)
 On
-Installed
-On this PC › Chat models › Default models
-On this PC › Pictures
-On this PC › Video
-On this PC › Voice
-Onyx (American English, male)
 Open
 Open folder
+Open the checkpoints folder
 Order
 Outline
 PICTURE ENGINE
-PROMPTS
 Personality
 Personality and scenario
 Pick automatically
@@ -325,103 +300,105 @@ Polish
 Portuguese
 Precise
 Premise Who, what they want, what stands in the way.
+Prepare | Before a checkpoint is used, DOG.ai makes its own copy of it and runs that. The sound parts go into a file of their own beside the copy. Together they’re almost
 Priority
 Privacy
 Prompt
-Psi (Hindi, male)
-Puck (American English, male)
+Prompt and settings
+Prompts
 Quality
-Quality to start at
 Questionable
-Quick
 Quiet room: pick up soft voices
-RECOMMENDED DOWNLOAD
 RECOMMENDED DOWNLOADS
+Re-measure
 Reading
+Recall earlier passages
+Recall older messages
 Recommended
-Regenerate
-Redraw it at
-Regenerate larger
 Reference documents
+Reference documentsNone
+Refresh
+Refresh | None yet. Put video LoRAs in the folder below, then press Refresh.
+Regenerate
+Regenerate larger
 Remove
+Remove…
 Repetition penalty
 Restore from a backup…
 Review code
-River (American English, female)
 Roll dice
 Russian
 S
-SETTINGS
 SGM uniform
-STORIES
 STORY
 STYLE
 Saltmere visitor notes
 Sam
+Same seed
+Same seed | DOG.ai draws it as a new try. Same seed under Seed keeps the picture close.
 Sampler
 Sampling
-Santa (American English, male)
-Santa (Brazilian Portuguese, male)
-Santa (Spanish, male)
-Sara (Italian, female)
-Sarah (American English, female)
 Save
-Save a copy
-Save as JSON
-Export…
-Save as card
-Save as markdown
 Save lore
-Save these as… The same name replaces.
+Saved picture
+Saved pictures
 Saved prompts
+Saved video
+Saved videos
 ScenarioWhere and when the chat takes place.
 Scene and instructions
+Scene and instructionsNone
 Scheduler
 Seagulls
 Search
 Seed
+Seed | DOG.ai draws it as a new try. Same seed under Seed keeps the picture close.
+SeedNew each time
 Send
 Sensitive
-Sentence
 Settings
 Settings › Voice
 Shape
 Show in folder
 Simple
-Siwis (French, female)
 Size
-Sky (American English, female)
+Size of everything in the window
 Small
 Spanish
+Speech
 Square
 Standard
 Start a story
-Start from a picture…
-Start pictures at
 Start the group chat
 State
-Stats
+StateNorth cliffs, Gull Island
 Steps
+Stop | Answer now (beside Stop) ends the thinking and makes the model answer.
+Stories
 Story
 Story bible
+StoryInteractive adventure
+StoryWritten story
 Strength
 Style
 Style for new chats
 Style guide Rules for the prose.
+StyleBalanced
 Styles
 Summarize text
 Swedish
 TCD
+TEXT-CAPABLE MODELS
 TRY A SEARCH
 Tags
 Tall
-Tebukuro (Japanese, female)
 Temperature
 Tense
 Test picture
 Test pictureA check that drawing works, with a fixed subject
 Text
 Text A blank is [[name]], or [[name|a default]].
+Text-capable models
 The Crumb & Collar
 The Island Ferry
 The Lighthouse Cat
@@ -431,37 +408,46 @@ Thinking in General
 Thinking in character and group chats
 Thinking in stories
 This chat
+This chatName, folder, delete
 This story
-Times
+This storyName, delete
+Thought
 Title
 Tone
 Top-K
 Top-P
 Translate
 Try again
-Try listening
 Turkish
 Turn into a story
 Turn order
+Turn orderNatural
 Tutor
 Ukrainian
 Uncensored versions
 Unload all
 Upscale
 Upscale…
+Use current picture
 Use for new chats
-Use the picture shown
+Use the general speed
 Use this picture
 Use this style
 VAE
+VIDEO LORA FOLDER
+VIDEO LORAS
+VIDEO MODELS
+VIDEO MODELS FOLDER
 VOICE ENGINE
 VOICES
 Version
 Video
+Video LoRA folder
+Video LoRAs
+Video models folder
 Voice
 Web page
 What it's for
-What the clip should show
 Where is this harbour?
 Whichever model is loaded
 Who answers when you write?
@@ -473,29 +459,22 @@ Windows
 Windows default
 World The setting, and the facts and rules that matter.
 World and style
-Write a prompt from it…
-Write it
-Write it for me
+Write
+Write a prompt from this…
+Write for me
 Write for me…
 Write my reply
 Write next
 Written story
 XTC chance
 XTC threshold
-Xiaobei (Mandarin Chinese, female)
-Xiaoni (Mandarin Chinese, female)
-Xiaoxiao (Mandarin Chinese, female)
-Xiaoyi (Mandarin Chinese, female)
 You are
+You areSam
 You choose
 You choose. You pick who speaks, under the message box.
 Your hardware
 Your personas
 Your voices
-Yunjian (Mandarin Chinese, male)
-Yunxi (Mandarin Chinese, male)
-Yunxia (Mandarin Chinese, male)
-Yunyang (Mandarin Chinese, male)
 Zira Desktop (English (United States), female)
 after the description
 before the description

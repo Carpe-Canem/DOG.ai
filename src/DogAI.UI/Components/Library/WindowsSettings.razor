@@ -11,7 +11,7 @@
         </label>
         <label class="check" id="set-close-to-tray">
             <input type="checkbox" checked="@s.CloseToTray" disabled="@(!s.TrayIcon)" @onchange="e => SaveAsync(s with { CloseToTray = e.Value is true })" />
-            <span>Close to tray there <Hint Inline Tip="A loaded model stays loaded until it times out." About="closing">Quit in the icon's menu really exits.</Hint></span>
+            <span>Close to tray <Hint Inline Tip="A loaded model stays loaded until it times out." About="closing">Quit in the icon's menu really exits.</Hint></span>
         </label>
         <div id="set-dictate-anywhere">
             <label class="check">

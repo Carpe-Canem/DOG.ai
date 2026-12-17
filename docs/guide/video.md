@@ -57,7 +57,7 @@ last four are held). Under it:
 A clip is five seconds. To go on, press **Continue the clip**: its last frame becomes the next clip's first frame.
 Change the sentence to say what happens next, or the clip repeats the same motion, and press **Draw**.
 
-When that clip is done it has **Join with previous**: the two become one video of ten seconds, added to the
+When that clip is done it has **Join with the clip before**: the two become one video of ten seconds, added to the
 strip as a new clip beside them (the two stay as they are). A third clip can be joined the same way, to fifteen
 seconds; that is the most one video holds. At each join the picture softens in one step and jumps a little, and each
 continued clip is a little softer than the one before and drifts further from the first picture: after two it shows.

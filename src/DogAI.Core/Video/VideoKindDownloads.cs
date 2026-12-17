@@ -327,7 +327,7 @@ public static class LtxWords
         ? $"The copy needs about {Sizes.Gb(copyBytes)} on the disk, and {Sizes.Gb(free)} is free there."
         : LtxCheckpoints.TooLittleDisk(copyBytes, free) + " Make room on that disk first.";
 
-    public const string CopyWhileMaking = "A video is being made. Prepare when it has finished.";
+    public const string CopyWhileMaking = "A video is being made. Prepare it when the video has finished.";
 
     public const string CopyWhileCopying = "DOG.ai is making the copy of another checkpoint. It makes one at a time.";
 

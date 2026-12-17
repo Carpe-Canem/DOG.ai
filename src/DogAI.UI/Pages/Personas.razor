@@ -119,7 +119,7 @@
 {
     <PictureMaker Title="@($"Picture of {(_form.Name.Trim().Length > 0 ? _form.Name.Trim() : "you")}")" OwnerKind="@PictureOwners.Persona" OwnerId="@_form.Id"
                   Pending="_portrait" People="@([(_form.Name.Trim(), _looks)])" Plan="PlanPortrait" OnUse="UseGeneratedAsync" OnClose="() => _making = false"
-                  Intro="Generate picture asks the chat model to plan a picture of you from your description, then draws it." />
+                  Intro="Generate asks the chat model to plan a picture of you from your description, then draws it." />
 }
 
 @if (_picked is not null)

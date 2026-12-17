@@ -107,7 +107,7 @@ put it in the image models folder.
 
 - **Checkpoints:** each checkpoint DOG.ai found, its family (Illustrious, NoobAI, Pony, SDXL) and the settings it
   draws with. **Settings** opens its card (sampler, steps, guidance, clip skip, VAE, the words for each rating, style
-  LoRAs); **Set as default** makes it the one pictures in chats and stories use. **Test picture** draws a fixed
+  LoRAs); **Draw with this** makes it the one pictures in chats and stories use. **Test picture** draws a fixed
   subject to check that drawing works, with one LoRA if you pick one. Style LoRAs and the test picture's LoRA are
   picked with the same find box as in Images: what is chosen is listed above it, with a × to stop using it.
 - **LoRAs** (**Models › Installed › Pictures › LoRAs**): one line for each LoRA: its star, its name, then its

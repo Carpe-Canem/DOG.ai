@@ -45,7 +45,7 @@ Under each passage:
 
 - **Rewrite** writes the passage again; the earlier version is kept.
 - **Continue** carries on the last passage, **Edit** changes its text.
-- **Illustrate** draws a picture of the passage, shown above it (here, the cliffs); **Regenerate picture** draws another.
+- **Illustrate** draws a picture of the passage, shown above it (here, the cliffs); **Redraw picture** draws another.
   It needs the picture model (see [Images](images.md)).
 - **Go back to here** returns to an earlier moment to choose again. The path you took stays on the map.
 

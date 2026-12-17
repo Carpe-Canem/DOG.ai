@@ -93,7 +93,7 @@ window.W = {
     Screen 'images-saved' 'await W.go("images", "#images-prompt"); await W.click("#images-saved")'
     Screen 'images-kept' 'await W.go("images/kept", ".kept-item"); await W.click(".kept-item"); await W.wait("#kept-large")'
     Screen 'images-upscale' 'await W.go("images/kept", ".kept-item"); await W.click(".kept-item"); await W.wait("#kept-upscale"); await W.click("#kept-upscale"); await W.sleep(2500)'
-    Screen 'images-maker' 'await W.go("story", ".list .li"); await W.item("The Island Ferry"); const b = [...document.querySelectorAll("button.illustrate")].find(b => b.textContent.includes("Redraw")); b.click(); await W.wait("#maker-use"); await W.sleep(1500); await W.click("#maker-edit")'
+    Screen 'images-maker' 'await W.go("story", ".list .li"); await W.item("The Island Ferry"); const b = [...document.querySelectorAll("button.illustrate")].find(b => b.textContent.includes("Regenerate")); b.click(); await W.wait("#maker-use"); await W.sleep(1500); await W.click("#maker-edit")'
     Screen 'video-make' 'await W.go("video", "#video-prompt")'
     Screen 'video-write' 'await W.go("video", "#video-prompt"); await W.click("#video-write")'
     Screen 'video-kept' 'await W.go("video/kept", ".kept-clip"); await W.click(".kept-clip"); await W.wait("#kept-clip-player"); await W.sleep(1200)'

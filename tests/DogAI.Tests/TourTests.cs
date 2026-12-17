@@ -182,6 +182,7 @@ public class TourTests
     private static readonly Dictionary<string, string> BuiltInCode = new()
     {
         ["Read aloud"] = "src/DogAI.UI/Components/Chat/ReadAloudButton.razor",
+        ["Animate…"] = "src/DogAI.UI/Components/Video/AnimateButton.razor",
         ["Illustrate"] = "src/DogAI.UI/Components/Chat/ChatThread.razor",
         ["Regenerate picture"] = "src/DogAI.UI/Components/Chat/ChatThread.razor",
         ["Lore"] = "src/DogAI.UI/Pages/Characters.razor",

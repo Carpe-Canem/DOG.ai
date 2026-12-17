@@ -150,7 +150,7 @@ picture maker. There the chat model plans the picture from what is written, from
 about them (how they are built, how tall, what they are when not human) and from the people's **Looks** (see
 [Characters](characters.md)), DOG.ai builds the prompt from that plan, and the picture model draws it. A person's
 **Looks** go in first, exactly as you wrote them; the plan may add a few lasting features their card describes that
-the **Looks** do not say (never another hair or eye colour). Here it is opened with **Regenerate picture** on a story's
+the **Looks** do not say (never another hair or eye colour). Here it is opened with **Redraw picture** on a story's
 picture:
 
 ![The picture maker, holding the picture in use](img/images/picture-maker.png)
@@ -175,13 +175,13 @@ names. Tries stay in memory only until you use one.
 
 **Checkpoint** is the one the picture maker starts on (it is also the Pictures default in [Models](models.md)).
 
-1. **Quality to start at:** Draft, Standard or Fine. Each picture can be drawn again at another quality.
-2. **Start pictures at:** Small (faster, and leaves more room for the chat model) or Normal. It is also where the
+1. **Default quality:** Draft, Standard or Fine. Each picture can be drawn again at another quality.
+2. **Default size:** Small (faster, and leaves more room for the chat model) or Normal. It is also where the
    Images section's size starts.
-3. **Rating pictures aim for:** General, Sensitive, Questionable or Explicit. The chat model plans to it and DOG.ai
+3. **Rating:** General, Sensitive, Questionable or Explicit. The chat model plans to it and DOG.ai
    adds the checkpoint's word for it; the words for the ratings above it go into the negative prompt. Checkpoints do
    not always obey. The Images section sends your prompt as you typed it, without rating words.
-4. **Show me the prompt before drawing:** the picture maker shows the planned prompt, and the place and light it
+4. **Review the prompt first:** the picture maker shows the planned prompt, and the place and light it
    chose, before it draws, so you can change them.
 
 [Back to the contents](README.md)

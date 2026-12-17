@@ -82,7 +82,7 @@
             else
             {
                 <button class="btn primary" id="writer-write" disabled="@(WriteBlocked is not null)"
-                        title="@(WriteBlocked is not null ? ScreenNames.Plain(WriteBlocked) : (Session.FromPicture ? "The model looks at the picture" : "Ctrl+Enter"))" @onclick="WriteAsync">@(_draft is null ? "Write" : "Write again")</button>
+                        title="@(WriteBlocked is not null ? ScreenNames.Plain(WriteBlocked) : (Session.FromPicture ? "The model looks at the picture" : "Ctrl+Enter"))" @onclick="WriteAsync">@(_draft is null ? "Write it" : "Write it again")</button>
             }
             <span class="small" id="writer-status" role="status">@(Blocked ?? _status)</span>
         </div>

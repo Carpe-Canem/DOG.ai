@@ -90,7 +90,7 @@
                             <button @onclick="() => StartEdit(m)">Edit</button>
                             @if (m.Content.Trim().Length > 0)
                             {
-                                <button class="illustrate" title="@(PictureOf(m) is null ? "Draw a picture of a moment in this passage" : "Draw another picture for this passage")"
+                                <button class="illustrate" title="@(PictureOf(m) is null ? "Generate a picture of a moment in this passage" : "Generate another picture for this passage")"
                                         @onclick="() => _pics?.Illustrate(m)">@(PictureOf(m) is null ? "Illustrate" : "Regenerate picture")</button>
                             }
                             <button disabled="@(!Engine.IsReady)" title="Write this passage again. The earlier version is kept." @onclick="() => Run(() => Chat.RegeneratePassageAsync(m.ConversationId, m.Id))">Rewrite</button>

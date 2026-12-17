@@ -1469,7 +1469,7 @@ public static class VideoPanels
         $"Clips are {LengthRange(model)} long, at {(VideoKinds.Of(model)?.Fps ?? 24).ToString(CultureInfo.InvariantCulture)} frames a second, {(VideoSound.Shown(model) ? "with or without sound" : "without sound")}.";
 
     public const string AboutClipsMore =
-        "DOG.ai sets the chat model aside while a clip is made, and it comes back with your next message. Clips aren’t saved until you save one. Saved clips stay in DOG.ai, locked with the rest of your data when the lock is on.";
+        "DOG.ai sets the chat model aside while a clip is made, and it comes back with your next message. Clips aren’t saved until you press **Save**. Saved clips stay in DOG.ai, locked with the rest of your data when the lock is on.";
 
     /// <summary>Behind the ⓘ of the Shape group.</summary>
     public const string ShapeMore = "DOG.ai’s own picture sizes, so a picture drawn in **Images** can start a clip without being cut.";
