@@ -356,6 +356,8 @@
         foreach (var p in _items.Where(p => (!_src.ContainsKey(p.Id) || _smaller.Contains(p.Id)) && !_failed.Contains(p.Id) && !_repairing.Contains(p.Id)).ToList())
         {
             if (_disposed) return;
+            // Another loop (Show more, a new search) may have done it since this list was taken.
+            if (_repairing.Contains(p.Id) || _failed.Contains(p.Id) || (_src.ContainsKey(p.Id) && !_smaller.Contains(p.Id))) continue;
             _repairing.Add(p.Id);
             try
             {

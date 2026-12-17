@@ -41,7 +41,7 @@ public static class PicturePreview
 {
     /// <summary>The longest side a preview is made with, in pixels. A picture smaller than this is not enlarged.</summary>
     /// <remarks>
-    /// 768 since M43 (384 before): enough for a tile at 200 % zoom on a screen at Windows' 150 %. Previews kept at the
+    /// 768 since M43 (384 before): at 200 % zoom on a screen at Windows' 150 % no tile is stretched but a portrait one in a two-column window (1.17 at most). Previews kept at the
     /// old size are made again when they are shown (<see cref="MadeSmaller"/>).
     /// </remarks>
     public const int Side = 768;

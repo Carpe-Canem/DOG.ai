@@ -669,7 +669,7 @@ public sealed class ImagesCoreTests : IDisposable
     [Fact]
     public void A_preview_is_the_shape_of_its_picture_and_small()
     {
-        // 768 since M43: enough for the widest tile at 200 % zoom on a screen at Windows' 150 %.
+        // 768 since M43 (384 before): sharp tiles at 200 % zoom, but a portrait one in a two-column window (1.17 at most).
         Assert.Equal((525, 768), PicturePreview.SizeFor(832, 1216));
         Assert.Equal((768, 525), PicturePreview.SizeFor(1216, 832));
         Assert.Equal((768, 768), PicturePreview.SizeFor(1024, 1024));

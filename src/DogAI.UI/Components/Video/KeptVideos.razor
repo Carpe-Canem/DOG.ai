@@ -247,6 +247,8 @@
         foreach (var c in _items.Where(c => (!_src.ContainsKey(c.Id) || _smaller.Contains(c.Id)) && !_failed.Contains(c.Id) && !_repairing.Contains(c.Id)).ToList())
         {
             if (_disposed) return;
+            // Another loop (Show more, a new search) may have done it since this list was taken.
+            if (_repairing.Contains(c.Id) || _failed.Contains(c.Id) || (_src.ContainsKey(c.Id) && !_smaller.Contains(c.Id))) continue;
             if (_src.ContainsKey(c.Id) && (Session.IsMaking || Queue.IsRunning)) continue;
             _repairing.Add(c.Id);
             try
