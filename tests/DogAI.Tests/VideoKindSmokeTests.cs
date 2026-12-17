@@ -94,6 +94,104 @@ public class VideoKindSmokeTests(ITestOutputHelper output)
     /// <summary>Optional: an LTX LoRA's path inside that folder's <c>loras</c>. The test writes a copy of it with weights of zero.</summary>
     public const string LtxLoraVariable = "DOGAI_TEST_LTX_LORA";
 
+    /// <summary>
+    /// A clip with its sound from the real engine (M40), by DOG.ai's own script: the same picture as without, another
+    /// clip that goes on from its last second, the two joined and written as one file with sound. With
+    /// <see cref="LtxLoraVariable"/> set, also through a LoRA whose name has letters of other alphabets (its path is in
+    /// the script's text). About five minutes; needs a checkpoint with its sound parts.
+    /// </summary>
+    [Fact]
+    public async Task Ltx_makes_a_clip_with_its_sound_and_another_goes_on_from_its_last_second()
+    {
+        var exe = Environment.GetEnvironmentVariable(SdServerLocator.OverrideVariable);
+        var root = Environment.GetEnvironmentVariable(LtxFolderVariable);
+        if (string.IsNullOrEmpty(exe) || string.IsNullOrEmpty(root)) return;
+        var checkpoint = LtxCheckpointLibrary.Look(root).First(f => f.Verdict is { Usable: true, HasSound: true });
+        Assert.Null(await LtxCheckpointLibrary.MakeCopyAsync(root, checkpoint.Path));
+        var model = VideoFolders.ModelFor(root, VideoModelKind.Ltx23, checkpoint.Path);
+        Assert.Null(model.Problem());
+        var mine = "dogai-smoke-" + Guid.NewGuid().ToString("N")[..8];
+        var folder = Path.Combine(VideoFolders.LoraFolder(root), mine);
+        var data = Path.Combine(Path.GetTempPath(), "dogai-ltxsound-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(data);
+        var logged = new List<string>();
+        try
+        {
+            var paths = new AppPaths(data);
+            using var http = new LoopbackHttp();
+            using var server = new VideoServer(http, new SdServerLocator(paths), paths);
+            server.Logged += line => { lock (logged) logged.Add(line); };
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            await ((IVideoEngine)server).PrepareAsync(model, Asked(), null, default);
+            output.WriteLine($"the sound file: {clock.Elapsed.TotalSeconds:0.0} s");
+            Assert.Null(LtxCheckpoints.SoundProblem(model));
+
+            // Quotation marks and braces in the sentence: an input of the script, never part of it.
+            VideoRequest Asked() => VideoKinds.Ltx23.Request("Waves roll onto a beach and hiss over the \"zqxpebbles\" {1}.", PictureShape.Square, 4321, null) with { Frames = 49, Sound = true };
+            async Task<VideoResult> Make(string what, VideoRequest request)
+            {
+                clock.Restart();
+                var made = await server.MakeAsync(model, request);
+                output.WriteLine($"{what}: {clock.Elapsed.TotalSeconds:0.0} s, {made.Webm.Length:N0} bytes of picture, {made.Sound?.Wav.Length ?? 0:N0} of sound");
+                return made;
+            }
+            var silent = await Make("without sound", Asked() with { Sound = false });
+            var first = await Make("with sound", Asked());
+            Assert.Equal(0, VideoSmokeTests.Differing(silent.Webm, first.Webm));
+            Assert.Null(silent.Sound);
+            Assert.Null(first.Sound!.Problem(49, 24));
+            Assert.Contains(first.Sound.Pcm(), s => Math.Abs((int)s) > 300);
+
+            var lead = VideoLead.After(first.Webm, first.SoundEnd, out var problem);
+            Assert.Null(problem);
+            var second = await Make("going on", Asked() with { Seed = 4322, Lead = lead });
+            Assert.Equal((49, ClipSound.LeadSamples), (second.Frames, second.Sound!.LeadIn));
+            var joined = WebmJoin.Join(first.Webm, second.Webm, out problem);
+            Assert.Null(problem);
+            Assert.Null(VideoClips.Problem(joined, 768, 768, 49, 2));
+            var sound = ClipSound.Join(first.Sound, second.Sound, ClipSound.LastFrameAt(49, 24));
+            Assert.Null(sound.Problem(97, 24));
+            var file = WebmSound.Write(joined, sound, out problem);
+            Assert.Null(problem);
+            output.WriteLine($"joined, with its sound: {file!.Length:N0} bytes");
+
+            if (Environment.GetEnvironmentVariable(LtxLoraVariable) is { Length: > 0 } real)
+            {
+                Directory.CreateDirectory(folder);
+                var quiet = Path.Combine(folder, "Zqxquiet Ünï 日本 🦊.safetensors");
+                WriteZeroWeights(Path.Combine(VideoFolders.LoraFolder(root), real), quiet);
+                var with = await Make("through a zero-weight LoRA", Asked() with { Loras = [new VideoLora(mine + "/" + Path.GetFileName(quiet), 0.8)] });
+                Assert.Equal(0, VideoSmokeTests.Differing(first.Webm, with.Webm));
+                Assert.Equal(first.Sound.Wav, with.Sound!.Wav);
+            }
+
+            string[] kept;
+            lock (logged) kept = [.. logged];
+            foreach (var word in new[] { "zqxpebbles", "Zqxquiet", Path.GetFileNameWithoutExtension(checkpoint.Path), root })
+                Assert.DoesNotContain(kept, l => l.Contains(word, StringComparison.OrdinalIgnoreCase));
+            Assert.False(server.IsRunning);
+        }
+        finally
+        {
+            try { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); } catch (IOException) { }
+            try { Directory.Delete(data, recursive: true); } catch (IOException) { }
+        }
+    }
+
+    /// <summary>The trial's control: a real LoRA's header with every weight zero.</summary>
+    private static void WriteZeroWeights(string source, string target)
+    {
+        using var input = File.OpenRead(source);
+        using var file = File.Create(target);
+        var head = new byte[8];
+        input.ReadExactly(head);
+        var header = new byte[BitConverter.ToInt64(head)];
+        input.ReadExactly(header);
+        file.Write(head);
+        file.Write(header);
+        file.SetLength(input.Length);
+    }
+
     [Fact]
     public async Task Ltxs_clip_is_made_from_dogais_copy_and_a_zero_weight_lora_changes_nothing_and_no_file_name_reaches_the_log()
     {
@@ -131,21 +229,8 @@ public class VideoKindSmokeTests(ITestOutputHelper output)
 
             if (Environment.GetEnvironmentVariable(LtxLoraVariable) is { Length: > 0 } real)
             {
-                // The trial's control: the real LoRA's header with every weight zero.
-                var source = Path.Combine(VideoFolders.LoraFolder(root), real);
                 Directory.CreateDirectory(folder);
-                var zero = Path.Combine(folder, "Zqxquiet.safetensors");
-                await using (var input = File.OpenRead(source))
-                await using (var output2 = File.Create(zero))
-                {
-                    var head = new byte[8];
-                    input.ReadExactly(head);
-                    var header = new byte[BitConverter.ToInt64(head)];
-                    input.ReadExactly(header);
-                    output2.Write(head);
-                    output2.Write(header);
-                    output2.SetLength(input.Length);
-                }
+                WriteZeroWeights(Path.Combine(VideoFolders.LoraFolder(root), real), Path.Combine(folder, "Zqxquiet.safetensors"));
                 var lora = Assert.Single(VideoLoraLibrary.Look(root), f => f.Path.StartsWith(mine + "/"));
                 Assert.Equal(VideoLoraKind.Ltx, lora.Verdict.Kind);
                 clock.Restart();
