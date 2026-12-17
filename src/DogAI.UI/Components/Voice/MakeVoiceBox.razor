@@ -61,7 +61,7 @@
     }
     <div class="row end">
         <button class="btn" id="make-voice-cancel" @onclick="CloseAsync">Cancel</button>
-        <button class="btn primary" id="make-voice-save" disabled="@(!CanMake)" @onclick="MakeAsync">@(_saving ? "Making…" : "Make the voice")</button>
+        <button class="btn primary" id="make-voice-save" disabled="@(!CanMake)" @onclick="MakeAsync">@(_saving ? "Creating…" : "Create the voice")</button>
     </div>
 </Modal>
 

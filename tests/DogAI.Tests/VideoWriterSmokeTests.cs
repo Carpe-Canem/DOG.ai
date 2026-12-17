@@ -75,7 +75,7 @@ public partial class VideoWriterSmokeTests(ITestOutputHelper output)
                 }
                 catch (InvalidOperationException e)
                 {
-                    // The dialog says it and offers Write it again; counted here, not stopped at.
+                    // The dialog says it and offers Write again; counted here, not stopped at.
                     refused++;
                     output.WriteLine($"{id} #{run} ({clock.Elapsed.TotalSeconds:0.0} s): REFUSED: {e.Message}");
                     continue;

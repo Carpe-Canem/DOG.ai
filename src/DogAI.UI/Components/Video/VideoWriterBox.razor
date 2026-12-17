@@ -60,7 +60,7 @@
             else
             {
                 <button class="btn primary" id="video-writer-write" disabled="@(WriteBlocked is not null)"
-                        title="@(WriteBlocked is not null ? ScreenNames.Plain(WriteBlocked) : (Session.HelperFromFrame ? "The model looks at the first frame" : "Ctrl+Enter"))" @onclick="WriteAsync">@(Session.HelperDraft is null ? "Write it" : "Write it again")</button>
+                        title="@(WriteBlocked is not null ? ScreenNames.Plain(WriteBlocked) : (Session.HelperFromFrame ? "The model looks at the first frame" : "Ctrl+Enter"))" @onclick="WriteAsync">@(Session.HelperDraft is null ? "Write" : "Write again")</button>
             }
             <span class="small" id="video-writer-status" role="status">@(Blocked ?? _status)</span>
         </div>
