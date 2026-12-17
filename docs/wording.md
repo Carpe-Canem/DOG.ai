@@ -105,11 +105,26 @@ marks; sentence case; no em dashes; no emoji; the consent line in **Make a voice
 
 ## Glossary: one word per thing
 
-Filled in from the owner's answer to M44 step 1's rename table (`docs/m44-renames.md`). Until then, today's words stand.
+Approved by the owner on 2026-12-17 (M44 step 1, `docs/m44-renames.md`: every row as proposed). Step 2 puts these on
+screen; until then the old words are still there.
 
 | Thing | Word on screen | Not |
 |---|---|---|
-| *(the owner's verdicts go here)* | | |
+| The Images and Video tab where things are made | **Create** | Make |
+| Starting a picture or a clip | **Generate** (**Generate this**, **Generate a test picture**) | Draw, Create |
+| Doing it again with a new seed or changes | **Regenerate** (**Regenerate picture**, **Edit and regenerate**, **Regenerate larger**) | Redraw |
+| Putting a picture or clip in DOG.ai's own collection | **Save**, done: **Saved**; the tabs **Saved pictures**, **Saved videos** | Keep, Kept |
+| Using a picture's own seed again | **Same seed** | Keep |
+| Backing out of a delete dialog | **Cancel** | Keep it, Keep them |
+| Writing a file outside DOG.ai | **Export…**, **Export without text…**, **Export card**, **Export JSON**, **Export markdown**, a story's **Export** | Save as a file, Save a copy, Save as |
+| Taking a picture's or clip's settings back | **Reuse settings**, **Reuse seed**, **Create another like this** | Use these settings, Make one like this |
+| A same-seed hires pass in the picture maker | **Larger** | Make larger, Upscale (that is the dialog) |
+| Text and bubbles over a picture | **Add text…**; the editor **Text and bubbles** | Letter…, Lettering |
+| What is on this PC, in Models | **Installed** | On this PC |
+| The model writes something for you | **Write for me…**, **Write my reply**, **Write** | Write it for me, Write mine, Write it |
+| A new thing made from nothing | **Create a voice…**, **Create a persona**; a copy is **Duplicate** | Make |
+
+The full list of 78 renames, with where each shows, is `docs/m44-renames.md`.
 
 ## Humanizer's patterns
 
