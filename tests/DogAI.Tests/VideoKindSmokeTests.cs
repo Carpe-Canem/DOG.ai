@@ -158,7 +158,7 @@ public class VideoKindSmokeTests(ITestOutputHelper output)
             if (Environment.GetEnvironmentVariable(LtxLoraVariable) is { Length: > 0 } real)
             {
                 Directory.CreateDirectory(folder);
-                var quiet = Path.Combine(folder, "Zqxquiet Ünï 日本 🦊.safetensors");
+                var quiet = Path.Combine(folder, "Zqxquiet Ünï 日本 🦊 ${1} #2 'a' %20 {{x}}.safetensors");
                 WriteZeroWeights(Path.Combine(VideoFolders.LoraFolder(root), real), quiet);
                 var with = await Make("through a zero-weight LoRA", Asked() with { Loras = [new VideoLora(mine + "/" + Path.GetFileName(quiet), 0.8)] });
                 Assert.Equal(0, VideoSmokeTests.Differing(first.Webm, with.Webm));
