@@ -666,7 +666,7 @@ span.warn > .icon { margin-right: 4px; }
 .images-bubbles-row > .hint { padding-top: 8px; }
 .images-bubbles .seg { margin-bottom: 0; }
 .images-box textarea { resize: vertical; min-height: 34px; max-height: 30vh; font: inherit; line-height: 1.45; }
-.images-send { display: flex; gap: 8px; align-items: center; }
+.images-send { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .images-status { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The video queue (M29 step 2): Add to queue beside Draw, the queue under the composer; its list scrolls by itself. */
 .video-composer .images-send { flex-wrap: wrap; }
@@ -940,6 +940,14 @@ button.lora-head:hover, button.lora-head:focus-visible { color: var(--text); }
 .skin-workbench .list { flex: none; width: 250px; background: var(--surface); border-right: 1px solid var(--line); }
 .skin-workbench .aside { flex: none; width: 290px; background: var(--surface); border-left: 1px solid var(--line); }
 .skin-workbench .li.active { box-shadow: inset 2px 0 0 var(--accent); }
+/* M43 step 4: a large Interface size makes the window short (150 % leaves about 570 px), so the rail tightens and scrolls rather than cutting off Settings and Offline. */
+.skin-workbench .rail { overflow-y: auto; scrollbar-width: none; }
+@media (max-height: 700px) {
+  .skin-workbench .rail { gap: 6px; padding: 8px 0; }
+  .skin-workbench .nav { gap: 2px; }
+  .skin-workbench .nav-btn { padding: 5px 0; }
+  .skin-workbench .rail-foot { gap: 4px; }
+}
 
 .link-text { color: var(--accent); text-decoration: underline; }
 
