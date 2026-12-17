@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using DogAI.Core.Images;
 using DogAI.Core.Video;
+using DogAI.Engine.Video;
 
 namespace DogAI.Engine.Images;
 
@@ -24,7 +25,9 @@ public sealed record SdJob(
 }
 
 /// <summary>A finished clip as sd-server sends it: the file, and what the engine says about it.</summary>
-public sealed record SdVideo(byte[] File, int? Frames, int? Fps, string? Format);
+/// <param name="Sound">A clip made with sound (M40): its sound as a WAV, beside the silent file.</param>
+/// <param name="SoundData">The model's own data for that sound, a WAV of 16 channels of floats (<see cref="Core.Video.SoundData"/>).</param>
+public sealed record SdVideo(byte[] File, int? Frames, int? Fps, string? Format, byte[]? Sound = null, byte[]? SoundData = null);
 
 /// <summary>A clip's job as sd-server reports it.</summary>
 /// <param name="Status">queued, generating, completed, failed or cancelled.</param>
@@ -416,12 +419,22 @@ public sealed class SdApi(HttpClient http, int port)
         new(@"'[^']*(?:[A-Za-z]:[\\/]|\\\\)[^']*'|""[^""]*(?:[A-Za-z]:[\\/]|\\\\)[^""]*""|(?:\b[A-Za-z]:[\\/]|\\\\).*$",
             System.Text.RegularExpressions.RegexOptions.CultureInvariant | System.Text.RegularExpressions.RegexOptions.Singleline, TimeSpan.FromMilliseconds(200));
 
+    /// <summary>The route a clip is asked for at, and the one a clip with sound is (M40): the engine runs DOG.ai's script there.</summary>
+    internal const string VideoRoute = "vid_gen", ScriptRoute = "dgl/jobs";
+
     /// <summary>Starts a clip and returns its job id.</summary>
-    public async Task<string> StartVideoAsync(JsonObject body, CancellationToken ct = default)
+    public Task<string> StartVideoAsync(JsonObject body, CancellationToken ct = default) => StartAsync(VideoRoute, body, ct);
+
+    private async Task<string> StartAsync(string route, JsonObject body, CancellationToken ct)
     {
-        using var response = await http.PostAsync(_base + "vid_gen", JsonContent.Create(body), ct).ConfigureAwait(false);
+        using var response = await http.PostAsync(_base + route, JsonContent.Create(body), ct).ConfigureAwait(false);
         var node = await ReadJsonAsync(response, ct).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode) throw new VideoEngineException(Refusal(response.StatusCode, node, "video"));
+        if (!response.IsSuccessStatusCode)
+        {
+            var refusal = Refusal(response.StatusCode, node, "video");
+            // What the engine says of a script can name a file by its full path.
+            throw new VideoEngineException(route == ScriptRoute ? VideoJobError(refusal)! : refusal);
+        }
         return Text(node?["id"]) ?? throw new VideoEngineException("The video engine didn’t say which job it started.");
     }
 
@@ -510,9 +523,19 @@ public sealed class SdApi(HttpClient http, int port)
     /// at most; the caller ends the program either way.
     /// </summary>
     /// <param name="planned">See <see cref="VideoBody"/>.</param>
-    public async Task<SdVideo> MakeVideoAsync(VideoRequest request, long seed, IProgress<VideoProgress>? progress, CancellationToken ct, bool planned = false)
+    public Task<SdVideo> MakeVideoAsync(VideoRequest request, long seed, IProgress<VideoProgress>? progress, CancellationToken ct, bool planned = false) =>
+        RunVideoAsync(VideoRoute, VideoBody(request, seed, planned), progress, ct);
+
+    /// <summary>The same for a clip with its sound (M40): asked for with DOG.ai's script (<see cref="SoundScript"/>), it comes back as three files.</summary>
+    public async Task<SdVideo> MakeSoundVideoAsync(VideoModel model, VideoRequest request, long seed, IProgress<VideoProgress>? progress, CancellationToken ct)
     {
-        var id = await StartVideoAsync(VideoBody(request, seed, planned), ct).ConfigureAwait(false);
+        var made = await RunVideoAsync(ScriptRoute, SoundScript.Body(model, request, seed), progress, ct).ConfigureAwait(false);
+        return made is { Sound: not null, SoundData: not null } ? made : throw new VideoEngineException("The video engine finished but sent no sound.");
+    }
+
+    private async Task<SdVideo> RunVideoAsync(string route, JsonObject body, IProgress<VideoProgress>? progress, CancellationToken ct)
+    {
+        var id = await StartAsync(route, body, ct).ConfigureAwait(false);
         VideoProgress? last = null;
         (int? Step, int Chars)? lastPreview = null;
         var stages = new VideoStageNames();
@@ -578,6 +601,10 @@ public sealed class SdApi(HttpClient http, int port)
                 case VideoStages.Decoding:
                     _decoding = true;
                     return now;
+                // The sound made from the model's data (M40): seconds, after the picture's.
+                case "audio_decode":
+                    _decoding = true;
+                    return new VideoProgress(VideoStages.Decoding, Pass: now.Pass);
                 case "executing" or "waiting":
                     return _drawn ?? new VideoProgress(VideoStages.Preparing, Pass: now.Pass);
                 case "tiling":
@@ -673,7 +700,7 @@ public sealed class SdApi(HttpClient http, int port)
                 {
                     reader.Read();
                     if (reader.TokenType != JsonTokenType.StartObject) { reader.Skip(); continue; }
-                    byte[]? file = null;
+                    byte[]? file = null, sound = null, data = null;
                     int? frames = null, fps = null;
                     string? format = null;
                     while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
@@ -686,13 +713,38 @@ public sealed class SdApi(HttpClient http, int port)
                                 ? (reader.TryGetBytesFromBase64(out var bytes) ? bytes : null)
                                 : Decode(reader.ValueSpan);
                         }
+                        else if (reader.ValueTextEquals("media"u8))
+                        {
+                            // A script's files (M40), each by the name the script gave it; any other name is passed over.
+                            reader.Read();
+                            if (reader.TokenType != JsonTokenType.StartArray) { reader.Skip(); continue; }
+                            while (reader.Read() && reader.TokenType == JsonTokenType.StartObject)
+                            {
+                                string? name = null;
+                                byte[]? bytes = null;
+                                while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+                                {
+                                    if (reader.ValueTextEquals("name"u8)) { reader.Read(); name = Str(ref reader); }
+                                    else if (reader.ValueTextEquals("b64_json"u8))
+                                    {
+                                        reader.Read();
+                                        if (reader.TokenType != JsonTokenType.String) reader.Skip();
+                                        else bytes = reader.ValueIsEscaped || reader.HasValueSequence ? (reader.TryGetBytesFromBase64(out var b) ? b : null) : Decode(reader.ValueSpan);
+                                    }
+                                    else { reader.Read(); reader.Skip(); }
+                                }
+                                if (name == SoundScript.ClipName) (file, format) = (bytes, "webm");
+                                else if (name == SoundScript.SoundName) sound = bytes;
+                                else if (name == SoundScript.DataName) data = bytes;
+                            }
+                        }
                         else if (reader.ValueTextEquals("frame_count"u8)) { reader.Read(); frames = Num(ref reader); }
                         else if (reader.ValueTextEquals("fps"u8)) { reader.Read(); fps = Num(ref reader); }
                         else if (reader.ValueTextEquals("output_format"u8)) { reader.Read(); format = Str(ref reader); }
                         // generation_info (the prompt again, the negative prompt, the model's file names) and anything else: passed over unread.
                         else { reader.Read(); reader.Skip(); }
                     }
-                    if (file is { Length: > 0 }) video = new SdVideo(file, frames, fps, format);
+                    if (file is { Length: > 0 }) video = new SdVideo(file, frames, fps, format, sound, data);
                 }
                 else if (reader.ValueTextEquals("error"u8))
                 {

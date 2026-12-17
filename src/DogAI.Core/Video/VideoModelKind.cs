@@ -72,13 +72,13 @@ public sealed record VideoKindMemory(long WholeCardFree, long LeastCardFree, lon
 
     /// <summary>The least free graphics memory this clip is made with.</summary>
     public long LeastCardFreeFor(VideoRequest request) =>
-        (request.Loras is { Count: > 0 } ? LoraLeastCardFree : LeastCardFree) + LongerFor(request.Frames).Card;
+        (request.Loras is { Count: > 0 } ? LoraLeastCardFree : LeastCardFree) + LongerFor(request.MemoryFrames).Card;
 
     /// <summary>
     /// The free memory this clip needs. What counts is how many LoRAs one expert gets (one expert is on the card at
     /// a time): a pair is one each, a pair and a file for both experts is two each.
     /// </summary>
-    public long RamNeedFor(VideoRequest request) => LongerFor(request.Frames).Ram + OnOneExpert(request) switch
+    public long RamNeedFor(VideoRequest request) => LongerFor(request.MemoryFrames).Ram + OnOneExpert(request) switch
     {
         0 => RamNeed,
         var n => RamNeed + RamFirstLora + (n - 1) * RamEachMoreLora,
@@ -112,7 +112,7 @@ public sealed record VideoKindMemory(long WholeCardFree, long LeastCardFree, lon
     /// </summary>
     /// <param name="cardTotal">The card's size, when the card itself is too small for the clip.</param>
     public VideoLength? LengthThatFits(VideoRequest request, long? cardTotal, long? cardFree, long? hostFree) =>
-        VideoLengths.Match(request.Kind, request.Frames) is not { } asked || LongerFor(request.Frames) == VideoLongerNeed.None ? null
+        VideoLengths.Match(request.Kind, request.Frames) is not { } asked || LongerFor(request.MemoryFrames) == VideoLongerNeed.None ? null
         : VideoLengths.For(request.Kind).LastOrDefault(l =>
         {
             if (l.Seconds >= asked.Seconds) return false;
@@ -166,7 +166,8 @@ public sealed record VideoLongerNeed(int FromFrames, long Card, long Ram)
 /// the rest is read, so only what reading takes longer than drawing is added (M41 step 3): a short clip pays for it and
 /// one of five seconds hardly does.
 /// </param>
-public sealed record VideoKindTimes(double Start, double FirstFrame, double EachExpert, double EachLora, double Decoding, double Encoding, double FromDisk, double FixedDrawing = 0, double ModelFromDisk = 0);
+/// <param name="Sound">What turning the sound data into sound adds to decoding, for a clip with sound (M40).</param>
+public sealed record VideoKindTimes(double Start, double FirstFrame, double EachExpert, double EachLora, double Decoding, double Encoding, double FromDisk, double FixedDrawing = 0, double ModelFromDisk = 0, double Sound = 0);
 
 /// <summary>
 /// One video model kind besides the 5B: one entry of <see cref="VideoKinds"/>, never a code path of its own. Every
@@ -244,6 +245,9 @@ public sealed record VideoKind(
     /// <summary>True for a kind that is sent no flow shift (the engine takes the model's own): its <see cref="FlowShift"/> is 0.</summary>
     public bool NoFlowShift => FlowShift == 0;
 
+    /// <summary>True for a model that makes sound with the picture (M40: LTX-2.3). The others' clips are silent.</summary>
+    public bool HasSound { get; init; }
+
     /// <summary>The model makes clips of one more than a multiple of this many frames: 4 for Wan, 8 for LTX-2.3.</summary>
     public int FrameStep { get; init; } = 4;
 
@@ -289,6 +293,8 @@ public sealed record VideoKind(
         if (request.Decoder != VideoDecoder.Fast) problems.Add($"{Title} has only its fast decoder.");
         // The checkpoint is optional to the engine (it is given the model's files); one that is named is a path inside its folder.
         if (FromCheckpoint && request.Checkpoint is not null && !IsCheckpointName(request.Checkpoint)) problems.Add(PickCheckpoint);
+        // The script a clip with sound is asked for with is written for these (M40).
+        if (request.Sound && HasSound && (request.Sampler != "euler" || request.Guidance != 1)) problems.Add($"{Title} makes sound only with Euler at guidance 1.");
         if (!TwoExperts) { if (request.HighNoiseSteps != 0) problems.Add(OneModelSteps); }
         else if (request.HighNoiseSteps is < 1 or > VideoRequest.MaxSteps) problems.Add($"Steps on the high-noise model must be between 1 and {VideoRequest.MaxSteps}.");
         return problems;
@@ -429,7 +435,7 @@ public static class VideoKinds
     // from a first frame 93 to 111 s for 2 seconds, 112 to 115 for 3, 135 for 4, 155 for 5, 183 for 6, 199 for 7, 198
     // to 203 for 8; from words 71 for 2, 105 to 108 for 5 and 132 to 134 for 8. From the disk 93 for 2 seconds from words, 160 for
     // 5 seconds and 221 for 8 from a first frame.
-    private static readonly VideoKindTimes LtxTimes = new(Start: 35, FirstFrame: 51, EachExpert: 51, EachLora: 12, Decoding: 9.5, Encoding: 9, FromDisk: 10, FixedDrawing: 0.25, ModelFromDisk: 50);
+    private static readonly VideoKindTimes LtxTimes = new(Start: 35, FirstFrame: 51, EachExpert: 51, EachLora: 12, Decoding: 9.5, Encoding: 9, FromDisk: 10, FixedDrawing: 0.25, ModelFromDisk: 50, Sound: 3);
 
     /// <summary>
     /// LTX-2.3 checkpoints (M38; the owner's verdict, 2026-12-11): a kind per family, not per file. The owner drops a
@@ -456,6 +462,7 @@ public static class VideoKinds
         Switches: [])
     {
         FromCheckpoint = true,
+        HasSound = true,
         FrameStep = 8,
         // DOG.ai's copy of the trial's checkpoint, without its sound parts.
         CheckpointBytes = 29_000_000_000,

@@ -141,7 +141,7 @@ public sealed class VideoServer : IVideoEngine, IDisposable
     {
         var withLoras = request.Loras is { Count: > 0 } && model.LoraFolder is not null;
         if (VideoKinds.Of(model.Kind) is { } kind)
-            return kind.FromCheckpoint ? CheckpointArguments(kind, model, withLoras, port, blankPage, plan) : KindArguments(kind, model, withLoras, port, blankPage, plan);
+            return kind.FromCheckpoint ? CheckpointArguments(kind, model, withLoras, request.Sound, port, blankPage, plan) : KindArguments(kind, model, withLoras, port, blankPage, plan);
         var args = Arguments(model, request.Decoder, port, blankPage, plan, request.Faster);
         if (!withLoras) return args;
         var list = args.ToList();
@@ -182,8 +182,13 @@ public sealed class VideoServer : IVideoEngine, IDisposable
     /// <c>--llm</c>; for a clip with a LoRA the folder and <c>--lora-apply-mode forward</c> (the pinned build's name for
     /// applying it at run time, as the trial applied the owner's LoRAs); the kind's own switches; <c>--max-vram</c>
     /// last. Never <c>--diffusion-model</c>, <c>--vae</c>, <c>--taesd</c>, <c>--offload-to-cpu</c> or <c>--mmap</c>.
+    /// <para>
+    /// For a clip with sound, and only then (M40): the sound file as <c>--audio-vae</c>, without which the engine
+    /// refuses to read it ("file model read denied"; <c>--model-dir</c> with its folder would do too, and opens more),
+    /// and <c>--no-media-view</c>. Never <c>--autodl</c>: with it a script could download.
+    /// </para>
     /// </summary>
-    private static List<string> CheckpointArguments(VideoKind kind, VideoModel model, bool withLoras, int port, string blankPage, string plan)
+    private static List<string> CheckpointArguments(VideoKind kind, VideoModel model, bool withLoras, bool sound, int port, string blankPage, string plan)
     {
         var args = new List<string>
         {
@@ -191,8 +196,10 @@ public sealed class VideoServer : IVideoEngine, IDisposable
             "-m", model.DiffusionPath,
             "--llm", model.TextEncoderPath,
         };
+        if (sound) args.AddRange(["--audio-vae", model.SoundPath!]);
         if (withLoras) args.AddRange(["--lora-model-dir", model.LoraFolder!, "--lora-apply-mode", "forward"]);
         args.AddRange(["--serve-html-path", blankPage, "--completed-ttl-seconds", "60", "--disable-image-metadata"]);
+        if (sound) args.Add("--no-media-view");
         args.AddRange(kind.Switches);
         args.AddRange(["--max-vram", plan]);
         return args;
@@ -217,6 +224,17 @@ public sealed class VideoServer : IVideoEngine, IDisposable
         return null;
     }
 
+    /// <inheritdoc />
+    public async Task PrepareAsync(VideoModel model, VideoRequest request, IProgress<VideoProgress>? progress, CancellationToken ct)
+    {
+        if (!request.Sound || LtxCheckpoints.SoundProblem(model) is null || model.CheckpointPath is not { } checkpoint) return;
+        progress?.Report(new VideoProgress(VideoStages.SoundFile));
+        // <video>\checkpoints\.running\<copy>: the folder the checkpoint is named inside is two up, the root one more.
+        var folder = Path.GetDirectoryName(Path.GetDirectoryName(model.DiffusionPath))!;
+        if (await LtxCheckpointLibrary.EnsureSoundAsync(Path.GetDirectoryName(folder)!, Path.GetRelativePath(folder, checkpoint), ct: ct).ConfigureAwait(false) is { } problem)
+            throw new VideoEngineException(problem);
+    }
+
     public Task<VideoResult> MakeAsync(VideoModel model, VideoRequest request, IProgress<VideoProgress>? progress = null, CancellationToken ct = default) =>
         MakeAsync(model, request, null, progress, ct);
 
@@ -232,6 +250,7 @@ public sealed class VideoServer : IVideoEngine, IDisposable
         // LTX-2.3 needs the pinned picture engine (M38 step 6): an older build ends on its weights with its own words.
         if (VideoKinds.Of(request.Kind) is { FromCheckpoint: true } && _locator.Find() is { } engine && PictureEngine.LtxProblem(SdServerLocator.TagBeside(engine)) is { } old)
             throw new VideoEngineException(old);
+        await PrepareAsync(model, request, progress, ct).ConfigureAwait(false);
 
         await _making.WaitAsync(ct).ConfigureAwait(false);
         Interlocked.Increment(ref _busy);
@@ -245,7 +264,7 @@ public sealed class VideoServer : IVideoEngine, IDisposable
             var api = await StartAsync(model, request, plan, ct).ConfigureAwait(false);
             try
             {
-                var result = await MakeWithAsync(api, request, progress, ct, planned: plan != VideoMemory.WholeCardPlan).ConfigureAwait(false);
+                var result = await MakeWithAsync(api, request, progress, ct, planned: plan != VideoMemory.WholeCardPlan, model).ConfigureAwait(false);
                 LastMadeAt = DateTime.UtcNow;
                 LastMadeKind = request.Kind;
                 LastMadeCheckpoint = request.Checkpoint;
@@ -284,17 +303,38 @@ public sealed class VideoServer : IVideoEngine, IDisposable
     /// leaves, and the file is checked before it is handed on. Internal so tests can run it against a pretend engine.
     /// </summary>
     /// <param name="planned">The program was started with a plan: the request then says how the frames are cut (<see cref="SdApi.VideoBody"/>).</param>
-    internal async Task<VideoResult> MakeWithAsync(SdApi api, VideoRequest request, IProgress<VideoProgress>? progress, CancellationToken ct, bool planned = false)
+    /// <param name="model">The model's files, which a clip with sound names in its script (M40); not needed for any other.</param>
+    internal async Task<VideoResult> MakeWithAsync(SdApi api, VideoRequest request, IProgress<VideoProgress>? progress, CancellationToken ct, bool planned = false, VideoModel? model = null)
     {
         var seed = request.Seed >= 0 ? request.Seed : Random.Shared.NextInt64(0, uint.MaxValue);
         // Before the request leaves: from here on no line that shares a word with the sentence reaches the log.
         _filter.Sending(request.Prompt);
+        if (request.Sound) return await MakeSoundWithAsync(api, model ?? throw new ArgumentNullException(nameof(model)), request, seed, progress, ct).ConfigureAwait(false);
         var made = await api.MakeVideoAsync(request, seed, progress, ct, planned).ConfigureAwait(false);
         // One with tags in it (an engine started without its metadata switch) or of another size is never shown or kept.
         if (VideoClips.Problem(made.File, request) is { } problem)
             throw new VideoEngineException("The video engine made a file DOG.ai doesn’t show or keep. " + problem);
         var info = WebmInfo.Read(made.File)!.Value;
         return new VideoResult(made.File, info.Width, info.Height, info.Frames, request.Fps, seed);
+    }
+
+    /// <summary>
+    /// A clip with its sound (M40): the silent file, the sound and the model's data for its last second, each checked
+    /// before any of it is handed on. A clip that went on from another's last second begins with that second: its
+    /// frames are cut off again, and its sound stays in front (<see cref="ClipSound.LeadIn"/>) for a join.
+    /// </summary>
+    private static async Task<VideoResult> MakeSoundWithAsync(SdApi api, VideoModel model, VideoRequest request, long seed, IProgress<VideoProgress>? progress, CancellationToken ct)
+    {
+        const string refused = "The video engine made a file DOG.ai doesn’t show or keep. ";
+        var made = await api.MakeSoundVideoAsync(model, request, seed, progress, ct).ConfigureAwait(false);
+        if (VideoClips.Problem(made.File, request.Width, request.Height, request.EngineFrames) is { } problem) throw new VideoEngineException(refused + problem);
+        var file = made.File;
+        if (request.Lead is not null)
+            file = WebmJoin.Cut(file, SoundData.LeadFrames - 1, out var uncut) ?? throw new VideoEngineException(refused + uncut);
+        var sound = new ClipSound(made.Sound!, request.Lead is null ? 0 : ClipSound.LeadSamples);
+        if (sound.Problem(request.Frames, request.Fps) is { } wrong) throw new VideoEngineException(refused + wrong);
+        var end = SoundData.Lead(made.SoundData, request.EngineFrames, request.Fps, out var unread) ?? throw new VideoEngineException(refused + unread);
+        return new VideoResult(file, request.Width, request.Height, request.Frames, request.Fps, seed, sound, end);
     }
 
     /// <summary>Ends the program. A clip being made fails with a message; the next clip starts the program again.</summary>

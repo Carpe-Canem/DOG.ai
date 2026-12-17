@@ -40,6 +40,12 @@ public enum VideoDecoder
 public sealed record VideoModel(string DiffusionPath, string VaePath, string TextEncoderPath, string FastDecoderPath,
     VideoModelKind Kind = VideoModelKind.Wan22Ti2v5B, string? HighNoisePath = null, string? LoraFolder = null, string? CheckpointPath = null)
 {
+    /// <summary>
+    /// DOG.ai's file with a checkpoint's sound parts (M40), beside its copy; null for every other kind. Needed only for
+    /// a clip with sound (<c>LtxCheckpointLibrary.EnsureSoundAsync</c>).
+    /// </summary>
+    public string? SoundPath => VideoKinds.Of(Kind) is { FromCheckpoint: true } ? LtxCheckpoints.SoundFileOf(DiffusionPath) : null;
+
     /// <summary>The model's paths with what each is called in a sentence: four for the 5B, as ever.</summary>
     public IReadOnlyList<(string Path, string Name)> Files => VideoKinds.Of(Kind) switch
     {
@@ -120,6 +126,19 @@ public sealed record VideoModel(string DiffusionPath, string VaePath, string Tex
 /// a full path; null for every other kind. Never sent to the engine (it is given DOG.ai's copy, named by a hash): it
 /// says which files the clip is made with, kept with the clip (<see cref="Clip.Model"/>), and which clips join.
 /// </param>
+/// <param name="Sound">
+/// Make the clip with its sound (M40; LTX-2.3 only, <c>VideoKind.HasSound</c>). Off, the request and the start
+/// list are what they were before M40, byte for byte; on, the engine is asked with a script and gives the same silent
+/// picture and the sound beside it.
+/// </param>
+/// <param name="Lead">
+/// Only with <paramref name="Sound"/>: the last second of the clip this one goes on from, picture and sound. The clip
+/// then goes on from it and not from <paramref name="StartFrame"/>, which is only shown.
+/// </param>
+/// <param name="GoesOn">
+/// Only with <paramref name="Sound"/>: another piece of the same video will go on from this one. Never sent; the memory
+/// asked for is then the later, longer piece's, so a video that can't be finished is refused before it is begun.
+/// </param>
 public sealed record VideoRequest(
     string Prompt,
     int Width = 960,
@@ -141,8 +160,20 @@ public sealed record VideoRequest(
     VideoModelKind Kind = VideoModelKind.Wan22Ti2v5B,
     int HighNoiseSteps = 0,
     IReadOnlyList<VideoLora>? Loras = null,
-    string? Checkpoint = null)
+    string? Checkpoint = null,
+    bool Sound = false,
+    VideoLead? Lead = null,
+    bool GoesOn = false)
 {
+    /// <summary>
+    /// The frames the engine is asked for: <see cref="Frames"/>, and for a clip that goes on from a second of another
+    /// (<see cref="Lead"/>) the 24 that second has before the frame the two share. They are cut off again.
+    /// </summary>
+    public int EngineFrames => Lead is null ? Frames : Frames + SoundData.LeadFrames - 1;
+
+    /// <summary>The frames the clip's memory is judged by: the engine's, or those of the piece that goes on from it.</summary>
+    public int MemoryFrames => Lead is null && !(Sound && GoesOn) ? Frames : Frames + SoundData.LeadFrames - 1;
+
     /// <summary>121 frames at 24 a second. The most a model makes in one go is its own (<see cref="VideoLengths.MaxFrames"/>, M41).</summary>
     public const int FiveSeconds = 121;
 
@@ -242,6 +273,14 @@ public sealed record VideoRequest(
         // A checkpoint is named only by a kind that runs one, and only inside its folder (M38 step 5).
         if (Checkpoint is not null && VideoKinds.Of(Kind) is not { FromCheckpoint: true }) problems.Add(VideoKind.NoCheckpoint);
         problems.AddRange(VideoLoras.Problems(Loras, Kind));
+        // Sound (M40): asked last, and only of a request that has any of it.
+        if (Sound && VideoKinds.Of(Kind) is not { HasSound: true }) problems.Add($"{VideoKinds.TitleOf(Kind)} makes clips without sound.");
+        if (Lead is not null)
+        {
+            if (!Sound) problems.Add("Only a clip with sound goes on from another’s last second.");
+            if (sized && Lead.Problem(Width, Height) is { } lead) problems.Add(lead);
+            if (Frames <= most && EngineFrames > most) problems.Add($"A clip that goes on from another’s last second can be at most {VideoLengths.PlayedSeconds(most - SoundData.LeadFrames + 1, Fps):0} seconds long.");
+        }
         return problems;
     }
 }
@@ -329,6 +368,9 @@ public static class VideoStages
     // The engine's own, in the order they come.
     public const string Preparing = "preparing";
 
+    /// <summary>DOG.ai is making the sound file of a checkpoint whose copy is from before M40: once, a few seconds.</summary>
+    public const string SoundFile = "sound_file";
+
     /// <summary>Between two pieces of a video DOG.ai makes in pieces (M41): the last frame of the one before is read in the page.</summary>
     public const string NextPiece = "next_piece";
 
@@ -344,7 +386,9 @@ public static class VideoStages
 
 /// <summary>A finished clip: a WebM that passed <see cref="VideoClips.Problem"/>, with what its own structure says.</summary>
 /// <param name="Seed">The seed it was made from (the one asked for, or the one DOG.ai picked).</param>
-public sealed record VideoResult(byte[] Webm, int Width, int Height, int Frames, int Fps, long Seed);
+/// <param name="Sound">The sound of a clip made with it (M40), which passed <see cref="ClipSound.Problem"/>; the WebM itself is always silent.</param>
+/// <param name="SoundEnd">The model's sound data for the clip's last second (<see cref="Video.SoundData.Lead"/>): what another clip needs to go on from this one's sound.</param>
+public sealed record VideoResult(byte[] Webm, int Width, int Height, int Frames, int Fps, long Seed, ClipSound? Sound = null, byte[]? SoundEnd = null);
 
 /// <summary>A video engine problem, said in plain words.</summary>
 public sealed class VideoEngineException(string message) : Exception(message);
@@ -388,6 +432,13 @@ public interface IVideoEngine
     /// <param name="freeRamBytes">The PC's free memory after the card was cleared, or null when it was not measured.</param>
     Task<VideoResult> MakeAsync(VideoModel model, VideoRequest request, long? cardFreeBytes, long? freeRamBytes, IProgress<VideoProgress>? progress, CancellationToken ct) =>
         MakeAsync(model, request, cardFreeBytes, progress, ct);
+
+    /// <summary>
+    /// Makes what the clip needs on the disk first, before anything leaves the card for it: for a clip with sound the
+    /// sound file of its checkpoint, when there is none yet (M40; seconds, once). Nothing for any other clip.
+    /// </summary>
+    /// <exception cref="VideoEngineException">It could not be made; the message says why, in words.</exception>
+    Task PrepareAsync(VideoModel model, VideoRequest request, IProgress<VideoProgress>? progress, CancellationToken ct) => Task.CompletedTask;
 
     /// <summary>Ends the video program if it is running (a clip being made fails).</summary>
     Task StopAsync();

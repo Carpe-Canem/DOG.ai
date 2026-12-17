@@ -421,7 +421,7 @@ public partial class VideoKindTests
         Assert.EndsWith(", and only 1.0 GB is free there.", refused);
         Assert.Equal(LtxCheckpoints.CopyPath(Video, Checkpoint), asked);
         Assert.True(!Directory.Exists(running) || Directory.GetFiles(running).Length == 0);
-        Assert.Null(await LtxCheckpointLibrary.MakeCopyAsync(Video, Checkpoint, freeSpace: _ => size + LtxCheckpoints.DiskMargin));
+        Assert.Null(await LtxCheckpointLibrary.MakeCopyAsync(Video, Checkpoint, freeSpace: _ => 2 * size + LtxCheckpoints.DiskMargin));
         // A stale copy is deleted before the room is judged: it is of no use, and as large as the copy that replaces it.
         var copyPath = LtxCheckpoints.CopyPath(Video, Checkpoint);
         File.SetLastWriteTimeUtc(Path.Combine(LtxCheckpoints_, Checkpoint), DateTime.UtcNow.AddMinutes(7));

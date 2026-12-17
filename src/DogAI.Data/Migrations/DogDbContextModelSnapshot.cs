@@ -847,6 +847,15 @@ namespace DogAI.Data.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("LeadBytes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("LeadClip")
+                        .HasColumnType("BLOB");
+
+                    b.Property<byte[]>("LeadSound")
+                        .HasColumnType("BLOB");
+
                     b.Property<string>("Loras")
                         .HasColumnType("TEXT");
 
@@ -882,6 +891,15 @@ namespace DogAI.Data.Migrations
                     b.Property<long>("Seed")
                         .HasColumnType("INTEGER");
 
+                    b.Property<byte[]>("Sound")
+                        .HasColumnType("BLOB");
+
+                    b.Property<int>("SoundBytes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("SoundEnd")
+                        .HasColumnType("BLOB");
+
                     b.Property<byte[]>("StartFrame")
                         .HasColumnType("BLOB");
 
@@ -912,6 +930,9 @@ namespace DogAI.Data.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Width")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("WithSound")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");

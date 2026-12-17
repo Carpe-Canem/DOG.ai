@@ -81,7 +81,7 @@ public static class WebmJoin
             return null;
         }
 
-        var joined = Write(first, a, second, b, raise);
+        var joined = Write(first, a, keep: true, second, b, 1, raise);
         if (joined is null)
         {
             problem = "The joined video’s index couldn’t be written.";
@@ -100,6 +100,69 @@ public static class WebmJoin
         }
         problem = null;
         return joined;
+    }
+
+    /// <summary>
+    /// The frames of <paramref name="file"/> from <paramref name="from"/> (counted from 0) to its end as a WebM of their
+    /// own, or null with why in words (M40): a clip that goes on from another begins with that one's last second, which
+    /// is left out of it again (<paramref name="from"/> 24), and the second itself is a file's last 25 frames. Nothing is
+    /// decoded: the frames are the file's own bytes with their times counted from the first one kept, in a file written
+    /// as the video engine writes one, so it can be kept, continued and joined like any clip. Read back and compared
+    /// before it is handed on (<see cref="CutProblem"/>).
+    /// </summary>
+    public static byte[]? Cut(byte[]? file, int from, out string? problem)
+    {
+        if (file is null || file.Length == 0)
+        {
+            problem = "The video is empty.";
+            return null;
+        }
+        if (WebmInfo.Parts(file, out var why) is not { } a)
+        {
+            problem = "The video isn’t a plain WebM file: " + why + ".";
+            return null;
+        }
+        if (ShapeProblem(a) is { } shape)
+        {
+            problem = "The video can’t be cut: " + shape + ".";
+            return null;
+        }
+        if (from < 0 || from >= a.Frames.Count)
+        {
+            problem = "The video doesn’t have the frames asked for.";
+            return null;
+        }
+        var cut = Write(file, a, keep: false, file, a, from, a.Frames[0].Time - a.Frames[from].Time);
+        if ((cut is null ? "its index couldn’t be written" : CutProblem(cut, file, from)) is { } wrong)
+        {
+            problem = "The cut video didn’t come out right (" + wrong + "), so it wasn’t made.";
+            return null;
+        }
+        problem = null;
+        return cut;
+    }
+
+    /// <summary>What stops <paramref name="cut"/> from being <paramref name="file"/> from frame <paramref name="from"/> on, in a few words, or null.</summary>
+    public static string? CutProblem(byte[] cut, byte[] file, int from)
+    {
+        if (WebmInfo.Parts(cut, out var why) is not { } c) return why;
+        if (WebmInfo.Parts(file, out _) is not { } a) return "the file it is of can’t be read";
+        if (ShapeProblem(c) is { } shape) return shape;
+        if (c.Info.Width != a.Info.Width || c.Info.Height != a.Info.Height) return "it isn’t the size of the file it is of";
+        if (c.Frames.Count != a.Frames.Count - from) return "it doesn’t have the frames asked for";
+        var raise = a.Frames[0].Time - a.Frames[from].Time;
+        for (var i = 0; i < c.Frames.Count; i++)
+        {
+            var (frame, source) = (c.Frames[i], a.Frames[from + i]);
+            if (frame.Time != source.Time + raise) return "a frame isn’t at its time";
+            if (!cut.AsSpan(frame.At, frame.Length).SequenceEqual(file.AsSpan(source.At, source.Length))) return "a frame isn’t the file’s frame";
+        }
+        if (!cut.AsSpan(0, c.SegmentAt).SequenceEqual(file.AsSpan(0, a.SegmentAt))) return "its header isn’t the file’s";
+        if (!Same(cut, c.First(WebmInfo.Tracks), file, a.First(WebmInfo.Tracks))) return "its track isn’t the file’s";
+        if (c.TimeUnit != a.TimeUnit || c.Info.Writer != a.Info.Writer) return "its facts are not the file’s";
+        var length = raise + a.Length;
+        if (Math.Abs(c.Length - length) > Math.Max(0.01, Math.Abs(a.Length) * 1e-6)) return "it doesn’t say its length right";
+        return c.IndexProblem();
     }
 
     /// <summary>
@@ -175,16 +238,18 @@ public static class WebmJoin
 
     // ---- Writing ----
 
-    private static byte[]? Write(byte[] first, WebmParts a, byte[] second, WebmParts b, long raise)
+    /// <param name="keep">True to begin with the first file's own frames (a join); false for the second's alone (a cut, where both are one file).</param>
+    /// <param name="from">The second file's first frame that is written.</param>
+    private static byte[]? Write(byte[] first, WebmParts a, bool keep, byte[] second, WebmParts b, int from, long raise)
     {
         var firstCluster = a.Clusters[0].At;
-        var framesEnd = a.Clusters[^1].End;
+        var framesEnd = keep ? a.Clusters[^1].End : firstCluster;
 
-        // The second file's clusters from its second frame on, each with its time written anew. A time that grows by
+        // The second file's clusters (from its second frame on, for a join), each with its time written anew. A time that grows by
         // a byte makes the cluster a byte longer, so its size is written anew too.
         var added = new MemoryStream(b.Bytes);
         var addedAt = new List<(int At, long Time)>(b.Clusters.Count);
-        for (var i = 1; i < b.Clusters.Count; i++)
+        for (var i = from; i < b.Clusters.Count; i++)
         {
             var c = b.Clusters[i];
             var time = c.Time + raise;
@@ -273,7 +338,7 @@ public static class WebmJoin
                 points.Write(Size(p.Length, 1));
                 points.Write(p);
             }
-            for (var i = 0; i < a.Frames.Count; i++) Point(a.Frames[i].Time, guess + (a.Clusters[i].At - firstCluster));
+            for (var i = 0; keep && i < a.Frames.Count; i++) Point(a.Frames[i].Time, guess + (a.Clusters[i].At - firstCluster));
             foreach (var (at, time) in addedAt) Point(time, guess + (framesEnd - firstCluster) + at);
 
             var body = head.Length + framesLength + 4 + Width(points.Length) + points.Length;
@@ -332,14 +397,14 @@ public static class WebmJoin
         return padding;
     }
 
-    private static byte[] Id(uint id) =>
+    internal static byte[] Id(uint id) =>
         id > 0xFFFFFF ? [(byte)(id >> 24), (byte)(id >> 16), (byte)(id >> 8), (byte)id]
         : id > 0xFFFF ? [(byte)(id >> 16), (byte)(id >> 8), (byte)id]
         : id > 0xFF ? [(byte)(id >> 8), (byte)id]
         : [(byte)id];
 
     /// <summary>A whole number in as few bytes as it needs (at least one), highest first.</summary>
-    private static byte[] Number(long value)
+    internal static byte[] Number(long value)
     {
         var count = Math.Max(1, (64 - BitOperations.LeadingZeroCount((ulong)value) + 7) / 8);
         var bytes = new byte[count];
@@ -356,7 +421,7 @@ public static class WebmJoin
     }
 
     /// <summary>A part's size in <paramref name="width"/> bytes (0: as few as it needs).</summary>
-    private static byte[] Size(long size, int width)
+    internal static byte[] Size(long size, int width)
     {
         width = Math.Clamp(Math.Max(width, Width(size)), 1, 8);
         var bytes = new byte[width];

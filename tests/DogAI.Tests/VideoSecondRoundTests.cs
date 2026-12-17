@@ -81,7 +81,8 @@ public class VideoSecondRoundTests
             Assert.Equal(request.Faster, body.ContainsKey("cache_option"));
         }
         Assert.DoesNotContain(typeof(VideoRequest).GetProperties(), p => p.Name.Contains("End", StringComparison.OrdinalIgnoreCase) || p.Name.Contains("Loop", StringComparison.OrdinalIgnoreCase));
-        Assert.DoesNotContain(typeof(Clip).GetProperties(), p => p.Name.Contains("End", StringComparison.OrdinalIgnoreCase) || p.Name.Contains("Loop", StringComparison.OrdinalIgnoreCase));
+        // SoundEnd is what a later clip's sound goes on from (M40), no end frame.
+        Assert.DoesNotContain(typeof(Clip).GetProperties(), p => (p.Name.Contains("End", StringComparison.OrdinalIgnoreCase) && p.Name != nameof(Clip.SoundEnd)) || p.Name.Contains("Loop", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

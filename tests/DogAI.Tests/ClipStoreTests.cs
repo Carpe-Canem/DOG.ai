@@ -320,7 +320,7 @@ public sealed class ClipStoreTests : IDisposable
     // ---- The table ----
 
     [Fact]
-    public async Task The_three_large_values_are_the_last_columns_and_the_video_the_last_of_all()
+    public async Task The_large_values_are_the_last_columns_the_still_first_among_them_and_the_video_the_last_of_all()
     {
         var paths = Install("a");
         await Use(paths, null, _ => Task.CompletedTask);
@@ -328,14 +328,14 @@ public sealed class ClipStoreTests : IDisposable
         var columns = Columns(paths);
 
         // SQLite walks a large value's pages to reach any column behind it: nothing may come after the video, and
-        // nothing a list reads may come after the first frame.
-        Assert.Equal(["Still", "StartFrame", "Video"], columns[^3..]);
+        // nothing a list reads may come after the still.
+        Assert.Equal(LargeColumns, columns[^7..]);
         Assert.Equal(
         [
             "Id", "OwnerKind", "OwnerId", "Prompt", "NegativePrompt", "Width", "Height", "Frames", "Fps", "Seed", "Steps", "Sampler", "Guidance",
-            "FlowShift", "Decoder", "Compression", "Faster", "Parts", "InPieces", "Kind", "HighNoise", "HighNoiseSteps", "Loras",
-            "Model", "Vae", "TextEncoder", "FastDecoder", "VideoBytes", "StartFrameBytes", "CreatedAt",
-            "Still", "StartFrame", "Video",
+            "FlowShift", "Decoder", "Compression", "Faster", "Parts", "InPieces", "Kind", "HighNoise", "HighNoiseSteps", "Loras", "WithSound",
+            "Model", "Vae", "TextEncoder", "FastDecoder", "VideoBytes", "StartFrameBytes", "SoundBytes", "LeadBytes", "CreatedAt",
+            "Still", "SoundEnd", "LeadSound", "LeadClip", "StartFrame", "Sound", "Video",
         ], columns);
     }
 
@@ -434,7 +434,7 @@ public sealed class ClipStoreTests : IDisposable
             // values, which are still last.
             var columns = Columns(paths);
             Assert.Equal(NowColumns, columns);
-            Assert.Equal(["Still", "StartFrame", "Video"], columns[^3..]);
+            Assert.Equal(LargeColumns, columns[^7..]);
 
             var page = await Store(s).PageAsync(ClipOwners.Video, 0);
             Assert.Equal([2L, 1L], page.Clips.Select(c => c.Id));
@@ -628,7 +628,11 @@ public sealed class ClipStoreTests : IDisposable
     private static readonly string[] M22Columns = [.. M20Columns[..16], "Faster", "Parts", .. M20Columns[16..]];
 
     /// <summary>The table as it is now (M37: the model kind, a two-expert kind's high-noise file and steps, the LoRAs).</summary>
-    private static readonly string[] NowColumns = [.. M20Columns[..16], "Faster", "Parts", "InPieces", "Kind", "HighNoise", "HighNoiseSteps", "Loras", .. M20Columns[16..]];
+    private static readonly string[] NowColumns = [.. M20Columns[..16], "Faster", "Parts", "InPieces", "Kind", "HighNoise", "HighNoiseSteps", "Loras", "WithSound", .. M20Columns[16..22],
+        "SoundBytes", "LeadBytes", "CreatedAt", .. LargeColumns];
+
+    /// <summary>Last, in this order: lists read the still and nothing behind it.</summary>
+    private static string[] LargeColumns => ["Still", "SoundEnd", "LeadSound", "LeadClip", "StartFrame", "Sound", "Video"];
 
     /// <summary>Writes a clip the way M21's build did: its 26 columns, and nothing about parts.</summary>
     private static long InsertM21(AppPaths paths, byte[]? key, Clip c) => (long)Run(paths, key,
@@ -671,7 +675,7 @@ public sealed class ClipStoreTests : IDisposable
             var columns = Columns(paths);
             Assert.Equal(NowColumns, columns);
             Assert.Equal(["Faster", "Parts"], columns[16..18]);
-            Assert.Equal(["Still", "StartFrame", "Video"], columns[^3..]);
+            Assert.Equal(LargeColumns, columns[^7..]);
 
             var page = await Store(s).PageAsync(ClipOwners.Video, 0);
             Assert.Equal([2L, 1L], page.Clips.Select(c => c.Id));
@@ -887,7 +891,7 @@ public sealed class ClipStoreTests : IDisposable
             var columns = Columns(paths, key);
             Assert.Equal(NowColumns, columns);
             Assert.Equal(["Faster", "Parts", "InPieces", "Kind", "HighNoise", "HighNoiseSteps", "Loras"], columns[16..23]);
-            Assert.Equal(["Still", "StartFrame", "Video"], columns[^3..]);
+            Assert.Equal(LargeColumns, columns[^7..]);
 
             // Every clip there was is a 5B clip with nothing of the new model's, and is byte for byte what it was.
             Assert.Equal("Wan22Ti2v5B", Run(paths, key, "SELECT GROUP_CONCAT(DISTINCT Kind) FROM Clips"));
@@ -1051,7 +1055,7 @@ public sealed class ClipStoreTests : IDisposable
         await Use(paths, key, async s =>
         {
             Assert.Equal(NowColumns, Columns(paths, key));
-            Assert.Equal(["Still", "StartFrame", "Video"], Columns(paths, key)[^3..]);
+            Assert.Equal(LargeColumns, Columns(paths, key)[^7..]);
             // No clip there was is one made in pieces; each is byte for byte what it was and asks for the same again.
             Assert.Equal(0L, Run(paths, key, "SELECT COUNT(*) FROM Clips WHERE InPieces <> 0"));
             foreach (var (was, id) in new[] { (first, 1L), (joined, 2L), (kind, 3L) })
@@ -1130,6 +1134,196 @@ public sealed class ClipStoreTests : IDisposable
         // M38's table has no place for it: the video plays, and reads as one joined by hand.
         Assert.Equal((2, false), ((await Store(services).FactsAsync(2))!.Parts, (await Store(services).FactsAsync(2))!.InPieces));
         Assert.Equal(3, (await Store(services).AddAsync(PiecesSample(3, parts: 3))).Id);
+    }
+
+    // ---- From M41's table to M40's (the ClipsSound migration rebuilds it a fifth time; M40 came after M41) ----
+
+    /// <summary>The last migration of the build before M40 step 2.</summary>
+    private const string M41 = "20261212163611_ClipsInPieces";
+
+    private static readonly string[] M41Columns =
+        [.. M20Columns[..16], "Faster", "Parts", "InPieces", "Kind", "HighNoise", "HighNoiseSteps", "Loras", .. M20Columns[16..]];
+
+    /// <summary>Writes a clip the way the builds of M41 and M39 did: their 33 columns, and nothing about sound.</summary>
+    private static long InsertM41(AppPaths paths, byte[]? key, Clip c) =>
+        InsertM22On(paths, key, c, "InPieces, Kind, HighNoise, HighNoiseSteps, Loras, ", "$in_pieces, $model_kind, $high, $highSteps, $loras, ",
+            ("$in_pieces", c.InPieces ? 1 : 0), ("$model_kind", c.Kind.ToString()), ("$high", c.HighNoise), ("$highSteps", c.HighNoiseSteps), ("$loras", c.Loras));
+
+    /// <summary>A kept LTX-2.3 clip with sound that went on from another's last second: every new column has something in it.</summary>
+    private static Clip SoundSample(int seed = 1, int filler = 400)
+    {
+        var request = VideoKinds.Ltx23.Request($"The lake is still, {Word}", PictureShape.Wide, checkpoint: "Example lake.safetensors") with
+        {
+            Sound = true, Lead = TestSound.Lead(seed + 50, filler),
+        };
+        var result = new VideoResult(TestWebm.Make(960, 640, 121, seed, filler), 960, 640, 121, 24, 4_000_000_000 + seed, TestSound.Wav(121, seed, leadIn: true), TestSound.End(seed));
+        return Clip.Of(ClipOwners.Video, ClipOwners.VideoOwner, VideoFiles.For(request), request, result, KeptPictureTests.Webp(384, 256, 2000, seed, StillMarker));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Clips_kept_before_sound_come_through_the_rebuild_silent_and_a_clip_with_sound_is_kept_beside_them(bool locked)
+    {
+        var (paths, key) = locked ? LockedInstall("a", "pw") : (Install("a"), (byte[]?)null);
+        await To(paths, key, M41);
+        Run(paths, key,
+            "INSERT INTO Conversations (Mode, Title, SystemPrompt, PresetId, AuthorsNote, AuthorsNoteDepth, Summary, MemoryEnabled, RecallEnabled, TurnOrder, Pinned, CreatedAt, UpdatedAt) " +
+            "VALUES ('general', 'Old chat', '', 'balanced', '', 4, '', 1, 1, 0, 0, '2026-12-16 09:00:00', '2026-12-16 09:00:00')");
+        Run(paths, key, "INSERT INTO Messages (ConversationId, Role, Content, CreatedAt) VALUES (1, 1, 'An old reply', '2026-12-16 09:00:00')");
+        Clip[] old = [Sample(1, filler: 20_000, faster: true), Joined(2), PiecesSample(3), KindSample(4), Sample(5, kind: ClipOwners.Message, owner: 1), Sample(6)];
+        Assert.Equal([1L, 2L, 3L, 4L, 5L, 6L], old.Select(c => InsertM41(paths, key, c)));
+        Run(paths, key, "DELETE FROM Clips WHERE Id = 6");
+        Assert.Equal(M41Columns, Columns(paths, key));
+
+        await Use(paths, key, async s =>
+        {
+            Assert.Equal(NowColumns, Columns(paths, key));
+            // Every clip there was is silent, byte for byte what it was, and asks for the same again.
+            Assert.Equal(5L, Run(paths, key, "SELECT COUNT(*) FROM Clips WHERE WithSound = 0 AND SoundBytes = 0 AND LeadBytes = 0 AND Sound IS NULL AND SoundEnd IS NULL AND LeadSound IS NULL AND LeadClip IS NULL"));
+            for (var i = 0; i < 4; i++)
+            {
+                var (was, now) = (old[i], (await Store(s).GetAsync(i + 1))!);
+                Assert.Equal(was.Video, now.Video);
+                Assert.Equal(was.Still, now.Still);
+                Assert.Equal(was.StartFrame, now.StartFrame);
+                Assert.Equal((was.Prompt, was.Seed, was.Frames, was.Parts, was.InPieces, was.Faster, was.Kind, was.HighNoise, was.Loras),
+                    (now.Prompt, now.Seed, now.Frames, now.Parts, now.InPieces, now.Faster, now.Kind, now.HighNoise, now.Loras));
+                Assert.False(now.HasSound || now.HasLead || now.WithSound || now.ToRequest().Sound);
+                Assert.Empty(now.Problems());
+                Assert.Equal(SdApi.VideoBody(was.ToRequest(), was.Seed).ToJsonString(), SdApi.VideoBody(now.ToRequest(), now.Seed).ToJsonString());
+            }
+
+            // The ids go on, and a clip with sound is kept with everything that makes it again and goes on from it.
+            var sample = SoundSample(9);
+            var (sound, end, lead) = (sample.Sound!, sample.SoundEnd!, new VideoLead(sample.LeadClip!, sample.LeadSound!));
+            Assert.Equal(7, (await Store(s).AddAsync(sample)).Id);
+            var read = (await Store(s).GetAsync(7))!;
+            Assert.Equal(sound, read.Sound);
+            Assert.Equal(end, read.SoundEnd);
+            Assert.Equal(lead.Webm, read.LeadClip);
+            Assert.Equal(lead.Sound, read.LeadSound);
+            Assert.Equal((true, true, true, sound.Length, lead.Webm.Length), (read.WithSound, read.HasSound, read.HasLead, read.SoundBytes, read.LeadBytes));
+            Assert.Empty(read.Problems());
+            var again = read.ToRequest();
+            Assert.True(again.Sound);
+            Assert.Equal(lead.Webm, again.Lead!.Webm);
+            Assert.Equal(lead.Sound, again.Lead.Sound);
+            // The second in front is not kept: the sound is the clip's, from its first frame.
+            Assert.Null(new ClipSound(read.Sound!).Problem(121, 24));
+            // A list knows it has sound and reads none of it.
+            foreach (var listed in new[] { (await Store(s).PageAsync(ClipOwners.Video, 0)).Clips[0], (await Store(s).FactsAsync(7))! })
+            {
+                Assert.Equal((7L, true, true, true, sound.Length, lead.Webm.Length), (listed.Id, listed.WithSound, listed.HasSound, listed.HasLead, listed.SoundBytes, listed.LeadBytes));
+                Assert.True(listed is { Sound: null, SoundEnd: null, LeadSound: null, LeadClip: null, StartFrame: null, Video: null });
+                Assert.NotNull(listed.Still);
+            }
+
+            Assert.Equal(4L, Run(paths, key,
+                "SELECT COUNT(*) FROM sqlite_master WHERE name IN ('IX_Clips_OwnerKind_OwnerId', 'Clips_message_ad', 'Clips_character_ad', 'Clips_persona_ad')"));
+            Assert.Equal(0L, Run(paths, key, "SELECT COUNT(*) FROM sqlite_master WHERE name LIKE '%Clips_new%'"));
+            await s.GetRequiredService<IChatStore>().DeleteAsync(1);
+            Assert.Null(await Store(s).FactsAsync(5));
+        });
+        if (!locked) return;
+        Assert.False(HoldsClip(paths.Root));
+        Assert.Equal(0, Count(paths.Root, TestSound.Marker));
+        Assert.Equal(DatabaseFileKind.Encrypted, DatabaseLock.KindOf(paths.DatabaseFile));
+    }
+
+    [Fact]
+    public async Task A_removed_clips_sound_is_gone_and_going_back_to_m41s_table_keeps_every_clip()
+    {
+        var paths = Install("a");
+        await To(paths, null, M41);
+        var old = Sample(1, filler: 25_000);
+        InsertM41(paths, null, old);
+        await using var services = Open(paths, null);
+        await services.MigrateDogDatabaseAsync();
+        await services.GetRequiredService<DatabaseTidy>().SettledAsync();
+        Assert.Equal(1, Count(paths.Root, TestWebm.Marker));
+
+        // Kept, then removed: nothing of its sound, its sound data or the second it went on from stays in the folder.
+        var kept = await Store(services).AddAsync(SoundSample(2));
+        Assert.True(Count(paths.Root, TestSound.Marker) >= 3);
+        await Store(services).DeleteAsync(kept.Id);
+        await services.GetRequiredService<DatabaseTidy>().SettledAsync();
+        Assert.Equal(0, Count(paths.Root, TestSound.Marker));
+
+        var made = await Store(services).AddAsync(SoundSample(3));
+        var video = (await Store(services).VideoAsync(made.Id))!;
+        var factory = services.GetRequiredService<IDbContextFactory<DogDbContext>>();
+        await using (var db = await factory.CreateDbContextAsync())
+            await db.GetService<IMigrator>().MigrateAsync(M41);
+        Assert.Equal(M41Columns, Columns(paths));
+        Assert.Equal(old.Video, (byte[])Run(paths, null, "SELECT Video FROM Clips WHERE Id = 1")!);
+        Assert.Equal(video, (byte[])Run(paths, null, $"SELECT Video FROM Clips WHERE Id = {made.Id}")!);
+
+        await using (var db = await factory.CreateDbContextAsync())
+            await db.GetService<IMigrator>().MigrateAsync();
+        Assert.Equal(NowColumns, Columns(paths));
+        // M41's table has no place for the sound: the clip plays silently, and asks for a silent one.
+        var back = (await Store(services).GetAsync(made.Id))!;
+        Assert.Equal((false, false, false), (back.HasSound, back.HasLead, back.ToRequest().Sound));
+        Assert.Empty(back.Problems());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_clip_with_sound_comes_back_from_a_backup(bool locked)
+    {
+        var (source, sourceKey) = locked ? LockedInstall("source", "backup password") : (Install("source"), null);
+        var sample = SoundSample(4);
+        var (sound, end, lead) = (sample.Sound!, sample.SoundEnd!, sample.LeadClip!);
+        var zip = Path.Combine(_root, "sound-backup.zip");
+        await Use(source, sourceKey, async s => await Store(s).AddAsync(sample));
+        await DatabaseBackup.CreateAsync(source, zip, "1.0.0", key: sourceKey);
+        if (locked) Assert.Equal(0, Count(source.Root, TestSound.Marker));
+
+        var here = Install("here");
+        await Use(here, null, _ => Task.CompletedTask);
+        await DatabaseBackup.StageAsync(here, zip, backupPassword: locked ? "backup password" : null);
+        Assert.NotNull(DatabaseBackup.ApplyPending(here));
+        byte[]? key = null;
+        if (locked)
+        {
+            Assert.Equal(DataLockState.Locked, DataLock.Look(here, out var file));
+            key = file!.OpenWithPassword("backup password")!;
+            DataLock.Settle(here, file, key);
+        }
+        DatabaseBackup.FinishRestore(here, key);
+        await Use(here, key, async s =>
+        {
+            var read = (await Store(s).GetAsync(1))!;
+            Assert.Equal(sound, read.Sound);
+            Assert.Equal(end, read.SoundEnd);
+            Assert.Equal(lead, read.LeadClip);
+            Assert.Empty(read.Problems());
+        });
+    }
+
+    [Fact]
+    public async Task A_clip_whose_sound_is_not_its_own_is_not_kept()
+    {
+        var paths = Install("a");
+        await Use(paths, null, async s =>
+        {
+            async Task Refused(Action<Clip> change, string why)
+            {
+                var clip = SoundSample(5);
+                change(clip);
+                Assert.Contains(why, (await Assert.ThrowsAsync<InvalidOperationException>(() => Store(s).AddAsync(clip))).Message);
+            }
+            await Refused(c => c.Sound = null, "sound is missing");
+            await Refused(c => c.Sound = TestSound.Wav(97, 5).Wav, "isn’t as long");
+            await Refused(c => c.Sound![20] = 3, "isn’t the plain WAV");
+            await Refused(c => c.Sound = [.. c.Sound!, .. "LIST"u8], "isn’t the plain WAV");
+            await Refused(c => c.SoundEnd = c.SoundEnd![..^4], "can’t be read");
+            await Refused(c => c.LeadSound = null, "can’t be read");
+            await Refused(c => c.Kind = VideoModelKind.Wan22Ti2v5B, "without sound");
+            Assert.Equal(0, (await Store(s).PageAsync(ClipOwners.Video, 0)).Total);
+        });
     }
 
     [Theory]

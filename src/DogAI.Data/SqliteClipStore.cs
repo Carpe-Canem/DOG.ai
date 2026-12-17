@@ -10,13 +10,14 @@ namespace DogAI.Data;
 /// <see cref="VideoClips.Problem(byte[], int, int, int, int)"/>.
 /// </summary>
 /// <remarks>
-/// The three large values are the last columns, the video last of all: SQLite keeps a large value in a chain of pages
-/// after the row and walks the whole chain to reach any column behind it. Lists read every column but the first frame
-/// and the video, so they never touch a clip's megabytes. A new column goes before the still (the migration says how).
+/// The large values are the last columns, the still first among them and the video last of all: SQLite keeps a large
+/// value in a chain of pages after the row and walks the whole chain to reach any column behind it. Lists read up to the
+/// still and nothing behind it (the sound data, the second a clip went on from, the first frame, the sound and the
+/// video), so they never touch a clip's megabytes. A new column goes before the still (the migration says how).
 /// </remarks>
 public sealed class SqliteClipStore(IDbContextFactory<DogDbContext> factory, DatabaseTidy? tidy = null) : IClipStore
 {
-    /// <summary>Every column but the first frame and the video.</summary>
+    /// <summary>Every column but the large values behind the still: the first frame, the sound and what goes with it, and the video.</summary>
     private static IQueryable<Clip> Listed(IQueryable<Clip> rows) => rows.AsNoTracking().Select(c => new Clip
     {
         Id = c.Id,
@@ -42,15 +43,22 @@ public sealed class SqliteClipStore(IDbContextFactory<DogDbContext> factory, Dat
         HighNoise = c.HighNoise,
         HighNoiseSteps = c.HighNoiseSteps,
         Loras = c.Loras,
+        WithSound = c.WithSound,
         Model = c.Model,
         Vae = c.Vae,
         TextEncoder = c.TextEncoder,
         FastDecoder = c.FastDecoder,
         VideoBytes = c.VideoBytes,
         StartFrameBytes = c.StartFrameBytes,
+        SoundBytes = c.SoundBytes,
+        LeadBytes = c.LeadBytes,
         CreatedAt = c.CreatedAt,
         Still = c.Still,
+        SoundEnd = null,
+        LeadSound = null,
+        LeadClip = null,
         StartFrame = null,
+        Sound = null,
         Video = null,
     });
 
@@ -61,6 +69,8 @@ public sealed class SqliteClipStore(IDbContextFactory<DogDbContext> factory, Dat
         clip.Id = 0;
         clip.VideoBytes = clip.Video!.Length;
         clip.StartFrameBytes = clip.StartFrame?.Length ?? 0;
+        clip.SoundBytes = clip.Sound?.Length ?? 0;
+        clip.LeadBytes = clip.LeadClip?.Length ?? 0;
         // One spelling per file, as kept pictures name theirs.
         var files = clip.Files.Normalised();
         (clip.Model, clip.Vae, clip.TextEncoder, clip.FastDecoder, clip.HighNoise) = (files.Model, files.Vae, files.TextEncoder, files.FastDecoder, files.HighNoise);

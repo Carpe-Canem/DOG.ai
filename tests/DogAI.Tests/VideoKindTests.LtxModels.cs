@@ -144,9 +144,10 @@ public partial class VideoKindTests
         var path = WriteLtxCheckpoint();
         var bytes = LtxCheckpointLibrary.CopyBytes(new FileInfo(path));
         Assert.NotNull(bytes);
-        Assert.True(bytes < new FileInfo(path).Length);
         Assert.Null(await LtxCheckpointLibrary.MakeCopyAsync(Video, Checkpoint));
-        Assert.Equal(new FileInfo(LtxCheckpoints.CopyPath(Video, Checkpoint)).Length, bytes);
+        // The copy and, since M40, the sound parts in a file of their own: together every tensor once, under two headers.
+        var copy = LtxCheckpoints.CopyPath(Video, Checkpoint);
+        Assert.Equal(new FileInfo(copy).Length + new FileInfo(LtxCheckpoints.SoundFileOf(copy)).Length, bytes);
 
         // A file that is no checkpoint has no copy size.
         var junk = Path.Combine(LtxCheckpoints_, "junk.safetensors");
@@ -159,8 +160,7 @@ public partial class VideoKindTests
         Assert.Null(LtxCheckpointLibrary.CopyBytes(listed));
 
         // The disk's room counts a copy already there as coming back (it is deleted before a new one is written).
-        var copySize = new FileInfo(LtxCheckpoints.CopyPath(Video, Checkpoint)).Length;
-        Assert.Equal(1000 + copySize, LtxCheckpointLibrary.RoomFor(Video, Checkpoint, _ => 1000));
+        Assert.Equal(1000 + bytes, LtxCheckpointLibrary.RoomFor(Video, Checkpoint, _ => 1000));
         Assert.Equal(1000, LtxCheckpointLibrary.RoomFor(Video, "other.safetensors", _ => 1000));
     }
 
@@ -180,9 +180,9 @@ public partial class VideoKindTests
             Assert.Equal(0, LtxCheckpointLibrary.DeleteOrphans(Video));
         Assert.True(File.Exists(copy));
 
-        // Deleted outside DOG.ai: its copy and stamp go.
+        // Deleted outside DOG.ai: its copy, its sound file (M40) and their stamps go.
         File.Delete(path);
-        Assert.Equal(2, LtxCheckpointLibrary.DeleteOrphans(Video));
+        Assert.Equal(4, LtxCheckpointLibrary.DeleteOrphans(Video));
         Assert.False(File.Exists(copy));
         Assert.False(File.Exists(LtxCheckpoints.StampPath(copy)));
         Assert.Equal(0, LtxCheckpointLibrary.DeleteOrphans(Video));

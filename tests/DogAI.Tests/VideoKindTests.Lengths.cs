@@ -109,7 +109,7 @@ public partial class VideoKindTests
         var source = File.ReadAllText(Path.Combine(TestPaths.Repo, "src", "DogAI.Engine", "Video", "VideoServer.cs"));
         Assert.Contains("var plan = VideoMemory.EnginePlan(cardFreeBytes, request, freeRamBytes);", source);
         Assert.Contains("StartAsync(model, request, plan, ct)", source);
-        Assert.Contains("planned: plan != VideoMemory.WholeCardPlan)", source);
+        Assert.Contains("planned: plan != VideoMemory.WholeCardPlan, model)", source);
     }
 
     [Fact]

@@ -20,7 +20,9 @@ public sealed record LtxCopyProgress(bool Checking, long Done, long Total);
 /// by header only (opened read only, shared; the old pickle formats listed and never opened), and DOG.ai's copy of each
 /// without its sound parts (<see cref="LtxCheckpoints"/>). A copy is the checkpoint's own header written anew without
 /// those tensors and every other tensor's bytes as they are, nothing converted; it is written to a <c>.part</c> file,
-/// read back and checked, and only then given its name and its stamp. One copy is made at a time.
+/// read back and checked, and only then given its name and its stamp. One copy is made at a time. The sound parts go the
+/// same way into a file of their own beside the copy (M40: <see cref="EnsureSoundAsync"/>), which only a clip with sound
+/// is made with.
 /// </summary>
 public static class LtxCheckpointLibrary
 {
@@ -103,7 +105,7 @@ public static class LtxCheckpointLibrary
 
     /// <summary>
     /// How large DOG.ai's copy of this checkpoint will be (M38 step 4: said before a copy starts), worked out from its
-    /// header alone, as the copy is: the header written anew and every tensor but the sound parts. Null for a file that
+    /// header alone, as the copy is: the header written anew and every tensor, the sound parts in a file of their own. Null for a file that
     /// is not a readable checkpoint. Kept per file until its size or date changes.
     /// </summary>
     public static long? CopyBytes(FileInfo file)
@@ -117,6 +119,9 @@ public static class LtxCheckpointLibrary
         {
             using var stream = Open(file.FullName);
             bytes = ReadPlan(stream, stream.Length, keep: name => !LtxCheckpoints.IsSound(name)).CopyBytes;
+            // The sound parts are made into a file of their own with it.
+            stream.Position = 0;
+            if (ReadPlan(stream, stream.Length, keep: LtxCheckpoints.IsSound) is { Kept.Count: > 0 } sound) bytes += sound.CopyBytes;
         }
         catch (Exception e) when (e is InvalidDataException or EndOfStreamException or JsonException or OverflowException or InvalidOperationException)
         {
@@ -146,7 +151,8 @@ public static class LtxCheckpointLibrary
         {
             var copy = LtxCheckpoints.CopyPath(root, ImageModelCatalog.Normalise(checkpoint));
             var free = freeSpace?.Invoke(copy) ?? new DriveInfo(System.IO.Path.GetPathRoot(System.IO.Path.GetFullPath(copy))!).AvailableFreeSpace;
-            return free + SizeOf(copy) + SizeOf(copy + ".part");
+            var sound = LtxCheckpoints.SoundFileOf(copy);
+            return free + SizeOf(copy) + SizeOf(copy + ".part") + SizeOf(sound) + SizeOf(sound + ".part");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -159,9 +165,21 @@ public static class LtxCheckpointLibrary
     /// <summary>
     /// Makes DOG.ai's copy of a checkpoint named by its path inside the checkpoints folder, and returns null, or what
     /// stopped it in words (the checkpoint is not usable, the disk has too little room, the file is damaged or changed
-    /// while it was copied). A copy already made from the checkpoint as it is now is left as it is.
+    /// while it was copied). A copy already made from the checkpoint as it is now is left as it is. Its sound file is made
+    /// with it (M40).
     /// </summary>
-    public static async Task<string?> MakeCopyAsync(string root, string checkpoint, IProgress<LtxCopyProgress>? progress = null, CancellationToken ct = default, Func<string, long>? freeSpace = null)
+    public static Task<string?> MakeCopyAsync(string root, string checkpoint, IProgress<LtxCopyProgress>? progress = null, CancellationToken ct = default, Func<string, long>? freeSpace = null) =>
+        MakeAsync(root, checkpoint, copy: true, progress, ct, freeSpace);
+
+    /// <summary>
+    /// Makes the sound file of a checkpoint whose copy was made before DOG.ai made sounds (M40): its sound parts alone
+    /// (348 MB for the trial's, seconds), as the copy is made. Nothing happens when it is there already. Returns null, or
+    /// what stopped it in words.
+    /// </summary>
+    public static Task<string?> EnsureSoundAsync(string root, string checkpoint, IProgress<LtxCopyProgress>? progress = null, CancellationToken ct = default, Func<string, long>? freeSpace = null) =>
+        MakeAsync(root, checkpoint, copy: false, progress, ct, freeSpace);
+
+    private static async Task<string?> MakeAsync(string root, string checkpoint, bool copy, IProgress<LtxCopyProgress>? progress, CancellationToken ct, Func<string, long>? freeSpace)
     {
         var relative = ImageModelCatalog.Normalise(checkpoint);
         // Never a file in a folder whose name starts with a dot (DOG.ai's own copies live in one): as Delete refuses it.
@@ -173,92 +191,113 @@ public static class LtxCheckpointLibrary
         if (!source.Exists) return LtxCheckpoints.Gone;
         var verdict = Recognise(source);
         if (!verdict.Usable) return verdict.Note;
+        if (!copy && !verdict.HasSound) return LtxCheckpoints.NoSound;
 
         await Copying.WaitAsync(ct).ConfigureAwait(false);
-        var copy = LtxCheckpoints.CopyPath(root, relative);
-        var part = copy + ".part";
+        var copyPath = LtxCheckpoints.CopyPath(root, relative);
+        var soundPath = LtxCheckpoints.SoundFileOf(copyPath);
         try
         {
             source.Refresh();
-            if (LtxCheckpoints.StateOf(source.FullName, copy) == LtxCopyState.Ready) return null;
-            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(copy)!);
-            // A stamp goes first: a copy whose stamp is gone is never taken for a good one. The old copy (stale, or
-            // cut short) goes too, before the disk's room is judged: it is of no use, and it is as large as the new one.
-            DeleteQuietly(LtxCheckpoints.StampPath(copy));
-            DeleteQuietly(copy);
+            // What is to be made: the copy, the sound file, or both. Each is left as it is when it is ready.
+            var wanted = new List<(string Path, Func<string, bool> Keep)>();
+            if (copy && LtxCheckpoints.StateOf(source.FullName, copyPath) != LtxCopyState.Ready) wanted.Add((copyPath, name => !LtxCheckpoints.IsSound(name)));
+            if (verdict.HasSound && LtxCheckpoints.StateOf(source.FullName, soundPath) != LtxCopyState.Ready) wanted.Add((soundPath, LtxCheckpoints.IsSound));
+            if (wanted.Count == 0) return null;
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(copyPath)!);
+            foreach (var (path, _) in wanted)
+            {
+                // A stamp goes first: a copy whose stamp is gone is never taken for a good one. The old copy (stale, or
+                // cut short) goes too, before the disk's room is judged: it is of no use, and it is as large as the new one.
+                DeleteQuietly(LtxCheckpoints.StampPath(path));
+                DeleteQuietly(path);
+            }
             var (size, written) = (source.Length, source.LastWriteTimeUtc);
 
-            Plan plan;
+            var plans = new List<(string Path, Plan Plan)>();
             await using (var input = Open(source.FullName))
             {
-                try { plan = ReadPlan(input, size, keep: name => !LtxCheckpoints.IsSound(name)); }
+                try
+                {
+                    foreach (var (path, keep) in wanted) plans.Add((path, ReadPlan(input, size, keep)));
+                }
                 catch (Exception e) when (IsDamaged(e)) { return "The checkpoint can’t be copied: " + e.Message; }
 
                 // What the disk has free (a test may say), and what a copy cut short already holds there.
-                var free = (freeSpace?.Invoke(copy) ?? new DriveInfo(System.IO.Path.GetPathRoot(System.IO.Path.GetFullPath(copy))!).AvailableFreeSpace)
-                    + (File.Exists(part) ? new FileInfo(part).Length : 0);
-                if (free < plan.CopyBytes + LtxCheckpoints.DiskMargin) return LtxCheckpoints.TooLittleDisk(plan.CopyBytes, free);
+                var needs = plans.Sum(p => p.Plan.CopyBytes);
+                var free = (freeSpace?.Invoke(copyPath) ?? new DriveInfo(System.IO.Path.GetPathRoot(System.IO.Path.GetFullPath(copyPath))!).AvailableFreeSpace)
+                    + plans.Sum(p => File.Exists(p.Path + ".part") ? new FileInfo(p.Path + ".part").Length : 0);
+                if (free < needs + LtxCheckpoints.DiskMargin) return LtxCheckpoints.TooLittleDisk(needs, free);
 
-                using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-                await using (var output = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, FileOptions.SequentialScan | FileOptions.Asynchronous))
+                var total = plans.Sum(p => p.Plan.DataBytes);
+                long done = 0;
+                var hashes = new List<byte[]>();
+                foreach (var (path, plan) in plans)
                 {
-                    output.Write(BitConverter.GetBytes((long)plan.Header.Length));
-                    output.Write(plan.Header);
-                    var buffer = new byte[Chunk];
-                    long done = 0;
-                    foreach (var tensor in plan.Kept)
-                    {
-                        input.Position = plan.DataStart + tensor.Begin;
-                        var left = tensor.End - tensor.Begin;
-                        while (left > 0)
-                        {
-                            var read = await input.ReadAsync(buffer.AsMemory(0, (int)Math.Min(left, buffer.Length)), ct).ConfigureAwait(false);
-                            if (read == 0) throw new EndOfStreamException();
-                            hash.AppendData(buffer, 0, read);
-                            await output.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
-                            left -= read;
-                            done += read;
-                            progress?.Report(new LtxCopyProgress(false, done, plan.DataBytes));
-                        }
-                    }
-                    await output.FlushAsync(ct).ConfigureAwait(false);
-                    output.Flush(flushToDisk: true);
+                    hashes.Add(await WriteAsync(input, plan, path + ".part", n => progress?.Report(new LtxCopyProgress(false, done + n, total)), ct).ConfigureAwait(false));
+                    done += plan.DataBytes;
                 }
-                var copied = hash.GetHashAndReset();
-
                 // Read back: the header must be the one planned, and the data what was read from the checkpoint.
-                if (await CheckAsync(part, plan, copied, progress, ct).ConfigureAwait(false) is { } wrong)
+                done = 0;
+                for (var i = 0; i < plans.Count; i++)
                 {
-                    DeleteQuietly(part);
-                    return "DOG.ai’s copy of the checkpoint didn’t come out right, so it was deleted: " + wrong;
+                    var (path, plan) = plans[i];
+                    if (await CheckAsync(path + ".part", plan, hashes[i], n => progress?.Report(new LtxCopyProgress(true, done + n, total)), ct).ConfigureAwait(false) is { } wrong)
+                        return "DOG.ai’s copy of the checkpoint didn’t come out right, so it was deleted: " + wrong;
+                    done += plan.DataBytes;
                 }
             }
             source.Refresh();
-            if (source.Length != size || source.LastWriteTimeUtc != written)
+            if (source.Length != size || source.LastWriteTimeUtc != written) return "The checkpoint changed while DOG.ai was copying it. Try again once it’s finished copying.";
+            foreach (var (path, plan) in plans)
             {
-                DeleteQuietly(part);
-                return "The checkpoint changed while DOG.ai was copying it. Try again once it’s finished copying.";
+                File.Move(path + ".part", path, overwrite: true);
+                var stamp = LtxCheckpoints.StampPath(path);
+                File.WriteAllText(stamp + ".part", LtxCheckpoints.StampJson(new LtxCopyStamp(LtxCopyStamp.CurrentFormat, size, written.Ticks, plan.CopyBytes)));
+                File.Move(stamp + ".part", stamp, overwrite: true);
             }
-            File.Move(part, copy, overwrite: true);
-            var stamp = LtxCheckpoints.StampPath(copy);
-            File.WriteAllText(stamp + ".part", LtxCheckpoints.StampJson(new LtxCopyStamp(LtxCopyStamp.CurrentFormat, size, written.Ticks, plan.CopyBytes)));
-            File.Move(stamp + ".part", stamp, overwrite: true);
             return null;
-        }
-        catch (OperationCanceledException)
-        {
-            DeleteQuietly(part);
-            throw;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            DeleteQuietly(part);
             return "DOG.ai couldn’t copy the checkpoint: " + e.Message;
         }
         finally
         {
+            // Nothing half made stays: after a success there is none.
+            DeleteQuietly(copyPath + ".part");
+            DeleteQuietly(soundPath + ".part");
             Copying.Release();
         }
+    }
+
+    /// <summary>Writes a planned copy and returns the hash of the weights read from the checkpoint.</summary>
+    private static async Task<byte[]> WriteAsync(FileStream input, Plan plan, string part, Action<long> said, CancellationToken ct)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        await using var output = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, FileOptions.SequentialScan | FileOptions.Asynchronous);
+        output.Write(BitConverter.GetBytes((long)plan.Header.Length));
+        output.Write(plan.Header);
+        var buffer = new byte[Chunk];
+        long done = 0;
+        foreach (var tensor in plan.Kept)
+        {
+            input.Position = plan.DataStart + tensor.Begin;
+            var left = tensor.End - tensor.Begin;
+            while (left > 0)
+            {
+                var read = await input.ReadAsync(buffer.AsMemory(0, (int)Math.Min(left, buffer.Length)), ct).ConfigureAwait(false);
+                if (read == 0) throw new EndOfStreamException();
+                hash.AppendData(buffer, 0, read);
+                await output.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+                left -= read;
+                done += read;
+                said(done);
+            }
+        }
+        await output.FlushAsync(ct).ConfigureAwait(false);
+        output.Flush(flushToDisk: true);
+        return hash.GetHashAndReset();
     }
 
     /// <summary>
@@ -271,7 +310,7 @@ public static class LtxCheckpointLibrary
     private static FileStream Open(string path) =>
         new(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete, 1 << 16, FileOptions.SequentialScan | FileOptions.Asynchronous);
 
-    private static async Task<string?> CheckAsync(string part, Plan plan, byte[] copied, IProgress<LtxCopyProgress>? progress, CancellationToken ct)
+    private static async Task<string?> CheckAsync(string part, Plan plan, byte[] copied, Action<long> said, CancellationToken ct)
     {
         await using var stream = Open(part);
         if (stream.Length != plan.CopyBytes) return "it has the wrong size.";
@@ -289,7 +328,7 @@ public static class LtxCheckpointLibrary
         {
             hash.AppendData(buffer, 0, read);
             done += read;
-            progress?.Report(new LtxCopyProgress(true, done, plan.DataBytes));
+            said(done);
         }
         return hash.GetHashAndReset().AsSpan().SequenceEqual(copied) ? null : "its weights aren’t the checkpoint’s.";
     }
@@ -388,11 +427,12 @@ public static class LtxCheckpointLibrary
         return new Plan(padded, dataStart, kept, data, 8 + padded.Length + data);
     }
 
-    /// <summary>DOG.ai's copy of a checkpoint and its stamp go (the checkpoint stays). Returns why it failed, or null.</summary>
+    /// <summary>DOG.ai's copy of a checkpoint, its sound file and their stamps go (the checkpoint stays). Returns why it failed, or null.</summary>
     public static string? DeleteCopy(string root, string checkpoint)
     {
         var copy = LtxCheckpoints.CopyPath(root, checkpoint);
-        return DeleteAll([copy, copy + ".part", LtxCheckpoints.StampPath(copy), LtxCheckpoints.StampPath(copy) + ".part"]);
+        var sound = LtxCheckpoints.SoundFileOf(copy);
+        return DeleteAll([.. new[] { copy, sound }.SelectMany(path => new[] { path, path + ".part", LtxCheckpoints.StampPath(path), LtxCheckpoints.StampPath(path) + ".part" })]);
     }
 
     /// <summary>

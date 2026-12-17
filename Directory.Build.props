@@ -1,0 +1,9 @@
+<Project>
+
+  <!-- Concentus (M40) names two small packages that .NET 9 already has in it (System.Memory, System.Numerics.Vectors).
+       With this on, a restore leaves such packages out, so nothing is downloaded or shipped for them. -->
+  <PropertyGroup>
+    <RestoreEnablePackagePruning>true</RestoreEnablePackagePruning>
+  </PropertyGroup>
+
+</Project>

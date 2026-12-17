@@ -161,6 +161,9 @@ public static class LtxCheckpoints
     /// <summary>The copy's full path under the video models folder <paramref name="root"/>.</summary>
     public static string CopyPath(string root, string checkpoint) => Path.Combine(VideoFolders.CheckpointFolder(root), RunningFolder, CopyName(checkpoint));
 
+    /// <summary>Where the copy's sound file is (M40): beside it, with the same name.</summary>
+    public static string SoundFileOf(string copyPath) => Path.ChangeExtension(copyPath, ".sound.safetensors");
+
     /// <summary>Where the copy's stamp is: beside it, with the same name.</summary>
     public static string StampPath(string copyPath) => Path.ChangeExtension(copyPath, ".json");
 
@@ -203,6 +206,17 @@ public static class LtxCheckpoints
             LtxCopyState.Stale => Stale,
             _ => null,
         };
+
+    /// <summary>
+    /// What stops the model's sound file from being used, in words, or null when it is made and current (M40). Asked of a
+    /// clip with sound, after <see cref="CopyProblem"/>; DOG.ai makes a missing one by itself first.
+    /// </summary>
+    public static string? SoundProblem(VideoModel model) => model.CheckpointPath is { } checkpoint && model.SoundPath is { } sound && StateOf(checkpoint, sound) == LtxCopyState.Ready
+        ? null
+        : "DOG.ai hasn’t made the sound file of this checkpoint yet.";
+
+    /// <summary>Said of a checkpoint without sound parts when a clip with sound is asked of it.</summary>
+    public const string NoSound = "This checkpoint has no sound parts, so its clips are silent.";
 
     /// <summary>Said when the checkpoint is not there (by no name: the screen that lists checkpoints names them).</summary>
     public const string Gone = "The checkpoint isn’t in the video checkpoints folder anymore.";

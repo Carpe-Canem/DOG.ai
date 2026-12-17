@@ -469,10 +469,16 @@ internal sealed class FakeVideoSd : HttpMessageHandler
     public (HttpStatusCode Status, string Body)? Refuse { get; set; }
     public bool Endless { get; set; }
 
+    /// <summary>What a script (M40) gives back, by name; by default a clip, a sound and sound data as long as each other.</summary>
+    public Func<JsonObject, IReadOnlyList<(string Name, byte[] File)>>? Media { get; set; }
+
     /// <summary>Like the model's own decoder: asked to cancel, the job goes on saying "generating".</summary>
     public bool Uncancellable { get; set; }
     public bool WithFrameStage { get; set; }
     public bool CancelRequested { get; private set; }
+
+    /// <summary>A request said where it comes from: the engine then takes it for its own page's.</summary>
+    public bool HasOrigin { get; private set; }
 
     /// <summary>Runs when the request has arrived, before it is answered.</summary>
     public Action<JsonObject>? OnStart { get; set; }
@@ -482,7 +488,8 @@ internal sealed class FakeVideoSd : HttpMessageHandler
     {
         var path = request.RequestUri!.AbsolutePath;
         Requests.Add(request.Method + " " + path);
-        if (request.Method == HttpMethod.Post && path == "/sdcpp/v1/vid_gen")
+        HasOrigin |= request.Headers.Contains("Origin");
+        if (request.Method == HttpMethod.Post && path is "/sdcpp/v1/vid_gen" or "/sdcpp/v1/dgl/jobs")
         {
             var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(ct))!.AsObject();
             Started.Add(body);
@@ -527,6 +534,21 @@ internal sealed class FakeVideoSd : HttpMessageHandler
             return $$"""{"id":"job-v","status":"failed","error":{"code":"generation_failed","message":"{{message}}"} }""";
 
         var asked = Started[^1];
+        if (asked.ContainsKey("source"))
+        {
+            if (step == Steps + 3) return Stage("audio_decode");
+            var files = Media?.Invoke(asked) ?? [("clip", TestWebm.Make(960, 640, 121)), ("sound", TestSound.Wav(121).Wav), ("sounddata", TestSound.Data(121))];
+            return new JsonObject
+            {
+                ["id"] = "job-v", ["status"] = "completed", ["progress"] = null,
+                ["result"] = new JsonObject
+                {
+                    ["generation_info"] = asked["source"]!.GetValue<string>(),
+                    ["media"] = new JsonArray([.. files.Select(f => (JsonNode)new JsonObject { ["mime_type"] = "x/y", ["name"] = f.Name, ["b64_json"] = Convert.ToBase64String(f.File) })]),
+                },
+                ["error"] = null,
+            }.ToJsonString();
+        }
         var file = Result?.Invoke(asked) ?? TestWebm.Make((int)asked["width"]!, (int)asked["height"]!, (int)asked["video_frames"]!);
         // What the real engine sends beside the file: the prompt again, the negative prompt, the model's file names.
         var info = new JsonObject
@@ -629,7 +651,7 @@ public class VideoApiTests
         // The engine's reply repeats the prompt in generation_info; nothing DOG.ai made of the reply holds it.
         var job = await Api(new FakeVideoSd { Steps = 0 }.Also(s => s.Started.Add(SdApi.VideoBody(request, 1)))).VideoJobAsync("job-v");
         Assert.DoesNotContain(Word, System.Text.Json.JsonSerializer.Serialize(new { made.Frames, made.Fps, made.Format, job.Status, job.Error, job.PreviewStep }));
-        Assert.Equal(["File", "Frames", "Fps", "Format"], typeof(SdVideo).GetProperties().Select(p => p.Name).Where(n => n != "EqualityContract"));
+        Assert.Equal(["File", "Frames", "Fps", "Format", "Sound", "SoundData"], typeof(SdVideo).GetProperties().Select(p => p.Name).Where(n => n != "EqualityContract"));
         Assert.Equal(["Status", "Progress", "PreviewStep", "Preview", "Video", "Error", "PreviewChars", "IsFinished"], typeof(SdVideoJob).GetProperties().Select(p => p.Name).Where(n => n != "EqualityContract"));
     }
 
@@ -1018,6 +1040,15 @@ internal sealed class FakeVideoEngine : IVideoEngine
         throw new InvalidOperationException("The clip ended before it was held.");
     }
 
+    /// <summary>What it says when a clip is prepared (M40: the sound file), or null when that goes well.</summary>
+    public string? CannotPrepare { get; set; }
+
+    public Task PrepareAsync(VideoModel model, VideoRequest request, IProgress<VideoProgress>? progress, CancellationToken ct)
+    {
+        lock (Events) Events.Add("prepare");
+        return CannotPrepare is { } why ? Task.FromException(new VideoEngineException(why)) : Task.CompletedTask;
+    }
+
     /// <summary>What it was told is free on the card, per clip asked for through the card coordinator.</summary>
     public List<long?> Told { get; } = [];
 
@@ -1072,7 +1103,8 @@ internal sealed class FakeVideoEngine : IVideoEngine
             }
             lock (Events) Events.Add("made");
             var seed = request.Seed >= 0 ? request.Seed : 4321;
-            return new VideoResult(File?.Invoke(request, Made.Count) ?? TestWebm.Make(request.Width, request.Height, request.Frames, (int)seed, filler: 40), request.Width, request.Height, request.Frames, request.Fps, seed);
+            return new VideoResult(File?.Invoke(request, Made.Count) ?? TestWebm.Make(request.Width, request.Height, request.Frames, (int)seed, filler: 40), request.Width, request.Height, request.Frames, request.Fps, seed,
+                request.Sound ? TestSound.Wav(request.Frames, Made.Count, request.Lead is not null) : null, request.Sound ? TestSound.End(Made.Count) : null);
         }
         finally
         {

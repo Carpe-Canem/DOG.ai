@@ -975,6 +975,18 @@ public sealed class CardCoordinator : IImageEngine, IVideoEngine
 
         Interlocked.Increment(ref _pictures);
         Interlocked.Increment(ref _clips);
+        try
+        {
+            // A clip with sound may need its checkpoint's sound file made first (M40): before anything leaves the card.
+            if (request.Sound) await video.PrepareAsync(model, request, progress, ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            Interlocked.Decrement(ref _clips);
+            Interlocked.Decrement(ref _pictures);
+            Changed?.Invoke();
+            throw;
+        }
         // From here until the clip has ended no guest comes onto the card (M21): one that is needed meanwhile runs
         // on the processor. A guest loads without a card turn, so only the door keeps it off. (Closed inside the "try"
         // and opened in its "finally": the door tells its listeners, and one that failed must not leave it closed.)

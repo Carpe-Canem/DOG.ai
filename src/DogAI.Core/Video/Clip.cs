@@ -96,6 +96,13 @@ public sealed class Clip
     /// </summary>
     public string? Loras { get; set; }
 
+    /// <summary>
+    /// The clip was asked for with sound (<see cref="VideoRequest.Sound"/>; M40): the request's side of it. A clip joined
+    /// by hand from one with and one without has a <see cref="Sound"/> whatever its last part was asked for with. False on
+    /// every clip kept before M40.
+    /// </summary>
+    public bool WithSound { get; set; }
+
     /// <summary>The model's files, each as its path inside its own folder (<see cref="VideoFiles"/>).</summary>
     public string Model { get; set; } = "";
     public string Vae { get; set; } = "";
@@ -108,6 +115,12 @@ public sealed class Clip
     /// <summary>How many bytes <see cref="StartFrame"/> has; 0 for a clip made from the sentence alone.</summary>
     public int StartFrameBytes { get; set; }
 
+    /// <summary>How many bytes <see cref="Sound"/> has; 0 for a silent clip.</summary>
+    public int SoundBytes { get; set; }
+
+    /// <summary>How many bytes <see cref="LeadClip"/> has; 0 for a clip that didn't go on from another's last second.</summary>
+    public int LeadBytes { get; set; }
+
     public DateTime CreatedAt { get; set; }
 
     /// <summary>
@@ -116,13 +129,36 @@ public sealed class Clip
     /// </summary>
     public byte[]? Still { get; set; }
 
+    /// <summary>
+    /// The model's sound data for the clip's last second (M40, 12,800 bytes; <see cref="SoundData"/>): what Continue the
+    /// clip needs to carry the sound on. Null for a clip whose end has no sound, and on clips that came from a list.
+    /// </summary>
+    public byte[]? SoundEnd { get; set; }
+
+    /// <summary>The sound data the clip went on from (<see cref="VideoLead.Sound"/>), with <see cref="LeadClip"/>; null without, and on clips from a list.</summary>
+    public byte[]? LeadSound { get; set; }
+
+    /// <summary>The second of frames the clip went on from (<see cref="VideoLead.Webm"/>), needed to make it again; null without, and on clips from a list.</summary>
+    public byte[]? LeadClip { get; set; }
+
     /// <summary>The picture the clip started from, as it was sent; null without one, and on clips that came from a list.</summary>
     public byte[]? StartFrame { get; set; }
 
-    /// <summary>The clip as WebM. Null on clips that came from a list, which leaves it out; ask the store for it.</summary>
+    /// <summary>
+    /// The clip's sound as the engine's WAV (<see cref="ClipSound"/>; M40), kept beside the video, which stays silent: the
+    /// two are put together only for the player and a saved file. Null for a silent clip, and on clips from a list.
+    /// </summary>
+    public byte[]? Sound { get; set; }
+
+    /// <summary>The clip as WebM, always without sound. Null on clips that came from a list, which leaves it out; ask the store for it.</summary>
     public byte[]? Video { get; set; }
 
     public bool HasStartFrame => StartFrameBytes > 0;
+
+    public bool HasSound => SoundBytes > 0;
+
+    /// <summary>True for a clip that went on from another's last second (M40).</summary>
+    public bool HasLead => LeadBytes > 0;
 
     /// <summary>True for a clip joined by hand from two or three (not for a video DOG.ai made in pieces).</summary>
     public bool Joined => Parts > 1 && !InPieces;
@@ -150,6 +186,7 @@ public sealed class Clip
     public static Clip Of(string ownerKind, long ownerId, VideoFiles files, VideoRequest request, VideoResult result, byte[]? still = null, int parts = 1, bool inPieces = false)
     {
         var named = files.Normalised();
+        var sound = result.Sound?.FromFirstFrame().Wav;
         return new Clip
         {
             OwnerKind = ownerKind,
@@ -174,21 +211,28 @@ public sealed class Clip
             HighNoise = named.HighNoise,
             HighNoiseSteps = request.HighNoiseSteps,
             Loras = VideoLoras.ToJson(request.Loras),
+            WithSound = request.Sound,
             Model = named.Model,
             Vae = named.Vae,
             TextEncoder = named.TextEncoder,
             FastDecoder = named.FastDecoder,
             VideoBytes = result.Webm.Length,
             StartFrameBytes = request.StartFrame?.Length ?? 0,
+            SoundBytes = sound?.Length ?? 0,
+            LeadBytes = request.Lead?.Webm.Length ?? 0,
             Still = still,
+            SoundEnd = result.SoundEnd,
+            LeadSound = request.Lead?.Sound,
+            LeadClip = request.Lead?.Webm,
             StartFrame = request.StartFrame,
+            Sound = sound,
             Video = result.Webm,
         };
     }
 
     /// <summary>
     /// The request that makes this clip again: same seed, settings and first frame. Needs <see cref="StartFrame"/>
-    /// read when the clip had one. For a joined clip it makes the <b>last part</b> again, never the whole video; for one
+    /// read when the clip had one (<see cref="LeadClip"/> and <see cref="LeadSound"/> the same). For a joined clip it makes the <b>last part</b> again, never the whole video; for one
     /// made in pieces it is the <b>first</b> piece's, from which the session makes the rest.
     /// </summary>
     public VideoRequest ToRequest() =>
@@ -200,6 +244,8 @@ public sealed class Clip
             Loras = VideoLoras.Read(Loras),
             // A checkpoint kind's clip names its checkpoint in Model (M38 step 3).
             Checkpoint = VideoKinds.Of(Kind) is { FromCheckpoint: true } && Model.Length > 0 ? Model : null,
+            Sound = WithSound,
+            Lead = LeadClip is { } lead && LeadSound is { } heard ? new VideoLead(lead, heard) : null,
         };
 
     /// <summary>The model to make it again with. <paramref name="videoRoot"/> is the video models folder as it is now.</summary>
@@ -221,6 +267,11 @@ public sealed class Clip
         // The LoRAs must be readable: else it could not be made again as it was.
         VideoLoras.Read(Loras, out var damaged);
         if (damaged) problems.Add("The video’s LoRAs can’t be read.");
+        // The sound (M40): a plain WAV as long as the video, and the two halves of what it went on from.
+        if (Sound is not null && new ClipSound(Sound).Problem(TotalFrames, Fps) is { } unsound) problems.Add(unsound);
+        if (WithSound && Sound is null) problems.Add("The video’s sound is missing.");
+        if (SoundEnd is not null && (Sound is null ? "The video’s sound is missing." : SoundData.LeadProblem(SoundEnd)) is { } end) problems.Add(end);
+        if ((LeadClip is null) != (LeadSound is null)) problems.Add("The second this clip goes on from can’t be read.");
         if (Seed < 0) problems.Add("The video’s seed isn’t known.");
         // The first frame is checked with the request it is part of.
         problems.AddRange(ToRequest().Problems());

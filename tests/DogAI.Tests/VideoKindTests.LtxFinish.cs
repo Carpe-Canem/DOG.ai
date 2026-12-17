@@ -59,7 +59,7 @@ public partial class VideoKindTests
             File.SetAttributes(path, FileAttributes.Normal);
         }
         File.Delete(path);
-        Assert.Equal(2, LtxCheckpointLibrary.DeleteOrphans(Video));
+        Assert.Equal(4, LtxCheckpointLibrary.DeleteOrphans(Video));
         Assert.False(File.Exists(copy));
     }
 

@@ -34,7 +34,9 @@ public sealed record VideoEstimate(double Start, double Drawing, double Decoding
     public VideoEstimate InPieces(VideoRequest first, int pieces, bool laterWarm = true)
     {
         if (pieces <= 1) return this;
-        var later = For(first with { StartFrame = first.StartFrame ?? [] }, warm: laterWarm);
+        // With sound (M40) a later piece goes on from a second, so it has a second more to draw.
+        var next = first.Sound ? first with { StartFrame = null, Lead = new VideoLead([], []) } : first with { StartFrame = first.StartFrame ?? [] };
+        var later = For(next, warm: laterWarm);
         var each = new List<VideoEstimate> { this };
         for (var i = 1; i < pieces; i++) each.Add(later);
         return new VideoEstimate(each.Sum(e => e.Start), each.Sum(e => e.Drawing), each.Sum(e => e.Decoding), each.Sum(e => e.Encoding)) { Pieces = each };
@@ -199,7 +201,7 @@ public sealed record VideoEstimate(double Start, double Drawing, double Decoding
         var applied = VideoLoras.Entries(request.Loras, request.Kind).Count();
         // Shorter and longer clips (M41): everything after the start goes with the frames, but for a share of the
         // drawing. At five seconds both are 1 and the numbers are the measured ones.
-        var length = (request.Frames - 1) / (double)(kind.Frames - 1);
+        var length = (request.EngineFrames - 1) / (double)(kind.Frames - 1);
         var drawn = t.FixedDrawing + (1 - t.FixedDrawing) * length;
         // What is read from the disk: the text encoder before anything is drawn, the model while it draws, so that one
         // counts only as far as reading is slower than drawing.
@@ -209,8 +211,8 @@ public sealed record VideoEstimate(double Start, double Drawing, double Decoding
             return new VideoEstimate(start + t.FirstFrame, (2 * t.EachExpert + applied * t.EachLora) * drawn + 2 * reading, t.Decoding * length, t.Encoding * length);
         // A one-model kind (M38) draws once. A first frame costs it in every step, not before them (LTX-2.3 on the
         // pinned engine: 3.0 s a step from words alone, 9.7 s a step from a first frame), so its time is drawing's.
-        var frame = request.StartFrame is not null ? t.FirstFrame : 0;
-        return new VideoEstimate(start, (t.EachExpert + frame + applied * t.EachLora) * drawn + reading, t.Decoding * length, t.Encoding * length);
+        var frame = request.StartFrame is not null || request.Lead is not null ? t.FirstFrame : 0;
+        return new VideoEstimate(start, (t.EachExpert + frame + applied * t.EachLora) * drawn + reading, (t.Decoding + (request.Sound ? t.Sound : 0)) * length, t.Encoding * length);
     }
 
     /// <summary>"about 2 minutes", "about 3½ minutes", "about 40 seconds": the whole clip, for the line beside Draw.</summary>

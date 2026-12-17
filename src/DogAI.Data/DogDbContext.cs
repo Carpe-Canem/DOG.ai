@@ -151,8 +151,8 @@ public sealed partial class DogDbContext(DbContextOptions<DogDbContext> options)
             e.HasOne<ChatMessage>().WithMany().HasForeignKey(p => p.MessageId).OnDelete(DeleteBehavior.Cascade);
         });
         // Kept clips (M20). The owner is a kind plus an id, as for kept pictures: no foreign key, and the migration's
-        // triggers remove the clips of a deleted message, character or persona. The still, the first frame and the
-        // video are the last columns, the video last of all (the migration says why). File names are paths inside
+        // triggers remove the clips of a deleted message, character or persona. The still and the other large values
+        // behind it are the last columns, the video last of all (the migration says why). File names are paths inside
         // their own folders.
         model.Entity<Clip>(e =>
         {
@@ -169,6 +169,8 @@ public sealed partial class DogDbContext(DbContextOptions<DogDbContext> options)
             e.Property(c => c.HighNoise).HasMaxLength(400);
             e.Ignore(c => c.LoraList);
             e.Ignore(c => c.HasStartFrame);
+            e.Ignore(c => c.HasSound);
+            e.Ignore(c => c.HasLead);
             e.Ignore(c => c.Files);
             e.Ignore(c => c.Joined);
             e.Ignore(c => c.TotalFrames);

@@ -286,7 +286,10 @@ public static class VideoBar
 /// finished piece's last frame, which only the page can (<c>video.js</c> <c>lastFrame</c>).
 /// </summary>
 /// <param name="Count">The pieces, 1 to <see cref="VideoClips.MaxParts"/>.</param>
-/// <param name="LastFrame">The last frame of a piece as the JPEG Continue the clip uses, at the clip's own size, or null when it could not be read.</param>
+/// <param name="LastFrame">
+/// The last frame of a piece as the JPEG Continue the clip uses, at the clip's own size, or null when it could not be
+/// read. Not asked for a video with sound (M40): its pieces go on from the last second as it is (<see cref="VideoLead"/>).
+/// </param>
 public sealed record VideoPieces(int Count, Func<VideoResult, Task<byte[]?>>? LastFrame);
 
 /// <summary>
@@ -500,7 +503,8 @@ public sealed class VideoSession
     /// <b>In pieces</b> (M41): <paramref name="request"/> is then the first piece's. Each later one starts from the last
     /// frame of the one before, with the same sentence, settings and LoRAs and the next seed up, and is joined to what
     /// is finished (<see cref="WebmJoin"/>) as soon as it is made; the strip gets one try. Every piece is its own call to
-    /// the engine, so its own turn at the card, as a queue's clips are. When a later piece is canceled or fails, what
+    /// the engine, so its own turn at the card, as a queue's clips are. <b>With sound</b> (M40) a later piece goes on
+    /// from the last second of the one before, picture and sound, and no page is needed between two pieces. When a later piece is canceled or fails, what
     /// was finished goes into the strip by itself (<see cref="Unfinished"/>) and the exception still comes out.
     /// </remarks>
     /// <param name="estimate">What the page said before it started (the bar runs on it). For a video in pieces the first piece's is enough: the others are worked out from it.</param>
@@ -513,7 +517,7 @@ public sealed class VideoSession
         // Whatever was left of the video before is in the strip, or was let go there: not held here any longer.
         Unfinished = null;
         if (count is < 1 or > VideoClips.MaxParts) throw new InvalidOperationException(VideoClips.TooManyParts);
-        if (count > 1 && pieces?.LastFrame is null) throw new InvalidOperationException(VideoPanels.LastFrameUnread);
+        if (count > 1 && !request.Sound && pieces?.LastFrame is null) throw new InvalidOperationException(VideoPanels.LastFrameUnread);
         // A clip that starts from the last frame held continues the clip that frame ended.
         var continues = Frame is { Ended: { } ended } held && request.StartFrame is { } start
             && (ReferenceEquals(start, held.Bytes) || start.AsSpan().SequenceEqual(held.Bytes)) ? ended : null;
@@ -524,6 +528,8 @@ public sealed class VideoSession
         VideoTry? done = null;
         try
         {
+            // The first piece of a video with sound says that longer ones follow: its memory is judged by theirs.
+            if (request.Sound) request = request with { GoesOn = count > 1 };
             Estimate = estimate.Pieces is null ? estimate.InPieces(request, count) : estimate;
             StartedAt = DateTime.UtcNow;
             _bar = 0;
@@ -532,10 +538,11 @@ public sealed class VideoSession
             {
                 Piece = count > 1 ? (number, count) : null;
                 var result = await MakePieceAsync(engine, model, next, run, number, cts.Token).ConfigureAwait(false);
-                var made = next with { Seed = result.Seed, Preview = false };
+                var made = next with { Seed = result.Seed, Preview = false, GoesOn = false };
                 done = done is null ? new VideoTry(0, made, result, default, 0, Continues: continues, Asked: count) : Append(done, made, result);
                 if (number == count) break;
-                next = await NextPieceAsync(made, result, pieces!.LastFrame!, cts.Token).ConfigureAwait(false);
+                next = await NextPieceAsync(made, result, pieces!.LastFrame, cts.Token).ConfigureAwait(false);
+                if (number + 1 < count && next.Sound) next = next with { GoesOn = true };
             }
             return Finish();
         }
@@ -604,16 +611,22 @@ public sealed class VideoSession
 
     /// <summary>
     /// The request of the piece after this one: the same clip from this one's last frame, with the next seed up. The
-    /// frame is read in the page and checked as Continue the clip's is (<see cref="VideoContinue"/>).
+    /// frame is read in the page and checked as Continue the clip's is (<see cref="VideoContinue"/>). With sound (M40) it
+    /// goes on from this one's last second instead, which DOG.ai cuts out of the file by itself.
     /// </summary>
-    private async Task<VideoRequest> NextPieceAsync(VideoRequest made, VideoResult result, Func<VideoResult, Task<byte[]?>> lastFrame, CancellationToken ct)
+    private async Task<VideoRequest> NextPieceAsync(VideoRequest made, VideoResult result, Func<VideoResult, Task<byte[]?>>? lastFrame, CancellationToken ct)
     {
         (_part, _partSince, Progress, Preview) = (VideoPart.None, DateTime.UtcNow, new VideoProgress(VideoStages.NextPiece), null);
         _stepSince = null;
         Changed?.Invoke();
         ct.ThrowIfCancellationRequested();
+        if (made.Sound)
+        {
+            var lead = VideoLead.After(result.Webm, result.SoundEnd, out var unread) ?? throw new InvalidOperationException(unread);
+            return made with { StartFrame = null, Lead = lead, Seed = NextSeed(made.Seed) };
+        }
         // The page may be gone before it answers: a cancel (leaving it is one) does not wait for it.
-        var frame = await lastFrame(result).WaitAsync(ct).ConfigureAwait(false);
+        var frame = await lastFrame!(result).WaitAsync(ct).ConfigureAwait(false);
         var (next, problem) = VideoContinue.Of(made, frame, VideoPanels.FromTryEnd);
         if (next is null) throw new InvalidOperationException(problem);
         return made with { StartFrame = next.Frame.Bytes, Seed = NextSeed(made.Seed) };
@@ -626,19 +639,31 @@ public sealed class VideoSession
     private static VideoTry Append(VideoTry done, VideoRequest made, VideoResult result)
     {
         var parts = done.Parts + 1;
-        return done with { Result = JoinedFile(done.Result.Webm, result, made.Frames, parts) with { Seed = done.Result.Seed }, Parts = parts, LastPiece = made };
+        return done with { Result = JoinedFile(done.Result.Webm, done.Result.Sound, result, made.Frames, parts) with { Seed = done.Result.Seed }, Parts = parts, LastPiece = made };
     }
 
     /// <summary>A file and the clip that continues it as one, with what a kept joined clip must be asked of it first.</summary>
     /// <param name="frames">The frames of one part.</param>
     /// <param name="parts">How many parts the two hold together.</param>
+    /// <param name="firstSound">
+    /// The first file's sound (M40), or null when it has none. Two sounds are joined (<see cref="ClipSound.Join"/>); where
+    /// only one of the two has any, the other's part is silence.
+    /// </param>
     /// <exception cref="InvalidOperationException">They cannot be joined; the message says why, in words.</exception>
-    private static VideoResult JoinedFile(byte[] first, VideoResult second, int frames, int parts)
+    private static VideoResult JoinedFile(byte[] first, ClipSound? firstSound, VideoResult second, int frames, int parts)
     {
         var joined = WebmJoin.Join(first, second.Webm, out var why) ?? throw new InvalidOperationException(why);
         if (VideoClips.Problem(joined, second.Width, second.Height, frames, parts) is { } wrong) throw new InvalidOperationException(wrong);
         // The check above has said it: the joined file is the clips' size and holds exactly their frames.
-        return second with { Webm = joined, Frames = VideoClips.FramesOf(frames, parts) };
+        var total = VideoClips.FramesOf(frames, parts);
+        ClipSound? sound = null;
+        if (firstSound is not null || second.Sound is not null)
+        {
+            var before = total - second.Frames + 1; // the two share a frame
+            sound = ClipSound.Join(firstSound ?? ClipSound.Silence(before, second.Fps), second.Sound ?? ClipSound.Silence(second.Frames, second.Fps), ClipSound.LastFrameAt(before, second.Fps));
+            if (sound.Problem(total, second.Fps) is { } unsound) throw new InvalidOperationException(unsound);
+        }
+        return second with { Webm = joined, Frames = total, Sound = sound };
     }
 
     // ── "Join with the clip before" (M22): two clips in one file, a new try beside them ──
@@ -672,7 +697,7 @@ public sealed class VideoSession
         var parts = before.Parts + made.Parts;
         var last = made.LastPart;
         // What a kept clip must be, asked before it is shown.
-        var joined = JoinedFile(first, made.Result, last.Frames, parts) with { Seed = made.InPieces ? last.Seed : made.Result.Seed };
+        var joined = JoinedFile(first, before.Sound, made.Result, last.Frames, parts) with { Seed = made.InPieces ? last.Seed : made.Result.Seed };
         var next = new VideoTry(Interlocked.Increment(ref _number), last, joined,
             TimeSpan.Zero, 0, KeptId: null, Still: before.Still, Continues: before.Continues, Parts: parts);
         // Draw may have been pressed meanwhile: nothing is put into the strip under a clip being made.
@@ -681,7 +706,7 @@ public sealed class VideoSession
     }
 
     /// <summary>The clip <paramref name="made"/> continues, as joining needs it, or why there is none to join with.</summary>
-    private (string? Problem, byte[]? Video, (int Parts, byte[]? Still, VideoBefore? Continues) Before) Before(VideoTry made, Clip? kept, bool needVideo)
+    private (string? Problem, byte[]? Video, (int Parts, byte[]? Still, VideoBefore? Continues, ClipSound? Sound) Before) Before(VideoTry made, Clip? kept, bool needVideo)
     {
         if (made.Continues is not { } before) return (VideoPanels.JoinNothing, null, default);
         if (IsMaking) return (VideoPanels.JoinWhileMaking, null, default);
@@ -691,6 +716,7 @@ public sealed class VideoSession
         VideoBefore? earlier;
         VideoModelKind model;
         string? checkpoint;
+        ClipSound? sound;
         if (before.Try is { } number)
         {
             if (_shown.FirstOrDefault(t => t.Number == number) is not { } held) return (VideoPanels.JoinBeforeGone, null, default);
@@ -698,14 +724,16 @@ public sealed class VideoSession
                 (held.Result.Webm, held.Result.Width, held.Result.Height, held.Request.Frames, held.Result.Fps, held.Parts, held.Still, held.Continues);
             model = held.Request.Kind;
             checkpoint = held.Request.Checkpoint;
+            sound = held.Result.Sound;
         }
         else
         {
-            if (kept is null || kept.Id != before.Kept || (needVideo && kept.Video is null)) return (VideoPanels.JoinKeptGone, null, default);
+            if (kept is null || kept.Id != before.Kept || (needVideo && (kept.Video is null || (kept.HasSound && kept.Sound is null)))) return (VideoPanels.JoinKeptGone, null, default);
             // A kept row does not remember what it continued.
             (video, width, height, frames, fps, parts, still, earlier) = (kept.Video, kept.Width, kept.Height, kept.Frames, kept.Fps, kept.Parts, kept.Still, null);
             model = kept.Kind;
             checkpoint = kept.ToRequest().Checkpoint;
+            sound = kept.Sound is { } wav ? new ClipSound(wav) : null;
         }
         // Two models' clips run at different frames a second (M37): said by name before the size or the length.
         if (model != made.Request.Kind) return (VideoPanels.JoinOtherModel(model, made.Request.Kind), null, default);
@@ -716,7 +744,7 @@ public sealed class VideoSession
             return (VideoPanels.JoinOtherSize(width, height, made.Result.Width, made.Result.Height), null, default);
         if (frames != made.Request.Frames || fps != made.Result.Fps) return (VideoPanels.JoinOtherLength, null, default);
         if (parts + made.Parts > VideoClips.MaxParts) return (VideoPanels.JoinTooMany(parts + made.Parts), null, default);
-        return (null, video, (parts, still, earlier));
+        return (null, video, (parts, still, earlier, sound));
     }
 
     private CancellationTokenSource Take(CancellationToken ct)
@@ -1513,6 +1541,7 @@ public static class VideoPanels
         VideoStages.Decoding => "Turning it into frames…",
         VideoStages.Encoding => "Writing the video…",
         VideoStages.NextPiece => "Starting the next piece from the last frame…",
+        VideoStages.SoundFile => "Making this checkpoint’s sound file, once…",
         _ => "Working…",
     };
 
