@@ -70,7 +70,9 @@ public partial class VideoKindTests
         Assert.Contains("Gemma Terms of Use", Ltx.Makers);
         Assert.Equal("Reads the sentence, for every LTX-2.3 checkpoint.", VideoKindDownloads.AboutOf(VideoFileRole.TextEncoder, VideoModelKind.Ltx23));
         var copy = ScreenNamesPlain(LtxWords.CopyLine(Ltx));
-        Assert.Contains("without the sound parts", copy);
+        // Since M40 step 3 the sound parts aren't left out for good: they go into a file of their own.
+        Assert.Contains("The sound parts go into a file of their own beside the copy.", copy);
+        Assert.DoesNotContain("without the sound parts", copy);
         Assert.Contains($"about {Sizes.Gb(Ltx.CheckpointBytes)} for a usual one", copy);
         Assert.Contains("Make the copy", copy);
 
@@ -98,7 +100,7 @@ public partial class VideoKindTests
         Assert.Equal("copy", LtxWords.StateOf(true, LtxCopyState.Missing, false, false));
         Assert.Equal(["Ready", "Copy needed", "Copy needed", "Making its copy", "Making its copy", "Not usable"],
             new[] { "ready", "copy", "stale", "copying", "checking", "unusable" }.Select(LtxWords.Word));
-        Assert.Equal("Making DOG.ai’s copy without the sound parts: 42%. You can leave this page meanwhile.", LtxWords.Line("copying", "x", 42));
+        Assert.Equal("Making DOG.ai’s copy: 42%. You can leave this page meanwhile.", LtxWords.Line("copying", "x", 42));
         Assert.Equal("Checking DOG.ai’s copy: 7%.", LtxWords.Line("checking", "x", 7));
         Assert.Equal("Why not.", LtxWords.Line("unusable", "Why not.", 0));
         Assert.Contains("**Make the copy**", LtxWords.Line("copy", "", 0));

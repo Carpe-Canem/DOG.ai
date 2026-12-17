@@ -69,4 +69,21 @@ public static class VideoLengths
 
     /// <summary>The most frames the model is asked for in one go.</summary>
     public static int MaxFrames(VideoModelKind model) => For(model).Max(l => l.Frames);
+
+    /// <summary>
+    /// True for a length a clip that goes on from another's last second can have (M40): made in one go, with the 24
+    /// frames of that second in front within what the model is asked for at most. For LTX-2.3: 2 to 7 seconds.
+    /// </summary>
+    public static bool TakesLead(VideoModelKind model, VideoLength length) =>
+        !length.InPieces && length.Frames + SoundData.LeadFrames - 1 <= MaxFrames(model);
+
+    /// <summary>The length for these seconds when the clip goes on from another's last second: the same, else the nearest shorter that can.</summary>
+    public static VideoLength OfWithLead(VideoModelKind model, int seconds)
+    {
+        var all = For(model).Where(l => TakesLead(model, l)).ToList();
+        return all.LastOrDefault(l => l.Seconds <= seconds) ?? all[0];
+    }
+
+    /// <summary>The longest such clip, in seconds (7 for LTX-2.3).</summary>
+    public static int MostWithLead(VideoModelKind model) => For(model).Where(l => TakesLead(model, l)).Max(l => l.Seconds);
 }

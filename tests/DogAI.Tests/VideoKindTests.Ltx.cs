@@ -206,9 +206,9 @@ public partial class VideoKindTests
         var verdict = LtxCheckpoints.Classify(LtxHeader())!;
         Assert.True(verdict.Usable);
         Assert.True(verdict.HasSound);
-        Assert.Equal("An LTX-2.3 checkpoint. DOG.ai runs a copy of it without its sound parts.", verdict.Note);
+        Assert.Equal("An LTX-2.3 checkpoint with sound parts.", verdict.Note);
         var silent = LtxCheckpoints.Classify(LtxHeader(LtxTensorShapes(sound: false)))!;
-        Assert.Equal((true, false, "An LTX-2.3 checkpoint."), (silent.Usable, silent.HasSound, silent.Note));
+        Assert.Equal((true, false, "An LTX-2.3 checkpoint without sound parts."), (silent.Usable, silent.HasSound, silent.Note));
         // Without metadata the tensors decide; plain BF16 needs no quantization notes.
         Assert.True(LtxCheckpoints.Classify(LtxHeader(metadata: [], types: ["BF16", "F32"]))!.Usable);
 

@@ -43,6 +43,11 @@ else
                     }
                     <div class="model-meta video-path">checkpoints\@file.Path.Replace('/', '\\') · @Sizes.Gb(file.Size)</div>
                     <div class="small ltx-state" data-note="state"><Marked Text="@LtxWords.Line(state, file.Verdict.Note, Copier.Percent)" /></div>
+                    @if (state is "ready" or "copy" or "stale" && (state == "ready" || !file.Verdict.HasSound))
+                    {
+                        @* The sound file (M40 step 3): made with the copy; a copy made before M40 gets it the first time it's needed. *@
+                        <Hint data-note="sound" data-sound="@(!file.Verdict.HasSound ? "none" : _sound.ContainsKey(file.Path) ? "made" : "later")">@LtxWords.SoundLine(file.Verdict.HasSound, _sound.TryGetValue(file.Path, out var heard) ? heard : null)</Hint>
+                    }
                     @if (state is "copying" or "checking")
                     {
                         <div class="progress ltx-progress" data-note="progress"><div class="meter"><i style="width:@(Copier.Percent)%"></i></div></div>
@@ -106,7 +111,7 @@ else
                 {
                     <span class="ltx-file-inline"> (@Path.GetFileName(doomed.Path))</span>
                 }</p>
-            <p>@LtxWords.DeleteCheckpoint(doomed.Size, CopySizeOf(doomed))</p>
+            <p>@LtxWords.DeleteCheckpoint(doomed.Size, CopySizeOf(doomed), _sound.ContainsKey(doomed.Path))</p>
             <p id="ltx-delete-not-back">@LtxWords.DeleteNotBack</p>
             <div class="row end">
                 <button class="btn" id="ltx-delete-no" @onclick="() => _confirm = null">Keep it</button>
@@ -152,12 +157,16 @@ else
         : Copier.IsCopyingOf(Root, file.Path) ? LtxWords.DeleteWhileCopying
         : null;
 
+    /// <summary>DOG.ai's copy's size, with its sound file when that is there too (M40).</summary>
     private long? CopySizeOf(LtxCheckpointFile file)
     {
         if (Root is null) return null;
         var copy = new FileInfo(LtxCheckpoints.CopyPath(Root, file.Path));
-        return copy.Exists ? copy.Length : null;
+        return copy.Exists ? copy.Length + (_sound.TryGetValue(file.Path, out var sound) ? sound : 0) : null;
     }
+
+    /// <summary>Each checkpoint's sound file, by its path, when it is made and current: its size (M40 step 3).</summary>
+    private readonly Dictionary<string, long> _sound = new(StringComparer.OrdinalIgnoreCase);
 
     protected override void OnInitialized()
     {
@@ -177,10 +186,21 @@ else
         var wanted = Files.Where(f => f.Verdict.Usable && f.Copy != LtxCopyState.Ready).ToList();
         var files = Files;
         var read = await Task.Run(() => wanted.ToDictionary(f => f.Path, f => (LtxCheckpointLibrary.CopyBytes(new FileInfo(f.FullPath)), LtxCheckpointLibrary.RoomFor(root, f.Path)), StringComparer.OrdinalIgnoreCase));
+        var heard = await Task.Run(() => files.Where(f => f.Verdict.Usable && f.Verdict.HasSound).Select(f => (f.Path, Bytes: SoundBytes(root, f))).Where(s => s.Bytes is not null)
+            .ToDictionary(s => s.Path, s => s.Bytes!.Value, StringComparer.OrdinalIgnoreCase));
         // A newer list came meanwhile (M38 step 6, from the review): its own read fills the sizes.
         if (!ReferenceEquals(files, _sized)) return;
         _sizes.Clear();
         foreach (var (path, sizes) in read) _sizes[path] = sizes;
+        _sound.Clear();
+        foreach (var (path, bytes) in heard) _sound[path] = bytes;
+    }
+
+    /// <summary>The checkpoint's sound file's size when it is made from the checkpoint as it is now, else null.</summary>
+    private static long? SoundBytes(string root, LtxCheckpointFile file)
+    {
+        var sound = LtxCheckpoints.SoundFileOf(LtxCheckpoints.CopyPath(root, file.Path));
+        return LtxCheckpoints.StateOf(file.FullPath, sound) == LtxCopyState.Ready && new FileInfo(sound) is { Exists: true } made ? made.Length : null;
     }
 
     /// <summary>The checkpoint being named, and what is typed for it.</summary>

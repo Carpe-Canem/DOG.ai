@@ -270,7 +270,7 @@ public static class LtxWords
 
     /// <summary>What happens to a checkpoint once it is added, with the copy's usual size.</summary>
     public static string CopyLine(VideoKind kind) =>
-        $"Before a checkpoint is used, DOG.ai makes its own copy of it without the sound parts, and runs that. The copy is almost as large as the checkpoint (about {Sizes.Gb(kind.CheckpointBytes)} for a usual one). It’s made when you press **Make the copy** in {Text.ScreenNames.Name(ModelsPlaces.VideoName)}.";
+        $"Before a checkpoint is used, DOG.ai makes its own copy of it and runs that. The sound parts go into a file of their own beside the copy. Together they’re almost as large as the checkpoint (about {Sizes.Gb(kind.CheckpointBytes)} for a usual one). They’re made when you press **Make the copy** in {Text.ScreenNames.Name(ModelsPlaces.VideoName)}.";
 
     /// <summary>How many checkpoints are in the folder and how many have their copy, in Get models › Video.</summary>
     public static string CountLine(int usable, int ready, int other) =>
@@ -300,13 +300,24 @@ public static class LtxWords
     /// <summary>The line under a checkpoint's name: what its state means, or why it isn't used (<paramref name="note"/>, the header's verdict).</summary>
     public static string Line(string state, string note, int percent) => state switch
     {
-        "ready" => "DOG.ai’s copy of it without the sound parts is made and checked.",
-        "copying" => $"Making DOG.ai’s copy without the sound parts: {percent}%. You can leave this page meanwhile.",
+        "ready" => "DOG.ai’s copy of it is made and checked.",
+        "copying" => $"Making DOG.ai’s copy: {percent}%. You can leave this page meanwhile.",
         "checking" => $"Checking DOG.ai’s copy: {percent}%.",
         "stale" => "The checkpoint has changed since DOG.ai made its copy, so the copy has to be made again. Press **Make the copy** to make it.",
         "unusable" => note,
-        _ => "DOG.ai runs a copy of this checkpoint without its sound parts. Press **Make the copy** to make it. For a usual checkpoint it takes about two minutes.",
+        _ => "DOG.ai runs a copy of this checkpoint. Press **Make the copy** to make it. For a usual checkpoint it takes about two minutes.",
     };
+
+    /// <summary>
+    /// The line about a checkpoint's sound file (M40 step 3), under its state once its copy is made: made (with its size),
+    /// or made by DOG.ai the first time a clip with sound needs it (a copy made before M40); a checkpoint without sound
+    /// parts makes silent clips.
+    /// </summary>
+    /// <param name="bytes">The sound file's size when it is made and current; null when it isn't.</param>
+    public static string SoundLine(bool hasSound, long? bytes) =>
+        !hasSound ? LtxCheckpoints.NoSound
+        : bytes is { } made ? $"Its sound file ({Sizes.Gb(made)}) is made too, so its clips can have sound."
+        : "Its sound file isn’t made yet. DOG.ai makes it the first time a clip with sound is made, in a few seconds.";
 
     /// <summary>True when the disk has room for the copy (its size and <see cref="LtxCheckpoints.DiskMargin"/>).</summary>
     public static bool DiskEnough(long copyBytes, long free) => free >= copyBytes + LtxCheckpoints.DiskMargin;
@@ -323,8 +334,9 @@ public static class LtxWords
     public const string DeleteWhileCopying = "DOG.ai is making the copy of this checkpoint. Press **Cancel** to stop it first.";
 
     /// <summary>What deleting a checkpoint does, for the confirmation (its name is shown above it).</summary>
-    public static string DeleteCheckpoint(long size, long? copyBytes) => copyBytes is { } copy
-        ? $"This permanently deletes the checkpoint ({Sizes.Gb(size)}) and DOG.ai’s copy of it ({Sizes.Gb(copy)}) from the checkpoints folder. They don’t go to the Recycle Bin."
+    /// <param name="withSound">True when DOG.ai's copy has its sound file beside it (M40), counted in <paramref name="copyBytes"/>.</param>
+    public static string DeleteCheckpoint(long size, long? copyBytes, bool withSound = false) => copyBytes is { } copy
+        ? $"This permanently deletes the checkpoint ({Sizes.Gb(size)}) and DOG.ai’s copy of it{(withSound ? " with its sound file" : "")} ({Sizes.Gb(copy)}) from the checkpoints folder. They don’t go to the Recycle Bin."
         : $"This permanently deletes the checkpoint ({Sizes.Gb(size)}) from the checkpoints folder. It doesn’t go to the Recycle Bin.";
 
     /// <summary>Said under that: the owner's own file cannot be fetched again by DOG.ai.</summary>

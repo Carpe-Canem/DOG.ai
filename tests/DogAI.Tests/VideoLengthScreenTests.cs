@@ -98,7 +98,7 @@ public sealed class VideoLengthScreenTests
     [InlineData(VideoModelKind.Wan22Ti2v5B, "Clips are 2 to 5 seconds long, at 24 frames a second, without sound.", "It makes clips of 2 to 5 seconds.")]
     [InlineData(VideoModelKind.Wan22I2vA14B, "Clips are 2 to 15 seconds long, at 16 frames a second, without sound.",
         "It makes clips of 2 to 15 seconds. Clips up to 5 seconds are made in one go, and longer ones in pieces that DOG.ai joins.")]
-    [InlineData(VideoModelKind.Ltx23, "Clips are 2 to 15 seconds long, at 24 frames a second, without sound.",
+    [InlineData(VideoModelKind.Ltx23, "Clips are 2 to 15 seconds long, at 24 frames a second, with or without sound.",
         "It makes clips of 2 to 15 seconds. Clips up to 8 seconds are made in one go, and longer ones in pieces that DOG.ai joins.")]
     public void About_clips_and_the_model_line_say_the_models_lengths(VideoModelKind model, string about, string lengths)
     {

@@ -46,7 +46,8 @@
             {
                 var item = c;
                 var shape = VideoFrames.Nearest(item.Width, item.Height);
-                <button class="kept-item kept-clip" role="listitem" data-clip="@item.Id" data-shape="@shape" title="@Short(item.Prompt)" @onclick="() => OpenAsync(item.Id)">
+                <button class="kept-item kept-clip" role="listitem" data-clip="@item.Id" data-shape="@shape" data-sound="@(item.HasSound ? "yes" : null)"
+                        title="@(Short(item.Prompt) + (item.HasSound ? " · " + VideoSound.Fact : ""))" @onclick="() => OpenAsync(item.Id)">
                     @if (_src.TryGetValue(item.Id, out var src))
                     {
                         <img src="@src" alt="@($"Kept video {item.Id}")" loading="lazy" />
@@ -56,6 +57,10 @@
                         <span class="kept-noprev small">@(_failed.Contains(item.Id) ? "No still" : "…")</span>
                     }
                     <span class="kept-clip-mark" aria-hidden="true"><Icon Name="video" Size="14" /></span>
+                    @if (item.HasSound)
+                    {
+                        <span class="kept-clip-sound" aria-hidden="true"><Icon Name="speaker" Size="14" /></span>
+                    }
                     @if (VideoPanels.TileLength(item.Parts, item.Played) is { } length)
                     {
                         <span class="kept-clip-len" data-parts="@item.Parts" title="@(item.Joined ? VideoPanels.ClipsJoined(item.Parts) : item.InPieces ? VideoPanels.InPiecesFact(item.Parts) : null)">@length</span>
@@ -299,9 +304,13 @@
         {
             var module = await VideoAsync();
             _playing = viewed.Id;
-            await module.InvokeVoidAsync("play", _player, webm);
+            // With its sound written in (M40 step 3), made now and never kept.
+            var sound = viewed.Sound;
+            var playable = sound is null ? webm : await Task.Run(() => VideoSound.ForPlayer(webm, sound));
+            if (_playing != viewed.Id || _changing || _disposed) return;
+            await module.InvokeVoidAsync("play", _player, playable, sound is not null && !ReferenceEquals(playable, webm));
         }
-        catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException)
+        catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
         {
         }
     }
@@ -399,7 +408,15 @@
         _viewError = null;
         try
         {
-            var saved = await Desktop.SaveFileAsync(VideoPanels.FileName(clip.Seed, clip.Parts, clip.InPieces, clip.Played),"WebM video (*.webm)|*.webm", webm);
+            // With its sound written in (M40 step 3); a clip without sound is saved as it is.
+            var sound = clip.Sound is { } wav ? new ClipSound(wav) : null;
+            var file = await Task.Run(() => (Bytes: VideoSound.ForFile(webm, sound, out var why), Why: why));
+            if (file.Bytes is null)
+            {
+                _viewError = file.Why;
+                return;
+            }
+            var saved = await Desktop.SaveFileAsync(VideoPanels.FileName(clip.Seed, clip.Parts, clip.InPieces, clip.Played),"WebM video (*.webm)|*.webm", file.Bytes);
             if (saved is not null)
             {
                 await CloseAsync();

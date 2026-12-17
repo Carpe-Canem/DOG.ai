@@ -256,16 +256,26 @@ public static class VideoRequests
     /// there are: <see cref="VideoSession.MakeAsync"/> makes the rest and joins them.
     /// </param>
     /// <param name="sound">With sound (M40), for a model that makes any; ignored for the others.</param>
+    /// <param name="lead">
+    /// The last second of the clip this one goes on from (M40 step 3: Continue the clip, a clip put back), used only with
+    /// <paramref name="sound"/>. The clip is then made in one go, at most <see cref="VideoLengths.MostWithLead"/>
+    /// seconds: a longer length is held to that. <paramref name="startFrame"/> stays (it is that second's last frame, shown
+    /// and kept) and the engine is not sent it. Off, or for a model without sound, the clip goes on from the frame alone.
+    /// </param>
     public static VideoRequest For(VideoModelKind model, string sentence, VideoQuality quality, PictureShape shape, long seed = -1,
-        byte[]? startFrame = null, bool faster = false, IReadOnlyList<VideoLora>? loras = null, string? checkpoint = null, int seconds = VideoLengths.Default, bool sound = false)
+        byte[]? startFrame = null, bool faster = false, IReadOnlyList<VideoLora>? loras = null, string? checkpoint = null, int seconds = VideoLengths.Default, bool sound = false,
+        VideoLead? lead = null)
     {
         var length = VideoLengths.Of(model, seconds);
-        var frames = length.Frames;
         if (VideoKinds.Of(model) is { } kind)
         {
-            var asked = kind.Request(sentence, shape, seed, startFrame, loras, checkpoint) with { Frames = frames };
-            return sound && kind.HasSound ? asked with { Sound = true, Piece = length.InPieces ? new VideoPiece(1, length.Pieces) : null } : asked;
+            if (sound && kind.HasSound && lead is not null) length = VideoLengths.OfWithLead(model, seconds);
+            var asked = kind.Request(sentence, shape, seed, startFrame, loras, checkpoint) with { Frames = length.Frames };
+            if (!sound || !kind.HasSound) return asked;
+            return lead is not null ? asked with { Sound = true, Lead = lead }
+                : asked with { Sound = true, Piece = length.InPieces ? new VideoPiece(1, length.Pieces) : null };
         }
+        var frames = length.Frames;
         var request = VideoRequest.For(sentence, quality, shape, seed, startFrame, faster) with { Frames = frames };
         return loras is { Count: > 0 } ? request with { Loras = [.. loras] } : request;
     }

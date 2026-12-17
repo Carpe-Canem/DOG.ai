@@ -18,15 +18,53 @@ function forget(el) {
   URL.revokeObjectURL(url);
 }
 
-// Shows a clip in a <video> element and starts it (muted: a clip has no sound, and only a muted video may start by itself).
-export function play(el, bytes) {
+// Whether the owner turned the sound on with a player's own button (M40 step 3): every clip starts muted until then,
+// and after it every clip with sound starts with its sound, in both players (one module), until DOG.ai closes (the page
+// is never loaded again while it runs). Only the owner's own press changes it.
+let heard = false;
+
+// What each player was last set to, by the page or by the owner: a "volumechange" that leaves a player as it was set is
+// the page's own doing. (A flag for the page's next event could outlive it and swallow the owner's press.)
+const setTo = new WeakMap();
+// The players showing a clip with sound: only there does a press on the sound button count.
+const sounding = new WeakSet();
+
+function setMuted(el, muted) {
+  setTo.set(el, muted);
+  if (el.muted !== muted) el.muted = muted;
+}
+
+function watchSound(el) {
+  if (el.dataset.soundWatched) return;
+  el.dataset.soundWatched = '1';
+  el.addEventListener('volumechange', () => {
+    if (el.muted === setTo.get(el)) return;
+    setTo.set(el, el.muted);
+    if (sounding.has(el)) heard = !el.muted;
+  });
+}
+
+// Shows a clip in a <video> element and starts it. A clip without sound, or before the owner turned the sound on,
+// starts muted (only a muted video may start by itself); if the browser refuses to start one with its sound, it
+// starts muted instead.
+export function play(el, bytes, withSound) {
   if (!el) return;
   forget(el);
+  watchSound(el);
   const url = URL.createObjectURL(new Blob([bytes], { type: 'video/webm' }));
   addresses.set(el, url);
-  el.muted = true;
+  if (withSound) sounding.add(el); else sounding.delete(el);
+  setMuted(el, !(withSound && heard));
+  // How the clip started, for checks: "sound", "muted", or "refused" when the browser wouldn't start it with its sound.
+  el.dataset.started = el.muted ? 'muted' : 'sound';
   el.src = url;
-  el.play().catch(() => { });
+  el.play().catch(e => {
+    // Only a refusal to start with sound is answered; a start cut short by a pause or by another clip is left alone.
+    if (e?.name !== 'NotAllowedError' || addresses.get(el) !== url || el.muted) return;
+    el.dataset.started = 'refused';
+    setMuted(el, true);
+    el.play().catch(() => { });
+  });
 }
 
 export function pause(el) {

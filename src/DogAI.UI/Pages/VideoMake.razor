@@ -126,6 +126,10 @@ else
                             {
                                 <span class="video-try-n" style="@($"aspect-ratio:{item.Result.Width}/{item.Result.Height}")">@item.Number</span>
                             }
+                            @if (item.Result.Sound is not null)
+                            {
+                                <span class="kept-clip-sound" aria-hidden="true"><Icon Name="speaker" Size="14" /></span>
+                            }
                             @if (VideoPanels.TileLength(item.Parts, item.Played) is { } length)
                             {
                                 <span class="kept-clip-len" data-parts="@item.Parts">@length</span>
@@ -175,6 +179,11 @@ else
             {
                 <p class="small images-note" id="video-join-why"><Marked Text="@(joinWhy)" /></p>
             }
+            else if (joinWhy is null && Session.JoinSoundLine(shown, _beforeFacts) is { } mixed)
+            {
+                @* One of the two clips has sound and the other hasn't (M40 step 3): said before the press. *@
+                <Hint id="video-join-sound">@mixed</Hint>
+            }
         }
         @if (_error is not null)
         {
@@ -216,6 +225,10 @@ else
             @if (Session.Frame is not null)
             {
                 <Warn Class="video-loose" id="video-loose"><Marked Text="@(VideoPanels.AboutFrame(Session.Frame))" /></Warn>
+                @if (VideoSound.FrameLine(Session.Frame, SoundOn, Lead is not null) is { } heard)
+                {
+                    <Hint id="video-frame-sound" data-carried="@(Lead is not null ? "yes" : "no")">@heard</Hint>
+                }
             }
             else if (NeedsFrame is not null)
             {
@@ -361,6 +374,24 @@ else
                 }
             }
         </Fold>
+
+        @if (VideoSound.Shown(Model))
+        {
+            @* Sound (M40 step 3): only for a model that makes it, right after Length (the owner, 2026-12-17). On by
+               default and remembered; a checkpoint without sound parts makes silent clips, said in amber. *@
+            <Fold Id="@VideoSound.Group" IconName="speaker" ChangedFrom="@(ChangedMark.Sound(_controls.Sound) ? ChangedMark.SoundDefault : null)" Title="@VideoPanels.Title(VideoSound.Group)" Summary="@VideoSound.Summary(SoundOn)" OpenByDefault="@VideoPanels.OpensByDefault(VideoSound.Group)" Level="4" Class="panel images-fold video-fold">
+                <label class="check"><input type="checkbox" id="video-sound-on" checked="@(_controls.Sound && !NoSoundParts)" disabled="@(Busy || NoSoundParts)"
+                                            @onchange="SetSoundAsync" /> Enable sound</label>
+                @if (NoSoundParts)
+                {
+                    <Warn id="video-sound-none">@VideoSound.NoParts</Warn>
+                }
+                else
+                {
+                    <Hint id="video-sound-about">@VideoSound.About</Hint>
+                }
+            </Fold>
+        }
 
         @if (_fitting.Count > 0 || _rows.Count > 0)
         {
@@ -1048,23 +1079,42 @@ else
     {
         // The model can change without a press (its set arrived or went): the LoRAs follow it.
         if (_resolvedFor != Model) Resolve();
-        return VideoRequests.For(Model, Session.Sentence, Quality, Shape, _controls.Seed ?? -1, Session.Frame?.Bytes, _controls.Faster, _loras, Checkpoint, Seconds);
+        return VideoRequests.For(Model, Session.Sentence, Quality, Shape, _controls.Seed ?? -1, Session.Frame?.Bytes, _controls.Faster, _loras, Checkpoint, Seconds, SoundOn, Lead);
     }
+
+    // ── Sound (M40 step 3) ──
+
+    private Task SetSoundAsync(ChangeEventArgs e) => SetAsync(_controls with { Sound = e.Value is true });
+
+    /// <summary>True when the checkpoint chosen holds no sound parts: its clips are silent, and the switch says why.</summary>
+    private bool NoSoundParts => VideoSound.Shown(Model) && CheckpointFile is { } file && !file.Verdict.HasSound;
+
+    /// <summary>The clip is made with its sound: the switch on, a model that makes sound, a checkpoint that has the parts for it.</summary>
+    private bool SoundOn => VideoSound.On(_controls.Sound, Model, CheckpointFile?.Verdict.HasSound);
+
+    /// <summary>The last second the clip goes on from (a frame held by Continue the clip on a clip with sound), or null.</summary>
+    private VideoLead? Lead => SoundOn ? Session.Frame?.LeadFor(Model, Checkpoint) : null;
 
     /// <summary>
     /// How long the video is (M41): the length remembered for the model clips are made with, one it offers. Longer than
     /// the model makes in one go, <see cref="Build"/> is the first piece's request and <see cref="Pieces"/> says how many there are.
     /// </summary>
-    private int Seconds => VideoLengths.Held(Model, _lengthShown is { } shown && shown.Model == Model ? shown.Seconds
+    private int Seconds => Held(_lengthShown is { } shown && shown.Model == Model ? shown.Seconds
         : Model == _controls.Model ? _controls.Seconds : Choices.SecondsFor(Model));
+
+    /// <summary>A length as the model offers it; at most seven seconds for a clip that carries the sound on (M40).</summary>
+    private int Held(int seconds) => Lead is not null ? VideoLengths.OfWithLead(Model, seconds).Seconds : VideoLengths.Held(Model, seconds);
 
     /// <summary>The length the slider shows while it is dragged, before it is let go and saved (M41 step 4, from the review: one save per drag, not one per step).</summary>
     private (VideoModelKind Model, int Seconds)? _lengthShown;
 
-    private int Pieces => VideoLengths.Of(Model, Seconds).Pieces;
+    private int Pieces => Lead is not null ? 1 : VideoLengths.Of(Model, Seconds).Pieces;
 
-    /// <summary>The lengths the model chosen offers, shortest first (the Length group's slider runs over them).</summary>
-    private IReadOnlyList<VideoLength> Lengths => VideoLengths.For(Model);
+    /// <summary>
+    /// The lengths the model chosen offers, shortest first (the Length group's slider runs over them); a clip that
+    /// carries the sound on is made in one go of at most seven seconds (M40), so only those.
+    /// </summary>
+    private IReadOnlyList<VideoLength> Lengths => Lead is not null ? [.. VideoLengths.For(Model).Where(l => VideoLengths.TakesLead(Model, l))] : VideoLengths.For(Model);
 
     /// <summary>Where the length chosen is in <see cref="Lengths"/>: the slider's value.</summary>
     private int LengthIndex
@@ -1201,7 +1251,7 @@ else
         if (_resolvedFor != Model) Resolve();
         // The button is off then, but a press can come between a render and the copy's state changing (M38 step 6).
         if ((CopyWhy ?? EngineWhy) is { } blocked) { _queueNote = blocked; return; }
-        var (entry, problem) = Queue.Add(Session.Sentence, Session.Frame, Quality, Shape, _controls.Faster, _addTimes, Model, _loras, Checkpoint, Seconds);
+        var (entry, problem) = Queue.Add(Session.Sentence, Session.Frame, Quality, Shape, _controls.Faster, _addTimes, Model, _loras, Checkpoint, Seconds, SoundOn);
         _queueNote = problem ?? QueueWords.Added(entry!);
     }
 
@@ -1582,7 +1632,14 @@ else
         _error = null;
         try
         {
-            var saved = await Desktop.SaveFileAsync(VideoPanels.FileName(shown.Result.Seed, shown.Parts, shown.InPieces, shown.Played), "WebM video (*.webm)|*.webm", shown.Result.Webm);
+            // With its sound written in (M40 step 3); a clip without sound is saved as it is.
+            var file = await Task.Run(() => (Bytes: VideoSound.ForFile(shown.Result.Webm, shown.Result.Sound, out var why), Why: why));
+            if (file.Bytes is null)
+            {
+                _error = file.Why;
+                return;
+            }
+            var saved = await Desktop.SaveFileAsync(VideoPanels.FileName(shown.Result.Seed, shown.Parts, shown.InPieces, shown.Played), "WebM video (*.webm)|*.webm", file.Bytes);
             if (saved is not null) _note = "Saved as " + System.IO.Path.GetFileName(saved) + ".";
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -1701,7 +1758,7 @@ else
     {
         if (LikeBlocked is { } blocked) return blocked;
         // The large view read it with its first frame; read again only if it was not.
-        var clip = kept.HasStartFrame && kept.StartFrame is null ? await Clips.GetAsync(kept.Id) ?? kept : kept;
+        var clip = (kept.HasStartFrame && kept.StartFrame is null) || (kept.HasLead && kept.LeadClip is null) ? await Clips.GetAsync(kept.Id) ?? kept : kept;
         var (like, problem) = VideoLike.Of(clip);
         if (like is null) return problem;
         // The folders may have changed since the page read them (a checkpoint deleted or copied in Models).
@@ -1717,7 +1774,8 @@ else
         {
             Session.Type(like.Sentence);
             Session.Hold(like.Frame);
-            await SetAsync(like.Controls);
+            // A model without sound leaves the Sound switch as it is (M40 step 3).
+            await SetAsync(like.Controls with { Sound = like.Sound ?? _controls.Sound });
             _seed = SeedChoice.New;
             _offer = like.Seed >= 0 ? (like.Seed, Session.Selected?.Number) : null;
             _error = null;
@@ -1796,7 +1854,9 @@ else
         {
             Session.Type(next.Sentence);
             Session.Hold(next.Frame);
-            await SetAsync(here ? next.Controls : next.Controls with { Model = Model, Checkpoint = Checkpoint, Seconds = VideoLengths.Held(Model, next.Controls.Seconds) });
+            // The Sound switch stays as the owner left it (M40 step 3): the line under the frame says whether the sound carries on.
+            await SetAsync(here ? next.Controls with { Sound = _controls.Sound }
+                : next.Controls with { Model = Model, Checkpoint = Checkpoint, Seconds = VideoLengths.Held(Model, next.Controls.Seconds), Sound = _controls.Sound });
             _seed = SeedChoice.New;
             if (here)
             {
@@ -1810,7 +1870,9 @@ else
         }
         _error = null;
         _note = VideoPanels.Continued(next, VideoMemory.CardCanMake(CardTotal, VideoQuality.Better), here ? null : Model,
-            here || Kind is not { FromCheckpoint: true } ? null : ModelTitle, ownName, Seconds);
+            here || Kind is not { FromCheckpoint: true } ? null : ModelTitle, ownName, Seconds)
+            // Sound (M40 step 3): only while the next clip is made with it.
+            + (SoundOn ? VideoSound.Continued(Lead is not null, Lead is not null && Seconds != VideoLengths.Held(Model, next.Controls.Seconds) ? Seconds : null) : "");
     }
 
     /// <summary>"Continue the clip" on the try shown.</summary>
@@ -1847,7 +1909,8 @@ else
     private async Task<string?> ContinueFromKeptAsync(Clip kept)
     {
         if (LikeBlocked is { } blocked) return blocked;
-        var clip = kept.Video is null ? await Clips.GetAsync(kept.Id) ?? kept : kept;
+        // Read whole: its video, and its sound data when it has sound (M40 step 3), which the next clip goes on from.
+        var clip = kept.Video is null || (kept.HasSound && kept.SoundEnd is null) ? await Clips.GetAsync(kept.Id) ?? kept : kept;
         if (clip.Video is not { } webm) return "That video isn’t there anymore.";
         var jpeg = await LastFrameAsync(webm, clip.Width, clip.Height);
         var (next, problem) = VideoContinue.Of(clip, jpeg);
@@ -1933,12 +1996,23 @@ else
             {
                 _heldPaused = false;
                 _playing = shown.Result;
-                await _video.InvokeVoidAsync("play", _player, shown.Result.Webm);
+                // With its sound written in (M40 step 3: about a second for 15 seconds), never kept.
+                var result = shown.Result;
+                var playable = result.Sound is null ? result.Webm : await Task.Run(() => VideoSound.ForPlayer(result.Webm, result.Sound));
+                if (!ReferenceEquals(_playing, result)) return;
+                // While it was written, a Draw may have started, the tab changed or the page gone: play nothing then
+                // (the next render that shows it plays it).
+                if (_left.IsCancellationRequested || _kept || Busy || !ReferenceEquals(Session.Shown?.Result, result))
+                {
+                    _playing = null;
+                    return;
+                }
+                await _video.InvokeVoidAsync("play", _player, playable, result.Sound is not null && !ReferenceEquals(playable, result.Webm));
                 // A clip from before this page was opened has no still yet.
                 if (shown.Still is null) await StillAsync(shown);
             }
         }
-        catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException)
+        catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
         {
         }
     }

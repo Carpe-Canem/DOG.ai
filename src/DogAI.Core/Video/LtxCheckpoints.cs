@@ -95,7 +95,7 @@ public static class LtxCheckpoints
             return new(false, "An LTX-2.3 checkpoint repacked in a form DOG.ai hasn’t tried.");
         // Both parts, or none: with one alone no sound can be made.
         var sound = SoundPrefixes.All(p => t.Keys.Any(k => k.StartsWith(p, StringComparison.Ordinal)));
-        return new(true, sound ? "An LTX-2.3 checkpoint. DOG.ai runs a copy of it without its sound parts." : "An LTX-2.3 checkpoint.", sound);
+        return new(true, sound ? "An LTX-2.3 checkpoint with sound parts." : "An LTX-2.3 checkpoint without sound parts.", sound);
     }
 
     private static int BlockOf(string key)
@@ -232,7 +232,7 @@ public static class LtxCheckpoints
     /// <summary>Said when the checkpoint is not there (by no name: the screen that lists checkpoints names them).</summary>
     public const string Gone = "The checkpoint isn’t in the video checkpoints folder anymore.";
 
-    public const string NotCopied = "DOG.ai hasn’t made its copy of this checkpoint yet. It makes one without the sound parts before the checkpoint can be used.";
+    public const string NotCopied = "DOG.ai hasn’t made its copy of this checkpoint yet. It makes one before the checkpoint can be used.";
 
     public const string Stale = "The checkpoint has changed since DOG.ai made its copy of it, so the copy has to be made again first.";
 

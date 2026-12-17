@@ -61,6 +61,11 @@ public static class ChangedMark
 
     public static bool Length(int seconds) => seconds != DogAI.Core.Video.VideoLengths.Default;
 
+    /// <summary>The Sound group's default (M40 step 3): on.</summary>
+    public const string SoundDefault = "on";
+
+    public static bool Sound(bool on) => !on;
+
     // Settings. Only entries whose default is fixed in code.
 
     public static bool Thinking(ThinkingLevel level, ThinkingLevel start) => level != start;

@@ -54,6 +54,10 @@ public sealed record QueueOutcome(QueueClipEnd End, int? Try = null, long? KeptI
 /// with the reason, and the queue goes on.
 /// </param>
 /// <param name="Seconds">How long each of its videos is (M41). One made in pieces is one clip of the queue.</param>
+/// <param name="Sound">
+/// Its clips are made with sound (M40 step 3): the Sound switch as it was when the entry was added, for a model and
+/// checkpoint that make sound (<see cref="VideoSound.On"/>); false otherwise.
+/// </param>
 public sealed record QueueEntry(
     int Id,
     string Sentence,
@@ -66,13 +70,19 @@ public sealed record QueueEntry(
     VideoModelKind Model = VideoModelKind.Wan22Ti2v5B,
     IReadOnlyList<VideoLora>? Loras = null,
     string? Checkpoint = null,
-    int Seconds = VideoLengths.Default)
+    int Seconds = VideoLengths.Default,
+    bool Sound = false)
 {
-    /// <summary>The request for one of its clips (-1: a new seed), put together as Draw's is (<see cref="VideoRequests.For"/>); the first piece's, for a length made in pieces.</summary>
-    public VideoRequest Request(long seed = -1) => VideoRequests.For(Model, Sentence, Quality, Shape, seed, Frame?.Bytes, Faster, Loras, Checkpoint, Seconds);
+    /// <summary>
+    /// The request for one of its clips (-1: a new seed), put together as Draw's is (<see cref="VideoRequests.For"/>);
+    /// the first piece's, for a length made in pieces. A first frame that carries the last second of a clip with sound
+    /// goes on from that second (M40 step 3).
+    /// </summary>
+    public VideoRequest Request(long seed = -1) =>
+        VideoRequests.For(Model, Sentence, Quality, Shape, seed, Frame?.Bytes, Faster, Loras, Checkpoint, Seconds, Sound, Sound ? Frame?.LeadFor(Model, Checkpoint) : null);
 
     /// <summary>How many pieces each of its videos is made in (1: in one go).</summary>
-    public int Pieces => VideoLengths.Of(Model, Seconds).Pieces;
+    public int Pieces => Request().Lead is not null ? 1 : VideoLengths.Of(Model, Seconds).Pieces;
 
     /// <summary>How many of its clips are still to be made.</summary>
     public int Left => Math.Max(0, Times - Done.Count);
@@ -162,12 +172,15 @@ public sealed class VideoQueue
     /// <param name="loras">The LoRA files the Make tab would send now, or null.</param>
     /// <param name="seconds">The length chosen (M41), held to one the model offers.</param>
     public (QueueEntry? Entry, string? Problem) Add(string sentence, VideoFrame? frame, VideoQuality quality, PictureShape shape, bool faster, int times = 1,
-        VideoModelKind model = VideoModelKind.Wan22Ti2v5B, IReadOnlyList<VideoLora>? loras = null, string? checkpoint = null, int seconds = VideoLengths.Default)
+        VideoModelKind model = VideoModelKind.Wan22Ti2v5B, IReadOnlyList<VideoLora>? loras = null, string? checkpoint = null, int seconds = VideoLengths.Default,
+        bool sound = false)
     {
         times = Seeds == QueueSeeds.Same ? 1 : Math.Clamp(times, 1, MaxTimes);
         var entry = new QueueEntry(0, (sentence ?? "").Trim(), frame, quality, frame?.Shape ?? shape, faster, times, [], model, loras is { Count: > 0 } ? [.. loras] : null,
             VideoKinds.Of(model) is { FromCheckpoint: true } && checkpoint is not null ? ImageModelCatalog.Normalise(checkpoint) : null,
-            VideoLengths.Held(model, seconds));
+            VideoLengths.Held(model, seconds), sound && VideoSound.Shown(model));
+        // A clip that goes on from another's last second is at most seven seconds (M40): its entry says the length it gets.
+        if (entry.Request() is { Lead: not null } going) entry = entry with { Seconds = VideoLengths.Nearest(model, going.Frames).Seconds };
         if (entry.Request().Problems() is { Count: > 0 } problems) return (null, string.Join(" ", problems));
         lock (_gate)
         {
@@ -551,6 +564,7 @@ public static class QueueWords
         (VideoKinds.Of(entry.Model) is { } kind ? $"{VideoPanels.ModelName(kind, entry.Checkpoint, checkpoints)} · {entry.Shape}" : $"{entry.Quality} · {entry.Shape}{(entry.Faster ? " · Faster" : "")}")
         // Its length (M41 step 4): "· 10 s", as a clip's facts say it.
         + " · " + VideoPanels.Length(VideoLengths.Held(entry.Model, entry.Seconds))
+        + (entry.Sound ? " · " + VideoSound.Fact : "")
         + (VideoLoraNames.Count(entry.Loras, catalog) is { } loras ? " · " + loras : "");
 
     /// <summary>An entry's sentence cut short at a word, for its line in the list (the whole sentence is its title).</summary>

@@ -202,8 +202,8 @@ public class VideoSecondRoundTests
     public async Task Faster_is_remembered_with_the_other_controls_and_an_older_document_reads_off()
     {
         // What is written: the controls (the model and the LoRAs in use since M37 step 4), never the seed (M28), the sentence, the frame or a clip.
-        Assert.Equal(["Checkpoint", "Faster", "Lengths", "Loras", "Model", "Quality", "Shape"], typeof(VideoChoices.VideoDocument).GetProperties().Select(p => p.Name).Order());
-        Assert.Equal(["Checkpoint", "Faster", "Model", "Quality", "Seconds", "Seed", "Shape"], typeof(VideoControls).GetProperties().Select(p => p.Name).Order());
+        Assert.Equal(["Checkpoint", "Faster", "Lengths", "Loras", "Model", "Quality", "Shape", "Sound"], typeof(VideoChoices.VideoDocument).GetProperties().Select(p => p.Name).Order());
+        Assert.Equal(["Checkpoint", "Faster", "Model", "Quality", "Seconds", "Seed", "Shape", "Sound"], typeof(VideoControls).GetProperties().Select(p => p.Name).Order());
         Assert.False(new VideoControls().Faster);
 
         var docs = new MemoryDocumentStore();
@@ -388,7 +388,7 @@ public class VideoSecondRoundTests
     public void Faster_has_a_fold_of_its_own_and_is_said_in_the_estimate_and_the_status_line()
     {
         var ids = VideoPanels.Folds.Select(f => f.Id).ToList();
-        Assert.Equal([VideoPanels.Model, VideoPanels.LengthGroup, VideoPanels.Loras, VideoPanels.Quality, VideoPanels.Shape, VideoPanels.Faster, VideoPanels.Seed], ids);
+        Assert.Equal([VideoPanels.Model, VideoPanels.LengthGroup, VideoSound.Group, VideoPanels.Loras, VideoPanels.Quality, VideoPanels.Shape, VideoPanels.Faster, VideoPanels.Seed], ids);
         Assert.Equal("Faster", VideoPanels.Title(VideoPanels.Faster));
         Assert.Equal("Off", VideoPanels.FasterSummary(false));
         Assert.Equal("On", VideoPanels.FasterSummary(true));

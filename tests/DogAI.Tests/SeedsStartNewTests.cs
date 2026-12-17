@@ -41,7 +41,7 @@ public class SeedsStartNewTests
             Assert.Contains("?? Offered ??", page);
         }
         // Continue the clip takes a new seed, as before.
-        Assert.Contains("await SetAsync(here ? next.Controls : next.Controls with { Model = Model, Checkpoint = Checkpoint, Seconds = VideoLengths.Held(Model, next.Controls.Seconds) });\n            _seed = SeedChoice.New;", Ui("Pages", "VideoMake.razor").Replace("\r\n", "\n"));
+        Assert.Contains("Seconds = VideoLengths.Held(Model, next.Controls.Seconds), Sound = _controls.Sound });\n            _seed = SeedChoice.New;", Ui("Pages", "VideoMake.razor").Replace("\r\n", "\n"));
     }
 
     [Fact]

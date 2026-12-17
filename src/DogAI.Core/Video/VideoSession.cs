@@ -91,13 +91,28 @@ public sealed record VideoBefore(int? Try = null, long? Kept = null);
 /// page says what that costs (<see cref="VideoPanels.Continuation"/>).
 /// </param>
 /// <param name="Ended">The clip this last frame ended, when DOG.ai knows it (M22); only with <paramref name="Continues"/>.</param>
-public sealed record VideoFrame(byte[] Bytes, int Width, int Height, PictureShape Shape, string From, bool Continues = false, VideoBefore? Ended = null)
+/// <param name="Lead">
+/// The last second of the clip this frame ended, picture and sound data (M40 step 3), when that clip had sound: a clip
+/// with sound made from this frame goes on from that second, so its sound carries on. Memory only, like the frame.
+/// </param>
+/// <param name="LeadCheckpoint">The checkpoint the clip with <paramref name="Lead"/> was made with: only a clip of the same one goes on from it.</param>
+public sealed record VideoFrame(byte[] Bytes, int Width, int Height, PictureShape Shape, string From, bool Continues = false, VideoBefore? Ended = null,
+    VideoLead? Lead = null, string? LeadCheckpoint = null)
 {
+    /// <summary>
+    /// The second a clip of this model and checkpoint goes on from, or null: the frame's lead only for a model that
+    /// makes sound and the checkpoint that made it (another one's sound data was never tried).
+    /// </summary>
+    public VideoLead? LeadFor(VideoModelKind model, string? checkpoint) =>
+        Lead is not null && VideoKinds.Of(model) is { HasSound: true } && LeadCheckpoint is not null && checkpoint is not null
+        && string.Equals(ImageModelCatalog.Normalise(LeadCheckpoint), ImageModelCatalog.Normalise(checkpoint), StringComparison.OrdinalIgnoreCase) ? Lead : null;
+
     /// <summary>
     /// The frame for these bytes, or why there is none: a WebP DOG.ai drew or a JPEG the page made (its colour profile
     /// taken out first), of one of the three shapes, acceptable to both Quick's and Better's size of that shape.
     /// </summary>
-    public static (VideoFrame? Frame, string? Problem) Of(byte[]? bytes, string from, bool continues = false, VideoBefore? ended = null)
+    public static (VideoFrame? Frame, string? Problem) Of(byte[]? bytes, string from, bool continues = false, VideoBefore? ended = null,
+        VideoLead? lead = null, string? leadCheckpoint = null)
     {
         if (bytes is null || bytes.Length == 0) return (null, "That isn’t a picture DOG.ai can open (" + ComposerPictures.Kinds + ").");
         var plain = JpegInfo.Read(bytes) is not null ? AttachedPictures.Plain(bytes) : bytes;
@@ -108,7 +123,8 @@ public sealed record VideoFrame(byte[] Bytes, int Width, int Height, PictureShap
             var (w, h) = VideoRequest.SizeOf(quality, shape);
             if (VideoStartFrame.Problem(plain, w, h) is { } problem) return (null, problem);
         }
-        return (new VideoFrame(plain, size.Width, size.Height, shape, from, continues, continues ? ended : null), null);
+        return (new VideoFrame(plain, size.Width, size.Height, shape, from, continues, continues ? ended : null,
+            lead is not null && leadCheckpoint is not null ? lead : null, lead is not null ? leadCheckpoint : null), null);
     }
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<byte[], string> Addresses = new();
@@ -681,6 +697,18 @@ public sealed class VideoSession
     public string? JoinProblem(VideoTry made, Clip? kept = null) => Before(made, kept, needVideo: false).Problem;
 
     /// <summary>
+    /// Said before Join (M40 step 3) when one of the two clips has sound and the other hasn't: the part without is
+    /// silent in the joined video. Null when they can't be joined, or both or neither have sound. A kept clip may be
+    /// read without its sound (its facts say whether it has one).
+    /// </summary>
+    public string? JoinSoundLine(VideoTry made, Clip? kept = null)
+    {
+        if (made.Continues is not { } before || JoinProblem(made, kept) is not null) return null;
+        var beforeSound = before.Try is { } number ? _shown.FirstOrDefault(t => t.Number == number)?.Result.Sound is not null : kept?.HasSound == true;
+        return VideoSound.JoinLine(beforeSound, made.Result.Sound is not null);
+    }
+
+    /// <summary>
     /// Joins <paramref name="made"/> with the clip it continues into one file (<see cref="WebmJoin"/>: nothing is
     /// decoded, nothing is sent anywhere) and puts the result into the strip as <b>a new try beside the two</b>, which
     /// stay as they are. The new try is shown; its request is <paramref name="made"/>'s (the last part's: the last
@@ -819,8 +847,12 @@ public sealed class VideoSession
 /// null otherwise. Each checkpoint is listed under Model by itself.
 /// </param>
 /// <param name="Seconds">How long the video is (M41), one of the lengths <paramref name="Model"/> offers (<see cref="VideoLengths"/>). Remembered per model.</param>
+/// <param name="Sound">
+/// The Sound switch (M40 step 3): on by default, remembered. Only a model that makes sound uses it, with a checkpoint
+/// that holds sound parts (<see cref="VideoSound.On"/>); the 5B and the 14B never show it and their clips are silent.
+/// </param>
 public sealed record VideoControls(VideoQuality Quality = VideoQuality.Quick, PictureShape Shape = PictureShape.Wide, long? Seed = null, bool Faster = false,
-    VideoModelKind Model = VideoModelKind.Wan22Ti2v5B, string? Checkpoint = null, int Seconds = VideoLengths.Default);
+    VideoModelKind Model = VideoModelKind.Wan22Ti2v5B, string? Checkpoint = null, int Seconds = VideoLengths.Default, bool Sound = true);
 
 /// <summary>
 /// The Video section's remembered controls (document <see cref="Key"/>; a singleton, loaded at start), as
@@ -868,7 +900,7 @@ public sealed class VideoChoices(Models.IDocumentStore? documents = null)
     /// </summary>
     public async Task SaveAsync(VideoControls controls, CancellationToken ct = default)
     {
-        var clean = Clean(new VideoDocument { Quality = controls.Quality, Shape = controls.Shape, Faster = controls.Faster, Model = controls.Model.ToString(), Checkpoint = controls.Checkpoint }) with
+        var clean = Clean(new VideoDocument { Quality = controls.Quality, Shape = controls.Shape, Faster = controls.Faster, Model = controls.Model.ToString(), Checkpoint = controls.Checkpoint, Sound = controls.Sound ? null : false }) with
         {
             Seed = controls.Seed is >= 0 and <= SeedChoice.Highest ? controls.Seed : null,
         };
@@ -936,6 +968,8 @@ public sealed class VideoChoices(Models.IDocumentStore? documents = null)
             Faster = _controls.Faster,
             Model = _controls.Model.ToString(),
             Checkpoint = _controls.Checkpoint,
+            // On is the default (M40 step 3): only "off" is written, so a document from before reads as on.
+            Sound = _controls.Sound ? null : false,
             Lengths = _lengths.Count == 0 ? null : new(_lengths),
             Loras = _loras.Count == 0 ? null : _loras.ToDictionary(p => p.Key, p => p.Value.Select(u => new VideoLoraChoice { Path = u.Path, Strength = u.Strength }).ToList()),
         }, ct);
@@ -955,7 +989,8 @@ public sealed class VideoChoices(Models.IDocumentStore? documents = null)
             null,
             doc.Faster,
             model,
-            checkpoint);
+            checkpoint,
+            Sound: doc.Sound ?? true);
     }
 
     private static Dictionary<string, int> CleanLengths(VideoDocument? doc)
@@ -1016,6 +1051,9 @@ public sealed class VideoChoices(Models.IDocumentStore? documents = null)
 
         /// <summary>The length chosen per model, by the model's name (M41); a model at five seconds is not listed.</summary>
         public Dictionary<string, int>? Lengths { get; set; }
+
+        /// <summary>The Sound switch (M40 step 3): null for on, the default, so a document from before reads as on; false for off.</summary>
+        public bool? Sound { get; set; }
 
         /// <summary>The LoRAs in use per model, by the model's name.</summary>
         public Dictionary<string, List<VideoLoraChoice>>? Loras { get; set; }
@@ -1102,6 +1140,7 @@ public static class VideoPanels
         // A model with one level is named; the 5B's clips say their quality, which only it has.
         if (VideoKinds.Of(c.Kind) is { } kind) parts.Add(ModelName(kind, request.Checkpoint, checkpoints));
         else if (request.Level is { } level) parts.Add(level.Quality.ToString());
+        if (c.HasSound) parts.Add(VideoSound.Fact);
         if (c.Faster) parts.Add(FasterName);
         if (VideoLoraNames.Facts(request.Loras, catalog) is { } loras) parts.Add(loras);
         parts.Add("seed " + c.Seed.ToString(CultureInfo.InvariantCulture));
@@ -1130,7 +1169,8 @@ public static class VideoPanels
         var quick = kind is null && like.Controls.Quality == VideoQuality.Better && !betterOffered;
         // The seed is not put back (M28): it is offered, one press on Keep away.
         var keep = like.Seed >= 0 ? $" Press **Keep** under **Seed** for its own seed ({like.Seed.ToString(CultureInfo.InvariantCulture)})." : "";
-        var left = LeftOut(leftOut);
+        // A clip kept silent by a model that makes sound (M40 step 3) comes back with the same picture and its sound.
+        var left = LeftOut(leftOut) + (like.Sound == false && like.Seed >= 0 && !like.Joined && sameLoras && like.SameLength ? VideoSound.PutBackSilent : "");
         // A video whose last piece was canceled has a length no model offers (M41): the nearest shorter is put back.
         var length = like.SameLength ? "" : $" **Length** is set to {SecondsWords(like.Controls.Seconds)}, the nearest length this model makes.";
         // A joined clip keeps only its last part's request (the owner's decision, 2026-11-18): that is what comes back.
@@ -1141,7 +1181,7 @@ public static class VideoPanels
                     : "**Draw** makes a clip like its last one, not the whole video.") + length + keep + left;
         return $"The kept video’s {what} are back{faster}. " +
             (quick ? "It was made at **Better**, which this card can’t make, so **Draw** makes a clip like it at **Quick**." : "**Draw** makes another clip like it.") + length +
-            (quick || like.Seed < 0 || !sameLoras || !like.SameLength || left.Length > 0 ? keep : $" Press **Keep** under **Seed** for the same clip (seed {like.Seed.ToString(CultureInfo.InvariantCulture)}).") + left;
+            (quick || like.Seed < 0 || !sameLoras || !like.SameLength || LeftOut(leftOut).Length > 0 ? keep : $" Press **Keep** under **Seed** for the same clip (seed {like.Seed.ToString(CultureInfo.InvariantCulture)}).") + left;
     }
 
     /// <summary>
@@ -1342,7 +1382,7 @@ public static class VideoPanels
     /// step 4, right under the model, whose lengths it offers.
     /// </summary>
     public static readonly IReadOnlyList<(string Id, string Title, bool Open)> Folds =
-        [(Model, "Model", true), (LengthGroup, "Length", true), (Loras, "LoRAs", true), (Quality, "Quality", true), (Shape, "Shape", true), (Faster, FasterName, true), (Seed, "Seed", true)];
+        [(Model, "Model", true), (LengthGroup, "Length", true), (VideoSound.Group, VideoSound.Title, true), (Loras, "LoRAs", true), (Quality, "Quality", true), (Shape, "Shape", true), (Faster, FasterName, true), (Seed, "Seed", true)];
 
     /// <summary>The line under the Model list: what the model chosen makes clips from.</summary>
     public static string ModelAbout(VideoModelKind model) => VideoKinds.Of(model) switch
@@ -1420,9 +1460,12 @@ public static class VideoPanels
     /// <summary>The About clips group's line for the 5B, and the rest behind its ⓘ (M41: its lengths, not five seconds).</summary>
     public static string AboutClips => AboutClipsOf(VideoModelKind.Wan22Ti2v5B);
 
-    /// <summary>The same for the model chosen: its lengths and its own frames a second ("2 to 15 seconds at 16 frames a second, without sound.").</summary>
+    /// <summary>
+    /// The same for the model chosen: its lengths and its own frames a second ("2 to 15 seconds at 16 frames a second,
+    /// without sound."); a model that makes sound (M40) makes clips with or without it.
+    /// </summary>
     public static string AboutClipsOf(VideoModelKind model) =>
-        $"Clips are {LengthRange(model)} long, at {(VideoKinds.Of(model)?.Fps ?? 24).ToString(CultureInfo.InvariantCulture)} frames a second, without sound.";
+        $"Clips are {LengthRange(model)} long, at {(VideoKinds.Of(model)?.Fps ?? 24).ToString(CultureInfo.InvariantCulture)} frames a second, {(VideoSound.Shown(model) ? "with or without sound" : "without sound")}.";
 
     public const string AboutClipsMore =
         "DOG.ai sets the chat model aside while a clip is made, and it comes back with your next message. Clips aren’t saved until you keep one. Kept clips stay in DOG.ai, locked with the rest of your data when the lock is on.";
@@ -1518,6 +1561,7 @@ public static class VideoPanels
         // A model with one level is named; the 5B's clips say their quality, which only it has.
         if (VideoKinds.Of(t.Request.Kind) is { } kind) parts.Add(ModelName(kind, t.Request.Checkpoint, checkpoints));
         else if (t.Request.Level is { } level) parts.Add(level.Quality.ToString());
+        if (t.Result.Sound is not null) parts.Add(VideoSound.Fact);
         if (t.Request.Faster) parts.Add(FasterName);
         if (VideoLoraNames.Facts(t.Request.Loras, catalog) is { } loras) parts.Add(loras);
         parts.Add("seed " + t.Result.Seed.ToString(CultureInfo.InvariantCulture));
@@ -1620,8 +1664,12 @@ public static class VideoPanels
 /// first frame), and Draw makes the whole video, not its last part.
 /// </param>
 /// <param name="SameLength">False when no length of the model is exactly the kept video's (its last piece was canceled): the nearest shorter goes back, and the same video is not promised.</param>
+/// <param name="Sound">
+/// Whether the clip was made with sound (M40 step 3), for a model that makes sound; null for the 5B's and the 14B's,
+/// whose clips never had any: the Sound switch is then left as it is.
+/// </param>
 public sealed record VideoLike(string Sentence, VideoControls Controls, VideoFrame? Frame, int Parts = 1, long Seed = -1, IReadOnlyList<VideoLora>? Loras = null,
-    bool InPieces = false, bool SameLength = true)
+    bool InPieces = false, bool SameLength = true, bool? Sound = null)
 {
     /// <summary>True for a clip joined by hand, of which only the last part comes back.</summary>
     public bool Joined => Parts > 1 && !InPieces;
@@ -1641,7 +1689,8 @@ public sealed record VideoLike(string Sentence, VideoControls Controls, VideoFra
         if (clip.HasStartFrame)
         {
             if (clip.StartFrame is not { } bytes) return (null, "This video’s first frame couldn’t be read.");
-            var (held, problem) = VideoFrame.Of(bytes, VideoPanels.FromKeptVideo);
+            // A clip that went on from another's last second (M40) comes back with that second, so Draw makes it again.
+            var (held, problem) = VideoFrame.Of(bytes, VideoPanels.FromKeptVideo, lead: request.Lead, leadCheckpoint: request.Checkpoint);
             if (held is null) return (null, "This video’s first frame can’t start a clip: " + problem);
             frame = held;
             shape = held.Shape;
@@ -1651,8 +1700,9 @@ public sealed record VideoLike(string Sentence, VideoControls Controls, VideoFra
         // The length of what comes back: the whole video's when DOG.ai made it in pieces, else of its one (or last) part.
         var pieces = clip.InPieces ? clip.Parts : 1;
         var seconds = VideoLengths.Nearest(clip.Kind, clip.Frames, pieces).Seconds;
-        return (new VideoLike(clip.Prompt, new VideoControls(quality, shape, null, clip.Faster, clip.Kind, request.Checkpoint, seconds), frame, Math.Max(1, clip.Parts), seed, loras,
-            clip.InPieces, VideoLengths.Match(clip.Kind, clip.Frames, pieces) is not null), null);
+        bool? sound = VideoKinds.Of(clip.Kind) is { HasSound: true } ? clip.WithSound : null;
+        return (new VideoLike(clip.Prompt, new VideoControls(quality, shape, null, clip.Faster, clip.Kind, request.Checkpoint, seconds, sound ?? true), frame, Math.Max(1, clip.Parts), seed, loras,
+            clip.InPieces, VideoLengths.Match(clip.Kind, clip.Frames, pieces) is not null, sound), null);
     }
 }
 
@@ -1667,15 +1717,30 @@ public sealed record VideoLike(string Sentence, VideoControls Controls, VideoFra
 /// <param name="Frame">The clip's last frame, held as the next clip's first (<see cref="VideoFrame.Continues"/>).</param>
 /// <param name="Parts">How many clips the continued video holds (at <see cref="VideoClips.MaxParts"/> the next clip cannot be joined to it).</param>
 /// <param name="Loras">The LoRA files the continued clip was made with (M37 step 4); they go on with the next clip, as its model does.</param>
-public sealed record VideoContinue(string Sentence, VideoControls Controls, VideoFrame Frame, int Parts = 1, IReadOnlyList<VideoLora>? Loras = null)
+/// <param name="Sound">
+/// Whether the clip had sound, for a model that makes it; null otherwise. Said, never put on the Sound switch: Continue
+/// the clip leaves the owner's switch as it is (M40 step 3), and the page says whether the sound carries on or starts anew.
+/// </param>
+public sealed record VideoContinue(string Sentence, VideoControls Controls, VideoFrame Frame, int Parts = 1, IReadOnlyList<VideoLora>? Loras = null, bool? Sound = null)
 {
-    /// <summary>From a try on the Make tab.</summary>
-    public static (VideoContinue? Next, string? Problem) Of(VideoTry made, byte[]? lastFrame) =>
-        Of(made.Request, lastFrame, VideoPanels.FromTryEnd, new VideoBefore(Try: made.Number), made.Parts, made.InPieces);
+    /// <summary>
+    /// True when the clip had sound and its last second could be cut out (M40 step 3): the next clip carries its sound
+    /// on. False for a clip with sound that has no sound data (it goes on from its last frame, its sound starts anew).
+    /// </summary>
+    public bool Carries => Frame.Lead is not null;
 
-    /// <summary>From a kept clip (read with or without its video and first frame: neither is needed).</summary>
+    /// <summary>From a try on the Make tab (with its sound data, when it had sound).</summary>
+    public static (VideoContinue? Next, string? Problem) Of(VideoTry made, byte[]? lastFrame) =>
+        Of(made.Request, lastFrame, VideoPanels.FromTryEnd, new VideoBefore(Try: made.Number), made.Parts, made.InPieces,
+            made.Result.Sound is not null ? VideoLead.After(made.Result.Webm, made.Result.SoundEnd, out _) : null);
+
+    /// <summary>
+    /// From a kept clip (read with or without its first frame: it isn't needed). Its sound carries on only when it was
+    /// read with its video and sound data (<see cref="IClipStore.GetAsync"/>).
+    /// </summary>
     public static (VideoContinue? Next, string? Problem) Of(Clip kept, byte[]? lastFrame) =>
-        Of(kept.ToRequest() with { StartFrame = null }, lastFrame, VideoPanels.FromKeptVideoEnd, kept.Id > 0 ? new VideoBefore(Kept: kept.Id) : null, kept.Parts, kept.InPieces);
+        Of(kept.ToRequest() with { StartFrame = null, Lead = null }, lastFrame, VideoPanels.FromKeptVideoEnd, kept.Id > 0 ? new VideoBefore(Kept: kept.Id) : null, kept.Parts, kept.InPieces,
+            kept.HasSound && kept.SoundEnd is not null ? VideoLead.After(kept.Video, kept.SoundEnd, out _) : null);
 
     /// <summary>
     /// What continues the clip <paramref name="made"/> asked for, or why it cannot be continued.
@@ -1686,17 +1751,26 @@ public sealed record VideoContinue(string Sentence, VideoControls Controls, Vide
     /// <param name="ended">The clip the frame ended, when it is one DOG.ai can find again (a try, a kept clip).</param>
     /// <param name="parts">How many clips that video holds.</param>
     /// <param name="inPieces">DOG.ai made it in that many pieces (M41): the next clip is then as long as the whole video, else as its one (or last) part.</param>
-    public static (VideoContinue? Next, string? Problem) Of(VideoRequest made, byte[]? lastFrame, string from, VideoBefore? ended = null, int parts = 1, bool inPieces = false)
+    /// <param name="lead">
+    /// The clip's last second with its sound data (M40 step 3), or null for a clip without sound data. With sound on, the
+    /// next clip goes on from it, in one go of at most <see cref="VideoLengths.MostWithLead"/> seconds (the page holds the
+    /// length while it does; the length remembered stays the clip's own).
+    /// </param>
+    public static (VideoContinue? Next, string? Problem) Of(VideoRequest made, byte[]? lastFrame, string from, VideoBefore? ended = null, int parts = 1, bool inPieces = false,
+        VideoLead? lead = null)
     {
         if (lastFrame is null || lastFrame.Length == 0) return (null, VideoPanels.LastFrameUnread);
-        var (frame, problem) = VideoFrame.Of(lastFrame, from, continues: true, ended);
+        var hasSound = VideoKinds.Of(made.Kind) is { HasSound: true };
+        if (!hasSound || lead?.Problem(made.Width, made.Height) is not null) lead = null;
+        var (frame, problem) = VideoFrame.Of(lastFrame, from, continues: true, ended, lead, made.Checkpoint);
         if (frame is null) return (null, "The clip’s last frame can’t start a clip: " + problem);
         if (frame.Width != made.Width || frame.Height != made.Height)
             return (null, $"The last frame read is {frame.Width} × {frame.Height}, not the clip’s {made.Width} × {made.Height}.");
         var quality = made.Level?.Quality ?? (made.Decoder == VideoDecoder.Own ? VideoQuality.Better : VideoQuality.Quick);
         // A new seed: the clip's own seed would start the same motion over from where it ended.
         var seconds = VideoLengths.Nearest(made.Kind, made.Frames, inPieces ? parts : 1).Seconds;
+        bool? sound = hasSound ? made.Sound : null;
         return (new VideoContinue(made.Prompt, new VideoControls(quality, frame.Shape, Seed: null, made.Faster, made.Kind, made.Checkpoint, seconds), frame, Math.Max(1, parts),
-            made.Loras is { Count: > 0 } loras ? loras : null), null);
+            made.Loras is { Count: > 0 } loras ? loras : null, sound), null);
     }
 }

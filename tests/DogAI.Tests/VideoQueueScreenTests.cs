@@ -49,7 +49,7 @@ public class VideoQueueScreenTests
         Assert.Contains("if (Queue.Seeds == QueueSeeds.Same && Queue.Seed is null) Queue.SetSeeds(QueueSeeds.Same, _controls.Seed);", page);
         // A full queue says why Add to queue is off, on screen.
         Assert.Contains("<Warn id=\"video-queue-full\">@QueueWords.NoRoom(0, Queue.DoneCount > 0)</Warn>", Ui("Components", "Video", "VideoQueuePanel.razor"));
-        Assert.Contains("Queue.Add(Session.Sentence, Session.Frame, Quality, Shape, _controls.Faster, _addTimes, Model, _loras, Checkpoint, Seconds)", page);
+        Assert.Contains("Queue.Add(Session.Sentence, Session.Frame, Quality, Shape, _controls.Faster, _addTimes, Model, _loras, Checkpoint, Seconds, SoundOn)", page);
     }
 
     [Fact]
