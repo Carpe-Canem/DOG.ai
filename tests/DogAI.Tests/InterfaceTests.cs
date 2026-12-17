@@ -149,10 +149,11 @@ public class InterfaceTests
     [Fact]
     public void Search_puts_name_matches_first_and_needs_every_word()
     {
-        // Three settings have a word starting "speak" in their name; "Default voice" only among its other words.
+        // Two settings have a word starting "speak" in their name; "Default voice" only among its other words.
         var hits = SettingsCatalog.Search("speak").Select(e => e.Anchor).ToList();
-        Assert.Equal(["set-voice-speed", "set-speakers", "set-speech-language"], hits.Take(3));
-        Assert.Contains("set-voice", hits.Skip(3));
+        Assert.Equal(["set-voice-speed", "set-speakers"], hits.Take(2));
+        Assert.Contains("set-speech-language", hits.Skip(2));
+        Assert.Contains("set-voice", hits.Skip(2));
 
         Assert.Empty(SettingsCatalog.Search("tray password"));
         Assert.Empty(SettingsCatalog.Search("   "));

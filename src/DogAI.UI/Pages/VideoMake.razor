@@ -43,7 +43,7 @@
             @if (_kept || (_ready && CanMake))
             {
                 @* No side panel on Make without the model (as On this PC › Voice): no opener for an empty drawer. *@
-                <AsideToggle Place="video" Hideable="false" Label="@(_kept ? "About kept videos" : "Open the video settings")" />
+                <AsideToggle Place="video" Hideable="false" Label="@(_kept ? "About saved videos" : "Open the video settings")" />
             }
         </div>
     </div>
@@ -54,7 +54,7 @@
     <KeptVideos Like="LikeFromKeptAsync" ContinueClip="ContinueFromKeptAsync" LikeBlocked="@LikeBlocked" Making="@(Busy ? KeptStatus + (GuestsLine is null ? "" : " " + GuestsLine) : null)" />
     <AsideRegion Place="video" Hideable="false" Title="Video">
         <section class="panel images-about" id="video-kept-about">
-            <GroupHead Title="Kept videos" IconName="info" />
+            <GroupHead Title="Saved videos" IconName="info" />
             <Hint><Marked Text="@(VideoPanels.KeptAbout)" /></Hint>
         </section>
     </AsideRegion>
@@ -156,15 +156,15 @@ else
             <div class="images-acts">
                 @if (shown.KeptId is null)
                 {
-                    <button class="btn primary" id="video-keep" disabled="@_keeping" title="Keep this clip inside DOG.ai" @onclick="() => KeepAsync(shown)">Keep</button>
+                    <button class="btn primary" id="video-keep" disabled="@_keeping" title="Save in DOG.ai" @onclick="() => KeepAsync(shown)">Save</button>
                 }
                 else
                 {
-                    <button class="btn" id="video-keep" disabled title="This clip is kept">Kept</button>
+                    <button class="btn" id="video-keep" disabled title="Already saved">Saved</button>
                 }
                 <button class="btn" id="video-continue" disabled="@(_continuing || LikeBlocked is not null)"
                         title="@(LikeBlocked is not null ? ScreenNames.Plain(LikeBlocked) : "Start the next clip from this clip’s last frame, with the same sentence for you to change")"
-                        @onclick="() => ContinueAsync(shown)">Continue the clip</button>
+                        @onclick="() => ContinueAsync(shown)">Continue</button>
                 @if (shown.Continues is not null)
                 {
                     @* Only on a clip made from the last frame of another in this run (M22): the one pair DOG.ai knows belongs together. *@
@@ -172,8 +172,8 @@ else
                             @onclick="() => JoinAsync(shown)">@VideoPanels.JoinName</button>
                 }
                 <button class="btn" id="video-use-seed" title="Make the next clip from this clip’s seed. With the same sentence and settings, it’s the same clip."
-                        @onclick="() => UseSeedAsync(shown)">Use this seed</button>
-                <button class="btn" id="video-save" title="@(shown.Joined ? "Save this joined video as one WebM file" : "Save this clip as a WebM file")" @onclick="() => SaveFileAsync(shown)">Save as a file…</button>
+                        @onclick="() => UseSeedAsync(shown)">Reuse seed</button>
+                <button class="btn" id="video-save" title="@(shown.Joined ? "Save this joined video as one WebM file" : "Save this clip as a WebM file")" @onclick="() => SaveFileAsync(shown)">Export…</button>
             </div>
             @if (shown.Continues is not null && joinWhy is not null && joinWhy != JoinReading)
             {
@@ -217,7 +217,7 @@ else
                     else
                     {
                         <button type="button" class="btn" id="video-frame-add" disabled="@(Busy || _picking)" title="@($"Open a picture file ({ComposerPictures.Kinds}) for the clip to begin with")"
-                                @onclick="ChooseFrameAsync">Start from a picture…</button>
+                                @onclick="ChooseFrameAsync">Add a first frame…</button>
                     }
                     <input type="file" class="video-file" accept="@ComposerPictures.Accept" hidden @ref="_file" />
                 </div>
@@ -256,7 +256,7 @@ else
                 {
                     <button class="btn primary" id="video-draw" disabled="@(Problems.Count > 0 || Queue.IsRunning || _puttingOn)"
                             title="@(Queue.IsRunning ? ScreenNames.Plain(QueueWords.RunLine) : Problems.Count > 0 ? ScreenNames.Plain(string.Join(" ", Problems)) : "Make the clip: " + Estimate().Words())"
-                            @onclick="DrawAsync">Draw</button>
+                            @onclick="DrawAsync">Generate</button>
                 }
             </div>
             @if (Session.IsMaking && GuestsLine is not null)
@@ -534,7 +534,7 @@ else
         @* Faster does nothing for a model with one level (M37 step 1: its options are ignored), so it is not offered there. *@
         <Fold Id="@VideoPanels.Faster" IconName="bolt" ChangedFrom="@(ChangedMark.Faster(_controls.Faster) ? ChangedMark.FasterDefault : null)" Title="@VideoPanels.Title(VideoPanels.Faster)" Summary="@VideoPanels.FasterSummary(_controls.Faster)" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Faster)" Level="4" Class="panel images-fold video-fold">
             <label class="check"><input type="checkbox" id="video-faster-on" checked="@_controls.Faster" disabled="@Busy"
-                                        @onchange="e => SetAsync(_controls with { Faster = e.Value is true })" /> Make clips faster</label>
+                                        @onchange="e => SetAsync(_controls with { Faster = e.Value is true })" /> Faster</label>
             <Hint id="video-faster-about" About="Faster" Tip="@VideoPanels.FasterMore"><Marked Text="@(VideoPanels.FasterAbout)" /></Hint>
         </Fold>
         }
@@ -563,7 +563,7 @@ else
     private bool _ready, _keeping, _picking, _starting, _continuing, _writerOpen;
 
     /// <summary>
-    /// True while a clip is being put on the Make tab (Continue the clip, Make one like this): its model is set before
+    /// True while a clip is being put on the Create tab (Continue the clip, Make one like this): its model is set before
     /// its LoRAs are, so Draw and Add to queue wait, or a clip would be sent with the LoRAs the rows are about to replace.
     /// </summary>
     private bool _puttingOn;
@@ -939,7 +939,7 @@ else
 
     /// <summary>
     /// Going from one tab to the other keeps this page (both addresses are this page), so nothing calls it again: the tab
-    /// follows the address. The player leaves the page with the Make tab, so its clip is let go first, while the element
+    /// follows the address. The player leaves the page with the Create tab, so its clip is let go first, while the element
     /// is still there; coming back, the clip shown is given to the new player.
     /// </summary>
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
@@ -1438,7 +1438,7 @@ else
     private string? SeedLine() =>
         _controls?.Seed is not null ? "The same sentence and settings give the same clip."
         : SeedOriginal < 0 ? null
-        : $"**Keep** takes {SeedOriginal.ToString(CultureInfo.InvariantCulture)}, the seed of the clip {(Offered is not null ? "put back" : "shown")}.";
+        : $"**Same seed** takes {SeedOriginal.ToString(CultureInfo.InvariantCulture)}, the seed of the clip {(Offered is not null ? "put back" : "shown")}.";
 
     private async Task SeedChangedAsync(SeedChoice choice)
     {
@@ -1615,11 +1615,11 @@ else
             var made = await StillAsync(shown);
             var row = await Clips.AddAsync(made.ToKeep());
             Session.Kept(made, row.Id);
-            _note = "Saved to **Kept videos**." + (made.Still is null ? " DOG.ai couldn’t make a still for it, but the clip is kept." : "");
+            _note = "Saved." + (made.Still is null ? " DOG.ai couldn’t make a still for it, but the clip is saved." : "");
         }
         catch (InvalidOperationException e)
         {
-            _error = "The clip couldn’t be kept: " + e.Message;
+            _error = "The clip couldn’t be saved: " + e.Message;
         }
         finally
         {
@@ -1666,7 +1666,7 @@ else
     private bool _beforeFailed;
 
     /// <summary>Said by <see cref="JoinWhy"/> while the kept clip is read: Join waits, and no line is shown.</summary>
-    private const string JoinReading = "Reading the kept video this clip continues…";
+    private const string JoinReading = "Reading the saved video this clip continues…";
 
     /// <summary>Why the shown clip cannot be joined now, or null when Join can be pressed.</summary>
     private string? JoinWhy(VideoTry shown)
@@ -1730,7 +1730,7 @@ else
         }
         catch (IOException e)
         {
-            _error = "The kept video couldn’t be read: " + e.Message;
+            _error = "The saved video couldn’t be read: " + e.Message;
         }
         finally
         {
@@ -1744,9 +1744,9 @@ else
 
     /// <summary>Why Make one like this cannot be pressed now, or null.</summary>
     private string? LikeBlocked =>
-        Session.IsMaking ? "A clip is being made in **Make**. Wait for it, or cancel it there."
+        Session.IsMaking ? "A clip is being made on the **Create** tab. Wait for it, or cancel it there."
         : Queue.IsRunning ? QueueWords.WhileRunning
-        : _ready && !CanMake ? "Clips can’t be made on this PC now. The **Make** tab says what’s missing."
+        : _ready && !CanMake ? "Clips can’t be made on this PC now. The **Create** tab says what’s missing."
         : null;
 
     /// <summary>
@@ -1838,7 +1838,7 @@ else
     }
 
     /// <summary>
-    /// Puts what continues a clip on the Make tab: its sentence, its last frame shown large, its controls (the model
+    /// Puts what continues a clip on the Create tab: its sentence, its last frame shown large, its controls (the model
     /// and its LoRAs too) and a new seed. A clip of a model that is not on this PC is continued with the one that is
     /// (the frame is the clip's size, and both models take it), with that model's own LoRAs in use left as they are.
     /// </summary>
@@ -1905,7 +1905,7 @@ else
 
     /// <summary>
     /// Kept videos › "Continue the clip": the kept clip's last frame (read from its video, which the large view holds)
-    /// with its sentence and controls go to the Make tab. Returns what stopped it (said in the large view), or null.
+    /// with its sentence and controls go to the Create tab. Returns what stopped it (said in the large view), or null.
     /// </summary>
     private async Task<string?> ContinueFromKeptAsync(Clip kept)
     {

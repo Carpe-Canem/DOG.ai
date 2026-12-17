@@ -234,7 +234,7 @@ public static class VideoLoraWords
     public const string RoleHint = "Nothing in a file says which model it’s for, so DOG.ai goes by its name. Change it here when the name is wrong.";
 
     /// <summary>What a deleted LoRA leaves in DOG.ai, for the confirmation.</summary>
-    public const string DeleteKeeps = "Videos you kept stay, and so do its name, group and settings in DOG.ai, in case you put it back.";
+    public const string DeleteKeeps = "Videos you saved stay, and so do its name, group and settings in DOG.ai, in case you put it back.";
 
     /// <summary>The facts under a LoRA's name: what it is for, how its files are used, its group, size, strength and words.</summary>
     public static string Meta(VideoLoraItem item, VideoLoraNote note, string? group)
@@ -270,7 +270,7 @@ public static class LtxWords
 
     /// <summary>What happens to a checkpoint once it is added, with the copy's usual size.</summary>
     public static string CopyLine(VideoKind kind) =>
-        $"Before a checkpoint is used, DOG.ai makes its own copy of it and runs that. The sound parts go into a file of their own beside the copy. Together they’re almost as large as the checkpoint (about {Sizes.Gb(kind.CheckpointBytes)} for a usual one). They’re made when you press **Make the copy** in {Text.ScreenNames.Name(ModelsPlaces.VideoName)}.";
+        $"Before a checkpoint is used, DOG.ai makes its own copy of it and runs that. The sound parts go into a file of their own beside the copy. Together they’re almost as large as the checkpoint (about {Sizes.Gb(kind.CheckpointBytes)} for a usual one). They’re made when you press **Prepare** in {Text.ScreenNames.Name(ModelsPlaces.VideoName)}.";
 
     /// <summary>How many checkpoints are in the folder and how many have their copy, in Get models › Video.</summary>
     public static string CountLine(int usable, int ready, int other) =>
@@ -303,9 +303,9 @@ public static class LtxWords
         "ready" => "DOG.ai’s copy of it is made and checked.",
         "copying" => $"Making DOG.ai’s copy: {percent}%. You can leave this page meanwhile.",
         "checking" => $"Checking DOG.ai’s copy: {percent}%.",
-        "stale" => "The checkpoint has changed since DOG.ai made its copy, so the copy has to be made again. Press **Make the copy** to make it.",
+        "stale" => "The checkpoint has changed since DOG.ai made its copy, so the copy has to be made again. Press **Prepare** to make it.",
         "unusable" => note,
-        _ => "DOG.ai runs a copy of this checkpoint. Press **Make the copy** to make it. For a usual checkpoint it takes about two minutes.",
+        _ => "DOG.ai runs a copy of this checkpoint. Press **Prepare** to make it. For a usual checkpoint it takes about two minutes.",
     };
 
     /// <summary>
@@ -327,7 +327,7 @@ public static class LtxWords
         ? $"The copy needs about {Sizes.Gb(copyBytes)} on the disk, and {Sizes.Gb(free)} is free there."
         : LtxCheckpoints.TooLittleDisk(copyBytes, free) + " Make room on that disk first.";
 
-    public const string CopyWhileMaking = "A video is being made. Make the copy when it has finished.";
+    public const string CopyWhileMaking = "A video is being made. Prepare when it has finished.";
 
     public const string CopyWhileCopying = "DOG.ai is making the copy of another checkpoint. It makes one at a time.";
 
@@ -340,7 +340,7 @@ public static class LtxWords
         : $"This permanently deletes the checkpoint ({Sizes.Gb(size)}) from the checkpoints folder. It doesn’t go to the Recycle Bin.";
 
     /// <summary>Said under that: the owner's own file cannot be fetched again by DOG.ai.</summary>
-    public const string DeleteNotBack = "DOG.ai can’t download this checkpoint again. Keep a copy somewhere else if you want it back. Kept clips stay.";
+    public const string DeleteNotBack = "DOG.ai can’t download this checkpoint again. Keep a copy somewhere else if you want it back. Saved clips stay.";
 
     /// <summary>What deleting LTX-2.3's set deletes: only the text encoder.</summary>
     public static string DeleteEncoder(long bytes) =>
@@ -356,8 +356,8 @@ public static class LtxWords
     public static PlaceLine Missing(VideoKind kind, int checkpoints) => checkpoints == 0
         ? new($"{kind.Title}’s text encoder is here. Making clips with it requires a checkpoint you add. Where to put one is in", ModelsPlaces.VideoName, ModelsPlaces.Address(ModelsPlaces.Video))
         : checkpoints == 1
-            ? new($"DOG.ai makes clips from its own copy of your {kind.Title} checkpoint, and that copy isn’t made yet. Make it in", ModelsPlaces.VideoName, ModelsPlaces.Address(ModelsPlaces.Video))
-            : new($"DOG.ai makes clips from its own copy of a checkpoint, and none of your {kind.Title} checkpoints has one yet. Make one in", ModelsPlaces.VideoName, ModelsPlaces.Address(ModelsPlaces.Video));
+            ? new($"DOG.ai makes clips from its own copy of your {kind.Title} checkpoint, and that copy isn’t prepared yet. Prepare it in", ModelsPlaces.VideoName, ModelsPlaces.Address(ModelsPlaces.Video))
+            : new($"DOG.ai makes clips from its own copy of a checkpoint, and none of your {kind.Title} checkpoints has one yet. Prepare one in", ModelsPlaces.VideoName, ModelsPlaces.Address(ModelsPlaces.Video));
 
     /// <summary>
     /// The line before Draw on the Video page while the checkpoint chosen can't be used yet (M38 step 5), or null
@@ -365,12 +365,12 @@ public static class LtxWords
     /// <see cref="LtxCheckpoints.CopyProblem"/>, then where the copy is made (the page links that place).
     /// </summary>
     public static string? BeforeDraw(LtxCopyState copy, bool copyingThis, int percent) =>
-        copyingThis ? $"DOG.ai is making its copy of this checkpoint ({percent}%). **Draw** can be pressed once it’s made."
+        copyingThis ? $"DOG.ai is making its copy of this checkpoint ({percent}%). **Generate** can be pressed once it’s made."
         : copy switch
         {
             LtxCopyState.Ready => null,
-            LtxCopyState.Stale => LtxCheckpoints.Stale + " Press **Make the copy** in",
-            _ => LtxCheckpoints.NotCopied + " Press **Make the copy** in",
+            LtxCopyState.Stale => LtxCheckpoints.Stale + " Press **Prepare** in",
+            _ => LtxCheckpoints.NotCopied + " Press **Prepare** in",
         };
 
     /// <summary>Said before Draw while the copy of another checkpoint is being made: the clip is made, slower perhaps (both read and write the disk).</summary>

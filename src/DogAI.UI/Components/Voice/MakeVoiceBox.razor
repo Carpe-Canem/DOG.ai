@@ -9,7 +9,7 @@
 @inject Dictation Dict
 @inject IJSRuntime JS
 
-<Modal Title="Make a voice" Class="make-voice" OnClose="CloseAsync">
+<Modal Title="Create a voice" Class="make-voice" OnClose="CloseAsync">
     <p class="small cloned-consent" id="make-voice-consent-line">@ClonedVoices.Consent</p>
     <Hint Tip="@ClonedVoices.AboutMore">Record 5 to 30 seconds of someone speaking naturally, or choose a recording.</Hint>
 
@@ -61,7 +61,7 @@
     }
     <div class="row end">
         <button class="btn" id="make-voice-cancel" @onclick="CloseAsync">Cancel</button>
-        <button class="btn primary" id="make-voice-save" disabled="@(!CanMake)" @onclick="MakeAsync">@(_saving ? "Making…" : "Make the voice")</button>
+        <button class="btn primary" id="make-voice-save" disabled="@(!CanMake)" @onclick="MakeAsync">@(_saving ? "Making…" : "Create the voice")</button>
     </div>
 </Modal>
 

@@ -85,7 +85,7 @@
         </label>
         <div class="two">
             <label id="set-speech-language">
-                Language you speak
+                Your language
                 <select class="field" value="@s.SpeechLanguage" @onchange="e => SaveAsync(s with { SpeechLanguage = Empty(e.Value) ?? Auto })">
                     @foreach (var (lang, name) in Languages)
                     {

@@ -16,7 +16,7 @@ namespace DogAI.Core.Video;
 public sealed record VideoDraft(string Seen, string Moves, string Camera, string Sentence, string Heard = "");
 
 /// <summary>
-/// "Write it for me…" on the Video section's Make tab (M21 step 4): the chat model writes the clip's sentence, from a
+/// "Write for me…" on the Video section's Make tab (M21 step 4): the chat model writes the clip's sentence, from a
 /// few words of the owner's (<see cref="FromWordsAsync"/>) or by looking at the first frame held
 /// (<see cref="FromFrameAsync"/>, with the owner's words on what should happen, if any). A DOG.ai model job: a schema
 /// (what is seen, what moves, the camera, then the sentence), no thinking, <see cref="MaxTokens"/>, the answer checked
@@ -381,7 +381,7 @@ public sealed partial class VideoWriter(IChatEngine engine)
 /// <summary>The words of the Video helper's dialog (M21 step 4), so the screen and the tests agree.</summary>
 public static class VideoWriting
 {
-    public const string Button = "Write it for me…";
+    public const string Button = "Write for me…";
 
     public const string ButtonTitle = "The chat model writes the sentence, from a few words of yours or from the first frame";
 
@@ -389,7 +389,7 @@ public static class VideoWriting
     public const string SayFirst = "Say in a few words what the clip should show first.";
 
     /// <summary>Why the first frame cannot be used: none is held.</summary>
-    public const string NoFrame = "There’s no first frame yet. Press **Start from a picture…**, or **Animate…** on a picture.";
+    public const string NoFrame = "There’s no first frame yet. Press **Add a first frame…**, or **Animate…** on a picture.";
 
     /// <summary>Said while a clip is being made (the chat model is set aside for it).</summary>
     public const string WhileMaking = "A clip is being made, and the chat model is set aside until it’s done.";
@@ -407,8 +407,8 @@ public static class VideoWriting
     /// <summary>The line in frame mode.</summary>
     public const string FrameAbout = "The chat model looks at the first frame at 1,024 pixels and says what could move.";
 
-    /// <summary>The note on the Make tab after Use this sentence.</summary>
-    public const string Used = "The sentence is in the box. Change it there if you like, then press **Draw**.";
+    /// <summary>The note on the Create tab after Use this sentence.</summary>
+    public const string Used = "The sentence is in the box. Change it there if you like, then press **Generate**.";
 
     /// <summary>The status line while the model works.</summary>
     public static string Working(bool loaded, bool fromFrame) => (loaded, fromFrame) switch

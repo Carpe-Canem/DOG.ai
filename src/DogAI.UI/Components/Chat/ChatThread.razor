@@ -63,7 +63,7 @@
                             {
                                 var has = _pics?.Src(m) is not null;
                                 <button class="illustrate" title="@(has ? "Draw another picture for this reply" : "Draw a picture of a moment in this reply")"
-                                        @onclick="() => _pics?.Illustrate(m)">@(has ? "Redraw picture" : "Illustrate")</button>
+                                        @onclick="() => _pics?.Illustrate(m)">@(has ? "Regenerate picture" : "Illustrate")</button>
                             }
                             @if (m.ParentId is not null)
                             {

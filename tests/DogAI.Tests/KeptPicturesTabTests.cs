@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace DogAI.Tests;
 
 /// <summary>
-/// The Images section's Kept pictures tab (M16 step 3): a picture kept from the Make tab, read back a page at a time and
+/// The Images section's Kept pictures tab (M16 step 3): a picture kept from the Create tab, read back a page at a time and
 /// opened, gives "Make one like this" the very request it was drawn with; Remove marks the try not kept again; the
 /// tab's wording.
 /// </summary>
@@ -114,11 +114,11 @@ public sealed class KeptPicturesTabTests : IDisposable
     [Fact]
     public void The_tab_says_how_many_and_what_a_picture_was_drawn_with()
     {
-        Assert.Equal("No kept pictures yet. Pictures you keep on the Make tab show here.", ScreenNames.Plain(ImagesPanels.KeptCount(0, 0, false)));
-        Assert.Equal("No kept picture matches.", ScreenNames.Plain(ImagesPanels.KeptCount(0, 0, true)));
-        Assert.Equal("1 kept picture", ScreenNames.Plain(ImagesPanels.KeptCount(1, 1, false)));
-        Assert.Equal("18 kept pictures", ScreenNames.Plain(ImagesPanels.KeptCount(18, 18, false)));
-        Assert.Equal("1,312 kept pictures · showing 40", ScreenNames.Plain(ImagesPanels.KeptCount(1312, 40, false)));
+        Assert.Equal("No saved pictures yet. Pictures you save on the Create tab show here.", ScreenNames.Plain(ImagesPanels.KeptCount(0, 0, false)));
+        Assert.Equal("No saved picture matches.", ScreenNames.Plain(ImagesPanels.KeptCount(0, 0, true)));
+        Assert.Equal("1 saved picture", ScreenNames.Plain(ImagesPanels.KeptCount(1, 1, false)));
+        Assert.Equal("18 saved pictures", ScreenNames.Plain(ImagesPanels.KeptCount(18, 18, false)));
+        Assert.Equal("1,312 saved pictures · showing 40", ScreenNames.Plain(ImagesPanels.KeptCount(1312, 40, false)));
         Assert.Equal("3 found", ScreenNames.Plain(ImagesPanels.KeptCount(3, 3, true)));
 
         Assert.Equal("nova", ImagesPanels.CheckpointName("illustrious/nova.safetensors"));
@@ -130,7 +130,7 @@ public sealed class KeptPicturesTabTests : IDisposable
             ImageWidth = 1248, ImageHeight = 1824, Seed = 2817463950, Sampler = "euler", Steps = 28, Guidance = 5.5,
             Hires = new HiresFix(1.5, 14, 0.3, "Lanczos"), Loras = [new LoraUse("a.safetensors", 1)], Checkpoint = Checkpoint,
         };
-        Assert.Equal("1248 × 1824 · seed 2817463950 · Euler, 28 steps · guidance 5.5 · hires ×1.5 · 1 LoRA · nova · kept 15 Nov 2026, 14:03",
+        Assert.Equal("1248 × 1824 · seed 2817463950 · Euler, 28 steps · guidance 5.5 · hires ×1.5 · 1 LoRA · nova · saved 15 Nov 2026, 14:03",
             ImagesPanels.KeptMeta(p, new DateTime(2026, 11, 15, 14, 3, 0)));
     }
 }

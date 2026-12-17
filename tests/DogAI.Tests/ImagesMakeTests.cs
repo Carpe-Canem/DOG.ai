@@ -103,7 +103,7 @@ public sealed class ImagesMakeTests
         var marked = session.Kept(shown, 9);
         Assert.Equal(9, marked.KeptId);
         Assert.Same(marked, session.Selected);
-        Assert.EndsWith("· kept", ImagesPanels.Meta(marked));
+        Assert.EndsWith("· saved", ImagesPanels.Meta(marked));
     }
 
     [Fact]
@@ -268,8 +268,8 @@ public sealed class ImagesMakeTests
         // The Kept pictures tab (step 3): its own entry, found by "kept", and a back target by name.
         var kept = Assert.Single(QuickJump.Screens, s => s.Route == ImagesPanels.KeptAddress);
         Assert.False(kept.Main);
-        Assert.Equal("Kept pictures", QuickJump.Find([], "kept").First(t => t.Kind == JumpKind.Screen).Title);
-        Assert.Equal("Kept pictures", ReturnPlace.NameOf(ImagesPanels.KeptAddress));
+        Assert.Equal("Saved pictures", QuickJump.Find([], "kept").First(t => t.Kind == JumpKind.Screen).Title);
+        Assert.Equal("Saved pictures", ReturnPlace.NameOf(ImagesPanels.KeptAddress));
         Assert.Equal([ImagesPanels.Address, ImagesPanels.KeptAddress], ImagesPanels.Tabs.Select(t => t.Id));
     }
 

@@ -512,7 +512,7 @@ public static class VideoKindWords
     /// Said where the first frame is chosen while the kind is the model and no frame is held, and what Draw, Add to
     /// queue and the coordinator refuse with (M37 step 4). A requirement starts "requires" (the owner's rule).
     /// </summary>
-    public static string NeedsFrame(VideoKind kind) => $"{kind.Title} requires a first frame. Press **Start from a picture…** to add one.";
+    public static string NeedsFrame(VideoKind kind) => $"{kind.Title} requires a first frame. Press **Add a first frame…** to add one.";
 
     /// <summary>
     /// The line before Draw on the Video page (M37 step 4), or null when nothing stands in the clip's way as far as

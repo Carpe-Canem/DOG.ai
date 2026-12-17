@@ -93,7 +93,7 @@ public static class AnimaWords
     public static string DeleteAbout(int checkpoints) =>
         "They don’t go to the Recycle Bin. " +
         (checkpoints == 0 ? "" : checkpoints == 1 ? "Your Anima checkpoint can’t draw until they’re here again. " : $"Your {checkpoints} Anima checkpoints can’t draw until they’re here again. ") +
-        "Checkpoints, LoRAs and kept pictures stay. You can download the files again later.";
+        "Checkpoints, LoRAs and saved pictures stay. You can download the files again later.";
 
     /// <summary>Why the shared files may not be deleted now.</summary>
     public const string DeleteWhileDrawing = "A picture is being drawn. Delete when it has finished.";

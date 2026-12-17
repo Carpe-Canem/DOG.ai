@@ -411,7 +411,7 @@ public sealed class VideoLengthTests
     public async Task A_video_in_pieces_is_one_clip_of_the_queue_and_one_that_fails_part_way_is_skipped_with_what_was_finished()
     {
         var queue = new VideoQueue();
-        var frame = VideoFrame.Of(KeptPictureTests.Webp(960, 640), "a kept picture").Frame!;
+        var frame = VideoFrame.Of(KeptPictureTests.Webp(960, 640), "a saved picture").Frame!;
         var (entry, problem) = queue.Add(Sentence, frame, VideoQuality.Quick, PictureShape.Wide, false, 2, FourteenB, seconds: 15);
         Assert.Null(problem);
         Assert.Equal((15, 3, 81), (entry!.Seconds, entry.Pieces, entry.Request().Frames));

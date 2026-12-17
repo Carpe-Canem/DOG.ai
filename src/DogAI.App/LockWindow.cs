@@ -37,7 +37,7 @@ public sealed class LockWindow : Window
     private readonly Button _hello = new() { Content = "Use Windows Hello", Visibility = Visibility.Collapsed };
     private readonly TextBlock _message = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Button _forgot = new() { Content = "I forgot my password" };
-    private readonly Button _cancelLock = new() { Content = "Don't lock my data after all", Visibility = Visibility.Collapsed };
+    private readonly Button _cancelLock = new() { Content = "Turn the lock off", Visibility = Visibility.Collapsed };
     private readonly Button _keepLocked = new() { Content = "Keep my data locked", Visibility = Visibility.Collapsed };
 
     private readonly StackPanel _passwordPanel = new();
@@ -457,7 +457,7 @@ public sealed class LockWindow : Window
     {
         var answer = MessageBox.Show(this,
             "Your data hasn’t been encrypted yet, so nothing is lost. The password you chose is forgotten and DOG.ai opens as before. You can turn the lock on again in Settings › Privacy.",
-            "Don't lock my data after all?", MessageBoxButton.OKCancel, MessageBoxImage.Question);
+            "Turn the lock off?", MessageBoxButton.OKCancel, MessageBoxImage.Question);
         if (answer != MessageBoxResult.OK) return;
         if (!DataLock.CancelTurningOn(_paths)) return;
         Log.Information("Turning the data lock on was canceled before anything was encrypted.");

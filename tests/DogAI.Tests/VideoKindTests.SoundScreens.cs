@@ -209,7 +209,7 @@ public partial class VideoKindTests
         var quiet = (await session.MakeAsync(engine, SoundModel, LtxAsked() with { Checkpoint = Checkpoint }, VideoEstimate.For(LtxAsked()))).ToKeep();
         var (silent, _) = VideoLike.Of(quiet);
         Assert.Equal((false, false), (silent!.Sound, silent.Controls.Sound));
-        Assert.Contains("With **Enable sound** on and **Keep** under **Seed**, **Draw** makes the same picture with its sound.", VideoPanels.PutBack(silent, true));
+        Assert.Contains("With **Enable sound** on and **Same seed** under **Seed**, **Generate** makes the same picture with its sound.", VideoPanels.PutBack(silent, true));
         Assert.DoesNotContain("Enable sound", VideoPanels.PutBack(like, true));
         // Step 4 (from the review): its checkpoint without sound parts can't make it with sound, so nothing is promised.
         Assert.DoesNotContain("Enable sound", VideoPanels.PutBack(silent, true, soundPossible: false));

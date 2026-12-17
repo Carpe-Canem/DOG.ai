@@ -80,13 +80,13 @@ public sealed class ImagesSession
     /// <summary>What is typed in the negative prompt box. Never saved.</summary>
     public string Negative { get; private set; } = "";
 
-    /// <summary>What was typed into "Write it for me…" (the prompt helper's sentence). Never saved.</summary>
+    /// <summary>What was typed into "Write for me…" (the prompt helper's sentence). Never saved.</summary>
     public string Sentence { get; private set; } = "";
 
     /// <summary>The helper's sentence as typed (the dialog tells it on every key, so closing and opening it again keeps it).</summary>
     public void Describe(string sentence) => Sentence = sentence ?? "";
 
-    /// <summary>True when "Write it for me…" starts from a picture (M17 step 5), else from the sentence. Never saved.</summary>
+    /// <summary>True when "Write for me…" starts from a picture (M17 step 5), else from the sentence. Never saved.</summary>
     public bool FromPicture { get; private set; }
 
     /// <summary>The picture "Write it for me… › From a picture" looks at, or null. Memory only: never saved, never a file.</summary>
@@ -141,7 +141,7 @@ public sealed class ImagesSession
     public byte[]? Preview { get; private set; }
 
     /// <summary>
-    /// Fills the boxes the first time the Make tab opens after a start (with <see cref="SavedPicturePrompts.StartingBoxes"/>).
+    /// Fills the boxes the first time the Create tab opens after a start (with <see cref="SavedPicturePrompts.StartingBoxes"/>).
     /// Later visits keep what is typed, also when the checkpoint is changed.
     /// </summary>
     public void Start(Func<(string Prompt, string Negative)> boxes)
@@ -286,7 +286,7 @@ public sealed class ImagesSession
     /// the request it was drawn with.
     /// </summary>
     /// <param name="model">The picture's own model (a redraw loads it; enlarging uses whatever is chosen, else this).</param>
-    /// <param name="add">True to put the result into the strip (the Make tab); false to hand it back only (a kept picture).</param>
+    /// <param name="add">True to put the result into the strip (the Create tab); false to hand it back only (a kept picture).</param>
     /// <exception cref="InvalidOperationException">Another Draw is in progress, or what was asked for cannot be done.</exception>
     public async Task<ImagesTry> UpscaleAsync(IImageEngine engine, ImageModel model, UpscaleSource source, UpscaleWay way,
         double scale, string? upscaler, bool add, CancellationToken ct = default)
@@ -353,7 +353,7 @@ public sealed class ImagesSession
         var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         if (Interlocked.CompareExchange(ref _cts, cts, null) is null) return cts;
         cts.Dispose();
-        throw new InvalidOperationException("A Draw is already in progress.");
+        throw new InvalidOperationException("A picture is already being generated.");
     }
 
     private void Set(int drawing, ImageProgress? progress, byte[]? preview)
@@ -394,17 +394,17 @@ public sealed class ImagesSession
 /// </summary>
 public static class ImagesPanels
 {
-    /// <summary>The Make tab's address.</summary>
+    /// <summary>The Create tab's address.</summary>
     public const string Address = "images";
 
     /// <summary>The Kept pictures tab's address (a second route of the same page, so a Draw goes on while it is open).</summary>
     public const string KeptAddress = "images/kept";
 
     /// <summary>The two tabs in the header, as (address, title).</summary>
-    public static readonly IReadOnlyList<(string Id, string Title)> Tabs = [(Address, "Make"), (KeptAddress, "Kept pictures")];
+    public static readonly IReadOnlyList<(string Id, string Title)> Tabs = [(Address, "Create"), (KeptAddress, "Saved pictures")];
 
     /// <summary>The short note in the side panel of the Kept pictures tab (in place of the controls).</summary>
-    public const string KeptAbout = "Kept pictures stay in DOG.ai, locked with the rest of your data. Only **Save as a file** takes one out.";
+    public const string KeptAbout = "Saved pictures stay in DOG.ai, locked with the rest of your data. Only **Export** takes one out.";
 
     /// <summary>
     /// The line under the boxes while the file of a LoRA in use is not found (Draw waits): the engine would refuse the
@@ -438,9 +438,9 @@ public static class ImagesPanels
     /// </summary>
     public static string KeptCount(int total, int shown, bool filtered)
     {
-        if (total <= 0) return filtered ? "No kept picture matches." : "No kept pictures yet. Pictures you keep on the **Make** tab show here.";
+        if (total <= 0) return filtered ? "No saved picture matches." : "No saved pictures yet. Pictures you save on the **Create** tab show here.";
         var count = total.ToString("N0", CultureInfo.InvariantCulture);
-        var head = filtered ? $"{count} found" : total == 1 ? "1 kept picture" : $"{count} kept pictures";
+        var head = filtered ? $"{count} found" : total == 1 ? "1 saved picture" : $"{count} saved pictures";
         return shown < total ? $"{head} · showing {shown.ToString("N0", CultureInfo.InvariantCulture)}" : head;
     }
 
@@ -461,7 +461,7 @@ public static class ImagesPanels
         if (PictureUpscale.EnlargedBy(p) is { } by) parts.Add($"enlarged ×{by}");
         if (p.Loras.Count > 0) parts.Add(p.Loras.Count == 1 ? "1 LoRA" : $"{p.Loras.Count} LoRAs");
         parts.Add(ModelName(p));
-        parts.Add("kept " + keptLocal.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture));
+        parts.Add("saved " + keptLocal.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture));
         return string.Join(" · ", parts);
     }
 
@@ -472,7 +472,7 @@ public static class ImagesPanels
     public static readonly IReadOnlyList<(string Id, string Title, bool Open)> Folds =
     [
         (Model, "Model", true), (Loras, "LoRAs", true), (Size, "Size", true), (Sampling, "Sampling", false),
-        (Seed, "Seed", true), (Hires, "Hires fix", false), (Count, "Pictures per Draw", true),
+        (Seed, "Seed", true), (Hires, "Hires fix", false), (Count, "Pictures per run", true),
     ];
 
     public static bool OpensByDefault(string id) => Folds.FirstOrDefault(f => f.Id == id) is { Id: not null } f ? f.Open : true;
@@ -562,7 +562,7 @@ public static class ImagesPanels
     public static string Meta(ImagesTry t) =>
         $"Try {t.Number} · {t.ImageWidth} × {t.ImageHeight} · " + (PictureUpscale.EnlargedBy(t) is { } by ? $"enlarged ×{by} · " : "") +
         $"seed {t.Request.Seed.ToString(CultureInfo.InvariantCulture)} · " +
-        $"{SamplerNames.Title(t.Request.Sampler)}, {t.Request.Steps} steps · {Seconds(t.Took)}" + (t.KeptId is null ? "" : " · kept");
+        $"{SamplerNames.Title(t.Request.Sampler)}, {t.Request.Steps} steps · {Seconds(t.Took)}" + (t.KeptId is null ? "" : " · saved");
 
     /// <summary>What a Draw in progress says: "Picture 2 of 4 · Drawing, step 12 of 28".</summary>
     public static string Doing(int drawing, int of, string? stage) =>

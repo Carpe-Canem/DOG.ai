@@ -106,5 +106,5 @@ public static class VideoSound
     }
 
     /// <summary>Added to the note after Make one like this on a clip made without sound, by a model that makes it.</summary>
-    public const string PutBackSilent = " It was made without sound. With **Enable sound** on and **Keep** under **Seed**, **Draw** makes the same picture with its sound.";
+    public const string PutBackSilent = " It was made without sound. With **Enable sound** on and **Same seed** under **Seed**, **Generate** makes the same picture with its sound.";
 }

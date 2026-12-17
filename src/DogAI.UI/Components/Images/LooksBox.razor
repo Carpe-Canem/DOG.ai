@@ -33,7 +33,7 @@
         else
         {
             <button class="btn" id="looks-draft" disabled="@(Chat.IsBusy || string.IsNullOrWhiteSpace(About))"
-                    title="The loaded chat model reads the description and writes the looks for you to change" @onclick="() => DraftAsync(fromPortrait: false)">Draft from the description</button>
+                    title="The loaded chat model reads the description and writes the looks for you to change" @onclick="() => DraftAsync(fromPortrait: false)">From description</button>
             <button class="btn" id="looks-from-portrait" disabled="@(Chat.IsBusy || Portrait is null || CannotSee() is not null)"
                     title="@PortraitLooks.Title" @onclick="() => DraftAsync(fromPortrait: true)">@PortraitLooks.Button</button>
             @if (Chat.IsBusy)
@@ -70,7 +70,7 @@
             @if (Value.Lora is { } chosen)
             {
                 <LoraChosen Path="@chosen" Missing="@(!_loraPaths.Contains(chosen))" MissingText="(not in the loras folder)" id="looks-lora-chosen"
-                            RemoveTitle="Draw them without a LoRA" OnRemove="() => Set(Value with { Lora = null, LoraStrength = null })" />
+                            RemoveTitle="Generate them without a LoRA" OnRemove="() => Set(Value with { Lora = null, LoraStrength = null })" />
                 <label class="looks-strength">
                     LoRA strength
                     <input class="field" id="looks-strength" type="number" step="0.05" min="@Looks.MinStrength" max="@Looks.MaxStrength"

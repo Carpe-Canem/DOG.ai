@@ -133,7 +133,7 @@
     </Hint>
     <div class="row">
         <button class="btn" id="open-video-folder" disabled="@(_root is null)" @onclick="OpenFolder">Open folder</button>
-        <button class="btn" id="video-look-again" @onclick="ScanAsync">Look again</button>
+        <button class="btn" id="video-look-again" @onclick="ScanAsync">Refresh</button>
     </div>
 </section>
 </div>
@@ -157,14 +157,14 @@
                 {
                     <p id="video-delete-stays">@stays</p>
                 }
-                <p>Kept clips stay, and making new ones with this model requires its files again. You can download them again later.</p>
+                <p>Saved clips stay, and making new ones with this model requires its files again. You can download them again later.</p>
             }
             else
             {
                 <p>This permanently deletes <b>@doomed.Name</b> (@Sizes.Gb(doomed.Size)) from the video models folder. It doesn’t go to the Recycle Bin.</p>
             }
             <div class="row end">
-                <button class="btn" id="video-delete-no" @onclick="() => _confirm = null">@(doomed.Look is null || VideoKinds.Of(doomed.Look.Kind)?.FromCheckpoint == true ? "Keep it" : "Keep them")</button>
+                <button class="btn" id="video-delete-no" @onclick="() => _confirm = null">@(doomed.Look is null || VideoKinds.Of(doomed.Look.Kind)?.FromCheckpoint == true ? "Cancel" : "Cancel")</button>
                 <button class="btn danger" id="video-delete-yes" @onclick="DeleteAsync">Delete</button>
             </div>
         </div>

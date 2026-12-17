@@ -17,7 +17,7 @@
             <p>This deletes DOG.ai’s copy of the @Name (@Sizes.Gb(Bytes)) from <b>@Folder</b>, with its saved download. It doesn’t go to the Recycle Bin.</p>
             <p id="@($"{Id}-after")">@After</p>
             <div class="row end">
-                <button class="btn" id="@($"{Id}-no")" @onclick="() => _confirm = false">Keep it</button>
+                <button class="btn" id="@($"{Id}-no")" @onclick="() => _confirm = false">Cancel</button>
                 <button class="btn danger" id="@($"{Id}-yes")" @onclick="RemoveAsync">Remove</button>
             </div>
         </div>

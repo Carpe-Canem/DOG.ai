@@ -25,7 +25,7 @@ Drawing needs the picture engine and a checkpoint (the model that draws). When o
 Every setting is in the side panel, each part folding open and shut:
 
 - **Model:** the checkpoint and its **VAE** ("The checkpoint's own" unless pictures come out black or washed out). The
-  numbers start from the checkpoint's settings card in **Models › On this PC › Pictures**; what you change here is
+  numbers start from the checkpoint's settings card in **Models › Installed › Pictures**; what you change here is
   kept for this checkpoint, and **Back to the card's numbers** undoes it.
 - **LoRAs:** the LoRAs in use are on top, each with its whole name, a star, its strength and a × to stop using it.
   Under them a find box ("Find a LoRA…") lists the others: with nothing typed, your favourites (the starred ones), the
@@ -37,7 +37,7 @@ Every setting is in the side panel, each part folding open and shut:
   into the prompt, and again to take it out; they are never added by themselves. "Made for Pony" (or another family)
   marks a LoRA whose file says it was made for checkpoints of another family than the one in use: it may still work.
   A LoRA in use whose file has gone (renamed, moved or deleted) shows as **(not found)**, and Draw waits until you
-  stop using it. Names, stars and groups are given in **Models › On this PC › Pictures › LoRAs** (see the Models
+  stop using it. Names, stars and groups are given in **Models › Installed › Pictures › LoRAs** (see the Models
   page).
 - **Size:** **Small** (faster) or **Normal**, then **Tall**, **Square** or **Wide**; or type a width and height
   (multiples of 8).
@@ -150,7 +150,7 @@ picture maker. There the chat model plans the picture from what is written, from
 about them (how they are built, how tall, what they are when not human) and from the people's **Looks** (see
 [Characters](characters.md)), DOG.ai builds the prompt from that plan, and the picture model draws it. A person's
 **Looks** go in first, exactly as you wrote them; the plan may add a few lasting features their card describes that
-the **Looks** do not say (never another hair or eye colour). Here it is opened with **Redraw picture** on a story's
+the **Looks** do not say (never another hair or eye colour). Here it is opened with **Regenerate picture** on a story's
 picture:
 
 ![The picture maker, holding the picture in use](img/images/picture-maker.png)

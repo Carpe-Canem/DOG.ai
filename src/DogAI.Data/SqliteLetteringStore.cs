@@ -38,7 +38,7 @@ public sealed class SqliteLetteringStore(IDbContextFactory<DogDbContext> factory
         }
         var pieces = layer.PiecesJson();
         if (Lettering.Read(layer.Width, layer.Height, pieces) is null)
-            throw new InvalidOperationException("The lettering couldn’t be kept as it is.");
+            throw new InvalidOperationException("The lettering couldn’t be saved as it is.");
         int written;
         await using (var db = await factory.CreateDbContextAsync(ct))
         {
@@ -57,7 +57,7 @@ public sealed class SqliteLetteringStore(IDbContextFactory<DogDbContext> factory
                 var exists = await db.Pictures.AsNoTracking().AnyAsync(p => p.Id == pictureId, ct);
                 throw new InvalidOperationException(exists
                     ? "The lettering was made for a picture of another size."
-                    : "That picture isn’t kept anymore, so its lettering can’t be kept.");
+                    : "That picture isn’t saved anymore, so its lettering can’t be saved.");
             }
         }
         // A changed layer's old words are removed data: they leave the files as a delete's would.

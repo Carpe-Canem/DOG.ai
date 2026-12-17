@@ -22,8 +22,8 @@
         <div class="split-body">
             @if (ReadOnly)
             {
-                <div class="notice"><span>Built-in styles can't be changed. <UiName>Make a copy</UiName> to adjust one.</span>
-                    <button class="btn" @onclick="Copy">Make a copy</button></div>
+                <div class="notice"><span>Built-in styles can't be changed. <UiName>Duplicate</UiName> to adjust one.</span>
+                    <button class="btn" @onclick="Copy">Duplicate</button></div>
             }
             <div class="form-grid">
                 <label class="wide-field">Name<input class="field" @bind="_form.Name" disabled="@ReadOnly" /></label>
@@ -51,7 +51,7 @@
                             @if (_confirmDelete)
                             {
                                 <button class="btn danger" @onclick="DeleteAsync">Yes, delete it</button>
-                                <button class="btn" @onclick="() => _confirmDelete = false">Keep</button>
+                                <button class="btn" @onclick="() => _confirmDelete = false">Cancel</button>
                             }
                             else
                             {
@@ -61,7 +61,7 @@
                     }
                     else
                     {
-                        <button class="btn" @onclick="Copy">Make a copy</button>
+                        <button class="btn" @onclick="Copy">Duplicate</button>
                     }
                 </div>
                 @if (_form.Id != "")

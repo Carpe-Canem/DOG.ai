@@ -72,12 +72,12 @@ else if (_conversation.Id == 0)
                     <a class="btn" href="story/new?character=@c.Id" title="@($"A new story with {c.Name} in it. The card stays linked, so the story follows changes to it.")">Start a story</a>
                     <a class="btn" href="characters/@c.Id/edit">Edit</a>
                     <a class="btn" href="characters/@c.Id/lore" title="Facts about the world that are added to the prompt when their keywords come up">Lore@(_loreCount > 0 ? $" ({_loreCount})" : "")</a>
-                    <button class="btn" @onclick="ExportPngAsync" title="A picture with the card inside, which other apps can import">Save as card</button>
-                    <button class="btn" @onclick="ExportJsonAsync">Save as JSON</button>
+                    <button class="btn" @onclick="ExportPngAsync" title="A picture with the card inside, which other apps can import">Export card</button>
+                    <button class="btn" @onclick="ExportJsonAsync">Export JSON</button>
                     @if (_confirmDelete)
                     {
                         <button class="btn danger" @onclick="DeleteCharacterAsync">Delete @c.Name and @_chats.Count chat@(_chats.Count == 1 ? "" : "s")</button>
-                        <button class="btn" @onclick="() => _confirmDelete = false">Keep</button>
+                        <button class="btn" @onclick="() => _confirmDelete = false">Cancel</button>
                     }
                     else
                     {
@@ -165,7 +165,7 @@ else
                 @if (_confirmDelete)
                 {
                     <button class="btn danger" @onclick="DeleteChatAsync">Yes, delete it</button>
-                    <button class="btn" @onclick="() => _confirmDelete = false">Keep</button>
+                    <button class="btn" @onclick="() => _confirmDelete = false">Cancel</button>
                 }
                 else
                 {

@@ -136,7 +136,7 @@ public partial class VideoKindTests : IDisposable
         Assert.Empty(Kind.Request("x", PictureShape.Square, 1, KeptPictureTests.Webp(768, 768)).Problems());
 
         // What the kind refuses, in words.
-        Assert.Contains("Wan 2.2 I2V 14B requires a first frame. Press **Start from a picture…** to add one.", Kind.Request(Sentence, PictureShape.Wide).Problems());
+        Assert.Contains("Wan 2.2 I2V 14B requires a first frame. Press **Add a first frame…** to add one.", Kind.Request(Sentence, PictureShape.Wide).Problems());
         Assert.Contains("Wan 2.2 I2V 14B has no Faster.", (Asked() with { Faster = true }).Problems().Select(ScreenNames.Plain));
         Assert.Contains("Wan 2.2 I2V 14B has only its fast decoder.", (Asked() with { Decoder = VideoDecoder.Own }).Problems());
         Assert.Contains((Asked() with { HighNoiseSteps = 0 }).Problems(), p => p.StartsWith("Steps on the high-noise model"));
@@ -529,7 +529,7 @@ public partial class VideoKindTests : IDisposable
                 [@"C:\Users\zqxowner\x.safetensors"] = new("Full path"),
                 [@"..\up.safetensors"] = new("Up"),
                 ["fine.safetensors"] = new(new string('n', 200), true, new string('g', 200), (VideoLoraRole)9, @"C:\elsewhere\p.safetensors", new string('w', 900), 7),
-                ["kept.safetensors"] = new("Kept\nname", Group: "Motion", Role: VideoLoraRole.High, Partner: @"sub\other.safetensors", Strength: 1.5),
+                ["kept.safetensors"] = new("Saved\nname", Group: "Motion", Role: VideoLoraRole.High, Partner: @"sub\other.safetensors", Strength: 1.5),
                 ["nothing.safetensors"] = new(),
             },
         });

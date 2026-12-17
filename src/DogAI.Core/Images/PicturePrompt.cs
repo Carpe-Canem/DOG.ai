@@ -10,7 +10,7 @@ public sealed record PersonLooks(string Name, Looks Looks, LoraSettings? Lora = 
 /// <summary>Everything a picture needs besides the scene: the checkpoint's card, the people, LoRAs, shape, quality, seed, rating.</summary>
 /// <param name="StyleLoras">The checkpoint's style LoRAs, which apply to every picture drawn with it.</param>
 /// <param name="Rating">The rating from Settings → Pictures; null adds no rating words (see <see cref="ImagePrompt.Compose"/>).</param>
-/// <param name="TypedPlace">The place and light as the owner typed them in the review ("Show me the prompt before drawing"):
+/// <param name="TypedPlace">The place and light as the owner typed them in the review ("Review the prompt first"):
 /// when set, they replace the scene's and are used exactly as written, never checked or cut.</param>
 public sealed record PictureOrder(
     CheckpointSettings Settings,

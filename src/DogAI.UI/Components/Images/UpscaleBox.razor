@@ -1,7 +1,7 @@
-@* "Upscale…" in the Images section (M16 step 5), for a try on the Make tab and for a kept picture. Two ways, both tried
+@* "Upscale…" in the Images section (M16 step 5), for a try on the Create tab and for a kept picture. Two ways, both tried
    on this PC first (docs/PLAN.md): Redraw larger (the picture's own request again with a hires fix: from its seed, with
    its checkpoint; no extra file) and Enlarge only (an ESRGAN upscaler file enlarges the picture as it is; nothing is
-   drawn). The result is a new picture beside the original, in memory like every try: on the Make tab it goes into the
+   drawn). The result is a new picture beside the original, in memory like every try: on the Create tab it goes into the
    strip; for a kept picture it is shown here and reaches the disk only when the owner presses Keep it. It runs through
    ImagesSession (one Draw at a time; closing the dialog cancels it). *@
 @using DogAI.Engine.Images
@@ -23,10 +23,10 @@
                 <div class="notice bad" id="upscale-error"><span><Marked Text="@(keepError)" /></span></div>
             }
             <div class="row upscale-row">
-                <button class="btn primary" id="upscale-keep" disabled="@_keeping" title="Keep it as a new picture. The original stays as it is." @onclick="KeepAsync">Keep it</button>
-                <button class="btn" id="upscale-discard" disabled="@_keeping" title="Close without keeping it. Nothing was saved." @onclick="OnClose">Discard</button>
+                <button class="btn primary" id="upscale-keep" disabled="@_keeping" title="Save as a new picture" @onclick="KeepAsync">Save</button>
+                <button class="btn" id="upscale-discard" disabled="@_keeping" title="Close without saving. Nothing was saved." @onclick="OnClose">Discard</button>
             </div>
-            <Hint>Nothing is saved until you press <UiName>Keep it</UiName>. The original stays as it is.</Hint>
+            <Hint>Nothing is saved until you press <UiName>Save</UiName>. The original stays as it is.</Hint>
         }
         else
         {
@@ -49,7 +49,7 @@
                 @if (_sizes.Count > 0)
                 {
                     <label class="field-block">
-                        <span class="field-label">Redraw it at</span>
+                        <span class="field-label">Size</span>
                         <select class="field" id="upscale-size" disabled="@Working" @onchange="e => _scale = Scale(e)">
                             @foreach (var s in _sizes)
                             {
@@ -89,7 +89,7 @@
                 <Hint id="upscale-none"><Marked Text="@(PictureUpscale.NoUpscaler)" /></Hint>
                 <div class="row upscale-row">
                     <button class="btn" id="upscale-folder" disabled="@(Root is null)" @onclick="OpenFolder">Open the upscalers folder</button>
-                    <button class="btn" id="upscale-look" @onclick="LookAsync">Look again</button>
+                    <button class="btn" id="upscale-look" @onclick="LookAsync">Refresh</button>
                     <a class="link-text small" id="upscale-get" href="@ModelsPlaces.Address(ModelsPlaces.GetPictures)">@ModelsPlaces.GetPicturesName has one to download</a>
                 </div>
             }
@@ -131,7 +131,7 @@
     /// <summary>Why nothing can be upscaled now (no picture engine, a Draw going on), or null.</summary>
     [Parameter] public string? Blocked { get; set; }
 
-    /// <summary>True on the Make tab: the result goes into the strip of tries and the dialog closes (<see cref="OnDone"/>).</summary>
+    /// <summary>True on the Create tab: the result goes into the strip of tries and the dialog closes (<see cref="OnDone"/>).</summary>
     [Parameter] public bool AddToStrip { get; set; }
 
     [Parameter] public EventCallback<ImagesTry> OnDone { get; set; }
@@ -323,7 +323,7 @@
     {
         Session.Changed -= Refresh;
         Engine.Changed -= Refresh;
-        // Closing the dialog stops the Upscale it started (never a Draw of the Make tab's).
+        // Closing the dialog stops the Upscale it started (never a Draw of the Create tab's).
         if (_mine) Session.Cancel();
     }
 }

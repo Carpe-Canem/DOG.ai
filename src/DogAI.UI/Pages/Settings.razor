@@ -67,7 +67,7 @@
             <div id="set-speech-colours">
                 <label class="check">
                     <input type="checkbox" name="speech-colours" checked="@Appearance.SpeechColours" @onchange="e => Appearance.SetSpeechColoursAsync(e.Value is true)" />
-                    Color spoken lines and actions
+                    Color dialogue and actions
                 </label>
                 <Hint Tip='"Quoted speech" takes a color and *actions* are toned down. In a group chat each member speaks in their own color. General chats are never colored.' About="speech colors">Works in character chats, group chats and stories.</Hint>
             </div>
@@ -167,7 +167,7 @@
 
 <div class="settings" data-category="about" hidden="@Hidden(SettingsCatalog.About)">
     <section id="set-about">
-        <GroupHead Level="3" Title="About this install" IconName="info" />
+        <GroupHead Level="3" Title="About" IconName="info" />
         <div class="about">
             <div class="kv"><span>Version</span><span>@Version</span></div>
             @if (Paths.PortableHome is { } home)

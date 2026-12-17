@@ -309,7 +309,7 @@ public class VideoPageTests : IDisposable
         // The 14B without a first frame says what to press, with the button's name set apart.
         var noFrame = VideoRequests.For(A14B, Sentence, VideoQuality.Quick, PictureShape.Wide);
         Assert.Equal([VideoKindWords.NeedsFrame(Kind)], noFrame.Problems());
-        Assert.Equal(["Start from a picture…"], ScreenNames.Names(VideoKindWords.NeedsFrame(Kind)));
+        Assert.Equal(["Add a first frame…"], ScreenNames.Names(VideoKindWords.NeedsFrame(Kind)));
     }
 
     // ── Make one like this, Continue the clip ──
@@ -334,23 +334,23 @@ public class VideoPageTests : IDisposable
 
         // The notes.
         var kindLike = VideoLike.Of(made.ToKeep()).Like!;
-        Assert.Equal("The kept video’s sentence, first frame, model, shape, length and LoRAs are back, with a new seed. **Draw** makes another clip like it. Press **Keep** under **Seed** for the same clip (seed 31).",
+        Assert.Equal("The saved video’s sentence, first frame, model, shape, length and LoRAs are back, with a new seed. **Generate** makes another clip like it. Press **Same seed** under **Seed** for the same clip (seed 31).",
             VideoPanels.PutBack(kindLike, betterOffered: true));
         // A LoRA matched another way since: Keep gives the seed, and nothing promises the same clip.
-        Assert.Equal("The kept video’s sentence, first frame, model, shape, length and LoRAs are back, with a new seed. **Draw** makes another clip like it. Press **Keep** under **Seed** for its own seed (31).",
+        Assert.Equal("The saved video’s sentence, first frame, model, shape, length and LoRAs are back, with a new seed. **Generate** makes another clip like it. Press **Same seed** under **Seed** for its own seed (31).",
             VideoPanels.PutBack(kindLike, true, sameLoras: false));
         var left = VideoPanels.PutBack(kindLike, true, sameLoras: false, [("Salt*", true), ("Thistle", false), ("Oak", false)]);
         Assert.EndsWith(" The LoRA Salt\\* isn’t in the video LoRA folder anymore, so DOG.ai leaves it out. The LoRAs Thistle and Oak were made for another video model, so DOG.ai leaves them out.", left);
         Assert.DoesNotContain("the same clip", left);
-        Assert.Equal(["Draw", "Keep", "Seed"], ScreenNames.Names(left));
+        Assert.Equal(["Generate", "Same seed", "Seed"], ScreenNames.Names(left));
         // The 5B's note is the one it had.
-        Assert.Equal("The kept video’s sentence, quality, shape and length are back, with **Faster** and a new seed. **Draw** makes another clip like it. Press **Keep** under **Seed** for the same clip (seed 5).",
+        Assert.Equal("The saved video’s sentence, quality, shape and length are back, with **Faster** and a new seed. **Generate** makes another clip like it. Press **Same seed** under **Seed** for the same clip (seed 5).",
             VideoPanels.PutBack(like with { Loras = null }, true));
         Assert.Contains("sentence, quality, shape, length and LoRAs are back", VideoPanels.PutBack(like, true));
 
         Assert.Equal("This video was made with Wan 2.2 I2V 14B, which isn’t on this PC. Get it in **Models › Get models › Video**.", VideoPanels.ModelNotHere(A14B));
-        Assert.Contains("sentence, first frame, model, shape and LoRAs go to the Make tab", VideoPanels.LikeTitle(1, A14B));
-        Assert.Contains("sentence, first frame, quality, shape and Faster go to the Make tab", VideoPanels.LikeTitle(1));
+        Assert.Contains("sentence, first frame, model, shape and LoRAs go to the Create tab", VideoPanels.LikeTitle(1, A14B));
+        Assert.Contains("sentence, first frame, quality, shape and Faster go to the Create tab", VideoPanels.LikeTitle(1));
         Assert.DoesNotContain("**", VideoPanels.LikeTitle(2, A14B));
 
         // Continued across models: said only when the next clip is made with another model.
@@ -370,7 +370,7 @@ public class VideoPageTests : IDisposable
         Assert.Equal("Try 2 · 960 × 640 · 5 s · Wan 2.2 I2V 14B · LoRA Kestrel at 0.8 · seed 31 · from a picture · made in 1 min 33 s", VideoPanels.Meta(made));
         var kept = VideoPanels.KeptMeta(made.ToKeep(), new DateTime(2026, 12, 11, 14, 3, 0));
         Assert.StartsWith("960 × 640 · 5 s · Wan 2.2 I2V 14B · LoRA Kestrel at 0.8 · seed 31 · from a picture · ", kept);
-        Assert.EndsWith(" · kept 11 Dec 2026, 14:03", kept);
+        Assert.EndsWith(" · saved 11 Dec 2026, 14:03", kept);
 
         // The 5B's facts are as they were, with a LoRA when it has one.
         var plain = VideoRequest.For(Sentence, VideoQuality.Quick, PictureShape.Wide, 123, null, true);
@@ -398,9 +398,9 @@ public class VideoPageTests : IDisposable
         Assert.Equal(["Model", "Length", "Sound", "LoRAs", "Quality", "Shape", "Faster", "Seed"], VideoPanels.Folds.Select(f => f.Title));
         Assert.Equal(["Quality", "Faster"], ScreenNames.Names(VideoPanels.ModelMore(A14B)));
         Assert.Equal(["Quick", "Better"], ScreenNames.Names(VideoPanels.ModelMore(FiveB)));
-        Assert.Equal(["Models › On this PC › Video › LoRAs"], ScreenNames.Names(VideoPanels.LorasMore));
+        Assert.Equal(["Models › Installed › Video › LoRAs"], ScreenNames.Names(VideoPanels.LorasMore));
         var half = VideoLoraUses.ItemOf(Items(), "Lantern_low.safetensors")!;
-        Assert.Equal(["Settings", "Models › On this PC › Video › LoRAs"], ScreenNames.Names(VideoPanels.HalfOnly(half)));
+        Assert.Equal(["Settings", "Models › Installed › Video › LoRAs"], ScreenNames.Names(VideoPanels.HalfOnly(half)));
         Assert.StartsWith("This file is for the low-noise model only, and no other half was found for it.", VideoPanels.HalfOnly(half));
         Assert.EndsWith(", so DOG.ai leaves it out.", VideoPanels.OtherModel(VideoLoraKind.Wan5B, A14B));
         foreach (var line in new[] { VideoPanels.ModelAbout(A14B), VideoPanels.ModelAbout(FiveB), VideoPanels.LorasAbout })

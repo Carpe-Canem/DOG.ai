@@ -183,7 +183,7 @@ public class TourTests
     {
         ["Read aloud"] = "src/DogAI.UI/Components/Chat/ReadAloudButton.razor",
         ["Illustrate"] = "src/DogAI.UI/Components/Chat/ChatThread.razor",
-        ["Redraw picture"] = "src/DogAI.UI/Components/Chat/ChatThread.razor",
+        ["Regenerate picture"] = "src/DogAI.UI/Components/Chat/ChatThread.razor",
         ["Lore"] = "src/DogAI.UI/Pages/Characters.razor",
         ["Speed"] = "src/DogAI.UI/Components/Voice/VoiceSettings.razor",
         ["Speed of this voice"] = "src/DogAI.Core/Voice/VoiceSpeedWords.cs",
@@ -191,8 +191,8 @@ public class TourTests
         ["Other choices"] = "src/DogAI.UI/Components/Stories/StoryThread.razor",
         ["Dice roll"] = "src/DogAI.UI/Components/Stories/StoryThread.razor",
         ["Bubbles"] = "src/DogAI.Core/Images/BubbleRoom.cs",
-        ["Save without lettering…"] = "src/DogAI.Core/Images/LetteringSave.cs",
-        ["Join with the clip before"] = "src/DogAI.Core/Video/VideoSession.cs",
+        ["Export without text…"] = "src/DogAI.Core/Images/LetteringSave.cs",
+        ["Join with previous"] = "src/DogAI.Core/Video/VideoSession.cs",
     };
 
     /// <summary>

@@ -120,7 +120,7 @@ else
             {
                 <div class="notice bad">
                     <span>Delete <b>@collection.Name</b> and its @Plural(_documents.Count, "file")? Chats that search it stop doing so. The original files on your PC aren’t touched.</span>
-                    <span class="row"><button class="btn danger" @onclick="DeleteAsync">Delete</button><button class="btn" @onclick="() => _confirmDelete = false">Keep</button></span>
+                    <span class="row"><button class="btn danger" @onclick="DeleteAsync">Delete</button><button class="btn" @onclick="() => _confirmDelete = false">Cancel</button></span>
                 </div>
             }
             else

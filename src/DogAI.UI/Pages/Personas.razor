@@ -100,7 +100,7 @@
                 @if (_confirmDelete)
                 {
                     <button class="btn danger" @onclick="DeleteAsync">Yes, delete it</button>
-                    <button class="btn" @onclick="() => _confirmDelete = false">Keep</button>
+                    <button class="btn" @onclick="() => _confirmDelete = false">Cancel</button>
                 }
                 else
                 {
@@ -119,7 +119,7 @@
 {
     <PictureMaker Title="@($"Picture of {(_form.Name.Trim().Length > 0 ? _form.Name.Trim() : "you")}")" OwnerKind="@PictureOwners.Persona" OwnerId="@_form.Id"
                   Pending="_portrait" People="@([(_form.Name.Trim(), _looks)])" Plan="PlanPortrait" OnUse="UseGeneratedAsync" OnClose="() => _making = false"
-                  Intro="Draw asks the chat model to plan a picture of you from your description, then draws it." />
+                  Intro="Generate picture asks the chat model to plan a picture of you from your description, then draws it." />
 }
 
 @if (_picked is not null)
@@ -305,7 +305,7 @@
         }
         catch (InvalidOperationException e)
         {
-            pictureError = "Saved, but the picture couldn’t be kept for **Edit and redraw**: " + e.Message;
+            pictureError = "Saved, but the picture couldn’t be saved for **Edit and regenerate**: " + e.Message;
         }
         if (wasNew) Held.Forget(KeyOf(0));
         Held.Forget(KeyOf(saved.Id));

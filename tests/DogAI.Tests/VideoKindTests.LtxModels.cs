@@ -74,7 +74,7 @@ public partial class VideoKindTests
         Assert.Contains("The sound parts go into a file of their own beside the copy.", copy);
         Assert.DoesNotContain("without the sound parts", copy);
         Assert.Contains($"about {Sizes.Gb(Ltx.CheckpointBytes)} for a usual one", copy);
-        Assert.Contains("Make the copy", copy);
+        Assert.Contains("Prepare", copy);
 
         // LTX LoRAs say what they are for in the LoRA part.
         Assert.Equal("Made for LTX-2.3", VideoLoraWords.ForLine(VideoLoraKind.Ltx));
@@ -103,8 +103,8 @@ public partial class VideoKindTests
         Assert.Equal("Making DOG.ai’s copy: 42%. You can leave this page meanwhile.", LtxWords.Line("copying", "x", 42));
         Assert.Equal("Checking DOG.ai’s copy: 7%.", LtxWords.Line("checking", "x", 7));
         Assert.Equal("Why not.", LtxWords.Line("unusable", "Why not.", 0));
-        Assert.Contains("**Make the copy**", LtxWords.Line("copy", "", 0));
-        Assert.Contains("**Make the copy**", LtxWords.Line("stale", "", 0));
+        Assert.Contains("**Prepare**", LtxWords.Line("copy", "", 0));
+        Assert.Contains("**Prepare**", LtxWords.Line("stale", "", 0));
 
         // The room for a copy is said before it starts; too little is a warning, with the margin.
         Assert.Equal("The copy needs about 26.8 GB on the disk, and 300 GB is free there.", LtxWords.DiskLine(28_797_039_730, 300 * Gb));
@@ -250,7 +250,7 @@ public partial class VideoKindTests
 
         var here = ModelsUi("LtxCheckpointsHere.razor");
         Assert.Contains("data-act=\"copy\"", here);
-        Assert.Contains(">Make the copy</button>", here);
+        Assert.Contains(">Prepare</button>", here);
         Assert.Contains("data-act=\"cancel-copy\"", here);
         Assert.Contains("data-act=\"delete\"", here);
         Assert.Contains("LtxWords.DiskLine(copy, room)", here);

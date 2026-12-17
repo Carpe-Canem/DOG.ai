@@ -43,18 +43,18 @@
         <PageTabs Class="images-tabs" Label="Images" Current="@(_kept ? ImagesPanels.KeptAddress : ImagesPanels.Address)"
                   Items="@ImagesPanels.Tabs" Href="@(id => id)" />
         <div class="head-tools">
-            <AsideToggle Place="images" Hideable="false" Label="@(_kept ? "About kept pictures" : "Open the picture settings")" />
+            <AsideToggle Place="images" Hideable="false" Label="@(_kept ? "About saved pictures" : "Open the picture settings")" />
         </div>
     </div>
 </SectionContent>
 
 @if (_kept)
 {
-    <KeptPictures @ref="_keptTab" Like="LikeFromKeptAsync" LikeBlocked="@(Session.IsDrawing ? "A Draw is going on in Make. Wait for it, or cancel it there." : null)"
+    <KeptPictures @ref="_keptTab" Like="LikeFromKeptAsync" LikeBlocked="@(Session.IsDrawing ? "A picture is being generated on the **Create** tab. Wait for it, or cancel it there." : null)"
                   Upscale="UpscaleKept" UpscaleBlocked="@UpscaleBlocked" Drawing="@(Session.IsDrawing ? StatusText : null)" WriteFrom="WriteFromKeptAsync" />
     <AsideRegion Place="images" Hideable="false" Title="Images">
         <section class="panel images-about" id="images-kept-about">
-            <GroupHead Title="Kept pictures" IconName="info" />
+            <GroupHead Title="Saved pictures" IconName="info" />
             <Hint><Marked Text="@(ImagesPanels.KeptAbout)" /></Hint>
         </section>
     </AsideRegion>
@@ -127,20 +127,20 @@ else
             <div class="images-acts">
                 @if (shown.KeptId is null)
                 {
-                    <button class="btn primary" id="images-keep" disabled="@_keeping" title="Keep this picture inside DOG.ai" @onclick="() => KeepAsync(shown)">Keep</button>
+                    <button class="btn primary" id="images-keep" disabled="@_keeping" title="Save in DOG.ai" @onclick="() => KeepAsync(shown)">Save</button>
                 }
                 else
                 {
-                    <button class="btn" id="images-keep" disabled title="This picture is kept">Kept</button>
+                    <button class="btn" id="images-keep" disabled title="Already saved">Saved</button>
                 }
-                <button class="btn" id="images-use" disabled="@Session.IsDrawing" title="Put this picture’s prompt, checkpoint and settings back, with a new seed (Keep under Seed takes its own)"
-                        @onclick="() => UseSettingsAsync(shown)">Use these settings</button>
-                <button class="btn" id="images-letter" title="Put speech bubbles, captions and sound effects over this picture" @onclick="() => _lettering = shown">Letter…</button>
+                <button class="btn" id="images-use" disabled="@Session.IsDrawing" title="Put this picture’s prompt, checkpoint and settings back, with a new seed (Same seed under Seed takes its own)"
+                        @onclick="() => UseSettingsAsync(shown)">Reuse settings</button>
+                <button class="btn" id="images-letter" title="Put speech bubbles, captions and sound effects over this picture" @onclick="() => _lettering = shown">Add text…</button>
                 <button class="btn" id="images-upscale" disabled="@(Session.IsDrawing || UpscaleSource.Of(shown).KindProblem is not null)"
                         title="@(UpscaleSource.Of(shown).KindProblem is { } noUpscale ? ScreenNames.Plain(noUpscale) : "Make a larger picture from this one, as a new try beside it")"
                         @onclick="() => OpenUpscale(UpscaleSource.Of(shown), kept: false)">Upscale…</button>
                 <AnimateButton Id="images-animate" Picture="() => Task.FromResult<byte[]?>(shown.Image)" From="@VideoPanels.FromTry"
-                               Blocked="@(Session.IsDrawing ? "A Draw is going on. Wait for it, or cancel it. Leaving Images stops it." : null)" />
+                               Blocked="@(Session.IsDrawing ? "A picture is being generated. Wait for it, or cancel it. Leaving Images stops it." : null)" />
                 <PictureSave Id="images-save" CleanId="images-save-clean" Picture="() => Task.FromResult<byte[]?>(shown.Image)" Seed="@shown.Request.Seed" Layer="@TryLayers.Of(shown.Image)"
                              OnSaved="FileSaved" OnError="error => _error = error" />
             </div>
@@ -195,9 +195,9 @@ else
             </label>
             <div class="images-send">
                 <button class="btn" id="images-saved" title="Put in a saved prompt, or save what’s typed" @onclick="() => _savedOpen = true">Saved prompts</button>
-                <button class="btn" id="images-write" title="The chat model turns a sentence into a prompt you can change" @onclick="() => _writerOpen = true">Write it for me…</button>
+                <button class="btn" id="images-write" title="The chat model turns a sentence into a prompt you can change" @onclick="() => _writerOpen = true">Write for me…</button>
                 <button class="btn" id="images-check" disabled="@(CheckBlocked is not null)" title="@(CheckBlocked ?? "Look up every tag in the tag list. Nothing changes unless you accept it.")"
-                        @onclick="() => _tagsOpen = true">Check my tags</button>
+                        @onclick="() => _tagsOpen = true">Check tags</button>
                 <span class="small images-status" id="images-status" role="status"><Marked Text="@(StatusText)" /></span>
                 @if (Session.IsDrawing)
                 {
@@ -206,7 +206,7 @@ else
                 else
                 {
                     <button class="btn primary" id="images-draw" disabled="@(Problems.Count > 0)" title="@(Problems.Count > 0 ? ScreenNames.Plain(string.Join(" ", Problems)) : "Draw what is typed")"
-                            @onclick="DrawAsync">@(_controls.Count > 1 ? $"Draw {_controls.Count}" : "Draw")</button>
+                            @onclick="DrawAsync">@(_controls.Count > 1 ? $"Generate {_controls.Count}" : "Generate")</button>
                 }
             </div>
             @if (!Session.IsDrawing && FieldProblems.Count > 0)
@@ -477,7 +477,7 @@ else
         @if (kind is null)
         {
         <Fold Id="@ImagesPanels.Hires" IconName="enlarge" ChangedFrom="@(ChangedMark.Hires(controls) ? ChangedMark.HiresDefault : null)" Title="@ImagesPanels.Title(ImagesPanels.Hires)" Summary="@ImagesPanels.HiresSummary(controls.HiresOn, controls.Hires)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Hires)" Level="4" Class="panel images-fold">
-            <label class="check"><input type="checkbox" id="images-hires-on" checked="@controls.HiresOn" @onchange="e => SetAsync(controls with { HiresOn = e.Value is true })" /> Draw it larger, then refine it</label>
+            <label class="check"><input type="checkbox" id="images-hires-on" checked="@controls.HiresOn" @onchange="e => SetAsync(controls with { HiresOn = e.Value is true })" /> Enlarge, then refine</label>
             <div class="two">
                 <label class="field-block"><span class="field-label">Enlarge by</span>
                     <input class="field" id="images-hires-scale" type="number" step="0.05" min="1.05" max="4" disabled="@(!controls.HiresOn)" value="@controls.Hires.Scale.ToString(CultureInfo.InvariantCulture)"
@@ -508,7 +508,7 @@ else
         }
 
         <Fold Id="@ImagesPanels.Count" IconName="count" Title="@ImagesPanels.Title(ImagesPanels.Count)" Summary="@ImagesPanels.CountSummary(controls.Count)" OpenByDefault="@ImagesPanels.OpensByDefault(ImagesPanels.Count)" Level="4" Class="panel images-fold">
-            <select class="field" id="images-count" aria-label="Pictures per Draw" @onchange="e => SetAsync(controls with { Count = Int(e, controls.Count) })">
+            <select class="field" id="images-count" aria-label="Pictures per run" @onchange="e => SetAsync(controls with { Count = Int(e, controls.Count) })">
                 @for (var n = 1; n <= ImageRequest.MaxCount; n++)
                 {
                     var count = n;
@@ -528,7 +528,7 @@ else
 @if (_writerOpen && !_kept && (_card is not null || _kind is not null))
 {
     <PromptHelperBox Style="@(_card?.Style ?? PromptStyle.Sentences)" Prose="@(_kind is not null)" Rating="@Catalog.Preferences.Rating" Root="@_root" Prompt="@Session.Prompt" Shown="@Session.Selected"
-                     Blocked="@(Session.IsDrawing ? "Wait for the Draw to end. The chat model and the picture share the graphics card." : null)"
+                     Blocked="@(Session.IsDrawing ? "Wait for the picture to finish. The chat model and the picture share the graphics card." : null)"
                      OnPut="PutWritten" OnClose="() => _writerOpen = false" />
 }
 
@@ -893,16 +893,16 @@ else
     {
         Session.Type(put.Replace ? put.Text : SavedPicturePrompts.AddTo(Session.Prompt, put.Text), Session.Negative);
         _writerOpen = false;
-        _note = "The prompt box holds the written prompt now. Change what you like, then **Draw**.";
+        _note = "The prompt box holds the written prompt now. Change what you like, then **Generate**.";
     }
 
     /// <summary>
     /// Kept pictures › "Write a prompt from it…" (M17 step 5): the kept picture is made into the JPEG the model is given
-    /// (in the page, held in ImagesSession only), then the Make tab opens with Write it for me on it. Returns what stopped it.
+    /// (in the page, held in ImagesSession only), then the Create tab opens with Write it for me on it. Returns what stopped it.
     /// </summary>
     private async Task<string?> WriteFromKeptAsync(Picture picture)
     {
-        if (Missing() is { } missing) return "**Write it for me** is on the **Make** tab, which can’t be used now. " + missing;
+        if (Missing() is { } missing) return "**Write for me** is on the **Create** tab, which can’t be used now. " + missing;
         if (picture.Image is not { } image) return "That picture isn’t there anymore.";
         byte[]? bytes;
         try
@@ -942,9 +942,9 @@ else
     /// picture" went, New seed says it); with a seed set, what it does.
     /// </summary>
     private string? SeedLine(ImagesControls controls) =>
-        controls.Seed is not null ? (controls.Count > 1 ? "One **Draw** counts up from this seed." : "The same settings give the same picture.")
+        controls.Seed is not null ? (controls.Count > 1 ? "One **Generate** counts up from this seed." : "The same settings give the same picture.")
         : SeedOriginal < 0 ? null
-        : $"**Keep** takes {SeedOriginal.ToString(CultureInfo.InvariantCulture)}, the seed of the picture {(Offered is not null ? "put back" : "shown")}.";
+        : $"**Same seed** takes {SeedOriginal.ToString(CultureInfo.InvariantCulture)}, the seed of the picture {(Offered is not null ? "put back" : "shown")}.";
 
     private async Task SeedChangedAsync(SeedChoice choice)
     {
@@ -1059,11 +1059,11 @@ else
         try
         {
             var (_, previewNote) = await KeepRowAsync(shown);
-            _note = "Saved to **Kept pictures**." + (previewNote is null ? "" : " DOG.ai couldn’t make a small preview for it. " + previewNote);
+            _note = "Saved." + (previewNote is null ? "" : " DOG.ai couldn’t make a small preview for it. " + previewNote);
         }
         catch (InvalidOperationException e)
         {
-            _error = "The picture couldn’t be kept: " + e.Message;
+            _error = "The picture couldn’t be saved: " + e.Message;
         }
         finally
         {
@@ -1100,7 +1100,7 @@ else
             }
             catch (InvalidOperationException e)
             {
-                _error = "The picture was kept, but its lettering couldn’t be: " + e.Message;
+                _error = "The picture was saved, but its lettering couldn’t be: " + e.Message;
             }
         }
         return (row, previewNote);
@@ -1123,7 +1123,7 @@ else
             }
             catch (InvalidOperationException e)
             {
-                return "The lettering couldn’t be kept: " + e.Message;
+                return "The lettering couldn’t be saved: " + e.Message;
             }
         }
         TryLayers.Set(lettered.Image, layer);
@@ -1137,7 +1137,7 @@ else
     /// <summary>Why nothing can be upscaled now, or null: no picture engine, or a Draw going on (an Upscale is one too).</summary>
     private string? UpscaleBlocked =>
         _engine is null ? "The picture engine isn’t installed. Install it in " + ScreenNames.Name(ModelsPlaces.EnginesName) + "."
-        : Session.IsDrawing && !Session.IsUpscaling ? "A Draw is going on in Make. Wait for it, or cancel it there."
+        : Session.IsDrawing && !Session.IsUpscaling ? "A picture is being generated on the **Create** tab. Wait for it, or cancel it there."
         : null;
 
     private void OpenUpscale(UpscaleSource source, bool kept)
@@ -1153,12 +1153,12 @@ else
         if (UpscaleSource.Of(picture) is { } source) OpenUpscale(source, kept: true);
     }
 
-    /// <summary>An Upscale from the Make tab finished: the larger picture is a new try in the strip, beside the one it came from.</summary>
+    /// <summary>An Upscale from the Create tab finished: the larger picture is a new try in the strip, beside the one it came from.</summary>
     private void Upscaled(ImagesTry made)
     {
         _upscale = null;
         _error = null;
-        _note = PictureUpscale.Done(made) + " It’s a new try in the strip, beside the one it came from. Press **Keep** to keep it." + Afterwards();
+        _note = PictureUpscale.Done(made) + " It’s a new try in the strip, beside the one it came from. Press **Save** to save it." + Afterwards();
     }
 
     /// <summary>
@@ -1178,11 +1178,11 @@ else
         }
         catch (InvalidOperationException e)
         {
-            return "The picture couldn’t be kept: " + e.Message;
+            return "The picture couldn’t be saved: " + e.Message;
         }
     }
 
-    /// <summary>"Use these settings": the picture's checkpoint, prompts and every control but its seed back on the Make tab.</summary>
+    /// <summary>"Use these settings": the picture's checkpoint, prompts and every control but its seed back on the Create tab.</summary>
     private async Task UseSettingsAsync(ImagesTry shown)
     {
         _error = null;
@@ -1191,26 +1191,26 @@ else
             _error = problem;
             return;
         }
-        _note = $"Try {shown.Number}’s prompt and settings are back, with a new seed. **Draw** makes a picture like it. For the same picture, press **Keep** under **Seed** first (seed {shown.Request.Seed.ToString(CultureInfo.InvariantCulture)}).";
+        _note = $"Try {shown.Number}’s prompt and settings are back, with a new seed. **Generate** makes a picture like it. For the same picture, press **Same seed** under **Seed** first (seed {shown.Request.Seed.ToString(CultureInfo.InvariantCulture)}).";
     }
 
     /// <summary>
-    /// Kept pictures › "Make one like this": the same as Use these settings for a kept picture, then the Make tab.
+    /// Kept pictures › "Make one like this": the same as Use these settings for a kept picture, then the Create tab.
     /// Returns what stopped it (said in the large view), or null.
     /// </summary>
     private async Task<string?> LikeFromKeptAsync(Picture picture)
     {
-        if (Session.IsDrawing) return "A Draw is going on in Make. Wait for it, or cancel it there.";
+        if (Session.IsDrawing) return "A picture is being generated on the **Create** tab. Wait for it, or cancel it there.";
         if (_engine is null || _root is null) return Missing();
         if (await PutBackAsync(picture) is { } problem) return problem;
         _error = null;
-        _note = $"The kept picture’s prompt and settings are back, with a new seed. **Draw** makes a picture like it. For the same picture, press **Keep** under **Seed** first (seed {picture.Seed.ToString(CultureInfo.InvariantCulture)}).";
+        _note = $"The saved picture’s prompt and settings are back, with a new seed. **Generate** makes a picture like it. For the same picture, press **Same seed** under **Seed** first (seed {picture.Seed.ToString(CultureInfo.InvariantCulture)}).";
         Nav.NavigateTo(ImagesPanels.Address);
         return null;
     }
 
     /// <summary>
-    /// A picture's checkpoint, both prompts and every control but the seed onto the Make tab (M28: a new seed; the
+    /// A picture's checkpoint, both prompts and every control but the seed onto the Create tab (M28: a new seed; the
     /// picture's own is offered for Keep). The checkpoint is chosen first, so what the picture does not record comes
     /// from that checkpoint's controls. Null when done.
     /// </summary>

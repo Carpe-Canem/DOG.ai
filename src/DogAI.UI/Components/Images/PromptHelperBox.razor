@@ -1,6 +1,6 @@
-@* "Write it for me…" on the Images section's Make tab (M16 step 4): the chat model turns the owner's sentence into a
+@* "Write for me…" on the Images section's Make tab (M16 step 4): the chat model turns the owner's sentence into a
    prompt (PictureWriter.PromptAsync: schema, no thinking, a token limit, the answer checked; for tag checkpoints every tag
-   through the tag list). From a picture (M17 step 5): the model looks at the picture shown on the Make tab, a kept
+   through the tag list). From a picture (M17 step 5): the model looks at the picture shown on the Create tab, a kept
    picture (its large view hands it here through the page) or a file, made into the same 1,024-pixel JPEG a chat picture
    is (attach.js; the chat engine does not read WebP), and fills the same form (PictureWriter.PromptFromPictureAsync).
    The result is shown here and goes into the prompt box only when the owner presses Replace or Add, for them to change
@@ -17,7 +17,7 @@
 @inject IJSRuntime JS
 @inject DogAI.Core.Images.CardCoordinator Coordinator
 
-<Modal Title="Write it for me" Class="wide writer-box" OnClose="OnClose">
+<Modal Title="Write for me" Class="wide writer-box" OnClose="OnClose">
     <div class="writer" id="writer">
         <div class="seg writer-from" role="group" aria-label="Start from">
             <button type="button" id="writer-from-words" class="@(Session.FromPicture ? "" : "active")" aria-pressed="@(Session.FromPicture ? "false" : "true")"
@@ -43,13 +43,13 @@
             </div>
             <div class="row">
                 <button type="button" class="btn" id="writer-use-shown" disabled="@(Working || _picking || Shown is null)"
-                        title="@(Shown is null ? "There’s no picture on the Make tab yet" : $"Try {Shown.Number}, as it’s shown on the Make tab")" @onclick="UseShownAsync">Use the picture shown</button>
+                        title="@(Shown is null ? "There’s no picture on the Create tab yet" : $"Try {Shown.Number}, as it’s shown on the Create tab")" @onclick="UseShownAsync">Use current picture</button>
                 <button type="button" class="btn" id="writer-use-file" disabled="@(Working || _picking)" title="Open a picture file (@ComposerPictures.Kinds)" @onclick="UseFileAsync">Choose a file…</button>
                 <input type="file" class="writer-file" accept="@ComposerPictures.Accept" hidden @ref="_file" />
             </div>
             <Hint id="writer-picture-about" About="the picture">
                 <ChildContent>@FromPicture.About</ChildContent>
-                <More>@FromPicture.AboutMore For a kept picture, open it in <a class="link-text" href="@ImagesPanels.KeptAddress">Kept pictures</a> and press <UiName>Write a prompt from it</UiName>.</More>
+                <More>@FromPicture.AboutMore For a saved picture, open it in <a class="link-text" href="@ImagesPanels.KeptAddress">Saved pictures</a> and press <UiName>Write a prompt from this</UiName>.</More>
             </Hint>
             @if (_pickNote is { } pickNote)
             {
@@ -82,7 +82,7 @@
             else
             {
                 <button class="btn primary" id="writer-write" disabled="@(WriteBlocked is not null)"
-                        title="@(WriteBlocked is not null ? ScreenNames.Plain(WriteBlocked) : (Session.FromPicture ? "The model looks at the picture" : "Ctrl+Enter"))" @onclick="WriteAsync">@(_draft is null ? "Write it" : "Write it again")</button>
+                        title="@(WriteBlocked is not null ? ScreenNames.Plain(WriteBlocked) : (Session.FromPicture ? "The model looks at the picture" : "Ctrl+Enter"))" @onclick="WriteAsync">@(_draft is null ? "Write" : "Write again")</button>
             }
             <span class="small" id="writer-status" role="status">@(Blocked ?? _status)</span>
         </div>
@@ -130,7 +130,7 @@
     /// <summary>Why the model cannot be asked now (a Draw going on), or null.</summary>
     [Parameter] public string? Blocked { get; set; }
 
-    /// <summary>The try shown on the Make tab (From a picture can use it), or null.</summary>
+    /// <summary>The try shown on the Create tab (From a picture can use it), or null.</summary>
     [Parameter] public ImagesTry? Shown { get; set; }
 
     /// <summary>The prompt the owner chose, and whether it replaces the box (else it goes after what is typed).</summary>
@@ -262,7 +262,7 @@
     private async Task<IJSObjectReference> ModuleAsync() =>
         _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./_content/DogAI.UI/js/attach.js");
 
-    /// <summary>The try shown on the Make tab, made into the JPEG the model is given.</summary>
+    /// <summary>The try shown on the Create tab, made into the JPEG the model is given.</summary>
     private async Task UseShownAsync()
     {
         if (Shown is not { } shown) return;
@@ -318,7 +318,7 @@
     public async ValueTask DisposeAsync()
     {
         Engine.Changed -= Refresh;
-        // Closing the dialog (or leaving the Make tab) stops the job.
+        // Closing the dialog (or leaving the Create tab) stops the job.
         _cts?.Cancel();
         if (_module is not null)
         {

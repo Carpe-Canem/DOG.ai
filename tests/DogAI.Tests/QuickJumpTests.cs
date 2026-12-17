@@ -106,7 +106,7 @@ public class QuickJumpTests
         var found = QuickJump.Find(yours, "voice", max: 40);
         var kinds = found.Select(t => t.Kind).ToList();
         // Found by name: screens, then the character, then chats (newest first), then settings.
-        Assert.Equal(["Models › Get models › Voice", "Models › On this PC › Voice", "Settings › Voice", "Voicebox", "Voice of the sea", "Voice acting tips", "Default voice"],
+        Assert.Equal(["Models › Get models › Voice", "Models › Installed › Voice", "Settings › Voice", "Voicebox", "Voice of the sea", "Voice acting tips", "Default voice"],
             found.Take(7).Select(t => t.Title));
         // Found only by their other words (Speaking speed, Speakers…) after everything found by name.
         var byWords = found.SkipWhile(t => t.Title.Contains("voice", StringComparison.OrdinalIgnoreCase)).ToList();
@@ -159,7 +159,7 @@ public class QuickJumpTests
         Assert.Equal("set-lock", QuickJump.Find([], "password")[0].Anchor);
         // Found only by other words: the screen first, then the settings on it.
         Assert.Equal(["settings/windows", "settings/windows", "settings/windows"], QuickJump.Find([], "tray").Select(t => t.Route));
-        Assert.Equal([null, "set-tray", "set-close-to-tray"], QuickJump.Find([], "tray").Select(t => t.Anchor));
+        Assert.Equal(["set-tray", "set-close-to-tray", null], QuickJump.Find([], "tray").Select(t => t.Anchor));
     }
 
     [Fact]

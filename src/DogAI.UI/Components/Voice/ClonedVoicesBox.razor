@@ -77,7 +77,7 @@
         <p class="small" id="cloned-made" role="status">@_made</p>
     }
     <div class="row">
-        <button class="btn" id="cloned-make" disabled="@(!_model)" title="@(_model ? "" : ClonedVoices.NoModel)" @onclick="() => { _making = true; _made = null; }">Make a voice…</button>
+        <button class="btn" id="cloned-make" disabled="@(!_model)" title="@(_model ? "" : ClonedVoices.NoModel)" @onclick="() => { _making = true; _made = null; }">Create a voice…</button>
     </div>
 </div>
 
@@ -91,7 +91,7 @@
     <Modal Title="Delete this voice?" OnClose="() => _doomed = null">
         <p>This permanently deletes <b>@doomed.Name</b> and the clip it was made from. Characters and stories that used it are read with the default voice instead.</p>
         <div class="row end">
-            <button class="btn" id="cloned-delete-no" @onclick="() => _doomed = null">Keep it</button>
+            <button class="btn" id="cloned-delete-no" @onclick="() => _doomed = null">Cancel</button>
             <button class="btn danger" id="cloned-delete-yes" @onclick="DeleteAsync">Delete</button>
         </div>
     </Modal>

@@ -118,8 +118,8 @@ public class ImageSmokeTests(ITestOutputHelper output)
                 Assert.Equal(drawn.Images[0], read.Image);
                 Assert.Equal(drawn.Seed, read.Seed);
                 var redrawn = await server.DrawAsync(read.ToRequest());
-                Assert.True(redrawn.Images[0].AsSpan().SequenceEqual(read.Image), "drawing a kept picture again from its saved settings gave a different picture");
-                output.WriteLine($"kept picture: {read.ImageBytes} bytes, seed {read.Seed}; drawn again: identical");
+                Assert.True(redrawn.Images[0].AsSpan().SequenceEqual(read.Image), "drawing a saved picture again from its saved settings gave a different picture");
+                output.WriteLine($"saved picture: {read.ImageBytes} bytes, seed {read.Seed}; drawn again: identical");
             }
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
 

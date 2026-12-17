@@ -538,7 +538,7 @@ public sealed class ClonedVoiceTests : IDisposable
         Assert.True(Holds(paths.Root, Piece(doomed)));
 
         await store.DeleteAsync(gone.Id);
-        await store.RenameAsync(kept.Id, "Kept");
+        await store.RenameAsync(kept.Id, "Saved");
         await services.GetRequiredService<DatabaseTidy>().SettledAsync();
 
         Assert.False(Holds(paths.Root, Piece(doomed)));

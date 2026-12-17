@@ -14,7 +14,7 @@
 @inject ModelsContext Ctx
 
 <section class="group" id="kinds-here">
-    <h3 class="group-title">Picture models that write words</h3>
+    <h3 class="group-title">Text-capable models</h3>
     @if (_looks is null)
     {
         <p class="note" id="kinds-reading">Looking in the image models folder…</p>
@@ -79,9 +79,9 @@
 {
     <Modal Title="@($"Delete {doomed.Kind.Name}?")" OnClose="() => _confirm = null">
         <div id="kind-delete-confirm">
-            <p>This permanently deletes @(doomed.Kind.Name)’s files (@Sizes.Gb(doomed.BytesThere)) from <b>@PictureKindLibrary.FolderOf(_root ?? "", doomed.Kind)</b>. They don’t go to the Recycle Bin. Kept pictures stay, and drawing with it again requires the files again. You can download them again later.</p>
+            <p>This permanently deletes @(doomed.Kind.Name)’s files (@Sizes.Gb(doomed.BytesThere)) from <b>@PictureKindLibrary.FolderOf(_root ?? "", doomed.Kind)</b>. They don’t go to the Recycle Bin. Saved pictures stay, and drawing with it again requires the files again. You can download them again later.</p>
             <div class="row end">
-                <button class="btn" id="kind-delete-no" @onclick="() => _confirm = null">Keep them</button>
+                <button class="btn" id="kind-delete-no" @onclick="() => _confirm = null">Cancel</button>
                 <button class="btn danger" id="kind-delete-yes" @onclick="DeleteAsync">Delete</button>
             </div>
         </div>

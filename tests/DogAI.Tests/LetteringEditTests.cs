@@ -310,7 +310,7 @@ public sealed class LetteringEditTests
         {
             var text = Ui(portrait);
             Assert.DoesNotContain("LetteringEditor", text);
-            Assert.DoesNotContain("Letter…", text);
+            Assert.DoesNotContain("Add text…", text);
         }
     }
 

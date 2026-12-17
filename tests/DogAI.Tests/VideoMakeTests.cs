@@ -157,7 +157,7 @@ public class VideoMakeTests : IDisposable
 
         var kept = session.Kept(withStill, 42);
         Assert.Equal(42, kept.KeptId);
-        Assert.EndsWith("kept", VideoPanels.Meta(kept));
+        Assert.EndsWith("saved", VideoPanels.Meta(kept));
         Assert.True(session.Unkept(42));
         Assert.Null(session.Selected!.KeptId);
         Assert.False(session.Unkept(42));
@@ -335,7 +335,7 @@ public class VideoMakeTests : IDisposable
         Assert.StartsWith("data:image/jpeg;base64,", frame.Src);
 
         // A WebP DOG.ai drew, at Small's tall size: taken as it is (step 5 hands such pictures over).
-        Assert.Equal(PictureShape.Tall, VideoFrame.Of(KeptPictureTests.Webp(640, 960), "a kept picture").Frame!.Shape);
+        Assert.Equal(PictureShape.Tall, VideoFrame.Of(KeptPictureTests.Webp(640, 960), "a saved picture").Frame!.Shape);
 
         // Nothing, not a picture, another shape, too small.
         Assert.Contains(ComposerPictures.Kinds, VideoFrame.Of(null, "a file").Problem);

@@ -168,7 +168,7 @@
                 }
                 @if (GreetingCard is { } greeter)
                 {
-                    <label class="check"><input type="checkbox" @bind="_openWithGreeting" /> Open with @greeter.Name's first message <Hint Inline Tip="The card's greeting becomes the opening passage, instead of one the model writes." About="the greeting" /></label>
+                    <label class="check"><input type="checkbox" @bind="_openWithGreeting" /> Start with @greeter.Name's greeting <Hint Inline Tip="The card's greeting becomes the opening passage, instead of one the model writes." About="the greeting" /></label>
                 }
             </div>
             @Area("Cast", Cast.Count > 0 ? "Anyone else, one per line. The cards above don’t need a line."

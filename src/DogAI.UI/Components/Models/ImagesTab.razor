@@ -42,7 +42,7 @@
     <Hint Class="note" About="checkpoints" Tip="DOG.ai fills in its settings for the families it recognizes (Illustrious, NoobAI, Pony, SDXL, Anima).">A checkpoint is the model that draws.</Hint>
     @if (_scanned && Checkpoints.Count == 0)
     {
-        <div class="notice" id="no-checkpoint"><span>No checkpoint yet. Download one in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.GetPictures)">Get models › Pictures</a>, or put a .safetensors checkpoint in the checkpoints folder (<b>Open folder</b>, then <b>Look again</b>).</span></div>
+        <div class="notice" id="no-checkpoint"><span>No checkpoint yet. Download one in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.GetPictures)">Get models › Pictures</a>, or put a .safetensors checkpoint in the checkpoints folder (<b>Open folder</b>, then <b>Refresh</b>).</span></div>
     }
     <div class="models" id="checkpoints">
         @foreach (var file in Checkpoints)
@@ -67,7 +67,7 @@
                 <div class="actions">
                     @if (c.RelativePath != _chosen && _choices.Find(c.RelativePath) is not null)
                     {
-                        <button class="btn" disabled="@_drawing" @onclick="() => ChooseAsync(c.RelativePath)">Draw with this</button>
+                        <button class="btn" disabled="@_drawing" @onclick="() => ChooseAsync(c.RelativePath)">Set as default</button>
                     }
                     <button class="btn" aria-expanded="@(_open == c.FullPath ? "true" : "false")" @onclick="() => Toggle(c, settings)">Settings</button>
                     <button class="btn danger" data-act="delete" disabled="@(DeleteBlocked is not null)" title="@DeleteBlocked" @onclick="() => _confirmDelete = c">Delete…</button>
@@ -125,7 +125,7 @@
     <Fold Id="pictures-test" IconName="images" Title="Test picture" Summary="A check that drawing works, with a fixed subject" OpenByDefault="false">
         <div class="form-grid draw-with">
             <label>
-                Draw with
+                Checkpoint
                 <select class="field" id="draw-with" @onchange="ChooseAsync" disabled="@_drawing">
                     @foreach (var c in _choices.Offered)
                     {
@@ -169,7 +169,7 @@
                     @if (_testLora.Length > 0)
                     {
                         <LoraChosen Path="@_testLora" Missing="@(!_loraPaths.Contains(_testLora))" id="test-lora-chosen" Disabled="@_drawing"
-                                    RemoveTitle="Draw the test picture without it" OnRemove="() => _testLora = string.Empty" />
+                                    RemoveTitle="Generate the test picture without it" OnRemove="() => _testLora = string.Empty" />
                     }
                     @if (_loraFiles.Count > 0)
                     {
@@ -187,7 +187,7 @@
             }
             else
             {
-                <button class="btn primary" id="test-picture" disabled="@(_engine is null)" title="@(_engine is null ? "Install the picture engine first" : "")" @onclick="TestPictureAsync">Draw a test picture</button>
+                <button class="btn primary" id="test-picture" disabled="@(_engine is null)" title="@(_engine is null ? "Install the picture engine first" : "")" @onclick="TestPictureAsync">Generate a test picture</button>
             }
         </div>
         @if (_testNote is not null)
@@ -203,7 +203,7 @@
             @* Only for checking that pictures are kept safely (M9 step 5): shown when DOGAI_TEST_PICTURE_WORDS is set.
                Portraits and story illustrations are the real places pictures are kept. *@
             <div class="row">
-                <button class="btn" id="keep-picture" disabled="@(_last is null || _drawing)" @onclick="KeepAsync">Keep this picture</button>
+                <button class="btn" id="keep-picture" disabled="@(_last is null || _drawing)" @onclick="KeepAsync">Save this picture</button>
             </div>
             @if (_keepNote is not null)
             {
@@ -215,13 +215,13 @@
                     var k = kept;
                     <div class="model has-fit" data-picture="@k.Info.Id">
                         <div class="li-text">
-                            <img class="test-picture kept-picture" alt="Kept picture @k.Info.Id" src="@k.Src" />
-                            <div class="model-name">Kept picture @k.Info.Id</div>
+                            <img class="test-picture kept-picture" alt="Saved picture @k.Info.Id" src="@k.Src" />
+                            <div class="model-name">Saved picture @k.Info.Id</div>
                             <div class="model-meta">@k.Info.ImageWidth×@k.Info.ImageHeight · @(k.Info.ImageBytes / 1024) KB · seed @k.Info.Seed · @k.Info.Checkpoint</div>
                             <div class="model-meta">@KeptLine(k.Info)</div>
                         </div>
                         <div class="actions">
-                            <button class="btn" data-act="again" disabled="@_drawing" @onclick="() => DrawAgainAsync(k.Info.Id)">Draw again and compare</button>
+                            <button class="btn" data-act="again" disabled="@_drawing" @onclick="() => DrawAgainAsync(k.Info.Id)">Generate again and compare</button>
                             <button class="btn" data-act="remove" disabled="@_drawing" @onclick="() => RemoveKeptAsync(k.Info.Id)">Remove</button>
                         </div>
                     </div>
@@ -239,7 +239,7 @@
     @{ var shelf = ShelfRows(); }
     @if (Loras.Count == 0)
     {
-        <Hint Class="note" id="no-lora">None yet. LoRAs go in the loras folder: <b>Open folder</b> below, then <b>Look again</b>.</Hint>
+        <Hint Class="note" id="no-lora">None yet. LoRAs go in the loras folder: <b>Open folder</b> below, then <b>Refresh</b>.</Hint>
     }
     else
     {
@@ -400,7 +400,7 @@
         </p>
         <div class="row">
             <button class="btn" id="open-image-folder" disabled="@(_root is null)" @onclick="OpenFolder">Open folder</button>
-            <button class="btn" id="image-look-again" @onclick="LookAgainAsync">Look again</button>
+            <button class="btn" id="image-look-again" @onclick="LookAgainAsync">Refresh</button>
         </div>
     </section>
 </div>
@@ -415,7 +415,7 @@
                 <p id="image-delete-keeps">@keeps</p>
             }
             <div class="row end">
-                <button class="btn" id="image-delete-no" @onclick="() => _confirmDelete = null">Keep it</button>
+                <button class="btn" id="image-delete-no" @onclick="() => _confirmDelete = null">Cancel</button>
                 <button class="btn danger" id="image-delete-yes" @onclick="DeleteAsync">Delete</button>
             </div>
         </div>
@@ -439,7 +439,7 @@
     private PictureQuality _quality = PictureQuality.Standard;
     private PictureShape _shape = PictureShape.Tall;
 
-    /// <summary>The test picture's size: Settings' "Start pictures at" until one is picked here.</summary>
+    /// <summary>The test picture's size: Settings' "Default size" until one is picked here.</summary>
     private PictureSize TestSize { get => _sizePicked ?? Catalog.Preferences.Size; set => _sizePicked = value; }
     private PictureSize? _sizePicked;
     private string? _testNote, _testPicture;
@@ -610,7 +610,7 @@
         try
         {
             var kept = await Pictures.AddAsync(Picture.Of(PictureOwners.Test, 0, last.Checkpoint, last.Verdict, last.Settings, last.Request, last.Result));
-            _keepNote = $"Kept as picture {kept.Id}.";
+            _keepNote = $"Saved as picture {kept.Id}.";
             _last = null;
         }
         catch (InvalidOperationException e)
@@ -643,8 +643,8 @@
                 return await Card.DrawAsync(picture.ToRequest());
             });
             _keepNote = result.Images[0].AsSpan().SequenceEqual(image)
-                ? $"Picture {id} drawn again from its saved settings: identical to the kept one."
-                : $"Picture {id} drawn again from its saved settings: NOT the same as the kept one.";
+                ? $"Picture {id} drawn again from its saved settings: identical to the saved one."
+                : $"Picture {id} drawn again from its saved settings: NOT the same as the saved one.";
         }
         catch (Exception e) when (e is ImageEngineException or OperationCanceledException)
         {
@@ -956,8 +956,8 @@
     /// <summary>What stays when the file goes, for the files DOG.ai keeps something about.</summary>
     private static string? DeleteKeeps(ImageFile f) => !f.Usable ? null : f.Kind switch
     {
-        ImageFileKind.Checkpoint => "Pictures you kept stay, and so do its settings in DOG.ai, in case you put it back.",
-        ImageFileKind.Lora => "Pictures you kept stay, and so do its name, group and settings in DOG.ai, in case you put it back.",
+        ImageFileKind.Checkpoint => "Pictures you saved stay, and so do its settings in DOG.ai, in case you put it back.",
+        ImageFileKind.Lora => "Pictures you saved stay, and so do its name, group and settings in DOG.ai, in case you put it back.",
         _ => null,
     };
 

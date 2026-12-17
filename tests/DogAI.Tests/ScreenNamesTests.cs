@@ -42,7 +42,7 @@ public class ScreenNamesTests
     }
 
     [Theory]
-    [InlineData("Press **Keep under Seed.", "never closed")]
+    [InlineData("Press **Same seed under Seed.", "never closed")]
     [InlineData("Press **** now.", "run of 4")]
     [InlineData("Press ***Keep*** now.", "run of 3")]
     [InlineData("Press ** Keep** now.", "space")]
@@ -135,7 +135,7 @@ public class ScreenNamesTests
         ["Speech"] = "Images › Make, the Bubbles row under Prompt for a checkpoint trained on tags (BubbleRoom.Name, built in code)",
         ["Thought"] = "Images › Make, the Bubbles row under Prompt for a checkpoint trained on tags (BubbleRoom.Name, built in code)",
         ["Update"] = "Models › Engines, the picture engine's button while DOG.ai's copy is another build than the pin (PictureEngineBox, the label is built in code; M38 step 2)",
-        ["Used for"] = "Models › On this PC › Video › LoRAs, in a LoRA's Settings (VideoLorasPart: the label holds its list, and the walk does not open that part)",
+        ["Used for"] = "Models › Installed › Video › LoRAs, in a LoRA's Settings (VideoLorasPart: the label holds its list, and the walk does not open that part)",
     };
 
     public static HashSet<string> Labels()
@@ -212,7 +212,7 @@ public class ScreenNamesTests
     public void Every_name_set_apart_is_a_label_on_some_screen()
     {
         var labels = Labels();
-        Assert.Contains("Keep", labels);
+        Assert.Contains("Save", labels);
         Assert.Contains("Models › Engines", labels);
         var wrong = NamesSetApart().Where(n => !IsLabel(n.Name, labels)).Select(n => $"{n.Where}: {n.Name}").ToList();
         Assert.True(wrong.Count == 0,
@@ -226,7 +226,7 @@ public class ScreenNamesTests
         var labels = Labels();
         Assert.False(IsLabel("Keeep", labels));
         Assert.False(IsLabel("Models › Engins", labels));
-        Assert.True(IsLabel("Models › On this PC › Pictures › LoRAs", labels));
+        Assert.True(IsLabel("Models › Installed › Pictures › LoRAs", labels));
         Assert.True(IsLabel("Settings › Pictures", labels));
     }
 

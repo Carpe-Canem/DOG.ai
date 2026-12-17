@@ -8,7 +8,7 @@
 the list finds a setting by name, and so does Ctrl+K.
 
 Settings holds what applies everywhere. What belongs to one chat (its style, instructions, persona, documents) is in
-that chat's side panel, and which model does which job is in **Models › On this PC › Chat models**.
+that chat's side panel, and which model does which job is in **Models › Installed › Chat models**.
 
 ### Appearance
 
@@ -21,7 +21,7 @@ Both are shown in [Finding your way](finding-your-way.md#the-three-looks).
 
 ![Settings, Chats and stories](img/settings-and-help/settings-chats.png)
 
-1. **Color spoken lines and actions:** in character chats, group chats and stories, "quoted speech" takes a colour
+1. **Color dialogue and actions:** in character chats, group chats and stories, "quoted speech" takes a colour
    and *actions* are toned down; in a group chat each member speaks in their own colour. General chats are never
    coloured.
 2. **Thinking in General**
@@ -45,15 +45,15 @@ Models that do not think are not affected.
 
 ### Voice
 
-**Default voice**, **Speaking speed**, **Speakers**, **Microphone**, **Read replies aloud**, **Language you speak**,
+**Default voice**, **Speaking speed**, **Speakers**, **Microphone**, **Read replies aloud**, **Your language**,
 **Hands-free listening** and **Speech recognition** are explained on the [Voice](voice.md#settings--voice) page.
 **Your voices** holds the voices you made from a clip of someone speaking (Qwen3-TTS, on the graphics card).
-**Voices with their own speed** lists every voice you gave a speed of its own, each with **Use the general speed**.
+**Per-voice speeds** lists every voice you gave a speed of its own, each with **Use the general speed**.
 
 ### Pictures
 
-**Checkpoint**, **Quality to start at**, **Start pictures at**, **Rating pictures aim for** and
-**Show me the prompt before drawing** are explained on the [Images](images.md#settings--pictures) page.
+**Checkpoint**, **Default quality**, **Default size**, **Rating** and
+**Review the prompt first** are explained on the [Images](images.md#settings--pictures) page.
 
 ### Privacy
 
@@ -70,11 +70,11 @@ The three below are off until you turn them on.
 
 ![Settings, Windows](img/settings-and-help/settings-windows.png)
 
-1. **Show DOG.ai in the notification area:** a small icon near the clock. Click it to open DOG.ai; right-click it
+1. **Tray icon:** a small icon near the clock. Click it to open DOG.ai; right-click it
    for **Open DOG.ai** and **Quit**.
-2. **Closing the window keeps DOG.ai running** there (it needs the icon). The window's × then only hides it, and a
+2. **Close to tray** there (it needs the icon). The window's × then only hides it, and a
    loaded model stays loaded until it times out; **Quit** in the icon's menu really exits.
-3. **Talk into any program:** hold **Ctrl+Alt+Space**, speak, let go, and what you said is typed where your cursor
+3. **Dictate anywhere:** hold **Ctrl+Alt+Space**, speak, let go, and what you said is typed where your cursor
    is, in whatever program has the focus. It needs a speech model (**Models › Get models › Voice**). DOG.ai watches
    for this one key combination only and keeps no record of keys.
 
@@ -108,7 +108,7 @@ many connections it refused since it started:
 ## When something goes wrong
 
 **The box says "Load a model to start chatting."** No model is in memory. Click the model button at the top right of
-the chat and pick one, or set a default for the place in **Models › On this PC › Chat models** so it loads by itself.
+the chat and pick one, or set a default for the place in **Models › Installed › Chat models** so it loads by itself.
 With no model on the PC yet, see [Install and set up](install.md).
 
 **Chat engine says "Not found".** The chat engine is not installed: **Models › Engines**, **Go online**, **Check for
@@ -119,7 +119,7 @@ updates**, **Install** ([Install and set up](install.md#3-get-the-chat-engine)).
 
 **A reply shows only thinking, with "No answer".** The model's thinking used up the room it had. The note under it
 says what to change: a shorter level for that kind of chat (above), or a larger **Context size** in
-**Models › On this PC › Chat models**. Then press **Regenerate**.
+**Models › Installed › Chat models**. Then press **Regenerate**.
 
 **A reply stops in the middle.** Press **Continue** under it.
 
@@ -130,7 +130,7 @@ than the model's context. Send fewer pictures or a shorter message, or choose a 
 so the oldest messages are no longer sent; they stay in the chat. A larger **Context size** sends more. Character
 chats, group chats and stories keep a summary of the older part under **Memory** in the side panel.
 
-**Replies are slow.** The model's row in **Models › On this PC › Chat models** says how it fits. **Partly on GPU**
+**Replies are slow.** The model's row in **Models › Installed › Chat models** says how it fits. **Partly on GPU**
 means part of it runs from the PC's own memory, which is much slower: choose a smaller version of the model or a
 smaller **Context size**. Thinking also takes time: see the levels above.
 

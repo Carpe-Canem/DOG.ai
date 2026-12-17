@@ -432,7 +432,7 @@ public sealed class VoiceSpeedTests : IDisposable
         {
             var store = sp.GetRequiredService<IClonedVoiceStore>();
             var speeds = sp.GetRequiredService<VoiceSpeeds>();
-            kept = (await store.AddAsync("Kept", ClonedVoiceTests.AClip(seed: 2))).Id;
+            kept = (await store.AddAsync("Saved", ClonedVoiceTests.AClip(seed: 2))).Id;
             gone = (await store.AddAsync("Gone", ClonedVoiceTests.AClip(seed: 3))).Id;
             await speeds.SetAsync(VoiceId.Cloned(kept), 1.1);
             await speeds.SetAsync(VoiceId.Cloned(gone), 1.2);

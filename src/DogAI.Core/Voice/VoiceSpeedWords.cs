@@ -28,7 +28,7 @@ public static class VoiceSpeedWords
     public const string GeneralLine = "This is the general speed. Every voice without a speed of its own uses it.";
 
     /// <summary>The heading of Settings › Voice's list.</summary>
-    public const string ListTitle = "Voices with their own speed";
+    public const string ListTitle = "Per-voice speeds";
 
     /// <summary>That list while it is empty.</summary>
     public const string ListNone = "None yet. Pick a voice in any voice list to give it a speed of its own.";

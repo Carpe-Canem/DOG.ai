@@ -16,8 +16,8 @@
         }
         <div class="row">
             <button class="btn primary" id="picture-redraw" disabled="@Chat.IsBusy" title="Open the picture maker with this picture, to try again, change it, or plan a new one"
-                    @onclick="() => RedrawFromView(viewed)">Redraw</button>
-            <button class="btn" id="picture-letter" title="Put speech bubbles, captions and sound effects over this picture" @onclick="() => LetterFromView(viewed)">Letter…</button>
+                    @onclick="() => RedrawFromView(viewed)">Regenerate</button>
+            <button class="btn" id="picture-letter" title="Put speech bubbles, captions and sound effects over this picture" @onclick="() => LetterFromView(viewed)">Add text…</button>
             <AnimateButton Id="picture-animate" Picture="() => ImageOf(viewed)" From="@(What == "passage" ? VideoPanels.FromStory : VideoPanels.FromChat)"
                            Blocked="@(Chat.IsBusy ? "Wait for the reply to finish." : null)" />
             @if (Illustrations.Shown(viewed) is { } savedId)
@@ -28,7 +28,7 @@
             @if (_confirmRemove)
             {
                 <button class="btn danger" id="picture-remove-yes" @onclick="() => RemoveAsync(viewed)">Yes, remove it</button>
-                <button class="btn" @onclick="() => _confirmRemove = false">Keep</button>
+                <button class="btn" @onclick="() => _confirmRemove = false">Cancel</button>
             }
             else
             {
@@ -266,7 +266,7 @@
         }
         catch (InvalidOperationException e)
         {
-            return "The lettering couldn’t be kept: " + e.Message;
+            return "The lettering couldn’t be saved: " + e.Message;
         }
         if (layer.Pieces.Count == 0) _layers.Remove(pictureId);
         else _layers[pictureId] = layer;

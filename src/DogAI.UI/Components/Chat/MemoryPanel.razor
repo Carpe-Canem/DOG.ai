@@ -17,7 +17,7 @@
         @if (Conversation.Summary.Length > 0)
         {
             <textarea class="field" rows="6" aria-label="Summary of earlier messages" value="@Conversation.Summary" @onchange="EditSummaryAsync"></textarea>
-            <div class="row"><button class="btn" disabled="@Streaming" @onclick="ForgetSummaryAsync" title="Write a fresh summary when one is next needed">Forget summary</button></div>
+            <div class="row"><button class="btn" disabled="@Streaming" @onclick="ForgetSummaryAsync" title="Write a fresh summary when one is next needed">Clear summary</button></div>
         }
     }
 </SidePanel>
@@ -33,7 +33,7 @@
 
     [Parameter] public string Label { get; set; } = "Summarize older messages when the chat outgrows the model's context";
 
-    [Parameter] public string RecallLabel { get; set; } = "Also find older messages that matter to the newest one";
+    [Parameter] public string RecallLabel { get; set; } = "Recall older messages";
 
     /// <summary>A line saying what the summary covers, or why there is none. Null while memory is off.</summary>
     private string? SummaryState

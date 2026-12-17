@@ -7,7 +7,7 @@
 @inject IDesktopShell Desktop
 @inject IJSRuntime JS
 
-@* The Images section's Kept pictures tab (M16 step 3): the pictures kept on the Make tab (owner kind Images only), newest
+@* The Images section's Kept pictures tab (M16 step 3): the pictures kept on the Create tab (owner kind Images only), newest
    first, a page at a time, with their previews from their own rows. A box finds words in the prompt; checkpoint and shape
    filter. A picture opens large with Make one like this, Save as a file… and Remove. Pictures and previews are shown
    from memory (data: addresses made once per picture), never from a file. *@
@@ -38,7 +38,7 @@
 
     @if (Drawing is { } drawing)
     {
-        <p class="small kept-drawing" id="kept-drawing" role="status">@drawing · <a class="link-text" href="@ImagesPanels.Address">Make</a></p>
+        <p class="small kept-drawing" id="kept-drawing" role="status">@drawing · <a class="link-text" href="@ImagesPanels.Address">Create</a></p>
     }
 
     @if (_error is { } error)
@@ -52,7 +52,7 @@
 
     @if (!_loaded)
     {
-        <p class="note">Reading the kept pictures…</p>
+        <p class="note">Reading the saved pictures…</p>
     }
     else if (_items.Count == 0)
     {
@@ -63,14 +63,14 @@
     }
     else
     {
-        <div class="kept-grid" id="kept-grid" role="list" aria-label="Kept pictures">
+        <div class="kept-grid" id="kept-grid" role="list" aria-label="Saved pictures">
             @foreach (var p in _items)
             {
                 var item = p;
                 <button class="kept-item" role="listitem" data-picture="@item.Id" data-shape="@PictureQuery.Shapes(item.ImageWidth, item.ImageHeight)" title="@Short(item.Prompt)" @onclick="() => OpenAsync(item.Id)">
                     @if (_src.TryGetValue(item.Id, out var src))
                     {
-                        <img src="@src" alt="@($"Kept picture {item.Id}")" loading="lazy" />
+                        <img src="@src" alt="@($"Saved picture {item.Id}")" loading="lazy" />
                         <LetteringLayer Layer="@_layers.GetValueOrDefault(item.Id)" />
                     }
                     else
@@ -98,8 +98,8 @@
 
 @if (_viewing is { } viewed && _large is { } large)
 {
-    <Modal Title="Kept picture" Class="wide picture-view kept-view" OnClose="Close">
-        <img class="picture-large" id="kept-large" src="@large" alt="@($"Kept picture {viewed.Id}")" />
+    <Modal Title="Saved picture" Class="wide picture-view kept-view" OnClose="Close">
+        <img class="picture-large" id="kept-large" src="@large" alt="@($"Saved picture {viewed.Id}")" />
         <LetteringLayer Layer="@_layers.GetValueOrDefault(viewed.Id)" />
         <p class="small kept-meta" id="kept-meta">@ImagesPanels.KeptMeta(viewed, Local(viewed.CreatedAt))</p>
         <div class="kept-prompts">
@@ -114,23 +114,23 @@
             <div class="notice bad" id="kept-view-error"><span><Marked Text="@(viewError)" /></span></div>
         }
         <div class="row kept-acts">
-            <button class="btn primary" id="kept-like" disabled="@(LikeBlocked is not null || _busy)" title="@(LikeBlocked ?? "Its checkpoint, prompts and settings go to the Make tab with a new seed (Keep under Seed takes its own)")"
-                    @onclick="() => LikeAsync(viewed)">Make one like this</button>
-            <button class="btn" id="kept-write" disabled="@_busy" title="The chat model looks at this picture and writes a prompt for one like it (Write it for me on the Make tab)"
-                    @onclick="() => WriteAsync(viewed)">Write a prompt from it…</button>
+            <button class="btn primary" id="kept-like" disabled="@(LikeBlocked is not null || _busy)" title="@(LikeBlocked ?? "Its checkpoint, prompts and settings go to the Create tab with a new seed (Same seed under Seed takes its own)")"
+                    @onclick="() => LikeAsync(viewed)">Create another like this</button>
+            <button class="btn" id="kept-write" disabled="@_busy" title="The chat model looks at this picture and writes a prompt for one like it (Write for me on the Create tab)"
+                    @onclick="() => WriteAsync(viewed)">Write a prompt from this…</button>
             <button class="btn" id="kept-letter" disabled="@_busy" title="Put speech bubbles, captions and sound effects over this picture"
-                    @onclick="() => _lettering = true">Letter…</button>
+                    @onclick="() => _lettering = true">Add text…</button>
             <button class="btn" id="kept-upscale" disabled="@((UpscaleBlocked ?? UpscaleSource.KindProblemOf(viewed.Kind)) is not null || _busy)"
                     title="@((UpscaleBlocked ?? UpscaleSource.KindProblemOf(viewed.Kind)) is { } noUpscale ? ScreenNames.Plain(noUpscale) : "Make a larger picture from this one, as a new picture beside it")"
                     @onclick="() => UpscaleAsync(viewed)">Upscale…</button>
             <AnimateButton Id="kept-animate" Picture="() => Task.FromResult(viewed.Image)" From="@VideoPanels.FromKeptPicture"
-                           Blocked="@(Drawing is not null ? "A Draw is going on in Make. Wait for it, or cancel it there. Leaving Images stops it." : _busy ? "Wait a moment." : null)" />
+                           Blocked="@(Drawing is not null ? "A picture is being generated on the **Create** tab. Wait for it, or cancel it there. Leaving Images stops it." : _busy ? "Wait a moment." : null)" />
             <PictureSave Id="kept-save" CleanId="kept-save-clean" Picture="() => Task.FromResult(viewed.Image)" Seed="@viewed.Seed" Layer="@_layers.GetValueOrDefault(viewed.Id)"
                          Disabled="@_busy" OnSaved="FileSaved" OnError="error => _viewError = error" />
             @if (_confirmRemove)
             {
                 <button class="btn danger" id="kept-remove-yes" disabled="@_busy" @onclick="() => RemoveAsync(viewed)">Yes, remove it</button>
-                <button class="btn" id="kept-remove-no" @onclick="() => _confirmRemove = false">Keep it</button>
+                <button class="btn" id="kept-remove-no" @onclick="() => _confirmRemove = false">Cancel</button>
             }
             else
             {
@@ -143,7 +143,7 @@
         </div>
         @if (_confirmRemove)
         {
-            <Warn id="kept-remove-note">The picture and its settings leave DOG.ai for good. Save it as a file first to keep a copy.</Warn>
+            <Warn id="kept-remove-note">The picture and its settings leave DOG.ai for good. Export it first to keep a copy.</Warn>
         }
     </Modal>
 }
@@ -155,16 +155,16 @@
 }
 
 @code {
-    /// <summary>"Make one like this": puts the picture on the Make tab; returns what stopped it, or null when done.</summary>
+    /// <summary>"Make one like this": puts the picture on the Create tab; returns what stopped it, or null when done.</summary>
     [Parameter, EditorRequired] public Func<Picture, Task<string?>> Like { get; set; } = null!;
 
     /// <summary>Why Make one like this cannot be pressed now (a Draw in progress), or null.</summary>
     [Parameter] public string? LikeBlocked { get; set; }
 
-    /// <summary>What a Draw going on in the Make tab says, or null.</summary>
+    /// <summary>What a Draw going on in the Create tab says, or null.</summary>
     [Parameter] public string? Drawing { get; set; }
 
-    /// <summary>"Write a prompt from it…" (M17 step 5): the page holds the picture and opens Write it for me on the Make tab; returns what stopped it, or null.</summary>
+    /// <summary>"Write a prompt from it…" (M17 step 5): the page holds the picture and opens Write it for me on the Create tab; returns what stopped it, or null.</summary>
     [Parameter] public Func<Picture, Task<string?>>? WriteFrom { get; set; }
 
     /// <summary>"Upscale…": hands the picture (with its image) to the page's Upscale dialog.</summary>
@@ -182,7 +182,7 @@
         await LoadCheckpointsAsync();
         await LoadAsync(reset: true);
         await OpenAsync(id);
-        _note = "Kept as a new picture. The one it was made from is still here.";
+        _note = "Saved as a new picture. The one it was made from is still here.";
         StateHasChanged();
     }
 
@@ -268,7 +268,7 @@
         }
         catch (Exception e) when (e is InvalidOperationException or IOException)
         {
-            if (mine == _version) _error = "The kept pictures couldn’t be read: " + e.Message;
+            if (mine == _version) _error = "The saved pictures couldn’t be read: " + e.Message;
             _loaded = true;
         }
         finally
@@ -287,7 +287,7 @@
             if (await Letterings.GetAsync(id) is { } layer) _layers[id] = layer;
     }
 
-    /// <summary>The editor's Save: kept beside the picture; a try on the Make tab kept as this picture shows it too.</summary>
+    /// <summary>The editor's Save: kept beside the picture; a try on the Create tab kept as this picture shows it too.</summary>
     private async Task<string?> SaveLetteringAsync(long id, Lettering layer)
     {
         try
@@ -296,7 +296,7 @@
         }
         catch (InvalidOperationException e)
         {
-            return "The lettering couldn’t be kept: " + e.Message;
+            return "The lettering couldn’t be saved: " + e.Message;
         }
         if (layer.Pieces.Count == 0) _layers.Remove(id);
         else _layers[id] = layer;

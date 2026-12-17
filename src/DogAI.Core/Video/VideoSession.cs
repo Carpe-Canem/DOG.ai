@@ -75,7 +75,7 @@ public sealed record VideoTry(
 }
 
 /// <summary>
-/// The clip a last frame ended (M22): a try on the Make tab by its number, or a kept clip by its id. A clip made from
+/// The clip a last frame ended (M22): a try on the Create tab by its number, or a kept clip by its id. A clip made from
 /// that frame continues that clip, and only such a pair is ever joined. Memory only, like the frame that carries it:
 /// a kept row does not remember what it continued.
 /// </summary>
@@ -345,7 +345,7 @@ public sealed class VideoSession
         Changed?.Invoke();
     }
 
-    // ── "Write it for me…" (M21 step 4): the helper's words, its choice and its last sentence, memory only ──
+    // ── "Write for me…" (M21 step 4): the helper's words, its choice and its last sentence, memory only ──
 
     /// <summary>What the owner typed in the helper's box (the words the sentence is written from). Never saved.</summary>
     public string HelperWords { get; private set; } = "";
@@ -1070,32 +1070,32 @@ public sealed class VideoChoices(Models.IDocumentStore? documents = null)
 /// <summary>The Video section's places, fold ids and wording, so the screens stay consistent and the rules can be tested.</summary>
 public static class VideoPanels
 {
-    /// <summary>The Make tab's address.</summary>
+    /// <summary>The Create tab's address.</summary>
     public const string Address = "video";
 
     /// <summary>The Kept videos tab's address (a second route of the same page, so a clip being made goes on while it is open).</summary>
     public const string KeptAddress = "video/kept";
 
     /// <summary>The two tabs in the header, as (address, title).</summary>
-    public static readonly IReadOnlyList<(string Id, string Title)> Tabs = [(Address, "Make"), (KeptAddress, "Kept videos")];
+    public static readonly IReadOnlyList<(string Id, string Title)> Tabs = [(Address, "Create"), (KeptAddress, "Saved videos")];
 
     /// <summary>The short note in the side panel of the Kept videos tab (in place of the controls).</summary>
-    public const string KeptAbout = "Kept videos stay in DOG.ai, locked with the rest of your data. Only **Save as a file** takes one out.";
+    public const string KeptAbout = "Saved videos stay in DOG.ai, locked with the rest of your data. Only **Export** takes one out.";
 
-    // Where a first frame came from, as the Make tab says it ("From a kept picture · Wide · 1216 × 832").
-    public const string FromFile = "a file", FromTry = "a picture in Images", FromKeptPicture = "a kept picture",
-        FromPortrait = "the portrait", FromStory = "a story picture", FromChat = "a chat picture", FromKeptVideo = "the kept video";
+    // Where a first frame came from, as the Create tab says it ("From a kept picture · Wide · 1216 × 832").
+    public const string FromFile = "a file", FromTry = "a picture in Images", FromKeptPicture = "a saved picture",
+        FromPortrait = "the portrait", FromStory = "a story picture", FromChat = "a chat picture", FromKeptVideo = "the saved video";
 
     // Continue the clip (M21): the last frame of a clip, as the first frame of the next ("From the end of the clip before · Wide · 960 × 640").
-    public const string FromTryEnd = "the end of the clip before", FromKeptVideoEnd = "the end of the kept video";
+    public const string FromTryEnd = "the end of the clip before", FromKeptVideoEnd = "the end of the saved video";
 
     /// <summary>Where a picture that had to be cut came from: "a kept picture, cut to wide".</summary>
     public static string CutFrom(string from, PictureShape shape) => $"{from}, cut to {shape.ToString().ToLowerInvariant()}";
 
-    /// <summary>The note on the Make tab after a picture was handed over to start a clip.</summary>
+    /// <summary>The note on the Create tab after a picture was handed over to start a clip.</summary>
     public static string Arrived(VideoFrame frame) => frame.Continues
-        ? $"The next clip will start from {frame.From}. Change the sentence below to say what happens next, then press **Draw**."
-        : $"The clip will start from {frame.From}. Say below what moves, then press **Draw**.";
+        ? $"The next clip will start from {frame.From}. Change the sentence below to say what happens next, then press **Generate**."
+        : $"The clip will start from {frame.From}. Say below what moves, then press **Generate**.";
 
     /// <summary>
     /// Said while the last frame of a clip is held as the next clip's first frame. The M21 trial, three continuations
@@ -1115,9 +1115,9 @@ public static class VideoPanels
     /// </summary>
     public static string KeptCount(int total, int shown)
     {
-        if (total <= 0) return "No kept videos yet. Clips you keep on the **Make** tab show here.";
+        if (total <= 0) return "No saved videos yet. Clips you save on the **Create** tab show here.";
         var count = total.ToString("N0", CultureInfo.InvariantCulture);
-        var head = total == 1 ? "1 kept video" : $"{count} kept videos";
+        var head = total == 1 ? "1 saved video" : $"{count} saved videos";
         return shown < total ? $"{head} · showing {shown.ToString("N0", CultureInfo.InvariantCulture)}" : head;
     }
 
@@ -1147,11 +1147,11 @@ public static class VideoPanels
         // A joined clip's first frame in the row is its last part's: the end of the clip before, not a picture it began with.
         if (c.HasStartFrame && !c.Joined) parts.Add("from a picture");
         parts.Add((c.VideoBytes / 1_000_000.0).ToString("0.0", CultureInfo.InvariantCulture) + " MB");
-        parts.Add("kept " + keptLocal.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture));
+        parts.Add("saved " + keptLocal.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture));
         return string.Join(" · ", parts);
     }
 
-    /// <summary>The note on the Make tab after Make one like this.</summary>
+    /// <summary>The note on the Create tab after Make one like this.</summary>
     /// <param name="sameLoras">False when the LoRAs put back are not the clip's own list anymore (one is gone, or its files are matched another way now): Keep then gives the clip's seed, not the same clip.</param>
     /// <param name="leftOut">The LoRAs of the clip that are not used, by the names shown, each with whether its file is gone (else it was made for the other model).</param>
     /// <param name="soundPossible">False when the checkpoint put back holds no sound parts: a clip kept silent then can't be made with its sound (step 4, from the review).</param>
@@ -1169,7 +1169,7 @@ public static class VideoPanels
         var faster = like.Controls.Faster && kind is null ? ", with **Faster** and a new seed" : ", with a new seed";
         var quick = kind is null && like.Controls.Quality == VideoQuality.Better && !betterOffered;
         // The seed is not put back (M28): it is offered, one press on Keep away.
-        var keep = like.Seed >= 0 ? $" Press **Keep** under **Seed** for its own seed ({like.Seed.ToString(CultureInfo.InvariantCulture)})." : "";
+        var keep = like.Seed >= 0 ? $" Press **Same seed** under **Seed** for its own seed ({like.Seed.ToString(CultureInfo.InvariantCulture)})." : "";
         // A clip kept silent by a model that makes sound (M40 step 3) comes back with the same picture and its sound.
         var left = LeftOut(leftOut) + (like.Sound == false && soundPossible && like.Seed >= 0 && !like.Joined && sameLoras && like.SameLength ? VideoSound.PutBackSilent : "");
         // A video whose last piece was canceled has a length no model offers (M41): the nearest shorter is put back.
@@ -1177,12 +1177,12 @@ public static class VideoPanels
         // A joined clip keeps only its last part's request (the owner's decision, 2026-11-18): that is what comes back.
         // A video DOG.ai made in pieces comes back whole (M41), so it is said like any clip.
         if (like.Joined)
-            return $"The kept video is {ClipsJoined(like.Parts)}, and only its last clip can be made again. That clip’s {what} are back{faster}. " +
-                (quick ? "It was made at **Better**, which this card can’t make, so **Draw** makes a clip like its last one at **Quick**, not the whole video."
-                    : "**Draw** makes a clip like its last one, not the whole video.") + length + keep + left;
-        return $"The kept video’s {what} are back{faster}. " +
-            (quick ? "It was made at **Better**, which this card can’t make, so **Draw** makes a clip like it at **Quick**." : "**Draw** makes another clip like it.") + length +
-            (quick || like.Seed < 0 || !sameLoras || !like.SameLength || LeftOut(leftOut).Length > 0 ? keep : $" Press **Keep** under **Seed** for the same clip (seed {like.Seed.ToString(CultureInfo.InvariantCulture)}).") + left;
+            return $"The saved video is {ClipsJoined(like.Parts)}, and only its last clip can be made again. That clip’s {what} are back{faster}. " +
+                (quick ? "It was made at **Better**, which this card can’t make, so **Generate** makes a clip like its last one at **Quick**, not the whole video."
+                    : "**Generate** makes a clip like its last one, not the whole video.") + length + keep + left;
+        return $"The saved video’s {what} are back{faster}. " +
+            (quick ? "It was made at **Better**, which this card can’t make, so **Generate** makes a clip like it at **Quick**." : "**Generate** makes another clip like it.") + length +
+            (quick || like.Seed < 0 || !sameLoras || !like.SameLength || LeftOut(leftOut).Length > 0 ? keep : $" Press **Same seed** under **Seed** for the same clip (seed {like.Seed.ToString(CultureInfo.InvariantCulture)}).") + left;
     }
 
     /// <summary>
@@ -1230,7 +1230,7 @@ public static class VideoPanels
     /// <summary>Added to why a video in pieces ended early: what there is of it.</summary>
     public static string FinishedPart(VideoTry t) => $"The first {FinishedOf(t)} were finished.";
 
-    /// <summary>The note on the Make tab beside it: where that part is.</summary>
+    /// <summary>The note on the Create tab beside it: where that part is.</summary>
     public static string FinishedNote(VideoTry t) => FinishedPart(t) + " They’re in the strip as a clip.";
 
     /// <summary>Why the next piece can't be made: nothing reads the last frame, or it could not be read.</summary>
@@ -1314,15 +1314,15 @@ public static class VideoPanels
     {
         var what = VideoKinds.Of(model) is null ? "sentence, first frame, quality, shape and Faster" : "sentence, first frame, model, shape and LoRAs";
         return parts > 1
-            ? $"This video is {ClipsJoined(parts)}. Its last clip’s {what} go to the Make tab with a new seed, and Draw makes a clip like its last one (Keep under Seed takes its own)"
-            : $"The {what} go to the Make tab with a new seed. Draw makes another clip like it (Keep under Seed takes its own)";
+            ? $"This video is {ClipsJoined(parts)}. Its last clip’s {what} go to the Create tab with a new seed, and Generate makes a clip like its last one (Same seed under Seed takes its own)"
+            : $"The {what} go to the Create tab with a new seed. Generate makes another clip like it (Same seed under Seed takes its own)";
     }
 
     /// <summary>The title of the Join button when it can be pressed.</summary>
     public const string JoinTitle = "Put this clip and the clip before into one video, as a new clip beside them. The two stay as they are.";
 
     /// <summary>The button on a clip that continues another.</summary>
-    public const string JoinName = "Join with the clip before";
+    public const string JoinName = "Join with previous";
 
     /// <summary>
     /// Said where clips are joined. The M21 trial: at the join the picture softens in one step and jumps a little (the
@@ -1331,13 +1331,13 @@ public static class VideoPanels
     /// </summary>
     public const string JoinLine = "At each join the picture softens in one step and jumps a little. The clips’ own frames stay as they are.";
 
-    /// <summary>The note on the Make tab after a join.</summary>
+    /// <summary>The note on the Create tab after a join.</summary>
     public static string JoinedNote(VideoTry joined) =>
         $"DOG.ai joined it with the clip before into one file: {ClipsJoined(joined.Parts)}, {Length(joined.Played)}, as a new clip beside them. {JoinLine}";
 
     /// <summary>In a joined kept clip's large view: what the row's sentence and first frame are.</summary>
     public static string JoinedAbout(int parts) =>
-        $"This video is {ClipsJoined(parts)}. The sentence, seed and first frame shown are its last clip’s. The earlier clips’ aren’t kept.";
+        $"This video is {ClipsJoined(parts)}. The sentence, seed and first frame shown are its last clip’s. The earlier clips’ aren’t saved.";
 
     public const string JoinNothing = "This clip doesn’t continue another, so there’s nothing to join it with.";
 
@@ -1347,7 +1347,7 @@ public static class VideoPanels
     public static readonly string JoinBeforeGone =
         $"The clip before isn’t in the strip anymore (it keeps only the last {VideoSession.Max} clips), so there’s nothing to join this one with.";
 
-    public const string JoinKeptGone = "The kept video this clip continues has been removed, so there’s nothing to join it with.";
+    public const string JoinKeptGone = "The saved video this clip continues has been removed, so there’s nothing to join it with.";
 
     public const string JoinOtherLength = "The clip before isn’t the same length as this one, so the two can’t be joined.";
 
@@ -1363,7 +1363,7 @@ public static class VideoPanels
 
     /// <summary>A fourth clip is refused: three in one file is the most (a video made in pieces counts its pieces, M41).</summary>
     public static string JoinTooMany(int parts) =>
-        $"A video holds at most {VideoClips.MaxParts} clips, and these together would be {parts}. The clip can still be kept and continued by itself.";
+        $"A video holds at most {VideoClips.MaxParts} clips, and these together would be {parts}. The clip can still be saved and continued by itself.";
 
     /// <summary>Added to the note after Continue the clip on a video that is full: the next clip cannot be joined to it.</summary>
     public static readonly string ContinuedFull =
@@ -1456,7 +1456,7 @@ public static class VideoPanels
 
     /// <summary>Behind the ⓘ of <see cref="FasterAbout"/> (M28 step 4).</summary>
     public const string FasterMore =
-        "The same clip to the eye, fine lines a little softer. A clip made with it records it, and **Make one like this** puts **Faster** back on.";
+        "The same clip to the eye, fine lines a little softer. A clip made with it records it, and **Create another like this** puts **Faster** back on.";
 
     /// <summary>The About clips group's line for the 5B, and the rest behind its ⓘ (M41: its lengths, not five seconds).</summary>
     public static string AboutClips => AboutClipsOf(VideoModelKind.Wan22Ti2v5B);
@@ -1469,13 +1469,13 @@ public static class VideoPanels
         $"Clips are {LengthRange(model)} long, at {(VideoKinds.Of(model)?.Fps ?? 24).ToString(CultureInfo.InvariantCulture)} frames a second, {(VideoSound.Shown(model) ? "with or without sound" : "without sound")}.";
 
     public const string AboutClipsMore =
-        "DOG.ai sets the chat model aside while a clip is made, and it comes back with your next message. Clips aren’t saved until you keep one. Kept clips stay in DOG.ai, locked with the rest of your data when the lock is on.";
+        "DOG.ai sets the chat model aside while a clip is made, and it comes back with your next message. Clips aren’t saved until you save one. Saved clips stay in DOG.ai, locked with the rest of your data when the lock is on.";
 
     /// <summary>Behind the ⓘ of the Shape group.</summary>
     public const string ShapeMore = "DOG.ai’s own picture sizes, so a picture drawn in **Images** can start a clip without being cut.";
 
     /// <summary>
-    /// The note on the Make tab after Continue the clip: where the next clip starts, and, for a kept clip made at
+    /// The note on the Create tab after Continue the clip: where the next clip starts, and, for a kept clip made at
     /// Better on a card that cannot make Better, that it is made at Quick.
     /// </summary>
     /// <param name="used">The model the next clip is made with, when the clip's own is not on this PC (M37 step 4: a clip is continued across models, since the frame is the clip's size); null when it is the clip's own.</param>
@@ -1569,7 +1569,7 @@ public static class VideoPanels
         // A joined clip was not made in one go, and its first frame is its last part's: neither is said of it.
         if (t.FromPicture && !t.Joined) parts.Add("from a picture");
         if (!t.Joined) parts.Add("made in " + Duration(t.Took));
-        if (t.KeptId is not null) parts.Add("kept");
+        if (t.KeptId is not null) parts.Add("saved");
         return string.Join(" · ", parts);
     }
 
@@ -1642,7 +1642,7 @@ public static class VideoPanels
 }
 
 /// <summary>
-/// Kept videos › "Make one like this": what goes back onto the Make tab from a kept clip: its sentence, its quality and
+/// Kept videos › "Make one like this": what goes back onto the Create tab from a kept clip: its sentence, its quality and
 /// shape (told from its size), whether it was Faster and its first frame, with a new seed (M28: seeds start new
 /// everywhere), so Draw makes another clip like it. The clip's own seed comes back beside the controls
 /// (<see cref="Seed"/>), one press on Keep away; <see cref="Kept"/> is the controls after that press, which make the same clip.
@@ -1708,7 +1708,7 @@ public sealed record VideoLike(string Sentence, VideoControls Controls, VideoFra
 }
 
 /// <summary>
-/// "Continue the clip" (M21): what goes onto the Make tab so that the next clip starts where a clip ended: the clip's
+/// "Continue the clip" (M21): what goes onto the Create tab so that the next clip starts where a clip ended: the clip's
 /// last frame as the first frame, its sentence (still in the box, for the owner to change), its quality and shape,
 /// whether it was Faster, and a new seed. The next clip is a clip of its own beside the first; the two are joined only
 /// when the owner presses Join on the new one (M22), which is why the frame says which clip it ended
@@ -1730,7 +1730,7 @@ public sealed record VideoContinue(string Sentence, VideoControls Controls, Vide
     /// </summary>
     public bool Carries => Frame.Lead is not null;
 
-    /// <summary>From a try on the Make tab (with its sound data, when it had sound).</summary>
+    /// <summary>From a try on the Create tab (with its sound data, when it had sound).</summary>
     public static (VideoContinue? Next, string? Problem) Of(VideoTry made, byte[]? lastFrame) =>
         Of(made.Request, lastFrame, VideoPanels.FromTryEnd, new VideoBefore(Try: made.Number), made.Parts, made.InPieces,
             made.Result.Sound is not null ? VideoLead.After(made.Result.Webm, made.Result.SoundEnd, out _) : null);

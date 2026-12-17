@@ -160,9 +160,9 @@ else
         }
         <StylePanel Place="@ChatPanels.Story" Value="@_conversation.PresetId" ValueChanged="SetPresetAsync" />
         <MemoryPanel Place="@ChatPanels.Story" Conversation="@_conversation" Path="@_path" Streaming="@Streaming" Label="Summarize earlier passages when the story outgrows the model's context"
-                     RecallLabel="Also find earlier passages that matter to what happens next" />
+                     RecallLabel="Recall earlier passages" />
         <DocumentsPanel Place="@ChatPanels.Story" Conversation="@_conversation" Kind="story" />
-        <SidePanel Place="@ChatPanels.Story" Panel="@ChatPanels.SaveCopy" Title="Save a copy" Summary="Markdown, web, EPUB">
+        <SidePanel Place="@ChatPanels.Story" Panel="@ChatPanels.SaveCopy" Title="Export" Summary="Markdown, web, EPUB">
             <Hint>The branch on screen, as a file.</Hint>
             <div class="row">
                 <button class="btn" disabled="@(_path.Count == 0)" @onclick="() => ExportAsync(ExportKind.Markdown)">Markdown</button>
@@ -180,7 +180,7 @@ else
                 @if (_confirmDelete)
                 {
                     <button class="btn danger" @onclick="DeleteAsync">Yes, delete it</button>
-                    <button class="btn" @onclick="() => _confirmDelete = false">Keep</button>
+                    <button class="btn" @onclick="() => _confirmDelete = false">Cancel</button>
                 }
                 else
                 {

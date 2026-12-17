@@ -59,7 +59,7 @@ public sealed class VideoQueueTests : IDisposable
     public void An_entry_takes_what_the_page_shows_and_its_times_are_held_between_1_and_10()
     {
         var queue = new VideoQueue();
-        var tall = VideoFrame.Of(KeptPictureTests.Webp(640, 960), "a kept picture").Frame!;
+        var tall = VideoFrame.Of(KeptPictureTests.Webp(640, 960), "a saved picture").Frame!;
 
         var (entry, problem) = queue.Add("  A fox runs through the snow.  ", tall, VideoQuality.Better, PictureShape.Wide, faster: true, times: 14);
         Assert.Null(problem);

@@ -100,9 +100,9 @@ public static class QuickJump
             new(JumpKind.Screen, "Story", "Your stories", "story") { Main = true, Words = "stories adventure write" },
             new(JumpKind.Screen, "New story", "Story", "story/new") { Words = "create adventure write add make" },
             new(JumpKind.Screen, "Images", "Make pictures from a prompt", Images.ImagesPanels.Address) { Main = true, Words = "pictures draw make prompt picture stable diffusion sdxl txt2img" },
-            new(JumpKind.Screen, "Kept pictures", "Images", Images.ImagesPanels.KeptAddress) { Words = "images gallery saved pictures kept grid" },
+            new(JumpKind.Screen, "Saved pictures", "Images", Images.ImagesPanels.KeptAddress) { Words = "images gallery saved pictures kept grid" },
             new(JumpKind.Screen, "Video", "Make a short clip from a sentence or a picture", Video.VideoPanels.Address) { Main = true, Words = "clip clips movie animate motion wan" },
-            new(JumpKind.Screen, "Kept videos", "Video", Video.VideoPanels.KeptAddress) { Words = "video clips saved kept gallery movie" },
+            new(JumpKind.Screen, "Saved videos", "Video", Video.VideoPanels.KeptAddress) { Words = "video clips saved kept gallery movie" },
             new(JumpKind.Screen, "Search", "Words inside chats and stories", "search") { Words = "find messages text" },
         };
         foreach (var place in ModelsPlaces.Groups.SelectMany(g => g.Places))
@@ -113,11 +113,11 @@ public static class QuickJump
                 Words = place.Id switch
                 {
                     ModelsPlaces.Recommended or ModelsPlaces.Browse or ModelsPlaces.GetPictures or ModelsPlaces.GetVoice => "download gguf",
-                    ModelsPlaces.Library => "library installed default models context size load benchmark folders gguf",
-                    ModelsPlaces.Pictures => "images installed sdxl settings test picture",
-                    ModelsPlaces.Voice => "installed whisper kokoro piper supertonic chatterbox speech",
+                    ModelsPlaces.Library => "on this pc library installed default models context size load benchmark folders gguf",
+                    ModelsPlaces.Pictures => "on this pc images installed sdxl settings test picture",
+                    ModelsPlaces.Voice => "on this pc installed whisper kokoro piper supertonic chatterbox speech",
                     ModelsPlaces.GetVideo => "download wan ltx clip clips movie animate gemma checkpoint",
-                    ModelsPlaces.Video => "installed wan ltx clip clips movie text encoder decoder checkpoint checkpoints copy gemma",
+                    ModelsPlaces.Video => "on this pc installed wan ltx clip clips movie text encoder decoder checkpoint checkpoints copy gemma",
                     _ => "llama.cpp llama-server stable-diffusion.cpp voice engine chatterbox update install version",
                 },
             });

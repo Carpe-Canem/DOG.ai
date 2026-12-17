@@ -9,7 +9,7 @@ public class ModelsPlacesTests
     [Fact]
     public void There_are_three_groups_and_every_tab_is_in_one()
     {
-        Assert.Equal(["Get models", "On this PC", "Engines"], ModelsPlaces.Groups.Select(g => g.Title));
+        Assert.Equal(["Get models", "Installed", "Engines"], ModelsPlaces.Groups.Select(g => g.Title));
         var places = ModelsPlaces.Groups.SelectMany(g => g.Places).ToList();
         Assert.Equal(places.Count, places.Select(p => p.Id).Distinct().Count());
         Assert.All(ModelsPlaces.Groups, g => Assert.All(g.Places, p => Assert.Equal(g.Id, p.Group)));

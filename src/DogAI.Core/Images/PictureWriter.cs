@@ -198,7 +198,7 @@ public sealed partial class PictureWriter(IChatEngine engine)
     public const int MaxPromptLength = 600;
 
     /// <summary>
-    /// "Write it for me…" (Images section, M16 step 4): turns the owner's description of a picture into a prompt for the
+    /// "Write for me…" (Images section, M16 step 4): turns the owner's description of a picture into a prompt for the
     /// owner to put in the box and change. For tag checkpoints the model writes tags, and every one is checked against
     /// <paramref name="tags"/> (<see cref="TagList.Current"/> when null): real ones kept, near misses corrected, the rest
     /// dropped (left-out tags included). No quality words, rating words or LoRA trigger words are asked for: the owner's
@@ -244,7 +244,7 @@ public sealed partial class PictureWriter(IChatEngine engine)
     public const int MaxProseLength = 900;
 
     /// <summary>
-    /// "Write it for me…" for a picture model that writes words into the picture (M33 step 4: Qwen-Image-2512 and the
+    /// "Write for me…" for a picture model that writes words into the picture (M33 step 4: Qwen-Image-2512 and the
     /// optional kinds): a prompt in plain sentences, the words the picture should show in double quotes exactly as the
     /// description gives them. Its own form (<see cref="ProsePromptInstruction"/>); the SDXL forms are as they were. The
     /// owner puts it in the box and changes it; nothing is drawn or saved here.
@@ -306,7 +306,7 @@ public sealed partial class PictureWriter(IChatEngine engine)
         "When the description asks for words without quoting them (a sign that says open), put those words in quotes. " +
         "Never add words to show that the description does not ask for, and use double quotes for nothing else.\n";
 
-    /// <summary>"Write it for me…" from a description, for a picture model that writes words (M33 step 4).</summary>
+    /// <summary>"Write for me…" from a description, for a picture model that writes words (M33 step 4).</summary>
     public static string ProsePromptInstruction(PictureRating rating = PictureRating.General) =>
         "You turn a description of a picture into a prompt for an image generator that reads plain English and can write words into the picture. Fill in:\n" +
         "- moment: one plain sentence saying what the picture shows.\n" +
@@ -316,7 +316,7 @@ public sealed partial class PictureWriter(IChatEngine engine)
         "Keep everything the description asks for, and add only what it clearly suggests.\n" +
         PictureRatings.ForPlanner(rating) + "\nReply with the JSON object only.";
 
-    /// <summary>"Write it for me…" from a picture, for a picture model that writes words (M33 step 4).</summary>
+    /// <summary>"Write for me…" from a picture, for a picture model that writes words (M33 step 4).</summary>
     public static string ProsePictureInstruction(PictureRating rating = PictureRating.General) =>
         "You look at a picture and write a prompt that would make an image generator, which reads plain English and can write words into the picture, draw a picture like it. Fill in:\n" +
         "- moment: one plain sentence saying what the picture shows.\n" +

@@ -67,7 +67,7 @@ public class VideoQueueScreenTests
         Assert.Contains("<Warn id=\"video-queue-strip\"><Marked Text=\"@(QueueWords.StripOnly)\" /></Warn>", panel);
         Assert.Contains("<Warn id=\"video-queue-lock\"><Marked Text=\"@(QueueWords.LockNote)\" /></Warn>", panel);
         // The owner's own words (M31 decision 1); the sentence on the lock counting again at the end is gone.
-        Assert.Equal("While the queue is running, DOG.ai will not lock itself. If manually locked, the queue is lost (kept clips are safe).", QueueWords.LockNote);
+        Assert.Equal("While the queue is running, DOG.ai will not lock itself. If manually locked, the queue is lost (saved clips are safe).", QueueWords.LockNote);
         Assert.DoesNotContain("LockEndNote", panel);
         Assert.Contains("@if (AppLock.CanLock)", panel);
         Assert.Contains("<Warn Class=\"video-queue-why\">", panel);
@@ -99,8 +99,8 @@ public class VideoQueueScreenTests
     public void The_words_say_what_step_1_learned()
     {
         Assert.Contains(VideoSession.Max.ToString(), QueueWords.StripOnly);
-        Assert.Contains("go without being kept", QueueWords.StripOnly);
-        Assert.Contains("Draw while the queue waits pauses it", ScreenNames.Plain(QueueWords.RunMore));
+        Assert.Contains("go without being saved", QueueWords.StripOnly);
+        Assert.Contains("Generate while the queue waits pauses it", ScreenNames.Plain(QueueWords.RunMore));
         Assert.Contains("Finished clips count", QueueWords.NoRoom(0, finished: true));
         Assert.Equal("Every clip is made from seed 42.", ScreenNames.Plain(QueueWords.SameSeedLine(42)));
         Assert.Contains("picks one seed when the queue starts", ScreenNames.Plain(QueueWords.SameSeedLine(null)));
@@ -118,12 +118,12 @@ public class VideoQueueScreenTests
         Assert.Equal("A fox.", QueueWords.Short("A fox."));
         Assert.Equal("3 clips", QueueWords.Summary(3, 0));
         Assert.Equal("1 of 3 done", QueueWords.Summary(3, 1));
-        Assert.Equal("The queue is done: 3 clips made, 3 kept.", QueueWords.Ended(3, 3, 0));
+        Assert.Equal("The queue is done: 3 clips made, 3 saved.", QueueWords.Ended(3, 3, 0));
         Assert.Equal("The queue is done: 2 clips made, 1 clip skipped.", QueueWords.Ended(2, 0, 1));
         Assert.Equal("The queue is paused. Start queue goes on with clip 2 of 3.", ScreenNames.Plain(QueueWords.Paused(2, 3)));
         Assert.StartsWith("2 clips left · about", QueueWords.Left(2, new VideoEstimate(30, 60, 10, 10)));
         Assert.Equal(QueueWords.NothingLeft, QueueWords.Left(0, new VideoEstimate(0, 0, 0, 0)));
-        Assert.Equal("Kept", QueueWords.Mark(new QueueOutcome(QueueClipEnd.Kept, 1, 7)));
+        Assert.Equal("Saved", QueueWords.Mark(new QueueOutcome(QueueClipEnd.Kept, 1, 7)));
         Assert.Equal("Skipped: no room", QueueWords.Mark(new QueueOutcome(QueueClipEnd.Skipped, Why: "no room")));
         Assert.Equal("Added to the queue, 3 clips: A fox.", QueueWords.Added(Entry("A fox.", times: 3)));
     }
@@ -132,8 +132,8 @@ public class VideoQueueScreenTests
     public void A_reason_given_for_several_clips_is_one_line_with_their_numbers()
     {
         var gone = new QueueOutcome(QueueClipEnd.Skipped, Why: "The model is gone.");
-        var whys = QueueWords.Whys([new QueueOutcome(QueueClipEnd.Kept, 1, 5), gone, gone, new QueueOutcome(QueueClipEnd.Made, 4, Why: "The clip was made but couldn’t be kept: full."), gone]);
-        Assert.Equal(["Clips 2, 3 and 5: The model is gone.", "Clip 4: The clip was made but couldn’t be kept: full."], whys);
+        var whys = QueueWords.Whys([new QueueOutcome(QueueClipEnd.Kept, 1, 5), gone, gone, new QueueOutcome(QueueClipEnd.Made, 4, Why: "The clip was made but couldn’t be saved: full."), gone]);
+        Assert.Equal(["Clips 2, 3 and 5: The model is gone.", "Clip 4: The clip was made but couldn’t be saved: full."], whys);
         Assert.Empty(QueueWords.Whys([new QueueOutcome(QueueClipEnd.Kept, 1, 5)]));
         // Each line's number is its own (a loop variable read late once gave every line the last clip's).
         Assert.Contains("@foreach (var why in QueueWords.Whys(entry.Done))", Ui("Components", "Video", "VideoQueuePanel.razor"));

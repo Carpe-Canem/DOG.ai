@@ -21,7 +21,7 @@
     }
     else if (_items.Count == 0)
     {
-        <Hint Class="note" id="video-no-lora">None yet. Put video LoRAs in the folder below, then press <UiName>Look again</UiName>.</Hint>
+        <Hint Class="note" id="video-no-lora">None yet. Put video LoRAs in the folder below, then press <UiName>Refresh</UiName>.</Hint>
     }
     else
     {
@@ -163,7 +163,7 @@
 @if (Unusable.Count > 0)
 {
     <section class="group" id="video-loras-unusable-group">
-        <h3 class="group-title">Files DOG.ai can’t use</h3>
+        <h3 class="group-title">Unusable files</h3>
         <div class="models" id="video-loras-unusable">
             @foreach (var u in Unusable)
             {
@@ -197,7 +197,7 @@
     <p class="note"><b id="video-lora-folder">@(_root is null ? "No models folder is set" : VideoFolders.LoraFolder(_root))</b></p>
     <div class="row">
         <button class="btn" id="open-video-lora-folder" disabled="@(_root is null)" @onclick="OpenFolder">Open folder</button>
-        <button class="btn" id="video-loras-look-again" @onclick="ScanAsync">Look again</button>
+        <button class="btn" id="video-loras-look-again" @onclick="ScanAsync">Refresh</button>
     </div>
 </section>
 
@@ -219,7 +219,7 @@
                 <p id="video-lora-delete-keeps">@VideoLoraWords.DeleteKeeps</p>
             }
             <div class="row end">
-                <button class="btn" id="video-lora-delete-no" @onclick="() => _confirm = null">@(doomed.Item is { IsPair: true } ? "Keep them" : "Keep it")</button>
+                <button class="btn" id="video-lora-delete-no" @onclick="() => _confirm = null">@(doomed.Item is { IsPair: true } ? "Cancel" : "Cancel")</button>
                 <button class="btn danger" id="video-lora-delete-yes" @onclick="DeleteAsync">Delete</button>
             </div>
         </div>

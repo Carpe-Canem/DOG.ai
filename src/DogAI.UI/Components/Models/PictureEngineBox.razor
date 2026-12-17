@@ -81,7 +81,7 @@
     @if (!_installing && ImageUpdater.InstalledBytes > 0)
     {
         <EngineRemove Id="picture-engine-remove" Name="picture engine" Folder="@Paths.ImageEngineDirectory" Bytes="@ImageUpdater.InstalledBytes"
-                      After="Pictures and videos can’t be made until you install it again. Your models and kept pictures stay." Why="@RemoveBlocked" OnRemove="RemoveAsync" />
+                      After="Pictures and videos can’t be made until you install it again. Your models and saved pictures stay." Why="@RemoveBlocked" OnRemove="RemoveAsync" />
     }
     <Warn Class="note">Requires an NVIDIA graphics card.</Warn>
     <Hint Class="note" About="how the picture engine is installed" Tip="@($"It’s build {PictureEngine.Tag}, the one DOG.ai was tried with. Its two files (the CUDA 12 build and NVIDIA’s runtime for it, about 0.9 GB) must match the checksums DOG.ai holds, or nothing is downloaded. A newer DOG.ai brings a newer build. Updating it doesn’t unload the chat model.")">stable-diffusion.cpp goes into @Paths.ImageEngineDirectory.</Hint>

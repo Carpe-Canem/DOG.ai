@@ -76,7 +76,7 @@ public class SeedsStartNewTests
         var picture = ImagesDraw.Keep("a.safetensors", Card, controls, request,
             new ImageResult([KeptPictureTests.Webp(640, 960)], ImageFormat.Webp, 77));
         var like = ImagesDraw.Like(picture, ImagesControls.StartFor(Card, PictureSize.Small) with { Seed = 5 });
-        // Even a seed kept on the Make tab before: put back means New.
+        // Even a seed kept on the Create tab before: put back means New.
         Assert.Null(like.Controls.Seed);
         Assert.Equal(77, like.Seed);
         Assert.Equal(77, like.Kept.Seed);

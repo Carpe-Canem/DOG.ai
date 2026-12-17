@@ -256,7 +256,7 @@ public class VideoSecondRoundTests
         Assert.Null(problem);
         Assert.Equal(new VideoControls(quality, shape, null, Faster: true), like!.Controls);
 
-        // With Keep pressed (M28), what the Make tab builds from it is the request the clip was made with, and so is what is sent.
+        // With Keep pressed (M28), what the Create tab builds from it is the request the clip was made with, and so is what is sent.
         var again = VideoRequest.For(like.Sentence, like.Kept.Quality, like.Kept.Shape, like.Kept.Seed!.Value, like.Frame?.Bytes, like.Kept.Faster);
         Assert.Equal(clip.ToRequest() with { StartFrame = null }, again with { StartFrame = null });
         Assert.Equal(SdApi.VideoBody(clip.ToRequest(), clip.Seed).ToJsonString(), SdApi.VideoBody(again, 4321).ToJsonString());
@@ -297,7 +297,7 @@ public class VideoSecondRoundTests
         Assert.Equal(last, next.Frame.Bytes);
         Assert.Equal((w, h, shape, true, VideoPanels.FromTryEnd), (next.Frame.Width, next.Frame.Height, next.Frame.Shape, next.Frame.Continues, next.Frame.From));
 
-        // What the Make tab builds from it: the clip's own request with the last frame as the first and a new seed.
+        // What the Create tab builds from it: the clip's own request with the last frame as the first and a new seed.
         var again = VideoRequest.For(next.Sentence, next.Controls.Quality, next.Controls.Shape, next.Controls.Seed ?? -1, next.Frame.Bytes, next.Controls.Faster);
         Assert.Empty(again.Problems());
         Assert.Equal(made with { Seed = -1, StartFrame = null }, again with { StartFrame = null });
@@ -363,8 +363,8 @@ public class VideoSecondRoundTests
         var shown = new VideoTry(1, made, new VideoResult(TestWebm.Make(960, 640), 960, 640, 121, 24, 5), TimeSpan.FromSeconds(100), 100);
         var frame = VideoContinue.Of(shown, TestJpegs.Make(960, 640)).Next!.Frame;
 
-        Assert.Equal("The next clip will start from the end of the clip before. Change the sentence below to say what happens next, then press Draw.", ScreenNames.Plain(VideoPanels.Arrived(frame)));
-        Assert.Equal("The next clip will start from the end of the kept video. Change the sentence below to say what happens next, then press Draw.",
+        Assert.Equal("The next clip will start from the end of the clip before. Change the sentence below to say what happens next, then press Generate.", ScreenNames.Plain(VideoPanels.Arrived(frame)));
+        Assert.Equal("The next clip will start from the end of the saved video. Change the sentence below to say what happens next, then press Generate.",
             ScreenNames.Plain(VideoPanels.Arrived(VideoContinue.Of(shown.ToKeep(), TestJpegs.Make(960, 640)).Next!.Frame)));
         // One line: softer, drifts, after two it shows, change the sentence.
         Assert.Equal(
@@ -375,7 +375,7 @@ public class VideoSecondRoundTests
         // Any other first frame is said as before.
         var (file, _) = VideoFrame.Of(TestJpegs.Make(1216, 832), VideoPanels.FromFile);
         Assert.False(file!.Continues);
-        Assert.Equal("The clip will start from a file. Say below what moves, then press Draw.", ScreenNames.Plain(VideoPanels.Arrived(file)));
+        Assert.Equal("The clip will start from a file. Say below what moves, then press Generate.", ScreenNames.Plain(VideoPanels.Arrived(file)));
         Assert.Equal(VideoPanels.FollowsLoosely, VideoPanels.AboutFrame(file));
         // A kept clip's own first frame, put back by Make one like this, is not a continuation.
         var kept = Kept(VideoRequest.For("A wolf.", VideoQuality.Quick, PictureShape.Wide, 5, frame.Bytes));
@@ -416,9 +416,9 @@ public class VideoSecondRoundTests
     {
         var fast = VideoLike.Of(Kept(VideoRequest.For("A wolf.", VideoQuality.Better, PictureShape.Wide, 5, faster: true))).Like!;
         Assert.True(fast.Controls.Faster);
-        Assert.Equal("The kept video’s sentence, quality, shape and length are back, with Faster and a new seed. Draw makes another clip like it. Press Keep under Seed for the same clip (seed 4321).",
+        Assert.Equal("The saved video’s sentence, quality, shape and length are back, with Faster and a new seed. Generate makes another clip like it. Press Same seed under Seed for the same clip (seed 4321).",
             ScreenNames.Plain(VideoPanels.PutBack(fast, betterOffered: true)));
-        Assert.Contains("are back, with Faster and a new seed. It was made at Better, which this card can’t make, so Draw makes a clip like it at Quick", ScreenNames.Plain(VideoPanels.PutBack(fast, betterOffered: false)));
+        Assert.Contains("are back, with Faster and a new seed. It was made at Better, which this card can’t make, so Generate makes a clip like it at Quick", ScreenNames.Plain(VideoPanels.PutBack(fast, betterOffered: false)));
         var plain = VideoLike.Of(Kept(VideoRequest.For("A wolf.", VideoQuality.Quick, PictureShape.Wide, 5))).Like!;
         Assert.DoesNotContain("Faster", ScreenNames.Plain(VideoPanels.PutBack(plain, true)));
     }

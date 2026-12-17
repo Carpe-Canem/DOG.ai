@@ -20,7 +20,7 @@ public enum UpscaleWay
 }
 
 /// <summary>
-/// A picture as Upscale needs it: the picture itself and everything it was drawn with. Made from a try on the Make tab
+/// A picture as Upscale needs it: the picture itself and everything it was drawn with. Made from a try on the Create tab
 /// or from a kept picture, so both are upscaled by the same code.
 /// </summary>
 /// <param name="Request">The one-picture request that drew it, with its seed.</param>
@@ -78,7 +78,7 @@ public static class PictureUpscale
     /// <summary>The scales Redraw larger offers, counted from the size the picture was first drawn at.</summary>
     public static readonly IReadOnlyList<double> Scales = [1.5, 2, 2.5, 3];
 
-    public const string RedrawTitle = "Redraw larger";
+    public const string RedrawTitle = "Regenerate larger";
     public const string EnlargeTitle = "Enlarge only";
 
     /// <summary>The one line under each way (M28 step 4); <see cref="RedrawAbout"/> and <see cref="EnlargeAbout"/> are behind its ⓘ.</summary>

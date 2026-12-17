@@ -390,7 +390,7 @@ public sealed class KeptPictureTests : IDisposable
 
             var story = await chats.CreateAsync(new Conversation { Title = "Story", Mode = "story" });
             var passage = await chats.AddMessageAsync(new ChatMessage { ConversationId = story.Id, Role = ChatRole.Assistant, Content = "Once" });
-            var kept = await chats.CreateAsync(new Conversation { Title = "Kept", Mode = "story" });
+            var kept = await chats.CreateAsync(new Conversation { Title = "Saved", Mode = "story" });
             var keptPassage = await chats.AddMessageAsync(new ChatMessage { ConversationId = kept.Id, Role = ChatRole.Assistant, Content = "Twice" });
             var ann = await cards.SaveAsync(new Character { Name = "Ann" });
             var bea = await cards.SaveAsync(new Character { Name = "Bea" });

@@ -18,7 +18,7 @@ Reading aloud works from the start with Windows' own voices. Two kinds of downlo
   Spanish, French, Hindi, Italian, Japanese, Portuguese and Chinese) and a few single **Piper** voices. They run on the
   processor.
 
-What is installed is in **Models › On this PC › Voice**, where **Delete** removes a model:
+What is installed is in **Models › Installed › Voice**, where **Delete** removes a model:
 
 ![Voice models on this PC](img/voice/voice-models.png)
 
@@ -45,10 +45,10 @@ The same buttons are in character chats, group chats and stories.
    room** picks up soft voices.
 4. **Speech recognition:** the model that listens, with **Try listening** to check the microphone.
 
-**Speakers** and **Microphone** choose the devices ("Windows default" follows Windows). **Language you speak** is
+**Speakers** and **Microphone** choose the devices ("Windows default" follows Windows). **Your language** is
 "Detect it each time" unless you choose one.
 
-To talk into any other program on the PC, turn on **Talk into any program** in **Settings** › **Windows**: hold
+To talk into any other program on the PC, turn on **Dictate anywhere** in **Settings** › **Windows**: hold
 **Ctrl+Alt+Space**, speak, let go, and the words are typed where the cursor is.
 
 ## A voice for each character

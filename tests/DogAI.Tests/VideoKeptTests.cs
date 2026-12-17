@@ -51,7 +51,7 @@ public class VideoKeptTests
         Assert.Equal(clip.Prompt, like.Sentence);
         Assert.Equal(-1, VideoRequest.For(like.Sentence, like.Controls.Quality, like.Controls.Shape, like.Controls.Seed ?? -1, like.Frame?.Bytes).Seed);
 
-        // With Keep pressed, what the Make tab builds from it is the request the clip was made with.
+        // With Keep pressed, what the Create tab builds from it is the request the clip was made with.
         var again = VideoRequest.For(like.Sentence, like.Kept.Quality, like.Kept.Shape, like.Kept.Seed!.Value, like.Frame?.Bytes);
         var was = clip.ToRequest();
         Assert.Equal(was with { StartFrame = null }, again with { StartFrame = null });
@@ -84,11 +84,11 @@ public class VideoKeptTests
     {
         var (like, _) = VideoLike.Of(Kept(VideoQuality.Better, PictureShape.Wide));
         var offered = ScreenNames.Plain(VideoPanels.PutBack(like!, betterOffered: true));
-        Assert.Contains("with a new seed. Draw makes another clip like it.", offered);
-        Assert.Contains("Press Keep under Seed for the same clip (seed 4321).", offered);
+        Assert.Contains("with a new seed. Generate makes another clip like it.", offered);
+        Assert.Contains("Press Same seed under Seed for the same clip (seed 4321).", offered);
         var said = ScreenNames.Plain(VideoPanels.PutBack(like!, betterOffered: false));
-        Assert.Contains("which this card can’t make, so Draw makes a clip like it at Quick", said);
-        Assert.Contains("Press Keep under Seed for its own seed (4321).", said);
+        Assert.Contains("which this card can’t make, so Generate makes a clip like it at Quick", said);
+        Assert.Contains("Press Same seed under Seed for its own seed (4321).", said);
         Assert.DoesNotContain("same clip", said);
         Assert.Contains("first frame", ScreenNames.Plain(VideoPanels.PutBack(VideoLike.Of(Kept(VideoQuality.Quick, PictureShape.Tall, FrameFor(PictureShape.Tall, true))).Like!, true)));
     }
@@ -139,7 +139,7 @@ public class VideoKeptTests
         session.Hold(frame);
         Assert.True(session.FrameShown);
         Assert.Null(session.Shown);
-        Assert.Equal("The clip will start from a story picture. Say below what moves, then press Draw.", ScreenNames.Plain(VideoPanels.Arrived(frame!)));
+        Assert.Equal("The clip will start from a story picture. Say below what moves, then press Generate.", ScreenNames.Plain(VideoPanels.Arrived(frame!)));
 
         session.Hold(null);
         Assert.False(session.FrameShown);
@@ -197,7 +197,7 @@ public class VideoKeptTests
             var text = File.ReadAllText(Path.Combine(ui, file));
             Assert.Contains($"<AnimateButton Id=\"{id}\"", text);
         }
-        // The one way a picture is handed over: the button holds it and opens the Make tab.
+        // The one way a picture is handed over: the button holds it and opens the Create tab.
         var button = File.ReadAllText(Path.Combine(ui, "Components", "Video", "AnimateButton.razor"));
         Assert.Contains("Session.Hold(frame)", button);
         Assert.Contains("VideoFrames.Cut", button);
@@ -211,10 +211,10 @@ public class VideoKeptTests
     {
         var screen = Assert.Single(QuickJump.Screens, s => s.Route == VideoPanels.KeptAddress);
         Assert.False(screen.Main);
-        Assert.Equal("Kept videos", screen.Title);
-        Assert.Contains(QuickJump.Find([], "kept videos"), t => t.Route == VideoPanels.KeptAddress);
-        Assert.Equal("Kept videos", ReturnPlace.NameOf(VideoPanels.KeptAddress));
-        Assert.Equal([(VideoPanels.Address, "Make"), (VideoPanels.KeptAddress, "Kept videos")], VideoPanels.Tabs);
+        Assert.Equal("Saved videos", screen.Title);
+        Assert.Contains(QuickJump.Find([], "saved videos"), t => t.Route == VideoPanels.KeptAddress);
+        Assert.Equal("Saved videos", ReturnPlace.NameOf(VideoPanels.KeptAddress));
+        Assert.Equal([(VideoPanels.Address, "Create"), (VideoPanels.KeptAddress, "Saved videos")], VideoPanels.Tabs);
 
         var page = File.ReadAllText(Path.Combine(SolutionRoot(), "src", "DogAI.UI", "Pages", "VideoMake.razor"));
         Assert.Contains("@page \"/video\"", page);
@@ -224,15 +224,15 @@ public class VideoKeptTests
     [Fact]
     public void The_kept_words_count_and_describe_a_clip()
     {
-        Assert.Equal("No kept videos yet. Clips you keep on the Make tab show here.", ScreenNames.Plain(VideoPanels.KeptCount(0, 0)));
-        Assert.Equal("1 kept video", ScreenNames.Plain(VideoPanels.KeptCount(1, 1)));
-        Assert.Equal("30 kept videos · showing 24", ScreenNames.Plain(VideoPanels.KeptCount(30, 24)));
-        Assert.Equal("1,200 kept videos", ScreenNames.Plain(VideoPanels.KeptCount(1200, 1200)));
+        Assert.Equal("No saved videos yet. Clips you save on the Create tab show here.", ScreenNames.Plain(VideoPanels.KeptCount(0, 0)));
+        Assert.Equal("1 saved video", ScreenNames.Plain(VideoPanels.KeptCount(1, 1)));
+        Assert.Equal("30 saved videos · showing 24", ScreenNames.Plain(VideoPanels.KeptCount(30, 24)));
+        Assert.Equal("1,200 saved videos", ScreenNames.Plain(VideoPanels.KeptCount(1200, 1200)));
 
         var clip = Kept(VideoQuality.Quick, PictureShape.Wide, FrameFor(PictureShape.Wide, false));
         var meta = VideoPanels.KeptMeta(clip, new DateTime(2026, 11, 17, 14, 3, 0));
         Assert.StartsWith("960 × 640 · 5 s · Quick · seed 4321 · from a picture · ", meta);
-        Assert.EndsWith(" MB · kept 17 Nov 2026, 14:03", meta);
+        Assert.EndsWith(" MB · saved 17 Nov 2026, 14:03", meta);
         Assert.DoesNotContain("from a picture", VideoPanels.KeptMeta(Kept(VideoQuality.Better, PictureShape.Tall), DateTime.Now));
         Assert.Contains("Better", VideoPanels.KeptMeta(Kept(VideoQuality.Better, PictureShape.Tall), DateTime.Now));
     }

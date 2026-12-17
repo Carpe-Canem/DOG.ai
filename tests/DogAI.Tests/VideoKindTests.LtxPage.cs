@@ -208,7 +208,7 @@ public partial class VideoKindTests
         Assert.Equal((ModelsPlaces.VideoName, ModelsPlaces.Address(ModelsPlaces.Video)), (none.PlaceName, none.Address));
         Assert.Equal("LTX-2.3’s text encoder is here. Making clips with it requires a checkpoint you add. Where to put one is in", none.Text);
         var one = VideoKindDownloads.Missing([VideoLook.Nothing(null), GemmaLook()], 1);
-        Assert.Equal("DOG.ai makes clips from its own copy of your LTX-2.3 checkpoint, and that copy isn’t made yet. Make it in", one.Text);
+        Assert.Equal("DOG.ai makes clips from its own copy of your LTX-2.3 checkpoint, and that copy isn’t prepared yet. Prepare it in", one.Text);
         Assert.Contains("none of your LTX-2.3 checkpoints has one yet", VideoKindDownloads.Missing([GemmaLook()], 2).Text);
         // A set being downloaded is said first, and without the text encoder the line is the one of before.
         Assert.Equal(ModelsPlaces.GetVideoName, VideoKindDownloads.Missing([GemmaLook(VideoFileStatus.Arriving)], 1).PlaceName);
@@ -219,10 +219,10 @@ public partial class VideoKindTests
     public void Before_draw_the_page_says_what_a_checkpoints_copy_still_needs()
     {
         Assert.Null(LtxWords.BeforeDraw(LtxCopyState.Ready, copyingThis: false, 0));
-        Assert.Equal(LtxCheckpoints.NotCopied + " Press **Make the copy** in", LtxWords.BeforeDraw(LtxCopyState.Missing, false, 0));
-        Assert.Equal(LtxCheckpoints.Stale + " Press **Make the copy** in", LtxWords.BeforeDraw(LtxCopyState.Stale, false, 0));
-        Assert.Equal("DOG.ai is making its copy of this checkpoint (42%). **Draw** can be pressed once it’s made.", LtxWords.BeforeDraw(LtxCopyState.Missing, copyingThis: true, 42));
-        Assert.Equal(["Make the copy"], ScreenNames.Names(LtxWords.BeforeDraw(LtxCopyState.Missing, false, 0)!));
+        Assert.Equal(LtxCheckpoints.NotCopied + " Press **Prepare** in", LtxWords.BeforeDraw(LtxCopyState.Missing, false, 0));
+        Assert.Equal(LtxCheckpoints.Stale + " Press **Prepare** in", LtxWords.BeforeDraw(LtxCopyState.Stale, false, 0));
+        Assert.Equal("DOG.ai is making its copy of this checkpoint (42%). **Generate** can be pressed once it’s made.", LtxWords.BeforeDraw(LtxCopyState.Missing, copyingThis: true, 42));
+        Assert.Equal(["Prepare"], ScreenNames.Names(LtxWords.BeforeDraw(LtxCopyState.Missing, false, 0)!));
 
         // The page: the line, its link to where the copy is made, and Draw off while it is shown.
         var page = PageUi("Pages", "VideoMake.razor");

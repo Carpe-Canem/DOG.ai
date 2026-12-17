@@ -70,7 +70,7 @@ Change
 Characters
 Chat models
 Chats and stories
-Check my tags
+Check tags
 Checkpoint
 Checkpoints
 Chinese
@@ -82,7 +82,7 @@ Coder
 Color spoken lines and actions
 Connection
 Context size
-Continue the clip
+Continue
 Copy passage
 Create character
 Create story
@@ -124,7 +124,7 @@ Draft from the description
 Draft from the portrait
 Draft the card
 Draft the story bible
-Draw
+Generate
 Draw a test picture
 Draw it larger, then refine it
 Dutch
@@ -165,7 +165,7 @@ Fine
 First message
 Folder
 Folders
-Forget summary
+Clear summary
 French
 From a picture
 From the first frame
@@ -190,7 +190,7 @@ Height
 Heun
 Hindi
 Hires fix
-How fit is judged
+About fit
 How it was drawn
 How it works
 IMAGE MODELS FOLDER
@@ -208,11 +208,11 @@ Japanese
 Jessica (American English, female)
 Jump to… Ctrl+K
 Karras
-Keep
+Save
 Kept picture
-Kept pictures
+Saved pictures
 Kept video
-Kept videos
+Saved videos
 Keywords Separated by commas.
 Kitchen
 Kore (American English, female)
@@ -235,23 +235,23 @@ Load
 Location
 Lock DOG.ai with a password…
 Look
-Look again
+Refresh
 Looks and voice
 M
 MODELS
 Main instructionLeave empty to use DOG.ai's default.
-Make
-Make a copy
-Make a voice…
-Make clips faster
-Make larger
-Make one like this
+Create
+Duplicate
+Create a voice…
+Faster
+Larger
+Create another like this
 Manage collections
 Mara
 Markdown
 Match Windows
 Match capitals exactly
-Measure again
+Re-measure
 Members
 Memory
 Messages
@@ -300,7 +300,7 @@ Nova (American English, female)
 Off
 Omega (Hindi, male)
 On
-On this PC
+Installed
 On this PC › Chat models › Default models
 On this PC › Pictures
 On this PC › Video
@@ -318,8 +318,8 @@ Pick automatically
 Pick one automatically
 Picture for this passage
 Pictures
-Pictures per Draw
-Pin to top
+Pictures per run
+Pin
 Point of view
 Polish
 Portuguese
@@ -339,9 +339,9 @@ RECOMMENDED DOWNLOAD
 RECOMMENDED DOWNLOADS
 Reading
 Recommended
-Redraw
+Regenerate
 Redraw it at
-Redraw larger
+Regenerate larger
 Reference documents
 Remove
 Repetition penalty
@@ -368,7 +368,7 @@ Sarah (American English, female)
 Save
 Save a copy
 Save as JSON
-Save as a file…
+Export…
 Save as card
 Save as markdown
 Save lore
@@ -446,7 +446,7 @@ Turn order
 Tutor
 Ukrainian
 Uncensored versions
-Unload everything
+Unload all
 Upscale
 Upscale…
 Use for new chats
@@ -476,8 +476,8 @@ World and style
 Write a prompt from it…
 Write it
 Write it for me
-Write it for me…
-Write mine
+Write for me…
+Write my reply
 Write next
 Written story
 XTC chance

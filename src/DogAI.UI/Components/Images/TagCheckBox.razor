@@ -5,7 +5,7 @@
 @using DogAI.Engine.Images
 @inject ExtraTags ExtraTagList
 
-<Modal Title="Check my tags" Class="wide tagcheck-box" OnClose="OnClose">
+<Modal Title="Check tags" Class="wide tagcheck-box" OnClose="OnClose">
     <div class="tagcheck" id="tagcheck">
         @if (_tags is null)
         {
@@ -27,7 +27,7 @@
             {
                 @if (offers.Count(o => o.IsCorrection) > 1)
                 {
-                    <div class="row"><button class="btn" id="tagcheck-all" @onclick="() => ChangeAllAsync(offers)">Make every correction</button></div>
+                    <div class="row"><button class="btn" id="tagcheck-all" @onclick="() => ChangeAllAsync(offers)">Fix all</button></div>
                 }
                 @foreach (var box in new[] { PromptBox.Prompt, PromptBox.Negative })
                 {

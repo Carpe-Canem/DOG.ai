@@ -63,7 +63,7 @@
                             <p class="list-note">Delete "@folder.Name"? @(filed == 0 ? "This folder is empty." : "Its chats are kept and move to the main list.")</p>
                             <div class="row">
                                 <button class="btn danger" @onclick="() => DeleteFolderAsync(folder)">Delete folder</button>
-                                <button class="btn" @onclick="CloseFolderMenu">Keep</button>
+                                <button class="btn" @onclick="CloseFolderMenu">Cancel</button>
                             </div>
                         }
                         else
@@ -141,8 +141,8 @@ else
         <SidePanel Place="@ChatPanels.General" Panel="@ChatPanels.ThisChat" Title="This chat" Summary="@ThisChatSummary">
             <input class="field" aria-label="Chat name" value="@_conversation.Title" @onchange="RenameAsync" />
             <div class="row">
-                <button class="btn" @onclick="TogglePinAsync">@(_conversation.Pinned ? "Unpin" : "Pin to top")</button>
-                <button class="btn" disabled="@(_path.Count == 0)" @onclick="ExportAsync" title="Save this conversation as a markdown file">Save as markdown</button>
+                <button class="btn" @onclick="TogglePinAsync">@(_conversation.Pinned ? "Unpin" : "Pin")</button>
+                <button class="btn" disabled="@(_path.Count == 0)" @onclick="ExportAsync" title="Save this conversation as a markdown file">Export markdown</button>
             </div>
             <label class="field-block folder-pick">
                 <span class="field-label">Folder</span>
@@ -168,7 +168,7 @@ else
                 @if (_confirmDelete)
                 {
                     <button class="btn danger" @onclick="DeleteAsync">Yes, delete it</button>
-                    <button class="btn" @onclick="() => _confirmDelete = false">Keep</button>
+                    <button class="btn" @onclick="() => _confirmDelete = false">Cancel</button>
                 }
                 else
                 {

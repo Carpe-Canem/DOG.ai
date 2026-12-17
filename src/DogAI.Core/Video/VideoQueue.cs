@@ -34,14 +34,14 @@ public enum QueueClipEnd
 }
 
 /// <summary>One finished clip of an entry.</summary>
-/// <param name="Try">The try it became on the Make tab (<see cref="VideoTry.Number"/>), when it was made.</param>
+/// <param name="Try">The try it became on the Create tab (<see cref="VideoTry.Number"/>), when it was made.</param>
 /// <param name="KeptId">The kept row, when it was kept.</param>
 /// <param name="Why">Why it was skipped, or why it could not be kept.</param>
 public sealed record QueueOutcome(QueueClipEnd End, int? Try = null, long? KeptId = null, string? Why = null);
 
 /// <summary>
-/// One line of the queue: what the Make tab showed when Add to queue was pressed, and how many clips of it to make.
-/// Memory only, like the sentence and the frame on the Make tab.
+/// One line of the queue: what the Create tab showed when Add to queue was pressed, and how many clips of it to make.
+/// Memory only, like the sentence and the frame on the Create tab.
 /// </summary>
 /// <param name="Id">Counts up from 1 while DOG.ai is open, so entries can be told apart after a reorder.</param>
 /// <param name="Shape">The shape used: the first frame's when there is one.</param>
@@ -49,7 +49,7 @@ public sealed record QueueOutcome(QueueClipEnd End, int? Try = null, long? KeptI
 /// <param name="Done">Its clips that are finished, in the order they finished.</param>
 /// <param name="Model">The video model its clips are made with (M37 step 4): the one chosen when it was added.</param>
 /// <param name="Loras">
-/// The LoRA files its clips are made with, as the Make tab would have sent them when it was added (each by its path
+/// The LoRA files its clips are made with, as the Create tab would have sent them when it was added (each by its path
 /// inside the video LoRA folder); null for none. A file that is gone by the time its clip is made stops that clip
 /// with the reason, and the queue goes on.
 /// </param>
@@ -95,7 +95,7 @@ public sealed record QueueEntry(
 /// hand, or by <see cref="KeepEvery"/>).
 /// <para>
 /// Every clip goes the one path a single clip goes (<see cref="VideoSession.MakeAsync"/> → <see cref="IVideoEngine"/>,
-/// the card coordinator in the app), one card turn each, and lands in the Make tab's strip like a clip made by Draw.
+/// the card coordinator in the app), one card turn each, and lands in the Create tab's strip like a clip made by Draw.
 /// A clip that is refused or fails is marked (<see cref="QueueClipEnd.Skipped"/>) and the queue goes on; Cancel and
 /// leaving the Video page pause it (<see cref="Pause"/>), and <see cref="RunAsync"/> again goes on from where it paused.
 /// </para>
@@ -164,12 +164,12 @@ public sealed class VideoQueue
     public int Room => Math.Max(0, MaxClips - Count);
 
     /// <summary>
-    /// Adds what the Make tab shows now as one entry, or says why it cannot: the request's own problems (an empty
+    /// Adds what the Create tab shows now as one entry, or says why it cannot: the request's own problems (an empty
     /// sentence), or no room. <paramref name="times"/> is held between 1 and <see cref="MaxTimes"/>, and at 1 with the
     /// same seed for every clip. With a first frame the shape is the frame's.
     /// </summary>
     /// <param name="model">The video model chosen (M37 step 4); a model with one level takes neither the quality nor Faster.</param>
-    /// <param name="loras">The LoRA files the Make tab would send now, or null.</param>
+    /// <param name="loras">The LoRA files the Create tab would send now, or null.</param>
     /// <param name="seconds">The length chosen (M41), held to one the model offers.</param>
     public (QueueEntry? Entry, string? Problem) Add(string sentence, VideoFrame? frame, VideoQuality quality, PictureShape shape, bool faster, int times = 1,
         VideoModelKind model = VideoModelKind.Wan22Ti2v5B, IReadOnlyList<VideoLora>? loras = null, string? checkpoint = null, int seconds = VideoLengths.Default,
@@ -505,7 +505,7 @@ public sealed class VideoQueue
 /// <summary>The queue's words for the screen (American spelling, as every text shown on screen since 2026-11-22).</summary>
 public static class QueueWords
 {
-    /// <summary>"Clip 3 of 12", on the Make tab while a queue runs.</summary>
+    /// <summary>"Clip 3 of 12", on the Create tab while a queue runs.</summary>
     public static string ClipOf(int number, int count) =>
         $"Clip {number.ToString(CultureInfo.InvariantCulture)} of {count.ToString(CultureInfo.InvariantCulture)}";
 
@@ -521,7 +521,7 @@ public static class QueueWords
     public const string SameSeedOnce =
         "With the same seed for every clip, each entry is made once, because the same sentence, frame and seed make the same clip.";
 
-    public const string WhileRunning = "The queue is running. **Cancel the clip** or let it stop first.";
+    public const string WhileRunning = "The queue is running. **Cancel clip** or let it stop first.";
 
     public const string NothingLeft = "Nothing in the queue is left to make.";
 
@@ -529,15 +529,15 @@ public static class QueueWords
 
     public const string PausedForDraw = "The queue paused because a clip was being made. Start it again when that clip is done.";
 
-    public static string NotKept(string why) => "The clip was made but couldn’t be kept: " + why;
+    public static string NotKept(string why) => "The clip was made but couldn’t be saved: " + why;
 
     /// <summary>Said beside Start queue while the data lock is on (M29's decision 3; the owner's own words, M31 decision 1).</summary>
     public const string LockNote =
-        "While the queue is running, DOG.ai will not lock itself. If manually locked, the queue is lost (kept clips are safe).";
+        "While the queue is running, DOG.ai will not lock itself. If manually locked, the queue is lost (saved clips are safe).";
 
     /// <summary>Beside "Keep every finished clip" while it is off (a warning: clips are lost).</summary>
     public static string StripOnly =>
-        $"With this off, only the last {VideoSession.Max.ToString(CultureInfo.InvariantCulture)} clips stay in the strip. Older ones go without being kept.";
+        $"With this off, only the last {VideoSession.Max.ToString(CultureInfo.InvariantCulture)} clips stay in the strip. Older ones go without being saved.";
 
     /// <summary>The line under the seed choice with the same seed for every clip.</summary>
     public static string SameSeedLine(long? seed) => seed is { } s
@@ -579,9 +579,9 @@ public static class QueueWords
     /// <summary>A finished clip's mark in words (its screen-reader text and title start with it).</summary>
     public static string Mark(QueueOutcome outcome) => outcome.End switch
     {
-        QueueClipEnd.Kept => "Kept",
+        QueueClipEnd.Kept => "Saved",
         QueueClipEnd.Skipped => "Skipped: " + outcome.Why,
-        _ => outcome.Why ?? "Made, in the strip (not kept)",
+        _ => outcome.Why ?? "Made, in the strip (not saved)",
     };
 
     /// <summary>
@@ -607,9 +607,9 @@ public static class QueueWords
         return words.Count == 1 ? words[0] : string.Join(", ", words[..^1]) + " and " + words[^1];
     }
 
-    /// <summary>Said on the Make tab when the queue has made every clip.</summary>
+    /// <summary>Said on the Create tab when the queue has made every clip.</summary>
     public static string Ended(int made, int kept, int skipped) =>
-        "The queue is done: " + Clips(made) + " made" + (kept > 0 ? $", {kept.ToString(CultureInfo.InvariantCulture)} kept" : "")
+        "The queue is done: " + Clips(made) + " made" + (kept > 0 ? $", {kept.ToString(CultureInfo.InvariantCulture)} saved" : "")
         + (skipped > 0 ? $", {Clips(skipped)} skipped" : "") + ".";
 
     /// <summary>Said when the queue paused: where Start queue goes on.</summary>
@@ -624,13 +624,13 @@ public static class QueueWords
     public const string LastClip = "This is the queue's last clip.";
 
     /// <summary>Between two clips of a running queue.</summary>
-    public static string Between(bool keeping) => keeping ? "Keeping the clip in **Kept videos**…" : "Starting the next clip…";
+    public static string Between(bool keeping) => keeping ? "Saving the clip…" : "Starting the next clip…";
 
     /// <summary>The line under the queue's buttons; the rest behind its ⓘ.</summary>
-    public const string RunLine = "**Draw** is off while the queue runs.";
+    public const string RunLine = "**Generate** is off while the queue runs.";
 
     public const string RunMore =
-        "**Cancel the clip** pauses the queue, and so does leaving the **Video** page. **Start queue** then goes on with that clip. **Stop after this clip** lets it finish first. Pressing **Draw** while the queue waits pauses it until that clip is done. A clip that’s refused or fails is marked, and the queue goes on.";
+        "**Cancel clip** pauses the queue, and so does leaving the **Video** page. **Start queue** then goes on with that clip. **Stop after this clip** lets it finish first. Pressing **Generate** while the queue waits pauses it until that clip is done. A clip that’s refused or fails is marked, and the queue goes on.";
 
     private static string Clips(int n) => $"{n.ToString(CultureInfo.InvariantCulture)} {(n == 1 ? "clip" : "clips")}";
 }

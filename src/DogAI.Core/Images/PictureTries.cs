@@ -205,7 +205,7 @@ public sealed class PictureTries(IImageEngine engine)
     public Task<PictureTry> MakeLargerAsync(string imageRoot, PictureTry from, double scale, IProgress<ImageProgress>? progress = null, CancellationToken ct = default)
     {
         if (from.Kind is { } kind) throw new InvalidOperationException($"{kind.Name} doesn’t take the hires fix, so its pictures can’t be made larger.");
-        if (!PictureLevels.CanMakeLarger(from.Quality)) throw new InvalidOperationException("This picture is already as large as **Make larger** goes.");
+        if (!PictureLevels.CanMakeLarger(from.Quality)) throw new InvalidOperationException("This picture is already as large as **Larger** goes.");
         return DrawAsync(imageRoot, from.Checkpoint, from.Anima, from.Settings, from.Base, PictureQuality.Fine, from.Shape, from.Size, from.Moment, from.Notes,
             progress, ct, scale, from.Place);
     }

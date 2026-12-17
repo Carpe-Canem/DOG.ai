@@ -58,7 +58,7 @@ public sealed record ImagesControls(
 
     /// <summary>
     /// The controls before the owner has changed anything: the checkpoint's own card, the starting shape at
-    /// <paramref name="size"/> (Settings › Pictures, "Start pictures at"), no LoRAs, a new seed each time, hires fix off
+    /// <paramref name="size"/> (Settings › Pictures, "Default size"), no LoRAs, a new seed each time, hires fix off
     /// (with the numbers Fine uses, ready for when it is switched on), one picture.
     /// </summary>
     public static ImagesControls StartFor(CheckpointSettings card, PictureSize size)
@@ -211,7 +211,7 @@ public static class ImagesDraw
     public static Picture Keep(string checkpoint, CheckpointSettings card, ImagesControls controls, ImageRequest request, ImageResult result, int index = 0) =>
         KeepAs(checkpoint, controls.Sampling.Vae, card.Prediction, request, result, index);
 
-    /// <summary>The same from what a try recorded when it was drawn (the Make tab keeps from that, never from the controls now).</summary>
+    /// <summary>The same from what a try recorded when it was drawn (the Create tab keeps from that, never from the controls now).</summary>
     public static Picture KeepAs(string checkpoint, string? vae, ImagePrediction prediction, ImageRequest request, ImageResult result, int index = 0) =>
         Picture.Of(PictureOwners.Images, PictureOwners.ImagesOwner, checkpoint, vae, prediction, request, result, index);
 
@@ -241,7 +241,7 @@ public static class ImagesDraw
         picture.Seed is >= 0 and <= SeedChoice.Highest ? picture.Seed : -1);
 }
 
-/// <summary>What "Use these settings" and "Make one like this" put on the Make tab.</summary>
+/// <summary>What "Use these settings" and "Make one like this" put on the Create tab.</summary>
 /// <param name="Controls">Every control as the picture was drawn, with a new seed (<see cref="ImagesControls.Seed"/> null).</param>
 /// <param name="Seed">The picture's own seed, what Keep in the seed row takes; below zero when it is not known.</param>
 public sealed record ImagesLike(string Checkpoint, string Prompt, string NegativePrompt, ImagesControls Controls, long Seed = -1)
@@ -406,7 +406,7 @@ public sealed class ImagesMemory(IDocumentStore? documents = null)
     /// size, seed, hires fix and the count are shared. The seed is held
     /// only while DOG.ai runs (M28): at every start it is new.
     /// </summary>
-    /// <param name="start">Settings › Pictures, "Start pictures at": the size until the owner picks another one here.</param>
+    /// <param name="start">Settings › Pictures, "Default size": the size until the owner picks another one here.</param>
     /// <param name="anima">
     /// True for an Anima checkpoint, by its file's header (M35 step 4): the LoRAs in use are kept per kind of checkpoint,
     /// since a LoRA is drawn only with its own kind. Picking a checkpoint of the other kind never undoes this one's list.

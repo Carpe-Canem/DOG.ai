@@ -146,8 +146,8 @@ else
                 <div class="small" id="card-use">@Sizes.Gb(used) of @Sizes.Gb(gpu.TotalBytes) in use@(Ctx.EngineVram > 0 ? $", {Sizes.Gb(Ctx.EngineVram)} by the loaded model" : "")</div>
                 <div class="small" id="card-loaded">@(Card.InMemory is { Count: > 0 } loaded ? $"In memory: {CardCleared.List(loaded)}." : "None of DOG.ai’s models is in memory.")</div>
                 <div class="row">
-                    <button class="btn" id="unload-all" disabled="@(_unloading || UnloadBlocked is not null)" @onclick="UnloadEverythingAsync">@(_unloading ? "Unloading…" : "Unload everything")</button>
-                    <button class="btn" id="measure-again" @onclick="Ctx.RefreshAsync">Measure again</button>
+                    <button class="btn" id="unload-all" disabled="@(_unloading || UnloadBlocked is not null)" @onclick="UnloadEverythingAsync">@(_unloading ? "Unloading…" : "Unload all")</button>
+                    <button class="btn" id="measure-again" @onclick="Ctx.RefreshAsync">Re-measure</button>
                 </div>
                 @if (UnloadBlocked is { } blocked)
                 {
@@ -166,8 +166,8 @@ else
         @if (ShowsHardware)
         {
             <div class="panel" id="fit-panel">
-                <GroupHead Title="How fit is judged" IconName="info" />
-                <Hint id="fit-context-note" About="the context size"><ChildContent>Judged for @Ctx.Context.ToString("N0") tokens of context.</ChildContent><More>The context size models load with. Change it in <a href="@ModelsPlaces.Address(ModelsPlaces.Library)">On this PC › Chat models › Default models</a>.</More></Hint>
+                <GroupHead Title="About fit" IconName="info" />
+                <Hint id="fit-context-note" About="the context size"><ChildContent>Judged for @Ctx.Context.ToString("N0") tokens of context.</ChildContent><More>The context size models load with. Change it in <a href="@ModelsPlaces.Address(ModelsPlaces.Library)">Installed › Chat models › Default models</a>.</More></Hint>
                 @if (Ctx.PictureNeed is { } pictureNeed && Ctx.PictureCheckpoint is { } checkpoint)
                 {
                     <Hint id="fit-pictures-note" About="the Fits beside pictures mark" Tip="@(BesidePictures.Rule(checkpoint, pictureNeed) + " " + BesidePictures.RuleMore)"><Marked Text="@(BesidePictures.Short)" /></Hint>

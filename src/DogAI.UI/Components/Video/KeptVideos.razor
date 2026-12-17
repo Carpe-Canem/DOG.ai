@@ -8,7 +8,7 @@
 @inject VideoLoraCatalog LoraCatalog
 @inject VideoCheckpointNames CheckpointNames
 
-@* The Video section's Kept videos tab (M20 step 5), modelled on Images › Kept pictures: the clips kept on the Make tab
+@* The Video section's Kept videos tab (M20 step 5), modelled on Images › Kept pictures: the clips kept on the Create tab
    (owner kind Video only), newest first, a page at a time, as their stills. A clip opens large and plays (from a blob:
    address made from its bytes, let go when it closes or another opens), with Make one like this, Save as a file… and
    Remove. Stills are shown from memory (data: addresses made once per clip), never from a file. *@
@@ -16,7 +16,7 @@
 <div class="kept kept-videos" id="kept-videos">
     @if (Making is { } making)
     {
-        <p class="small kept-drawing" id="kept-videos-making" role="status"><Marked Text="@making" /> · <a class="link-text" href="@VideoPanels.Address">Make</a></p>
+        <p class="small kept-drawing" id="kept-videos-making" role="status"><Marked Text="@making" /> · <a class="link-text" href="@VideoPanels.Address">Create</a></p>
     }
 
     @if (_error is { } error)
@@ -30,7 +30,7 @@
 
     @if (!_loaded)
     {
-        <p class="note">Reading the kept videos…</p>
+        <p class="note">Reading the saved videos…</p>
     }
     else if (_items.Count == 0)
     {
@@ -41,7 +41,7 @@
     }
     else
     {
-        <div class="kept-grid" id="kept-videos-grid" role="list" aria-label="Kept videos">
+        <div class="kept-grid" id="kept-videos-grid" role="list" aria-label="Saved videos">
             @foreach (var c in _items)
             {
                 var item = c;
@@ -50,7 +50,7 @@
                         title="@(Short(item.Prompt) + (item.HasSound ? " · " + VideoSound.Fact : ""))" @onclick="() => OpenAsync(item.Id)">
                     @if (_src.TryGetValue(item.Id, out var src))
                     {
-                        <img src="@src" alt="@($"Kept video {item.Id}")" loading="lazy" />
+                        <img src="@src" alt="@($"Saved video {item.Id}")" loading="lazy" />
                     }
                     else
                     {
@@ -86,9 +86,9 @@
 
 @if (_viewing is { } viewed)
 {
-    <Modal Title="Kept video" Class="wide picture-view kept-view kept-clip-view" OnClose="CloseAsync">
+    <Modal Title="Saved video" Class="wide picture-view kept-view kept-clip-view" OnClose="CloseAsync">
         <video class="picture-large kept-clip-player" id="kept-clip-player" @ref="_player" loop playsinline controls muted
-               style="@($"aspect-ratio:{viewed.Width}/{viewed.Height}")" aria-label="@($"Kept video {viewed.Id}")"></video>
+               style="@($"aspect-ratio:{viewed.Width}/{viewed.Height}")" aria-label="@($"Saved video {viewed.Id}")"></video>
         <p class="small kept-meta" id="kept-clip-meta">@VideoPanels.KeptMeta(viewed, Local(viewed.CreatedAt), LoraCatalog, CheckpointNames)</p>
         @if (viewed.Joined)
         {
@@ -108,14 +108,14 @@
         }
         <div class="row kept-acts">
             <button class="btn primary" id="kept-clip-like" disabled="@(LikeBlocked is not null || _busy)" title="@(LikeBlocked is not null ? ScreenNames.Plain(LikeBlocked) : VideoPanels.LikeTitle(viewed.Joined ? viewed.Parts : 1, viewed.Kind))"
-                    @onclick="() => HandOverAsync(viewed, Like)">Make one like this</button>
+                    @onclick="() => HandOverAsync(viewed, Like)">Create another like this</button>
             <button class="btn" id="kept-clip-continue" disabled="@(LikeBlocked is not null || _busy)" title="@(LikeBlocked is not null ? ScreenNames.Plain(LikeBlocked) : "Start a new clip from this video’s last frame, with its sentence for you to change")"
-                    @onclick="() => HandOverAsync(viewed, ContinueClip)">Continue the clip</button>
-            <button class="btn" id="kept-clip-save" disabled="@_busy" title="Save this video as a WebM file" @onclick="() => SaveAsync(viewed)">Save as a file…</button>
+                    @onclick="() => HandOverAsync(viewed, ContinueClip)">Continue</button>
+            <button class="btn" id="kept-clip-save" disabled="@_busy" title="Save this video as a WebM file" @onclick="() => SaveAsync(viewed)">Export…</button>
             @if (_confirmRemove)
             {
                 <button class="btn danger" id="kept-clip-remove-yes" disabled="@_busy" @onclick="() => RemoveAsync(viewed)">Yes, remove it</button>
-                <button class="btn" id="kept-clip-remove-no" @onclick="() => _confirmRemove = false">Keep it</button>
+                <button class="btn" id="kept-clip-remove-no" @onclick="() => _confirmRemove = false">Cancel</button>
             }
             else
             {
@@ -128,22 +128,22 @@
         </div>
         @if (_confirmRemove)
         {
-            <Warn id="kept-clip-remove-note">The video, its first frame and its sentence leave DOG.ai for good. Save it as a file first to keep a copy.</Warn>
+            <Warn id="kept-clip-remove-note">The video, its first frame and its sentence leave DOG.ai for good. Export it first to keep a copy.</Warn>
         }
     </Modal>
 }
 
 @code {
-    /// <summary>"Make one like this": puts the clip on the Make tab; returns what stopped it, or null when done.</summary>
+    /// <summary>"Make one like this": puts the clip on the Create tab; returns what stopped it, or null when done.</summary>
     [Parameter, EditorRequired] public Func<Clip, Task<string?>> Like { get; set; } = null!;
 
-    /// <summary>"Continue the clip": its last frame and sentence go to the Make tab; returns what stopped it, or null when done.</summary>
+    /// <summary>"Continue the clip": its last frame and sentence go to the Create tab; returns what stopped it, or null when done.</summary>
     [Parameter, EditorRequired] public Func<Clip, Task<string?>> ContinueClip { get; set; } = null!;
 
     /// <summary>Why Make one like this and Continue the clip cannot be pressed now (a clip being made, no model), or null.</summary>
     [Parameter] public string? LikeBlocked { get; set; }
 
-    /// <summary>What a clip being made on the Make tab says, or null.</summary>
+    /// <summary>What a clip being made on the Create tab says, or null.</summary>
     [Parameter] public string? Making { get; set; }
 
     private readonly List<Clip> _items = [];
@@ -219,7 +219,7 @@
         }
         catch (Exception e) when (e is InvalidOperationException or IOException)
         {
-            if (mine == _version) _error = "The kept videos couldn’t be read: " + e.Message;
+            if (mine == _version) _error = "The saved videos couldn’t be read: " + e.Message;
             _loaded = true;
         }
         finally
@@ -370,7 +370,7 @@
     /// The large view holds the whole video (a joined one can be tens of megabytes) and passes it to the page's
     /// player; closing it leaves those copies behind in DOG.ai itself until the runtime collects (measured, M22 step
     /// 4: 0.2 GB after one Better video of 24 MB). So a moment after the view has closed the runtime is asked to give
-    /// them back (<see cref="OwnMemory"/>), as the Make tab does after a clip; off the page's own thread, not while
+    /// them back (<see cref="OwnMemory"/>), as the Create tab does after a clip; off the page's own thread, not while
     /// another video is open, and never while a clip is being made (it stops every thread).
     /// </summary>
     private void GiveBackSoon() => _ = Task.Run(async () =>
@@ -392,7 +392,7 @@
         if (Neighbour(id, step) is { } next) await OpenAsync(next);
     }
 
-    /// <summary>Make one like this or Continue the clip: both hand the clip to the Make tab, which takes this tab away.</summary>
+    /// <summary>Make one like this or Continue the clip: both hand the clip to the Create tab, which takes this tab away.</summary>
     private async Task HandOverAsync(Clip clip, Func<Clip, Task<string?>> handOver)
     {
         _busy = true;
@@ -400,11 +400,11 @@
         _viewError = null;
         try
         {
-            // The page opens the Make tab, which takes this tab away: let the clip go first.
+            // The page opens the Create tab, which takes this tab away: let the clip go first.
             await ReleaseAsync();
             _viewError = await handOver(clip);
             if (_viewError is not null && !_disposed) _playing = null; // played again on the next render
-            // Done: the Make tab is opening and this view is closed, so no render gives the player the clip again.
+            // Done: the Create tab is opening and this view is closed, so no render gives the player the clip again.
             if (_viewError is null)
             {
                 (_viewing, _frameSrc) = (null, null);

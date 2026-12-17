@@ -40,13 +40,13 @@ public static class ModelsPlaces
     public const string GetPicturesName = "Models › Get models › Pictures";
     public const string GetVideoName = "Models › Get models › Video";
     public const string GetVoiceName = "Models › Get models › Voice";
-    public const string LibraryName = "Models › On this PC › Chat models";
-    public const string PicturesName = "Models › On this PC › Pictures";
-    public const string VideoName = "Models › On this PC › Video";
-    public const string LorasName = "Models › On this PC › Pictures › LoRAs";
-    public const string VideoLorasName = "Models › On this PC › Video › LoRAs";
-    public const string TagsName = "Models › On this PC › Pictures › Tags";
-    public const string VoiceName = "Models › On this PC › Voice";
+    public const string LibraryName = "Models › Installed › Chat models";
+    public const string PicturesName = "Models › Installed › Pictures";
+    public const string VideoName = "Models › Installed › Video";
+    public const string LorasName = "Models › Installed › Pictures › LoRAs";
+    public const string VideoLorasName = "Models › Installed › Video › LoRAs";
+    public const string TagsName = "Models › Installed › Pictures › Tags";
+    public const string VoiceName = "Models › Installed › Voice";
     public const string EnginesName = "Models › Engines";
 
     public static readonly IReadOnlyList<ModelsGroup> Groups =
@@ -59,7 +59,7 @@ public static class ModelsPlaces
             new(GetVideo, Get, "Video", "Models that make short clips"),
             new(GetVoice, Get, "Voice", "Models for listening and speaking"),
         ]),
-        new(OnThisPc, "On this PC",
+        new(OnThisPc, "Installed",
         [
             new(Library, OnThisPc, "Chat models", "Chat and document search models on this PC"),
             new(Pictures, OnThisPc, "Pictures", "Checkpoints and LoRAs on this PC"),

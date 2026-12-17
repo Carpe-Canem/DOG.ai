@@ -103,14 +103,14 @@ message. **Measure again** reads the card again.
 downloaded from Hugging Face and checked. DOG.ai never goes to Civitai: download a file from there in your browser and
 put it in the image models folder.
 
-**Models › On this PC › Pictures** has three parts:
+**Models › Installed › Pictures** has three parts:
 
 - **Checkpoints:** each checkpoint DOG.ai found, its family (Illustrious, NoobAI, Pony, SDXL) and the settings it
   draws with. **Settings** opens its card (sampler, steps, guidance, clip skip, VAE, the words for each rating, style
-  LoRAs); **Draw with this** makes it the one pictures in chats and stories use. **Test picture** draws a fixed
+  LoRAs); **Set as default** makes it the one pictures in chats and stories use. **Test picture** draws a fixed
   subject to check that drawing works, with one LoRA if you pick one. Style LoRAs and the test picture's LoRA are
   picked with the same find box as in Images: what is chosen is listed above it, with a × to stop using it.
-- **LoRAs** (**Models › On this PC › Pictures › LoRAs**): one line for each LoRA: its star, its name, then its
+- **LoRAs** (**Models › Installed › Pictures › LoRAs**): one line for each LoRA: its star, its name, then its
   group, the family it was made for, its size, its strength and its trigger words. The find box above finds by a
   name, a group or a trigger word, the list beside it sorts **By name**, **Newest file first** or **Largest first**
   (starred ones always first), and the count says how many there are, or how many were found ("12 of 89").
@@ -131,7 +131,7 @@ put it in the image models folder.
     the group and the star never do.
   To put several LoRAs into one group, tick them in the list: **Put in this group** puts them in the group typed or
   picked beside it, **Take out of their group** takes away the group you gave them, **Choose none** unticks them.
-- **Tags** (**Models › On this PC › Pictures › Tags**): DOG.ai checks the tags of planned pictures against its own
+- **Tags** (**Models › Installed › Pictures › Tags**): DOG.ai checks the tags of planned pictures against its own
   tag list, which leaves some tags out. **Add the full tag list…** adds them; it is a file you choose or download.
 
 **Open folder** opens the image models folder, where checkpoints, LoRAs, VAEs and upscalers each have their own
@@ -143,12 +143,12 @@ folder, and **Look again** reads it after you have added files. Only `.safetenso
 
 **Models › Get models › Video** offers the one video model, Wan 2.2 TI2V-5B: four files downloaded together and each
 checked against its published checksum. It says first whether it fits this PC (1), and lists the four files (2):
-the model, its text encoder, its decoder, and the fast decoder that Quick clips use. **Models › On this PC › Video**
+the model, its text encoder, its decoder, and the fast decoder that Quick clips use. **Models › Installed › Video**
 shows the four files, with **Delete the video model…** and **Open folder**. See [Video](video.md).
 
 ## Voice models
 
-Speech recognition and natural voices are in **Models › Get models › Voice** and **Models › On this PC › Voice**: see
+Speech recognition and natural voices are in **Models › Get models › Voice** and **Models › Installed › Voice**: see
 [Voice](voice.md).
 
 ## Engines

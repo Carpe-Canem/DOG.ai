@@ -193,7 +193,7 @@ public sealed class LetteringStoreTests : IDisposable
             var passage = await chats.AddMessageAsync(new ChatMessage { ConversationId = story.Id, Role = ChatRole.Assistant, Content = "Once" });
             var illustration = await pictures.AddAsync(Sample(PictureOwners.Message, passage.Id, seed: 3));
             await store.SetAsync(illustration.Id, Layer());
-            var kept = await chats.CreateAsync(new Conversation { Title = "Kept", Mode = "story" });
+            var kept = await chats.CreateAsync(new Conversation { Title = "Saved", Mode = "story" });
             var keptPassage = await chats.AddMessageAsync(new ChatMessage { ConversationId = kept.Id, Role = ChatRole.Assistant, Content = "Twice" });
             var keptPicture = await pictures.AddAsync(Sample(PictureOwners.Message, keptPassage.Id, seed: 4));
             await store.SetAsync(keptPicture.Id, Layer());

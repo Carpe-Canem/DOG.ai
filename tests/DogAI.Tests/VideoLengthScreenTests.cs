@@ -132,8 +132,8 @@ public sealed class VideoLengthScreenTests
             Assert.DoesNotContain("five seconds", words, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("(15 seconds)", words);
         }
-        Assert.Equal("A video holds at most 3 clips, and these together would be 4. The clip can still be kept and continued by itself.", VideoPanels.JoinTooMany(4));
-        Assert.Contains("Draw makes a clip like its last one", VideoPanels.LikeTitle(2));
+        Assert.Equal("A video holds at most 3 clips, and these together would be 4. The clip can still be saved and continued by itself.", VideoPanels.JoinTooMany(4));
+        Assert.Contains("Generate makes a clip like its last one", VideoPanels.LikeTitle(2));
     }
 
     [Fact]

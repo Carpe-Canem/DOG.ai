@@ -12,8 +12,8 @@ namespace DogAI.Core.Images;
 /// </summary>
 public static class LetteringSave
 {
-    public const string SaveName = "Save as a file…";
-    public const string CleanName = "Save without lettering…";
+    public const string SaveName = "Export…";
+    public const string CleanName = "Export without text…";
 
     public const string PngType = "image/png";
     public const string JpegType = "image/jpeg";

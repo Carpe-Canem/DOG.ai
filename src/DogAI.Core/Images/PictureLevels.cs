@@ -162,7 +162,7 @@ public static class PictureLevels
     }
 
     /// <summary>Said after a picture that <see cref="StartSizeAsync"/> started Small in place of Normal.</summary>
-    public const string StartedSmall = "DOG.ai drew this at **Small**, because **Normal** would have set the chat model aside. **Make larger** keeps the picture and adds detail.";
+    public const string StartedSmall = "DOG.ai drew this at **Small**, because **Normal** would have set the chat model aside. **Larger** keeps the picture and adds detail.";
 
     /// <summary>Said after Make larger chose <see cref="LargerFallbackScale"/>.</summary>
     public const string LargerFellBack = "DOG.ai made it larger ×1.25, because ×1.5 would have set the chat model aside.";

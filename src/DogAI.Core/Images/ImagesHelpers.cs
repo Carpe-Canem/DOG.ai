@@ -373,13 +373,13 @@ public static class LoraChips
         : $"{hidden.ToString(CultureInfo.InvariantCulture)} words from the file aren’t shown.";
 }
 
-/// <summary>What "Write it for me…" wrote: the prompt for the owner to put in the box and change, and what the tag check did to it.</summary>
+/// <summary>What "Write for me…" wrote: the prompt for the owner to put in the box and change, and what the tag check did to it.</summary>
 /// <param name="Moment">One sentence on what the picture shows, as the model understood it. Shown, never sent to the picture engine.</param>
 public sealed record PromptDraft(string Moment, string Prompt, TagNotes Notes);
 
 /// <summary>
 /// The picture "Write it for me… › From a picture" looks at (M17 step 5): the JPEG the page made from the picture shown on
-/// the Make tab, a kept picture or a file (<see cref="AttachedPictures.MaxSide"/> pixels, quality
+/// the Create tab, a kept picture or a file (<see cref="AttachedPictures.MaxSide"/> pixels, quality
 /// <see cref="AttachedPictures.Quality"/>: the chat engine does not read WebP). Held in <see cref="ImagesSession"/> only:
 /// never a file, a cache or a row. It is only looked at; nothing is drawn from it.
 /// </summary>
@@ -411,7 +411,7 @@ public sealed record HelperPicture(byte[] Jpeg, int Width, int Height, string Fr
 public static class FromPicture
 {
     public const string Shown = "The picture shown";
-    public const string Kept = "A kept picture";
+    public const string Kept = "A saved picture";
     public const string File = "A file";
 
     /// <summary>The source of a try: "Try 3".</summary>
@@ -443,7 +443,7 @@ public static class FromPicture
 /// <summary>The words of the Looks box's "Draft from the portrait" (M19 step 2).</summary>
 public static class PortraitLooks
 {
-    public const string Button = "Draft from the portrait";
+    public const string Button = "From portrait";
 
     public const string Title = "The chat model looks at the picture and writes the lasting features (no clothes, pose or place) for you to change";
 

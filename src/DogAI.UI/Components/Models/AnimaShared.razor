@@ -124,7 +124,7 @@ else
         <div id="anima-delete-confirm">
             <p>This permanently deletes Anima’s text encoder and VAE (@Sizes.Gb(_look.Files.Sum(f => f.Size))) from <b>@AnimaLibrary.FolderOf(_root ?? "")</b>. @AnimaWords.DeleteAbout(Checkpoints)</p>
             <div class="row end">
-                <button class="btn" id="anima-delete-no" @onclick="() => _confirm = false">Keep them</button>
+                <button class="btn" id="anima-delete-no" @onclick="() => _confirm = false">Cancel</button>
                 <button class="btn danger" id="anima-delete-yes" @onclick="DeleteAsync">Delete</button>
             </div>
         </div>

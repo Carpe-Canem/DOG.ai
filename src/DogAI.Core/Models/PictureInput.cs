@@ -33,7 +33,7 @@ public static class PictureInput
 
     /// <param name="inMemory">The model is in memory (or set aside) now, started without the file: it sees only from its next load.</param>
     public static string Arrived(string model, bool inMemory = false) => inMemory
-        ? $"{model} has its picture input now. It’s loaded without it, so it can see pictures from its next load (after **Unload everything**, or when another model has been loaded)."
+        ? $"{model} has its picture input now. It’s loaded without it, so it can see pictures from its next load (after **Unload all**, or when another model has been loaded)."
         : $"{model} can see pictures now. It loads with its picture input from now on.";
 
     /// <summary>The row's line while its projector downloads.</summary>

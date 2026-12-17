@@ -32,7 +32,7 @@
     /// <summary>The picture's bytes, read when the button is pressed (a kept row's image is read only then); null when it is gone.</summary>
     [Parameter, EditorRequired] public Func<Task<byte[]?>> Picture { get; set; } = null!;
 
-    /// <summary>Where it comes from, in words for the Make tab (one of <see cref="VideoPanels"/>' From… lines).</summary>
+    /// <summary>Where it comes from, in words for the Create tab (one of <see cref="VideoPanels"/>' From… lines).</summary>
     [Parameter, EditorRequired] public string From { get; set; } = "";
 
     /// <summary>Why it cannot be pressed now (leaving the page would stop something), or null.</summary>

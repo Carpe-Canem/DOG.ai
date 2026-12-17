@@ -506,7 +506,7 @@
             }
             catch (InvalidOperationException e)
             {
-                _error = "The character was saved, but its picture couldn’t be kept for **Edit and redraw**: " + e.Message;
+                _error = "The character was saved, but its picture couldn’t be saved for **Edit and regenerate**: " + e.Message;
                 _tab = EditorTabs.ForCharacterProblem(EditorTabs.CharacterProblem.Picture);
                 return;
             }

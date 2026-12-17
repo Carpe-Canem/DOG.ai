@@ -5,7 +5,7 @@
 @inject VideoLoraCatalog LoraCatalog
 @inject VideoCheckpointNames CheckpointNames
 
-@* The Video section's queue (M29 step 2), under the composer on the Make tab: the entries Add to queue made, each with
+@* The Video section's queue (M29 step 2), under the composer on the Create tab: the entries Add to queue made, each with
    its first frame, its settings, how many clips of it, a mark for each clip done, and up, down and Remove; the seeds;
    Keep every finished clip; Start queue, Stop after this clip, Cancel the clip, Clear queue. Kept short (one line an
    entry, a list that scrolls by itself), so the clip above keeps its room. The queue itself is VideoQueue (Core,
@@ -59,7 +59,7 @@
                         <button type="button" class="icon-btn" data-act="up" disabled="@first" aria-label="Move up" title="Make it earlier" @onclick="() => Move(entry, -1)">↑</button>
                         <button type="button" class="icon-btn" data-act="down" disabled="@last" aria-label="Move down" title="Make it later" @onclick="() => Move(entry, 1)">↓</button>
                         <button type="button" class="icon-btn" data-act="remove" disabled="@current" aria-label="Remove"
-                                title="@(current ? "This clip is being made. Cancel the clip first." : "Take it out of the queue")" @onclick="() => Remove(entry)">×</button>
+                                title="@(current ? "This clip is being made. Cancel clip first." : "Take it out of the queue")" @onclick="() => Remove(entry)">×</button>
                     </span>
                     @foreach (var why in QueueWords.Whys(entry.Done))
                     {
@@ -76,14 +76,14 @@
                 <button type="button" id="video-queue-seeds-same" class="@(Queue.Seeds == QueueSeeds.Same ? "active" : "")" aria-pressed="@(Queue.Seeds == QueueSeeds.Same ? "true" : "false")"
                         disabled="@Queue.IsRunning" title="@QueueWords.SameSeedOnce" @onclick="() => SetSeeds(QueueSeeds.Same)">The same seed for every clip</button>
             </div>
-            <label class="check"><input type="checkbox" id="video-queue-keep" checked="@Queue.KeepEvery" @onchange="e => Queue.KeepEvery = e.Value is true" /> Keep every finished clip</label>
+            <label class="check"><input type="checkbox" id="video-queue-keep" checked="@Queue.KeepEvery" @onchange="e => Queue.KeepEvery = e.Value is true" /> Save every finished clip</label>
             <span class="video-queue-buttons">
                 @if (Queue.IsRunning)
                 {
                     <button type="button" class="btn" id="video-queue-stop" aria-pressed="@(Queue.StopAfter ? "true" : "false")"
                             title="@(Queue.StopAfter ? "The queue pauses when this clip is done. Press again to go on after all." : "Let this clip finish, then pause the queue")"
                             @onclick="() => Queue.StopAfterThisClip(!Queue.StopAfter)">@(Queue.StopAfter ? "Stopping after this clip" : "Stop after this clip")</button>
-                    <button type="button" class="btn" id="video-queue-cancel" title="Stop this clip now. Start queue goes on with it." @onclick="Queue.Pause">Cancel the clip</button>
+                    <button type="button" class="btn" id="video-queue-cancel" title="Stop this clip now. Start queue goes on with it." @onclick="Queue.Pause">Cancel clip</button>
                 }
                 else
                 {
@@ -167,7 +167,7 @@
 
     private void Remove(QueueEntry entry)
     {
-        _problem = Queue.Remove(entry.Id) ? null : "This clip is being made. Press **Cancel the clip** first.";
+        _problem = Queue.Remove(entry.Id) ? null : "This clip is being made. Press **Cancel clip** first.";
     }
 
     private void Clear()

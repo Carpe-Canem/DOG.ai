@@ -15,7 +15,7 @@
 </Hint>
 @if (Files.Count == 0)
 {
-    <p class="note" id="ltx-none">No checkpoint is in the folder yet. Put an LTX-2.3 checkpoint you have there, then press <UiName>Look again</UiName>.</p>
+    <p class="note" id="ltx-none">No checkpoint is in the folder yet. Put an LTX-2.3 checkpoint you have there, then press <UiName>Refresh</UiName>.</p>
 }
 else
 {
@@ -79,7 +79,7 @@ else
                 <div class="actions">
                     @if (state is "copy" or "stale")
                     {
-                        <button class="btn primary" data-act="copy" disabled="@(copyWhy is not null)" @onclick="() => StartCopy(file)">Make the copy</button>
+                        <button class="btn primary" data-act="copy" disabled="@(copyWhy is not null)" @onclick="() => StartCopy(file)">Prepare</button>
                     }
                     else if (state is "copying" or "checking")
                     {
@@ -114,7 +114,7 @@ else
             <p>@LtxWords.DeleteCheckpoint(doomed.Size, CopySizeOf(doomed), _sound.ContainsKey(doomed.Path))</p>
             <p id="ltx-delete-not-back">@LtxWords.DeleteNotBack</p>
             <div class="row end">
-                <button class="btn" id="ltx-delete-no" @onclick="() => _confirm = null">Keep it</button>
+                <button class="btn" id="ltx-delete-no" @onclick="() => _confirm = null">Cancel</button>
                 <button class="btn danger" id="ltx-delete-yes" @onclick="DeleteAsync">Delete</button>
             </div>
         </div>

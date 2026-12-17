@@ -40,7 +40,7 @@
             <label class="inline-field maker-checkpoint">
                 Checkpoint
                 <select class="field" id="maker-checkpoint" @onchange="ChooseCheckpoint" disabled="@(Busy || _review is not null)"
-                        title="The next Draw or New idea uses this model until DOG.ai closes or is locked. Tries already made keep their own.">
+                        title="The next Generate or New idea uses this model until DOG.ai closes or is locked. Tries already made keep their own.">
                     @if (_kind is null && _checkpoint is null)
                     {
                         <option value="" selected>Pick one…</option>
@@ -165,17 +165,17 @@
             {
                 <button class="btn @(_tries.All.Count == 0 ? "primary" : "")" id="maker-draw" disabled="@(Chat.IsBusy || _review is not null || (_kind is null && _checkpoint is null))"
                         title="The chat model plans a picture from what’s written about them, then DOG.ai draws it" @onclick="PlanAsync">
-                    @(_tries.All.Count == 0 ? "Draw" : "New idea")
+                    @(_tries.All.Count == 0 ? "Generate" : "New idea")
                 </button>
                 @if (Selected is { } like)
                 {
-                    <button class="btn" id="maker-again" disabled="@(_review is not null || !Installed(like))" title="Draw the same prompt with a new seed, for another take side by side"
+                    <button class="btn" id="maker-again" disabled="@(_review is not null || !Installed(like))" title="Generate the same prompt with a new seed, for another take side by side"
                             @onclick="() => TryAgainAsync(like)">Try again</button>
                     @if (like.Kind is null && PictureLevels.CanMakeLarger(like.Quality))
                     {
                         <button class="btn" id="maker-larger" disabled="@(_review is not null || !Installed(like))"
-                                title="Draw the same picture larger from its seed. The layout stays and the detail grows. Small things can change."
-                                @onclick="() => MakeLargerAsync(like)">Make larger</button>
+                                title="Generate the same picture larger from its seed. The layout stays and the detail grows. Small things can change."
+                                @onclick="() => MakeLargerAsync(like)">Larger</button>
                     }
                 }
             }
@@ -222,8 +222,8 @@
                 </label>
                 <p class="small maker-fact">Negative prompt: @review.Base.NegativePrompt</p>
                 <div class="row">
-                    <button class="btn primary" id="maker-review-draw" @onclick="DrawReviewedAsync">Draw this</button>
-                    <button class="btn" id="maker-review-cancel" @onclick="() => _review = null">Don’t draw</button>
+                    <button class="btn primary" id="maker-review-draw" @onclick="DrawReviewedAsync">Generate this</button>
+                    <button class="btn" id="maker-review-cancel" @onclick="() => _review = null">Cancel</button>
                 </div>
             </div>
         }
@@ -241,7 +241,7 @@
                 <p class="small" id="maker-shown-moment">@moment</p>
             }
             <details class="maker-details" id="maker-details">
-                <summary>How it was drawn</summary>
+                <summary>Prompt and settings</summary>
                 <p class="small maker-fact">@shown.Request.Prompt</p>
                 <p class="small maker-fact">Not wanted: @(shown.Request.NegativePrompt is { Length: > 0 } not ? not : "nothing")</p>
                 @if (shown.Kind is null)
@@ -253,7 +253,7 @@
             @if (_editing && !Busy)
             {
                 <div class="maker-edit" id="maker-edit-box">
-                    <Hint About="edit and redraw" Tip="With the seed kept, changing only the quality keeps the picture and draws it faster or finer. Changing the shape or the prompt changes more. A new seed gives another take on it. The picture you started from stays as it is until you use another one.">DOG.ai draws it as a new try. <UiName>Keep</UiName> under <UiName>Seed</UiName> keeps the picture close.</Hint>
+                    <Hint About="edit and regenerate" Tip="With the seed kept, changing only the quality keeps the picture and draws it faster or finer. Changing the shape or the prompt changes more. A new seed gives another take on it. The picture you started from stays as it is until you use another one.">DOG.ai draws it as a new try. <UiName>Same seed</UiName> under <UiName>Seed</UiName> keeps the picture close.</Hint>
                     <label class="field-block">
                         <span class="field-label">Prompt</span>
                         <textarea class="field" id="maker-edit-prompt" rows="4" @bind="_editPrompt"></textarea>
@@ -313,7 +313,7 @@
                         </div>
                     }
                     <div class="row">
-                        <button class="btn primary" id="maker-redraw" disabled="@(_editSeed.Problem is not null)" @onclick="() => RedrawAsync(shown)">Redraw</button>
+                        <button class="btn primary" id="maker-redraw" disabled="@(_editSeed.Problem is not null)" @onclick="() => RedrawAsync(shown)">Regenerate</button>
                         <button class="btn" @onclick="() => _editing = false">Close</button>
                     </div>
                 </div>
@@ -324,7 +324,7 @@
                 @if (!_editing)
                 {
                     <button class="btn" id="maker-edit" disabled="@(Busy || !Installed(shown))" title="@(Installed(shown) ? "" : "This try’s checkpoint isn’t in the image models folder anymore")"
-                            @onclick="() => StartEdit(shown)">Edit and redraw</button>
+                            @onclick="() => StartEdit(shown)">Edit and regenerate</button>
                 }
             </div>
         }
@@ -996,7 +996,7 @@
         }
         catch (Exception e) when (e is JSException or InvalidOperationException)
         {
-            _error = (Png ? "The picture couldn’t be prepared: " : "The picture couldn’t be kept: ") + e.Message;
+            _error = (Png ? "The picture couldn’t be prepared: " : "The picture couldn’t be saved: ") + e.Message;
         }
         finally
         {

@@ -202,7 +202,7 @@ public static class ClonedVoices
     /// <summary>The tick the owner must give before a voice is made.</summary>
     public const string ConsentTick = "This is my own voice, or the person whose voice it is has agreed to it being copied.";
 
-    public const string About = "Make a voice from 5 to 30 seconds of someone speaking.";
+    public const string About = "Create a voice from 5 to 30 seconds of someone speaking.";
 
     public const string AboutMore =
         "Record someone in DOG.ai, or choose a recording. The voice made from it can read replies, characters and stories. Speak naturally, in a quiet room, in the voice you want copied. DOG.ai keeps the clip only in its own data (locked with it when the lock is on), never as a file of its own. The voice speaks with Qwen3-TTS on the graphics card.";

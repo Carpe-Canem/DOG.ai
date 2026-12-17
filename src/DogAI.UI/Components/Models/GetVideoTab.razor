@@ -37,7 +37,7 @@
 }
 
 <Hint Class="note" About="the video models" Tip="The picture engine makes the clips. While one is made, DOG.ai sets the chat model aside and uses the card for nothing else. Wan 2.2 TI2V-5B is made by Alibaba’s Wan team (Apache 2.0), and the fast decoder, taew2_2, by Ollin Boer Bohan (MIT). Wan claims no rights over what you make with it. You answer for how you use it. A clip takes about 2 minutes at Quick and 7 at Better on a 24 GB card.">
-    Clips are made on this PC. What is installed: <a href="@ModelsPlaces.Address(ModelsPlaces.Video)">On this PC › Video</a>.
+    Clips are made on this PC. What is installed: <a href="@ModelsPlaces.Address(ModelsPlaces.Video)">Installed › Video</a>.
 </Hint>
 
 @code {
@@ -103,7 +103,7 @@
                     {
                         <div class="model-meta" id="@IdOf(kind, "add")">@LtxWords.AddLine <b class="video-path">@(_root is null ? "the models folder" : VideoFolders.CheckpointFolder(_root))</b></div>
                         <div class="model-meta" id="@IdOf(kind, "copy")"><Marked Text="@LtxWords.CopyLine(entry)" /></div>
-                        <div class="model-meta" id="@IdOf(kind, "count")" data-checkpoints="@_checkpoints.Count(c => c.Verdict.Usable)">@LtxWords.CountLine(_checkpoints.Count(c => c.Verdict.Usable), _checkpoints.Count(c => c.Verdict.Usable && c.Copy == LtxCopyState.Ready), _checkpoints.Count(c => !c.Verdict.Usable)) <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Video)">On this PC › Video</a></div>
+                        <div class="model-meta" id="@IdOf(kind, "count")" data-checkpoints="@_checkpoints.Count(c => c.Verdict.Usable)">@LtxWords.CountLine(_checkpoints.Count(c => c.Verdict.Usable), _checkpoints.Count(c => c.Verdict.Usable && c.Copy == LtxCopyState.Ready), _checkpoints.Count(c => !c.Verdict.Usable)) <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Video)">Installed › Video</a></div>
                     }
                     @if (Ctx.Measured && VideoKindDownloads.RamWarning(entry, Ctx.Hardware.RamTotalBytes) is { } ram)
                     {

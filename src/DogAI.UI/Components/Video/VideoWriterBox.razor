@@ -1,4 +1,4 @@
-@* "Write it for me…" on the Video section's Make tab (M21 step 4), modelled on the Images helper (PromptHelperBox): the
+@* "Write for me…" on the Video section's Make tab (M21 step 4), modelled on the Images helper (PromptHelperBox): the
    chat model writes the clip's sentence from a few words of the owner's (VideoWriter.FromWordsAsync), or by looking at
    the first frame held (FromFrameAsync), with the owner's words on what should happen if any. The frame is made into
    the same 1,024-pixel JPEG a chat picture is (attach.js bytesToJpeg; the chat engine does not read WebP, and Better's
@@ -13,7 +13,7 @@
 @inject VideoSession Session
 @inject IJSRuntime JS
 
-<Modal Title="Write it for me" Class="wide writer-box video-writer-box" OnClose="OnClose">
+<Modal Title="Write for me" Class="wide writer-box video-writer-box" OnClose="OnClose">
     <div class="writer" id="video-writer">
         <div class="seg writer-from" role="group" aria-label="Start from">
             <button type="button" id="video-writer-from-words" class="@(Session.HelperFromFrame ? "" : "active")" aria-pressed="@(Session.HelperFromFrame ? "false" : "true")"
@@ -60,7 +60,7 @@
             else
             {
                 <button class="btn primary" id="video-writer-write" disabled="@(WriteBlocked is not null)"
-                        title="@(WriteBlocked is not null ? ScreenNames.Plain(WriteBlocked) : (Session.HelperFromFrame ? "The model looks at the first frame" : "Ctrl+Enter"))" @onclick="WriteAsync">@(Session.HelperDraft is null ? "Write it" : "Write it again")</button>
+                        title="@(WriteBlocked is not null ? ScreenNames.Plain(WriteBlocked) : (Session.HelperFromFrame ? "The model looks at the first frame" : "Ctrl+Enter"))" @onclick="WriteAsync">@(Session.HelperDraft is null ? "Write" : "Write again")</button>
             }
             <span class="small" id="video-writer-status" role="status">@(Blocked ?? _status)</span>
         </div>
@@ -235,7 +235,7 @@
     {
         Engine.Changed -= Refresh;
         Session.Changed -= Refresh;
-        // Closing the dialog (or leaving the Make tab) stops the job.
+        // Closing the dialog (or leaving the Create tab) stops the job.
         _cts?.Cancel();
         if (_module is not null)
         {
