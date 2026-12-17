@@ -162,6 +162,9 @@
     private readonly Dictionary<long, string> _src = [];
     private readonly HashSet<long> _failed = [], _repairing = [];
 
+    // Clips whose still was kept at the old, smaller size (before M43), to be made again while they are shown.
+    private readonly HashSet<long> _smaller = [];
+
     protected override Task OnInitializedAsync()
     {
         _keptByQueue = Queue.Ends().Kept;
@@ -203,7 +206,12 @@
             _hasMore = page.HasMore;
             foreach (var c in page.Clips)
             {
-                if (c.Still is { } still) _src.TryAdd(c.Id, "data:image/webp;base64," + Convert.ToBase64String(still));
+                if (c.Still is { } still)
+                {
+                    _src.TryAdd(c.Id, "data:image/webp;base64," + Convert.ToBase64String(still));
+                    // Kept at the old, smaller size (before M43): shown as it is, and made again below.
+                    if (PicturePreview.MadeSmaller(still, c.Width, c.Height)) _smaller.Add(c.Id);
+                }
                 c.Still = null; // the address holds it now
             }
             _loaded = true;
@@ -229,13 +237,17 @@
     /// <summary>
     /// A clip kept without a still (the page could not make one when it was kept) gets one now, made here from the clip
     /// in memory and kept in its row; one at a time, each tried once per visit. If it cannot be made the tile says
-    /// "No still" and the clip still opens.
+    /// "No still" and the clip still opens. A still kept at the old, smaller size (before M43) is made again the same
+    /// way, but not while a clip is being made or a queue runs (it reads the whole video and writes its row again): the
+    /// old one is shown until then, and if it cannot be made.
     /// </summary>
     private async Task RepairStillsAsync()
     {
-        foreach (var c in _items.Where(c => !_src.ContainsKey(c.Id) && !_failed.Contains(c.Id) && !_repairing.Contains(c.Id)).ToList())
+        var remade = 0;
+        foreach (var c in _items.Where(c => (!_src.ContainsKey(c.Id) || _smaller.Contains(c.Id)) && !_failed.Contains(c.Id) && !_repairing.Contains(c.Id)).ToList())
         {
             if (_disposed) return;
+            if (_src.ContainsKey(c.Id) && (Session.IsMaking || Queue.IsRunning)) continue;
             _repairing.Add(c.Id);
             try
             {
@@ -246,6 +258,7 @@
                 var still = PicturePreview.Plain(await module.InvokeAsync<byte[]>("still", first, c.Width, c.Height, w, h));
                 if (PicturePreview.Problem(still, c.Width, c.Height) is not null) { _failed.Add(c.Id); continue; }
                 if (await Clips.SetStillAsync(c.Id, still)) _src[c.Id] = "data:image/webp;base64," + Convert.ToBase64String(still);
+                if (_smaller.Remove(c.Id)) remade++;
             }
             catch (Exception e) when (e is JSException or JSDisconnectedException or InvalidOperationException or IOException or TaskCanceledException)
             {
@@ -257,6 +270,8 @@
                 if (!_disposed) await InvokeAsync(StateHasChanged);
             }
         }
+        // Each still made again read its whole video: give those copies back, as after the large view.
+        if (remade > 0 && !_disposed) GiveBackSoon();
     }
 
     // ── The large view ──
@@ -460,6 +475,7 @@
     {
         if (_items.RemoveAll(c => c.Id == id) > 0) _total = Math.Max(0, _total - 1);
         _src.Remove(id);
+        _smaller.Remove(id);
     }
 
     private static string Short(string prompt) => prompt.Length <= 300 ? prompt : prompt[..300] + "…";

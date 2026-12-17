@@ -40,13 +40,20 @@ public static class PictureOwners
 public static class PicturePreview
 {
     /// <summary>The longest side a preview is made with, in pixels. A picture smaller than this is not enlarged.</summary>
-    public const int Side = 384;
+    /// <remarks>
+    /// 768 since M43 (384 before): enough for a tile at 200 % zoom on a screen at Windows' 150 %. Previews kept at the
+    /// old size are made again when they are shown (<see cref="MadeSmaller"/>).
+    /// </remarks>
+    public const int Side = 768;
 
     /// <summary>The longest side a preview may have; anything larger is a picture, not a preview.</summary>
-    public const int MaxSide = 512;
+    public const int MaxSide = 768;
 
-    /// <summary>The most bytes a preview may have. One at <see cref="Side"/> is about 15 to 40 KB.</summary>
-    public const int MaxBytes = 256 * 1024;
+    /// <summary>
+    /// The most bytes a preview may have. One at <see cref="Side"/> is about 35 to 80 KB for DOG.ai's own pictures
+    /// (measured on 100, M43), up to about 155 KB for a photograph and about 420 KB for pure noise.
+    /// </summary>
+    public const int MaxBytes = 512 * 1024;
 
     /// <summary>The size to make the preview of a picture of this size: the same shape, the longest side <see cref="Side"/>.</summary>
     public static (int Width, int Height) SizeFor(int imageWidth, int imageHeight)
@@ -54,6 +61,19 @@ public static class PicturePreview
         if (imageWidth <= 0 || imageHeight <= 0) return (0, 0);
         var scale = Math.Min(1.0, (double)Side / Math.Max(imageWidth, imageHeight));
         return (Math.Max(1, (int)Math.Round(imageWidth * scale)), Math.Max(1, (int)Math.Round(imageHeight * scale)));
+    }
+
+    /// <summary>
+    /// Whether this preview (or a clip's still) is smaller than one made now for a picture of this size: kept before
+    /// <see cref="Side"/> grew, so it is made again when shown. A picture smaller than <see cref="Side"/> is never
+    /// enlarged, so its preview is compared with <see cref="SizeFor"/>, not with <see cref="Side"/>. Null or unreadable
+    /// bytes are not "smaller" (they have no preview, which is mended the other way).
+    /// </summary>
+    public static bool MadeSmaller(byte[]? preview, int imageWidth, int imageHeight)
+    {
+        if (preview is null || WebpInfo.Read(preview) is not { } info) return false;
+        var (w, h) = SizeFor(imageWidth, imageHeight);
+        return Math.Max(info.Width, info.Height) + 2 < Math.Max(w, h);
     }
 
     /// <summary>

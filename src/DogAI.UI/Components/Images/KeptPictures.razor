@@ -216,6 +216,9 @@
     private readonly Dictionary<long, string> _src = [];
     private readonly HashSet<long> _failed = [], _repairing = [];
 
+    // Pictures whose preview was kept at the old, smaller size (before M43), to be made again while they are shown.
+    private readonly HashSet<long> _smaller = [];
+
     /// <summary>Whether the pictures shown were found with words, a checkpoint or a shape (what is typed counts once it was looked for).</summary>
     private bool Filtered { get; set; }
 
@@ -251,7 +254,12 @@
             _hasMore = page.HasMore;
             foreach (var p in page.Pictures)
             {
-                if (p.Preview is { } preview) _src.TryAdd(p.Id, "data:image/webp;base64," + Convert.ToBase64String(preview));
+                if (p.Preview is { } preview)
+                {
+                    _src.TryAdd(p.Id, "data:image/webp;base64," + Convert.ToBase64String(preview));
+                    // Kept at the old, smaller size (before M43): shown as it is, and made again below.
+                    if (PicturePreview.MadeSmaller(preview, p.ImageWidth, p.ImageHeight)) _smaller.Add(p.Id);
+                }
                 p.Preview = null; // the address holds it now
             }
             await ReadLayersAsync(page.Pictures.Select(p => p.Id).ToList());
@@ -340,11 +348,12 @@
     /// <summary>
     /// A picture kept without a preview (the page could not make one when it was kept) gets one now, made here from the
     /// picture in memory and kept in its row; one at a time, each tried once per visit. If it cannot be made the tile
-    /// says "No preview" and the picture still opens.
+    /// says "No preview" and the picture still opens. A preview kept at the old, smaller size (before M43) is made again
+    /// the same way; until it is, and if it cannot be, the old one is shown.
     /// </summary>
     private async Task RepairPreviewsAsync()
     {
-        foreach (var p in _items.Where(p => !_src.ContainsKey(p.Id) && !_failed.Contains(p.Id) && !_repairing.Contains(p.Id)).ToList())
+        foreach (var p in _items.Where(p => (!_src.ContainsKey(p.Id) || _smaller.Contains(p.Id)) && !_failed.Contains(p.Id) && !_repairing.Contains(p.Id)).ToList())
         {
             if (_disposed) return;
             _repairing.Add(p.Id);
@@ -356,6 +365,7 @@
                 var preview = PicturePreview.Plain(await _module.InvokeAsync<byte[]>("toPreview", "data:image/webp;base64," + Convert.ToBase64String(image), w, h));
                 if (PicturePreview.Problem(preview, p.ImageWidth, p.ImageHeight) is not null) { _failed.Add(p.Id); continue; }
                 if (await Pictures.SetPreviewAsync(p.Id, preview)) _src[p.Id] = "data:image/webp;base64," + Convert.ToBase64String(preview);
+                _smaller.Remove(p.Id);
             }
             catch (Exception e) when (e is JSException or JSDisconnectedException or InvalidOperationException or IOException or TaskCanceledException)
             {
@@ -473,6 +483,7 @@
     {
         if (_items.RemoveAll(p => p.Id == id) > 0) _total = Math.Max(0, _total - 1);
         _src.Remove(id);
+        _smaller.Remove(id);
         _layers.Remove(id);
     }
 

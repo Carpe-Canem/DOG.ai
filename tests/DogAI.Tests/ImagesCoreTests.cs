@@ -669,22 +669,85 @@ public sealed class ImagesCoreTests : IDisposable
     [Fact]
     public void A_preview_is_the_shape_of_its_picture_and_small()
     {
-        Assert.Equal((263, 384), PicturePreview.SizeFor(832, 1216));
-        Assert.Equal((384, 263), PicturePreview.SizeFor(1216, 832));
-        Assert.Equal((384, 384), PicturePreview.SizeFor(1024, 1024));
-        Assert.Equal((263, 384), PicturePreview.SizeFor(1248, 1824));
+        // 768 since M43: enough for the widest tile at 200 % zoom on a screen at Windows' 150 %.
+        Assert.Equal((525, 768), PicturePreview.SizeFor(832, 1216));
+        Assert.Equal((768, 525), PicturePreview.SizeFor(1216, 832));
+        Assert.Equal((768, 768), PicturePreview.SizeFor(1024, 1024));
+        Assert.Equal((525, 768), PicturePreview.SizeFor(1248, 1824));
+        Assert.Equal((768, 512), PicturePreview.SizeFor(960, 640));
         // A small picture is not enlarged.
         Assert.Equal((256, 300), PicturePreview.SizeFor(256, 300));
+        Assert.Equal((640, 640), PicturePreview.SizeFor(640, 640));
         Assert.Equal((0, 0), PicturePreview.SizeFor(0, 100));
 
+        Assert.Null(PicturePreview.Problem(KeptPictureTests.Webp(525, 768, 500), 832, 1216));
+        Assert.Null(PicturePreview.Problem(KeptPictureTests.Webp(524, 768, 500), 832, 1216));
+        // A preview kept before M43, at 384, is still a preview (it is made again when shown, not refused).
         Assert.Null(PicturePreview.Problem(KeptPictureTests.Webp(263, 384, 500), 832, 1216));
-        Assert.Null(PicturePreview.Problem(KeptPictureTests.Webp(262, 384, 500), 832, 1216));
+        // What a 768 preview of a grainy picture weighs fits with room to spare (pure noise was about 420 KB).
+        Assert.Null(PicturePreview.Problem(KeptPictureTests.Webp(768, 768, 420 * 1024), 1024, 1024));
         Assert.Contains("isn’t a WebP", PicturePreview.Problem(Encoding.ASCII.GetBytes("\u0089PNG and then some more bytes to be long enough"), 832, 1216));
         Assert.Contains("isn’t a WebP", PicturePreview.Problem(null, 832, 1216));
-        Assert.Contains("at most 512", PicturePreview.Problem(KeptPictureTests.Webp(832, 1216, 500), 832, 1216));
+        Assert.Contains("at most 768", PicturePreview.Problem(KeptPictureTests.Webp(832, 1216, 500), 832, 1216));
         Assert.Contains("too large", PicturePreview.Problem(KeptPictureTests.Webp(263, 384, PicturePreview.MaxBytes), 832, 1216));
         Assert.Contains("isn’t the shape", PicturePreview.Problem(KeptPictureTests.Webp(384, 263, 500), 832, 1216));
         Assert.Contains("isn’t the shape", PicturePreview.Problem(KeptPictureTests.Webp(384, 384, 500), 832, 1216));
+    }
+
+    [Fact]
+    public void A_preview_made_before_M43_is_smaller_than_one_made_now()
+    {
+        // Kept at 384 (before M43): made again when shown.
+        Assert.True(PicturePreview.MadeSmaller(KeptPictureTests.Webp(263, 384, 500), 832, 1216));
+        Assert.True(PicturePreview.MadeSmaller(KeptPictureTests.Webp(384, 256, 500), 960, 640));
+        Assert.True(PicturePreview.MadeSmaller(KeptPictureTests.Webp(384, 384, 500), 640, 640));
+        // Made now, or a pixel off by rounding: left alone.
+        Assert.False(PicturePreview.MadeSmaller(KeptPictureTests.Webp(525, 768, 500), 832, 1216));
+        Assert.False(PicturePreview.MadeSmaller(KeptPictureTests.Webp(524, 767, 500), 832, 1216));
+        Assert.False(PicturePreview.MadeSmaller(KeptPictureTests.Webp(768, 512, 500), 960, 640));
+        // A picture smaller than a preview is never enlarged, so its full-size preview is never "smaller".
+        Assert.False(PicturePreview.MadeSmaller(KeptPictureTests.Webp(256, 300, 500), 256, 300));
+        Assert.False(PicturePreview.MadeSmaller(KeptPictureTests.Webp(640, 640, 500), 640, 640));
+        // No preview, or no WebP: mended the other way (a row without a preview), not as "smaller".
+        Assert.False(PicturePreview.MadeSmaller(null, 832, 1216));
+        Assert.False(PicturePreview.MadeSmaller(Encoding.ASCII.GetBytes("not a webp at all, but long enough to read"), 832, 1216));
+    }
+
+    [Fact]
+    public void Kept_pictures_and_kept_videos_make_old_previews_again_when_shown()
+    {
+        // The two tiles' repair loops (which make a missing preview or still) also take one kept at the old size.
+        foreach (var (file, set) in new[] { ("Images/KeptPictures.razor", "SetPreviewAsync"), ("Video/KeptVideos.razor", "SetStillAsync") })
+        {
+            var text = File.ReadAllText(Path.Combine(TestPaths.Repo, "src", "DogAI.UI", "Components", file));
+            Assert.Contains("PicturePreview.MadeSmaller(", text);
+            Assert.Contains("(!_src.ContainsKey(", text);
+            Assert.Contains("|| _smaller.Contains(", text);
+            Assert.Contains(set, text);
+        }
+        // A still is made again only while no clip is being made (it reads the whole video and writes its row).
+        var videos = File.ReadAllText(Path.Combine(TestPaths.Repo, "src", "DogAI.UI", "Components", "Video", "KeptVideos.razor"));
+        Assert.Contains("if (_src.ContainsKey(c.Id) && (Session.IsMaking || Queue.IsRunning)) continue;", videos);
+    }
+
+    [Fact]
+    public async Task A_preview_kept_at_the_old_size_is_replaced_and_the_picture_is_not_touched()
+    {
+        var paths = Install();
+        await using var services = Open(paths);
+        await services.MigrateDogDatabaseAsync();
+        var store = services.GetRequiredService<IPictureStore>();
+        var picture = Kept("old", seed: 3);
+        picture.Preview = KeptPictureTests.Webp(263, 384, 500, seed: 60);
+        var kept = await store.AddAsync(picture);
+        Assert.True(PicturePreview.MadeSmaller(await store.PreviewAsync(kept.Id), 832, 1216));
+        var image = await store.ImageAsync(kept.Id);
+
+        var made = KeptPictureTests.Webp(525, 768, 900, seed: 61);
+        Assert.True(await store.SetPreviewAsync(kept.Id, made));
+        Assert.Equal(made, await store.PreviewAsync(kept.Id));
+        Assert.False(PicturePreview.MadeSmaller(await store.PreviewAsync(kept.Id), 832, 1216));
+        Assert.Equal(image, await store.ImageAsync(kept.Id));
     }
 
     [Fact]
@@ -722,7 +785,7 @@ public sealed class ImagesCoreTests : IDisposable
         Assert.Null(await store.PreviewAsync(9999));
         var bad = Kept("bad", seed: 3);
         bad.Preview = KeptPictureTests.Webp(832, 1216, 500);
-        Assert.Contains("at most 512", (await Assert.ThrowsAsync<InvalidOperationException>(() => store.AddAsync(bad))).Message);
+        Assert.Contains("at most 768", (await Assert.ThrowsAsync<InvalidOperationException>(() => store.AddAsync(bad))).Message);
         Assert.Equal(2, (await store.PageAsync(PictureQuery.Images())).Total);
 
         // Nothing but the database files is in the data folder: no preview file, no cache.
