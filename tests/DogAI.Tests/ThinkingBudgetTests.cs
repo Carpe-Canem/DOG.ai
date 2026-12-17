@@ -163,6 +163,9 @@ public sealed class ThinkingLevelTests
     private sealed class OldSettings
     {
         public string SpeechLanguage { get; set; } = "de";
+        // Written before M42 too: a look and a theme, which the settings no longer have and must read past.
+        public string Skin { get; set; } = "fireside";
+        public string Theme { get; set; } = "light";
         public bool GeneralThinking { get; set; }
         public bool RoleplayThinking { get; set; } = true;
         public bool StoryThinking { get; set; } = true;
