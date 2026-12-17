@@ -49,7 +49,7 @@
                       value="@Session.HelperWords" @oninput="e => Session.HelperSay(e.Value?.ToString() ?? string.Empty)" @onkeydown="KeyAsync"></textarea>
         </label>
         <Hint id="video-writer-about" About="the helper">
-            <ChildContent>@VideoWriting.About</ChildContent>
+            <ChildContent>@(Sound ? VideoWriting.AboutSound : VideoWriting.About)</ChildContent>
             <More><Marked Text="@VideoWriting.AboutMore" /> (<a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Library)">@ModelsPlaces.LibraryName</a>)</More>
         </Hint>
         <div class="row writer-row">
@@ -72,7 +72,7 @@
         {
             <div class="writer-result">
                 <p class="writer-text" id="video-writer-result">@draft.Sentence</p>
-                <p class="small writer-fact" id="video-writer-parts">Seen: @draft.Seen · Moves: @draft.Moves · Camera: @draft.Camera</p>
+                <p class="small writer-fact" id="video-writer-parts">Seen: @draft.Seen · Moves: @draft.Moves · Camera: @draft.Camera@(draft.Heard.Length > 0 ? " · Heard: " + draft.Heard : "")</p>
                 <div class="row">
                     <button class="btn primary" id="video-writer-use" disabled="@(Blocked is not null)" title="In place of the sentence in the box" @onclick="UseAsync">Use this sentence</button>
                 </div>
@@ -85,6 +85,9 @@
 @code {
     /// <summary>Why the model cannot be asked now (a clip being made), or null.</summary>
     [Parameter] public string? Blocked { get; set; }
+
+    /// <summary>True when the clip is made with its sound (M40 step 4): the model also writes what is heard and any spoken line.</summary>
+    [Parameter] public bool Sound { get; set; }
 
     /// <summary>The sentence the owner chose: it replaces the box.</summary>
     [Parameter] public EventCallback<string> OnUse { get; set; }
@@ -191,8 +194,8 @@
             _status = VideoWriting.Working(Engine.IsLoaded, jpeg is not null);
             StateHasChanged();
             var draft = jpeg is null
-                ? await Writer.FromWordsAsync(words, cts.Token)
-                : await Writer.FromFrameAsync(jpeg, words, cts.Token);
+                ? await Writer.FromWordsAsync(words, Sound, cts.Token)
+                : await Writer.FromFrameAsync(jpeg, words, Sound, cts.Token);
             Session.HelperWrote(draft, fromFrame: jpeg is not null);
             _status = null;
         }

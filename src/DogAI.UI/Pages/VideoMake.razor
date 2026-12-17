@@ -380,7 +380,7 @@ else
             @* Sound (M40 step 3): only for a model that makes it, right after Length (the owner, 2026-12-17). On by
                default and remembered; a checkpoint without sound parts makes silent clips, said in amber. *@
             <Fold Id="@VideoSound.Group" IconName="speaker" ChangedFrom="@(ChangedMark.Sound(_controls.Sound) ? ChangedMark.SoundDefault : null)" Title="@VideoPanels.Title(VideoSound.Group)" Summary="@VideoSound.Summary(SoundOn)" OpenByDefault="@VideoPanels.OpensByDefault(VideoSound.Group)" Level="4" Class="panel images-fold video-fold">
-                <label class="check"><input type="checkbox" id="video-sound-on" checked="@(_controls.Sound && !NoSoundParts)" disabled="@(Busy || NoSoundParts)"
+                <label class="check"><input type="checkbox" id="video-sound-on" checked="@(_controls.Sound && CheckpointFile?.Verdict.HasSound == true)" disabled="@(Busy || NoSoundParts)"
                                             @onchange="SetSoundAsync" /> Enable sound</label>
                 @if (NoSoundParts)
                 {
@@ -556,7 +556,7 @@ else
 
 @if (_writerOpen && !_kept && _ready && CanMake)
 {
-    <VideoWriterBox Blocked="@(Busy ? VideoWriting.WhileMaking : null)" OnUse="UseWritten" OnClose="() => _writerOpen = false" />
+    <VideoWriterBox Sound="@SoundOn" Blocked="@(Busy ? VideoWriting.WhileMaking : null)" OnUse="UseWritten" OnClose="() => _writerOpen = false" />
 }
 
 @code {
@@ -1103,7 +1103,7 @@ else
         : Model == _controls.Model ? _controls.Seconds : Choices.SecondsFor(Model));
 
     /// <summary>A length as the model offers it; at most seven seconds for a clip that carries the sound on (M40).</summary>
-    private int Held(int seconds) => Lead is not null ? VideoLengths.OfWithLead(Model, seconds).Seconds : VideoLengths.Held(Model, seconds);
+    private int Held(int seconds) => Lead is { } lead ? VideoLengths.OfWithLead(Model, seconds, lead.PartFrames).Seconds : VideoLengths.Held(Model, seconds);
 
     /// <summary>The length the slider shows while it is dragged, before it is let go and saved (M41 step 4, from the review: one save per drag, not one per step).</summary>
     private (VideoModelKind Model, int Seconds)? _lengthShown;
@@ -1791,7 +1791,7 @@ else
         var leftOut = _rows.Where(r => !r.Sent).Select(r => (RowName(r), r.Missing)).ToList();
         // Shown large is the first frame, when there is one; a clip from a sentence shows whatever was shown.
         Nav.NavigateTo(VideoPanels.Address);
-        _note = VideoPanels.PutBack(like, VideoMemory.CardCanMake(CardTotal, VideoQuality.Better), VideoLoraUses.Same(_loras, like.Loras, Model), leftOut);
+        _note = VideoPanels.PutBack(like, VideoMemory.CardCanMake(CardTotal, VideoQuality.Better), VideoLoraUses.Same(_loras, like.Loras, Model), leftOut, soundPossible: !NoSoundParts);
         return null;
     }
 
@@ -1872,7 +1872,8 @@ else
         _note = VideoPanels.Continued(next, VideoMemory.CardCanMake(CardTotal, VideoQuality.Better), here ? null : Model,
             here || Kind is not { FromCheckpoint: true } ? null : ModelTitle, ownName, Seconds)
             // Sound (M40 step 3): only while the next clip is made with it.
-            + (SoundOn ? VideoSound.Continued(Lead is not null, Lead is not null && Seconds != VideoLengths.Held(Model, next.Controls.Seconds) ? Seconds : null) : "");
+            + (SoundOn ? VideoSound.Continued(Lead is not null, Lead is not null && Seconds != VideoLengths.Held(Model, next.Controls.Seconds) ? Seconds : null,
+                otherCheckpoint: Lead is null && Session.Frame?.Lead is not null) : "");
     }
 
     /// <summary>"Continue the clip" on the try shown.</summary>

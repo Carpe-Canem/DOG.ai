@@ -90,6 +90,34 @@ public partial class VideoKindTests
         Assert.Equal([2, 3, 4, 5, 6, 7], VideoLengths.For(VideoModelKind.Ltx23).Where(l => VideoLengths.TakesLead(VideoModelKind.Ltx23, l)).Select(l => l.Seconds));
     }
 
+    /// <summary>
+    /// M40 step 4 (the review, the owner's choice): a clip going on from a longer one is held to one part of it when it
+    /// can be, so the two can still be joined; after an 8-second clip it can't, and the line under the frame says so.
+    /// </summary>
+    [Fact]
+    public void A_clip_going_on_from_a_longer_one_is_held_to_one_part_of_it_so_the_two_can_be_joined()
+    {
+        const VideoModelKind ltx = VideoModelKind.Ltx23;
+        // A video of 10 or 15 seconds in five-second pieces: five seconds; the owner's own shorter length is kept.
+        Assert.Equal(5, VideoLengths.OfWithLead(ltx, 10, partFrames: 121).Seconds);
+        Assert.Equal(5, VideoLengths.OfWithLead(ltx, 15, partFrames: 121).Seconds);
+        Assert.Equal(3, VideoLengths.OfWithLead(ltx, 3, partFrames: 121).Seconds);
+        Assert.Equal(7, VideoLengths.OfWithLead(ltx, 7, partFrames: 121).Seconds);
+        // After an 8-second clip no length can be joined to it: seven seconds, as before.
+        Assert.Equal(7, VideoLengths.OfWithLead(ltx, 8, partFrames: 193).Seconds);
+        Assert.Equal(7, VideoLengths.OfWithLead(ltx, 10).Seconds);
+        Assert.False(VideoLengths.JoinsAfterLead(ltx, 193));
+        Assert.True(VideoLengths.JoinsAfterLead(ltx, 121));
+        var lead = TestSound.Lead() with { PartFrames = 121 };
+        var asked = VideoRequests.For(ltx, Typed, VideoQuality.Quick, PictureShape.Wide, 7, TestJpegs.Make(960, 640), checkpoint: Checkpoint, seconds: 10, sound: true, lead: lead);
+        Assert.Equal((121, (VideoPiece?)null), (asked.Frames, asked.Piece));
+        // The part's frames are never sent: the script is the same as for a lead without them.
+        Assert.Equal(SoundScript.Body(SoundModel, asked, 7).ToJsonString(), SoundScript.Body(SoundModel, asked with { Lead = lead with { PartFrames = null } }, 7).ToJsonString());
+        var (frame, _) = VideoFrame.Of(TestJpegs.Make(960, 640), "the end of the clip before", continues: true, new VideoBefore(Try: 1), TestSound.Lead() with { PartFrames = 193 }, Checkpoint);
+        Assert.Equal("The sound carries on from the clip before. This clip can be at most 7 seconds long, so it can’t be joined to that one.", VideoSound.FrameLine(frame, true, carried: true));
+        Assert.Equal(" The next clip goes on from its last second, so the sound carries on. It’s held to 5 seconds, as long as one part of the clip before, so the two can be joined.", VideoSound.Continued(true, 5));
+    }
+
     [Fact]
     public void A_frame_carries_its_second_only_to_a_clip_of_the_same_checkpoint()
     {
@@ -121,6 +149,8 @@ public partial class VideoKindTests
         Assert.DoesNotContain("sound", VideoPanels.Continued(next, true));
         Assert.Equal(" The next clip goes on from its last second, so the sound carries on. A clip that does that is at most 7 seconds long.", VideoSound.Continued(true, 7));
         Assert.Equal(" It has no sound to go on from, so the next clip’s sound starts anew.", VideoSound.Continued(false, null));
+        // Step 4 (from the review): a clip with sound made with another checkpoint than the one chosen says so.
+        Assert.Equal(" It was made with another checkpoint, so the next clip’s sound starts anew.", VideoSound.Continued(false, null, otherCheckpoint: true));
         var page = PageSource("Pages", "VideoMake.razor");
         Assert.Contains("await SetAsync(here ? next.Controls with { Sound = _controls.Sound }", page);
         Assert.Contains("+ (SoundOn ? VideoSound.Continued(Lead is not null,", page);
@@ -132,6 +162,9 @@ public partial class VideoKindTests
         var second = await session.MakeAsync(engine, SoundModel, asked, VideoEstimate.For(asked));
         Assert.Equal(heard.Number, second.Continues!.Try);
         Assert.Null(session.JoinSoundLine(second));
+        // Step 4 (from the review): another checkpoint chosen, the frame's sound isn't carried on, and the line says why.
+        Assert.Null(next.Frame.LeadFor(VideoModelKind.Ltx23, "other.safetensors"));
+        Assert.Equal(VideoSound.OtherCheckpoint, VideoSound.FrameLine(next.Frame, true, carried: false));
 
         // A clip of the same model made without sound: nothing to go on from.
         var quiet = await session.MakeAsync(engine, SoundModel, LtxAsked() with { Checkpoint = Checkpoint }, VideoEstimate.For(LtxAsked()));
@@ -178,6 +211,8 @@ public partial class VideoKindTests
         Assert.Equal((false, false), (silent!.Sound, silent.Controls.Sound));
         Assert.Contains("With **Enable sound** on and **Keep** under **Seed**, **Draw** makes the same picture with its sound.", VideoPanels.PutBack(silent, true));
         Assert.DoesNotContain("Enable sound", VideoPanels.PutBack(like, true));
+        // Step 4 (from the review): its checkpoint without sound parts can't make it with sound, so nothing is promised.
+        Assert.DoesNotContain("Enable sound", VideoPanels.PutBack(silent, true, soundPossible: false));
         // With sound on and Keep, the picture's request is the silent one's with sound: the same frames, its sound added.
         var withSound = VideoRequests.For(VideoModelKind.Ltx23, silent.Sentence, VideoQuality.Quick, PictureShape.Wide, silent.Kept.Seed!.Value, checkpoint: Checkpoint, sound: true);
         Assert.Equal(quiet.ToRequest() with { Sound = true }, withSound);

@@ -12,7 +12,11 @@ public readonly record struct VideoPiece(int Number, int Of);
 /// </summary>
 /// <param name="Webm">The frames, the clip's own coded bytes (<c>WebmJoin.Cut</c>).</param>
 /// <param name="Sound">The sound data as <see cref="SoundData"/> holds it (<see cref="SoundData.LeadBytes"/>).</param>
-public sealed record VideoLead(byte[] Webm, byte[] Sound)
+/// <param name="PartFrames">
+/// How many frames one part of the clip before has (M40 step 4, the owner's choice): a clip that goes on from it and
+/// is held to a length it can take is held to that one when it can, so the two can still be joined. Never sent.
+/// </param>
+public sealed record VideoLead(byte[] Webm, byte[] Sound, int? PartFrames = null)
 {
     /// <summary>The last second of a clip, cut out of its file; null with the reason in words when it can't be.</summary>
     /// <param name="webm">The clip's silent WebM: as made, joined, or in pieces.</param>

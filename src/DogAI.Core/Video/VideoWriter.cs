@@ -12,7 +12,8 @@ namespace DogAI.Core.Video;
 /// What the helper wrote: the form's first three fields (written first so the sentence follows from them; shown small,
 /// never sent anywhere) and the sentence for the clip, already checked (<see cref="VideoWriter.Check"/>).
 /// </summary>
-public sealed record VideoDraft(string Seen, string Moves, string Camera, string Sentence);
+/// <param name="Heard">For a clip with sound (M40 step 4): what the model wrote is heard, and the spoken line, as added to the sentence; empty otherwise.</param>
+public sealed record VideoDraft(string Seen, string Moves, string Camera, string Sentence, string Heard = "");
 
 /// <summary>
 /// "Write it for me…" on the Video section's Make tab (M21 step 4): the chat model writes the clip's sentence, from a
@@ -45,7 +46,7 @@ public sealed partial class VideoWriter(IChatEngine engine)
         if (!engine.IsReady) throw new InvalidOperationException("No model is loaded. Load one first.");
         words = Cut(words, MaxWordsLength);
         if (words.Length == 0) throw new InvalidOperationException(VideoWriting.SayFirst);
-        var answer = await AskAsync(WordsInstruction, "The owner's words:\n" + words, null, ct).ConfigureAwait(false);
+        var answer = await AskAsync(WordsInstruction, "The owner's words:\n" + words, null, Schema, ct).ConfigureAwait(false);
         return Check(answer);
     }
 
@@ -59,6 +60,39 @@ public sealed partial class VideoWriter(IChatEngine engine)
     /// </exception>
     public async Task<VideoDraft> FromFrameAsync(byte[] jpeg, string? words, CancellationToken ct = default)
     {
+        var (user, picture) = FrameAsk(jpeg, words);
+        var answer = await AskAsync(FrameInstruction, user, [picture], Schema, ct).ConfigureAwait(false);
+        return Check(answer);
+    }
+
+    /// <summary>
+    /// The sentence from the owner's words for a clip with sound (M40 step 4): the silent form's sentence, then the
+    /// spoken line and what is heard, added by <see cref="CheckSound"/>. A line the owner gives in quotation marks is
+    /// used exactly as typed.
+    /// </summary>
+    public async Task<VideoDraft> FromWordsAsync(string words, bool sound, CancellationToken ct = default)
+    {
+        if (!sound) return await FromWordsAsync(words, ct).ConfigureAwait(false);
+        if (!engine.IsReady) throw new InvalidOperationException("No model is loaded. Load one first.");
+        words = Cut(words, MaxWordsLength);
+        if (words.Length == 0) throw new InvalidOperationException(VideoWriting.SayFirst);
+        var answer = await AskAsync(SoundWordsInstruction, "The owner's words:\n" + words, null, SoundSchema, ct).ConfigureAwait(false);
+        return CheckSound(answer, words);
+    }
+
+    /// <summary>The sentence for a clip with sound that starts from <paramref name="jpeg"/> (see <see cref="FromFrameAsync(byte[], string?, CancellationToken)"/>).</summary>
+    public async Task<VideoDraft> FromFrameAsync(byte[] jpeg, string? words, bool sound, CancellationToken ct = default)
+    {
+        if (!sound) return await FromFrameAsync(jpeg, words, ct).ConfigureAwait(false);
+        var (user, picture) = FrameAsk(jpeg, words);
+        words = Cut(words, MaxWordsLength);
+        var answer = await AskAsync(SoundFrameInstruction, user, [picture], SoundSchema, ct).ConfigureAwait(false);
+        return CheckSound(answer, words);
+    }
+
+    /// <summary>What both frame forms check and send: the refusals before anything is sent, the user turn and the picture.</summary>
+    private (string User, PromptPicture Picture) FrameAsk(byte[] jpeg, string? words)
+    {
         if (!engine.IsReady) throw new InvalidOperationException("No model is loaded. Load one first.");
         if (!engine.SeesPictures)
         {
@@ -71,8 +105,7 @@ public sealed partial class VideoWriter(IChatEngine engine)
         var user = words.Length > 0
             ? "This picture is the clip's first frame. What should happen, in the owner's words:\n" + words
             : "This picture is the clip's first frame. Write the sentence for it.";
-        var answer = await AskAsync(FrameInstruction, user, [new PromptPicture(0, jpeg, width, height)], ct).ConfigureAwait(false);
-        return Check(answer);
+        return (user, new PromptPicture(0, jpeg, width, height));
     }
 
     // ---- The forms ----
@@ -135,6 +168,109 @@ public sealed partial class VideoWriter(IChatEngine engine)
         },
         ["required"] = new JsonArray("seen", "moves", "camera", "sentence"),
     }.ToJsonString();
+
+    // ---- The forms for a clip with sound (M40 step 4) ----
+
+    /// <summary>
+    /// The three fields a form for a clip with sound adds before the sentence. Chosen by a trial of 20 answers a case
+    /// (the plan's M40 step 4 results): asked inside the sentence, the model left the sound or the line out of it, or
+    /// quoted the line with single quotes; asked as fields, DOG.ai puts them after the sentence itself. Asked after the
+    /// sentence instead, the model gave a man playing a guitar a line to say in 9 of 20 answers (1 of 20 before it).
+    /// </summary>
+    public const string SoundFields =
+        "- speaker: only when the owner's words say someone speaks: who speaks and how the voice sounds, as the start of a sentence that ends in \"says\" (\"She says softly\", \"The guard says in a loud voice\"). Empty when nobody speaks.\n" +
+        "- line: the words spoken, without quotation marks: exactly the owner's words when they give them in quotation marks, else one short line of your own that says what their words say (at most twelve words). Empty when nobody speaks.\n" +
+        "- sound: one sentence on what is heard during the clip, besides any spoken words: a sound for each thing that makes one, what moves and the place around it, each named with a plain word for how it sounds. " +
+        "Music only when the owner's words ask for it (someone plays an instrument or sings): then that instrument or voice and how the tune sounds. Never speech, singing or music the owner's words do not ask for. Light, colours and things that stay still make no sound.\n";
+
+    /// <summary>Said after the rules of a form for a clip with sound.</summary>
+    public const string SoundAfter = "The spoken words and what is heard are added after the sentence from the fields above, so the sentence itself says nothing of them.\n";
+
+    /// <summary>The form from the owner's words, for a clip with sound: the silent form with the three fields before the sentence.</summary>
+    public static readonly string SoundWordsInstruction = WithSound(WordsInstruction, "makes a five-second clip,", "makes a five-second clip with sound,");
+
+    /// <summary>The form from the first frame, for a clip with sound.</summary>
+    public static readonly string SoundFrameInstruction = WithSound(FrameInstruction, "the first frame of a five-second clip", "the first frame of a five-second clip with sound");
+
+    private static string WithSound(string form, string opening, string withSound)
+    {
+        var at = form.IndexOf("- sentence:", StringComparison.Ordinal);
+        form = form[..at] + SoundFields + form[at..];
+        form = form.Replace(opening, withSound, StringComparison.Ordinal);
+        var end = form.LastIndexOf("Reply with the JSON object only.", StringComparison.Ordinal);
+        return form[..end] + SoundAfter + form[end..];
+    }
+
+    /// <summary>The schema for a clip with sound: what is seen, what moves, the camera, who speaks, the line, what is heard, then the sentence.</summary>
+    public static string SoundSchema => new JsonObject
+    {
+        ["type"] = "object",
+        ["properties"] = new JsonObject
+        {
+            ["seen"] = new JsonObject { ["type"] = "string" },
+            ["moves"] = new JsonObject { ["type"] = "string" },
+            ["camera"] = new JsonObject { ["type"] = "string" },
+            ["speaker"] = new JsonObject { ["type"] = "string" },
+            ["line"] = new JsonObject { ["type"] = "string" },
+            ["sound"] = new JsonObject { ["type"] = "string" },
+            ["sentence"] = new JsonObject { ["type"] = "string" },
+        },
+        ["required"] = new JsonArray("seen", "moves", "camera", "speaker", "line", "sound", "sentence"),
+    }.ToJsonString();
+
+    /// <summary>The longest spoken line kept (characters), and the longest sound sentence.</summary>
+    public const int MaxLineLength = 200, MaxSoundLength = 300;
+
+    [GeneratedRegex("[\"“”]([^\"“”]{1,300})[\"“”]", RegexOptions.CultureInvariant)]
+    private static partial Regex Quoted();
+
+    [GeneratedRegex(@"\bsays\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex Says();
+
+    /// <summary>
+    /// The answer to a form for a clip with sound: the sentence checked as <see cref="Check"/> checks it, then the spoken
+    /// line ("Speaker says: \"line\"") and the sound sentence after it. A line the owner gave in quotation marks
+    /// (<paramref name="ownerWords"/>) is used exactly as typed; a line of the model's own only with a speaker. The
+    /// line's own quotation marks are taken out, so double quotes in the sentence are only ever round the line.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Nothing usable came back.</exception>
+    public static VideoDraft CheckSound(string answer, string? ownerWords)
+    {
+        var silent = Check(answer);
+        var o = Object(answer);
+        var given = Quoted().Match(ownerWords ?? "") is { Success: true } m ? Unquote(Clean(JsonValue.Create(m.Groups[1].Value))) : "";
+        var line = given.Length > 0 ? given : Unquote(Clean(o["line"]));
+        var speaker = Clean(o["speaker"]).TrimEnd(':', ',', '.', ';', ' ');
+        if (speaker.Length == 0 && given.Length == 0) line = "";
+        var parts = new List<string> { silent.Sentence };
+        var heard = new List<string>();
+        if (line.Length > 0)
+        {
+            if (line.Length > MaxLineLength) line = line[..MaxLineLength].TrimEnd();
+            // A line of the model's own starts with a capital and ends with a stop, so the sound sentence after it reads apart.
+            if (given.Length == 0) line = Upper(line);
+            if (!".!?…".Contains(line[^1])) line += ".";
+            if (speaker.Length == 0) speaker = "Someone says";
+            else if (!Says().IsMatch(speaker)) speaker += " says";
+            var said = Upper(speaker) + ": \"" + line + "\"";
+            parts.Add(said);
+            heard.Add(said);
+        }
+        var sound = Unquote(Clean(o["sound"])).TrimEnd(',', ';', ':', ' ');
+        if (sound.Length > MaxSoundLength) sound = sound[..MaxSoundLength].TrimEnd(',', ';', ':', ' ');
+        if (sound.Length > 0)
+        {
+            sound = Upper(sound) + (sound.EndsWith('.') || sound.EndsWith('!') || sound.EndsWith('?') ? "" : ".");
+            parts.Add(sound);
+            heard.Add(sound);
+        }
+        if (!MostlyLatin(string.Join(' ', heard.DefaultIfEmpty("a")))) throw new InvalidOperationException("The model didn’t write in English. Try again, or try another model.");
+        return silent with { Sentence = string.Join(' ', parts), Heard = Short(string.Join(' ', heard)) };
+    }
+
+    private static string Unquote(string text) => text.Replace("\"", "").Replace("“", "").Replace("”", "").Trim().Trim('\'', '‘', '’').Trim();
+
+    private static string Upper(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 
     // ---- Checking ----
 
@@ -219,13 +355,13 @@ public sealed partial class VideoWriter(IChatEngine engine)
         }
     }
 
-    private async Task<string> AskAsync(string instruction, string user, IReadOnlyList<PromptPicture>? pictures, CancellationToken ct)
+    private async Task<string> AskAsync(string instruction, string user, IReadOnlyList<PromptPicture>? pictures, string schema, CancellationToken ct)
     {
         var preset = SamplerPresets.Get(SamplerPresets.DefaultId) with
         {
             Temperature = 0.6,
             MaxTokens = MaxTokens,
-            JsonSchema = Schema,
+            JsonSchema = schema,
             Thinking = false,
         };
         var prompt = new List<PromptMessage> { new("system", instruction), new("user", user, pictures) };
@@ -260,6 +396,9 @@ public static class VideoWriting
 
     /// <summary>The line under the two ways to start.</summary>
     public const string About = "One to three sentences: what is seen, what moves and how the camera moves.";
+
+    /// <summary>The line under the two ways to start, for a clip with sound (M40 step 4).</summary>
+    public const string AboutSound = "One to three sentences on what is seen, what moves and how the camera moves, then what is heard.";
 
     /// <summary>Behind the ⓘ of <see cref="About"/> (M28 step 4); the page adds the place of the General default.</summary>
     public const string AboutMore =

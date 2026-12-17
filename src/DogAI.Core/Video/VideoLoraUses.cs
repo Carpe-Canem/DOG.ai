@@ -269,7 +269,7 @@ public static class VideoRequests
         var length = VideoLengths.Of(model, seconds);
         if (VideoKinds.Of(model) is { } kind)
         {
-            if (sound && kind.HasSound && lead is not null) length = VideoLengths.OfWithLead(model, seconds);
+            if (sound && kind.HasSound && lead is not null) length = VideoLengths.OfWithLead(model, seconds, lead.PartFrames);
             var asked = kind.Request(sentence, shape, seed, startFrame, loras, checkpoint) with { Frames = length.Frames };
             if (!sound || !kind.HasSound) return asked;
             return lead is not null ? asked with { Sound = true, Lead = lead }

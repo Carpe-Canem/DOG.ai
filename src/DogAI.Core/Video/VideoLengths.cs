@@ -77,12 +77,22 @@ public static class VideoLengths
     public static bool TakesLead(VideoModelKind model, VideoLength length) =>
         !length.InPieces && length.Frames + SoundData.LeadFrames - 1 <= MaxFrames(model);
 
-    /// <summary>The length for these seconds when the clip goes on from another's last second: the same, else the nearest shorter that can.</summary>
-    public static VideoLength OfWithLead(VideoModelKind model, int seconds)
+    /// <summary>
+    /// The length for these seconds when the clip goes on from another's last second: the same, else the nearest shorter
+    /// that can. Held to a shorter length, it is held to the length of one part of the clip before when that one can
+    /// (<paramref name="partFrames"/>; M40 step 4, the owner's choice), so the two can still be joined: five seconds
+    /// after a video of 10 to 15 seconds in pieces.
+    /// </summary>
+    public static VideoLength OfWithLead(VideoModelKind model, int seconds, int? partFrames = null)
     {
         var all = For(model).Where(l => TakesLead(model, l)).ToList();
-        return all.LastOrDefault(l => l.Seconds <= seconds) ?? all[0];
+        var length = all.LastOrDefault(l => l.Seconds <= seconds) ?? all[0];
+        return length.Seconds < seconds && partFrames is int part && all.FirstOrDefault(l => l.Frames == part) is { } same ? same : length;
     }
+
+    /// <summary>True when a clip going on from the last second of one whose parts have these frames can be as long as one of them (and so be joined to it).</summary>
+    public static bool JoinsAfterLead(VideoModelKind model, int? partFrames) =>
+        partFrames is null || For(model).Any(l => TakesLead(model, l) && l.Frames == partFrames);
 
     /// <summary>The longest such clip, in seconds (7 for LTX-2.3).</summary>
     public static int MostWithLead(VideoModelKind model) => For(model).Where(l => TakesLead(model, l)).Max(l => l.Seconds);

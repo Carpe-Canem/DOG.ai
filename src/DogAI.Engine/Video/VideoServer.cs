@@ -228,6 +228,9 @@ public sealed class VideoServer : IVideoEngine, IDisposable
     public async Task PrepareAsync(VideoModel model, VideoRequest request, IProgress<VideoProgress>? progress, CancellationToken ct)
     {
         if (!request.Sound || LtxCheckpoints.SoundProblem(model) is null || model.CheckpointPath is not { } checkpoint) return;
+        // No sound file is written for a clip the engine would refuse anyway (M40 step 4, from the review).
+        if (_locator.Find() is { } engine && PictureEngine.LtxProblem(SdServerLocator.TagBeside(engine)) is { } old)
+            throw new VideoEngineException(old);
         progress?.Report(new VideoProgress(VideoStages.SoundFile));
         // <video>\checkpoints\.running\<copy>: the folder the checkpoint is named inside is two up, the root one more.
         var folder = Path.GetDirectoryName(Path.GetDirectoryName(model.DiffusionPath))!;

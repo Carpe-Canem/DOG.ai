@@ -46,8 +46,16 @@ public static class VideoSound
     /// <param name="carried">True when the clip goes on from that second (<see cref="VideoFrame.LeadFor"/> gives one).</param>
     public static string? FrameLine(VideoFrame? frame, bool soundOn, bool carried) =>
         frame is not { Continues: true } || !soundOn ? null
-        : carried ? $"This clip goes on from the last second of the clip before, so the sound carries on. It can be at most {VideoLengths.MostWithLead(VideoModelKind.Ltx23)} seconds long."
+        : carried ? $"The sound carries on from the clip before. This clip can be at most {VideoLengths.MostWithLead(VideoModelKind.Ltx23)} seconds long" +
+                    (VideoLengths.JoinsAfterLead(VideoModelKind.Ltx23, frame.Lead?.PartFrames) ? "." : ", so it can’t be joined to that one.")
+        : frame.Lead is not null ? OtherCheckpoint
         : "The clip before has no sound to go on from, so this clip’s sound starts anew.";
+
+    /// <summary>
+    /// Why a clip with sound doesn't carry it on (step 4, from the review): the clip before was made with another
+    /// checkpoint, and only a clip of the same checkpoint goes on from its sound.
+    /// </summary>
+    public const string OtherCheckpoint = "The clip before was made with another checkpoint, so this clip’s sound starts anew.";
 
     /// <summary>
     /// Said before Join when one of the two clips has sound and the other hasn't: the part without is silent in the
@@ -63,10 +71,14 @@ public static class VideoSound
     /// the clip's last second, or starts anew (a clip without sound data). Continue the clip leaves the Sound switch as it is.
     /// </summary>
     /// <param name="heldTo">The length the next clip is held to because it carries the sound on, or null when it keeps its own.</param>
-    public static string Continued(bool carries, int? heldTo) =>
+    /// <param name="otherCheckpoint">True when it has sound but was made with another checkpoint than the one chosen.</param>
+    public static string Continued(bool carries, int? heldTo, bool otherCheckpoint = false) =>
         carries
             ? " The next clip goes on from its last second, so the sound carries on." +
-              (heldTo is { } held ? $" A clip that does that is at most {VideoPanels.SecondsWords(held)} long." : "")
+              (heldTo is not { } held ? ""
+               : held < VideoLengths.MostWithLead(VideoModelKind.Ltx23) ? $" It’s held to {VideoPanels.SecondsWords(held)}, as long as one part of the clip before, so the two can be joined."
+               : $" A clip that does that is at most {VideoPanels.SecondsWords(held)} long.")
+            : otherCheckpoint ? " It was made with another checkpoint, so the next clip’s sound starts anew."
             : " It has no sound to go on from, so the next clip’s sound starts anew.";
 
     /// <summary>

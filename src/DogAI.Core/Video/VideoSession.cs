@@ -1154,7 +1154,8 @@ public static class VideoPanels
     /// <summary>The note on the Make tab after Make one like this.</summary>
     /// <param name="sameLoras">False when the LoRAs put back are not the clip's own list anymore (one is gone, or its files are matched another way now): Keep then gives the clip's seed, not the same clip.</param>
     /// <param name="leftOut">The LoRAs of the clip that are not used, by the names shown, each with whether its file is gone (else it was made for the other model).</param>
-    public static string PutBack(VideoLike like, bool betterOffered, bool sameLoras = true, IReadOnlyList<(string Name, bool Gone)>? leftOut = null)
+    /// <param name="soundPossible">False when the checkpoint put back holds no sound parts: a clip kept silent then can't be made with its sound (step 4, from the review).</param>
+    public static string PutBack(VideoLike like, bool betterOffered, bool sameLoras = true, IReadOnlyList<(string Name, bool Gone)>? leftOut = null, bool soundPossible = true)
     {
         var kind = VideoKinds.Of(like.Controls.Model);
         var things = new List<string> { "sentence" };
@@ -1170,7 +1171,7 @@ public static class VideoPanels
         // The seed is not put back (M28): it is offered, one press on Keep away.
         var keep = like.Seed >= 0 ? $" Press **Keep** under **Seed** for its own seed ({like.Seed.ToString(CultureInfo.InvariantCulture)})." : "";
         // A clip kept silent by a model that makes sound (M40 step 3) comes back with the same picture and its sound.
-        var left = LeftOut(leftOut) + (like.Sound == false && like.Seed >= 0 && !like.Joined && sameLoras && like.SameLength ? VideoSound.PutBackSilent : "");
+        var left = LeftOut(leftOut) + (like.Sound == false && soundPossible && like.Seed >= 0 && !like.Joined && sameLoras && like.SameLength ? VideoSound.PutBackSilent : "");
         // A video whose last piece was canceled has a length no model offers (M41): the nearest shorter is put back.
         var length = like.SameLength ? "" : $" **Length** is set to {SecondsWords(like.Controls.Seconds)}, the nearest length this model makes.";
         // A joined clip keeps only its last part's request (the owner's decision, 2026-11-18): that is what comes back.
@@ -1762,6 +1763,7 @@ public sealed record VideoContinue(string Sentence, VideoControls Controls, Vide
         if (lastFrame is null || lastFrame.Length == 0) return (null, VideoPanels.LastFrameUnread);
         var hasSound = VideoKinds.Of(made.Kind) is { HasSound: true };
         if (!hasSound || lead?.Problem(made.Width, made.Height) is not null) lead = null;
+        lead = lead is null ? null : lead with { PartFrames = made.Frames };
         var (frame, problem) = VideoFrame.Of(lastFrame, from, continues: true, ended, lead, made.Checkpoint);
         if (frame is null) return (null, "The clip’s last frame can’t start a clip: " + problem);
         if (frame.Width != made.Width || frame.Height != made.Height)
