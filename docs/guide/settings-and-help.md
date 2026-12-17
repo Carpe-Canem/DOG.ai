@@ -1,5 +1,5 @@
 <!-- covers: settings, settings/chats, settings/windows, settings/about -->
-<!-- sources: src/DogAI.UI/Pages/Settings.razor, src/DogAI.UI/Components/Library/WindowsSettings.razor, src/DogAI.Core/Settings/SettingsCatalog.cs, src/DogAI.Core/Chat/ThinkingLevel.cs -->
+<!-- sources: src/DogAI.UI/Pages/Settings.razor, src/DogAI.UI/Components/Library/WindowsSettings.razor, src/DogAI.Core/Settings/SettingsCatalog.cs, src/DogAI.Core/Chat/ThinkingLevel.cs, src/DogAI.UI/Components/SizeKeys.razor, src/DogAI.Core/Settings/InterfaceSize.cs -->
 # Settings, keys and when something goes wrong
 
 ## Settings
@@ -62,7 +62,11 @@ See [Privacy and backups](privacy-and-backups.md).
 
 ### Windows
 
-All three are off until you turn them on.
+**Interface size** draws everything in the window larger or smaller, from 90 % to 150 % (100 % at first).
+**Ctrl+=** and **Ctrl+−** change it too, **Ctrl+0** sets 100 %, and so does holding Ctrl while turning the mouse wheel.
+Each PC keeps its own size: a backup restored on another PC leaves that PC's size as it was.
+
+The three below are off until you turn them on.
 
 ![Settings, Windows](img/settings-and-help/settings-windows.png)
 
@@ -96,6 +100,7 @@ many connections it refused since it started:
 | **↑ ↓**, **Enter** | The jump box | Choose a result and open it. |
 | **Escape** | Anywhere | Closes what is open on top: a dialog, a menu, the jump box, the side panel on a small window. |
 | **Ctrl+L** | Anywhere, with the password lock on | Locks DOG.ai. |
+| **Ctrl+=**, **Ctrl+−**, **Ctrl+0** | Anywhere | Makes everything larger, smaller, or 100 % again (**Interface size**). |
 | **Ctrl+Space** (hold) | The box you type in, with a speech model | Listens while you hold it and writes down what you said. |
 | **Ctrl+Alt+Space** (hold) | Any program, once turned on in **Settings** › **Windows** | Types what you say where the cursor is. |
 | **Ctrl+Enter** | **Write it for me…** in Images and Video | Writes the prompt from your words. |

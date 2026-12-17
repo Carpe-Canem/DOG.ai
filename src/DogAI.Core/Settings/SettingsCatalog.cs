@@ -22,7 +22,7 @@ public static class SettingsCatalog
         new(Voice, "Voice", "Voices, speakers, microphone"),
         new(Pictures, "Pictures", "Checkpoint, size, quality, rating"),
         new(Privacy, "Privacy", "Password lock"),
-        new(Windows, "Windows", "Tray icon, talk anywhere"),
+        new(Windows, "Windows", "Interface size, tray icon, talk anywhere"),
         new(Backup, "Backup", "Back up and restore"),
         new(About, "About", "Version and folders"),
     ];
@@ -49,6 +49,7 @@ public static class SettingsCatalog
         new(Pictures, "rating-label", "Rating pictures aim for", "pictures rating general sensitive questionable explicit tags"),
         new(Pictures, "pictures-show-prompt", "Show me the prompt before drawing", "pictures prompt review edit"),
         new(Privacy, "set-lock", "Lock with a password", "password encrypt encryption lock recovery key windows hello idle ctrl+l"),
+        new(Windows, "set-interface-size", "Interface size", "zoom larger smaller bigger text scale scaling magnify ctrl+= ctrl+- ctrl+0 ctrl+scroll mouse wheel percent"),
         new(Windows, "set-tray", "Show DOG.ai in the notification area", "tray icon clock taskbar"),
         new(Windows, "set-close-to-tray", "Closing the window keeps DOG.ai running", "tray close minimize minimise background"),
         new(Windows, "set-dictate-anywhere", "Talk into any program", "ctrl+alt+space dictation global key type anywhere"),

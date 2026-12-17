@@ -44,7 +44,7 @@ public static class DatabaseBackup
     private const string FinishMarker = "finish-restore.txt";
 
     /// <summary>Settings that belong to this PC rather than to the data. A restore keeps this PC's values.</summary>
-    private static readonly string[] MachineSettings = ["ModelsDirectory", "ExtraModelFolders", "HfTokenProtected", "Microphone", "Speakers", "LastModelPath"];
+    private static readonly string[] MachineSettings = ["ModelsDirectory", "ExtraModelFolders", "HfTokenProtected", "Microphone", "Speakers", "LastModelPath", "InterfaceSize"];
 
     private static string StagingFolder(AppPaths paths) => Path.Combine(paths.Root, "restore");
     private static string SafetyFolder(AppPaths paths) => Path.Combine(paths.Root, "before-restore");

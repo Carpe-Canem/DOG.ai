@@ -4,6 +4,7 @@ using System.Windows.Interop;
 using DogAI.Core;
 using DogAI.Core.Appearance;
 using DogAI.Core.Net;
+using DogAI.Core.Settings;
 using DogAI.UI;
 using Microsoft.AspNetCore.Components.WebView;
 using Microsoft.AspNetCore.Components.WebView.Wpf;
@@ -73,6 +74,36 @@ public partial class MainWindow : Window
             jumpKey.Ask();
         };
 
+        // Interface size (Settings › Windows): the browser control's own page zoom, so everything is drawn at the larger
+        // size rather than stretched. Ctrl+scroll is the control's own and is followed (held to a size offered, then
+        // saved); Ctrl+= / Ctrl+− / Ctrl+0 come here first, as Ctrl+K does, and the page's listener (SizeKeys) is the
+        // second report of the same press.
+        var size = services.GetRequiredService<InterfaceSize>();
+        WebView.BlazorWebViewInitialized += (_, _) =>
+        {
+            if (WebView.WebView is not { } view) return;
+            view.ZoomFactor = size.Factor;
+            view.ZoomFactorChanged += (_, _) => FollowZoom(view, size);
+        };
+        size.Changed += () => Dispatcher.InvokeAsync(() =>
+        {
+            if (WebView.WebView is { } view && Math.Abs(view.ZoomFactor - size.Factor) > 0.001) view.ZoomFactor = size.Factor;
+        });
+        PreviewKeyDown += (_, e) =>
+        {
+            if (System.Windows.Input.Keyboard.Modifiers != System.Windows.Input.ModifierKeys.Control) return;
+            SizeKey? key = e.Key switch
+            {
+                System.Windows.Input.Key.OemPlus or System.Windows.Input.Key.Add => SizeKey.Larger,
+                System.Windows.Input.Key.OemMinus or System.Windows.Input.Key.Subtract => SizeKey.Smaller,
+                System.Windows.Input.Key.D0 or System.Windows.Input.Key.NumPad0 => SizeKey.Reset,
+                _ => null,
+            };
+            if (key is null) return;
+            e.Handled = true;
+            _ = size.PressAsync(key.Value, "window", DateTimeOffset.Now);
+        };
+
         SourceInitialized += (_, _) => ApplyTitleBar();
 
         WebView.Services = services;
@@ -110,6 +141,21 @@ public partial class MainWindow : Window
         core.NewWindowRequested += (_, e) => e.Handled = true;
         core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
         core.DownloadStarting += (_, e) => e.Cancel = true;
+    }
+
+    /// <summary>
+    /// The control's zoom changed (Ctrl+scroll, or DOG.ai setting it): a zoom between or beyond the sizes offered is put
+    /// back on the nearest one, and the size is saved. Setting it back raises this again, which then finds nothing to do.
+    /// </summary>
+    private static void FollowZoom(Microsoft.Web.WebView2.Wpf.WebView2 view, InterfaceSize size)
+    {
+        var percent = InterfaceSize.OfFactor(view.ZoomFactor);
+        if (Math.Abs(view.ZoomFactor - percent / 100.0) > 0.001)
+        {
+            view.ZoomFactor = percent / 100.0;
+            return;
+        }
+        if (percent != size.Percent) _ = size.SetAsync(percent);
     }
 
     /// <summary>Makes the Windows title bar dark to match the app.</summary>

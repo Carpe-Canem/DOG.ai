@@ -165,6 +165,7 @@ public partial class App : Application
             await _services.GetRequiredService<DogAI.Core.Video.VideoLoraCatalog>().LoadAsync();
             await _services.GetRequiredService<DogAI.Core.Video.VideoCheckpointNames>().LoadAsync();
             await _services.GetRequiredService<InterfaceMemory>().LoadAsync();
+            await _services.GetRequiredService<InterfaceSize>().LoadAsync();
             await _services.GetRequiredService<DogAI.Core.Voice.VoiceSpeeds>().LoadAsync();
 
             var window = new MainWindow(_services);
@@ -327,6 +328,7 @@ public partial class App : Application
         services.AddSingleton<DogAI.Core.Video.VideoSession>();
         services.AddSingleton<DogAI.Core.Video.VideoQueue>();
         services.AddSingleton(sp => new InterfaceMemory(sp.GetRequiredService<IDocumentStore>()));
+        services.AddSingleton(sp => new InterfaceSize(sp.GetRequiredService<ISettingsStore>()));
         services.AddSingleton<SidePanelDrawer>();
         services.AddSingleton<ReturnPlace>();
         services.AddSingleton<UnsavedForms>();

@@ -9,6 +9,7 @@
 @inject DogAI.Core.Stories.StoryOptions StoryOptions
 @inject ChatOptions ChatThinking
 @inject InterfaceMemory Memory
+@inject InterfaceSize Size
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 
@@ -136,6 +137,21 @@
 </div>
 
 <div class="settings" data-category="windows" hidden="@Hidden(SettingsCatalog.Windows)">
+    <section id="set-interface-size">
+        <GroupHead Level="3" Title="Interface size" IconName="size" />
+        <div class="voice-settings">
+            <label>
+                <span class="label-text">Size of everything in the window</span>
+                <select class="field" id="interface-size" @onchange="e => Size.SetAsync(int.TryParse(e.Value as string, out var p) ? p : InterfaceSize.Default)">
+                    @foreach (var step in InterfaceSize.Steps)
+                    {
+                        <option value="@step" selected="@(step == Size.Percent)">@InterfaceSize.Title(step)</option>
+                    }
+                </select>
+            </label>
+            <Hint Tip="Holding Ctrl and turning the mouse wheel changes it as well. Each PC keeps its own size, so a backup restored on another PC doesn’t change it there." About="interface size" id="interface-size-keys"><kbd>Ctrl+=</kbd> and <kbd>Ctrl+−</kbd> change it too. <kbd>Ctrl+0</kbd> sets 100 %.</Hint>
+        </div>
+    </section>
     <section>
         <GroupHead Level="3" Title="Windows" IconName="window" />
         <WindowsSettings />
@@ -189,7 +205,11 @@
     protected override async Task OnInitializedAsync()
     {
         _settings = await SettingsStore.LoadAsync();
+        Size.Changed += OnSize;
     }
+
+    // Ctrl+scroll and the size keys change the size while Settings is open: the list follows.
+    private void OnSize() => _ = InvokeAsync(StateHasChanged);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -222,6 +242,7 @@
 
     public void Dispose()
     {
+        Size.Changed -= OnSize;
         _ = _module?.DisposeAsync();
     }
 }

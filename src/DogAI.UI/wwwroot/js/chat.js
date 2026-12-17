@@ -173,6 +173,27 @@ export function unwatchLockKey(dotnet) {
   if (lockTarget === dotnet) lockTarget = null;
 }
 
+// Ctrl+= / Ctrl+- / Ctrl+0 change the interface size (Settings > Windows). The window usually sees these keys first
+// (MainWindow); this is the page's report of the same press, which InterfaceSize takes as one.
+let sizeTarget = null;
+export function watchSizeKeys(dotnet) {
+  sizeTarget = dotnet;
+  if (document._dogSizeKeys) return;
+  document._dogSizeKeys = true;
+  document.addEventListener('keydown', e => {
+    if (!sizeTarget || !e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+    const key = e.key === '+' || e.key === '=' ? 'Larger' : e.key === '-' ? 'Smaller' : e.key === '0' && !e.shiftKey ? 'Reset' : null;
+    if (!key) return;
+    e.preventDefault();
+    e.stopPropagation();
+    sizeTarget.invokeMethodAsync('Press', key);
+  }, true);
+}
+
+export function unwatchSizeKeys(dotnet) {
+  if (sizeTarget === dotnet) sizeTarget = null;
+}
+
 // Ctrl+K anywhere in DOG.ai opens the quick-jump box (JumpBox), and closes it again. While the box is open the
 // arrow keys choose a result, so they must not also move the caret in its text field.
 let jumpTarget = null;

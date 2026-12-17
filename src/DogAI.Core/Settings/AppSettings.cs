@@ -60,6 +60,10 @@ public sealed record AppSettings
     /// <summary>Hold Ctrl+Alt+Space in any program to talk, and what you say is typed there when you let go.</summary>
     public bool DictateAnywhere { get; init; }
 
+    /// <summary>Settings › Windows › Interface size, in percent (see <see cref="DogAI.Core.Settings.InterfaceSize"/>, which holds it to a size offered).
+    /// One of this PC's own settings: a restore keeps it.</summary>
+    public int InterfaceSize { get; init; } = 100;
+
     /// <summary>How long a thinking model may think in General chats. Null until the owner chooses: read it through
     /// <see cref="DogAI.Core.Chat.ThinkingLevels.General"/>, which then follows <see cref="GeneralThinking"/>.</summary>
     public DogAI.Core.Chat.ThinkingLevel? GeneralThinkingLevel { get; init; }
@@ -102,6 +106,7 @@ public sealed record AppSettings
         GeneralThinking == other.GeneralThinking && GeneralThinkingLevel == other.GeneralThinkingLevel &&
         RoleplayThinkingLevel == other.RoleplayThinkingLevel &&
         IdleLockMinutes == other.IdleLockMinutes && PlainExportNoted == other.PlainExportNoted &&
+        InterfaceSize == other.InterfaceSize &&
         ExtraModelFolders.SequenceEqual(other.ExtraModelFolders) &&
         DefaultModels.Count == other.DefaultModels.Count &&
         DefaultModels.All(kv => other.DefaultModels.TryGetValue(kv.Key, out var v) && v == kv.Value);
@@ -110,7 +115,7 @@ public sealed record AppSettings
         HashCode.Combine(ModelsDirectory, ContextLength, LastModelPath, IdleUnloadMinutes),
         HashCode.Combine(SpeechModel, SpeechLanguage, Microphone, Speakers, Voice, VoiceSpeed, ReadRepliesAloud, HandsFreeSensitivity),
         HashCode.Combine(TrayIcon, CloseToTray, DictateAnywhere, ModelsShowAll, ModelsFilter, StoryThinkingLevel, IdleLockMinutes, PlainExportNoted),
-        HashCode.Combine(GeneralThinking, GeneralThinkingLevel, RoleplayThinkingLevel));
+        HashCode.Combine(GeneralThinking, GeneralThinkingLevel, RoleplayThinkingLevel, InterfaceSize));
 
     /// <summary>Where voice models are kept: a "voice" folder inside the models folder.</summary>
     public string? VoiceFolder() => ModelsDirectory is null ? null : Path.Combine(ModelsDirectory, "voice");
