@@ -91,7 +91,7 @@ else
                     <Extra>
                         @if (_story.Dice)
                         {
-                            <label class="check small" title="Roll a 20-sided dice to decide how this action turns out"><input type="checkbox" @bind="_roll" /> Roll dice</label>
+                            <label class="check small" title="Roll a 20-sided dice for the outcome"><input type="checkbox" @bind="_roll" /> Roll dice</label>
                         }
                     </Extra>
                 </ChatComposer>
@@ -135,10 +135,10 @@ else
                 </div>
             }
             <div class="row">
-                <a class="btn" href="story/@_conversation.Id/setup" title="The premise, cast, world and style the model follows, and this story's settings">Story bible</a>
+                <a class="btn" href="story/@_conversation.Id/setup" title="Premise, cast, world, style and settings">Story bible</a>
                 @if (Interactive)
                 {
-                    <button class="btn" disabled="@(_tree.Count == 0)" @onclick="() => _map = true" title="Every path taken so far. Go back to any point.">Branch map</button>
+                    <button class="btn" disabled="@(_tree.Count == 0)" @onclick="() => _map = true" title="Every path so far">Branch map</button>
                 }
             </div>
         </SidePanel>
@@ -167,7 +167,7 @@ else
             <div class="row">
                 <button class="btn" disabled="@(_path.Count == 0)" @onclick="() => ExportAsync(ExportKind.Markdown)">Markdown</button>
                 <button class="btn" disabled="@(_path.Count == 0)" @onclick="() => ExportAsync(ExportKind.Html)">Web page</button>
-                <button class="btn" disabled="@(_path.Count == 0)" @onclick="() => ExportAsync(ExportKind.Epub)" title="An e-book for e-readers and reading apps">EPUB</button>
+                <button class="btn" disabled="@(_path.Count == 0)" @onclick="() => ExportAsync(ExportKind.Epub)" title="For e-readers and reading apps">EPUB</button>
             </div>
             @if (_saved is not null)
             {

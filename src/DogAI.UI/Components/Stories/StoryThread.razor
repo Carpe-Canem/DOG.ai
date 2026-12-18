@@ -38,7 +38,7 @@
                     <span class="turn-text">@(Interactive ? m.Content : m.Content.Length > 0 ? "Direction: " + m.Content : "No direction")</span>
                     @if (turn.Roll is { } roll)
                     {
-                        <span class="chip" title="A 20-sided dice decided how this went">Rolled @roll · @StoryPrompt.DiceLabel(roll)</span>
+                        <span class="chip" title="Decided by a 20-sided dice">Rolled @roll · @StoryPrompt.DiceLabel(roll)</span>
                     }
                     <span class="msg-actions">
                         @Versions(siblings, position, "Other things tried here")
@@ -55,7 +55,7 @@
             <div class="passage" data-id="@m.Id">
                 @if (PictureOf(m) is { } src)
                 {
-                    <button class="illustration" data-picture="@Illustrations.Shown(m)" title="Open the picture large" @onclick="() => _pics?.View(m)">
+                    <button class="illustration" data-picture="@Illustrations.Shown(m)" title="Open larger" @onclick="() => _pics?.View(m)">
                         <img src="@src" alt="Picture of this passage" />
                         <LetteringLayer Layer="@_pics?.LayerOf(m)" />
                     </button>
@@ -93,14 +93,14 @@
                                 <button class="illustrate" title="@(PictureOf(m) is null ? "Generate a picture of a moment in this passage" : "Generate another picture for this passage")"
                                         @onclick="() => _pics?.Illustrate(m)">@(PictureOf(m) is null ? "Illustrate" : "Regenerate picture")</button>
                             }
-                            <button disabled="@(!Engine.IsReady)" title="Write this passage again. The earlier version is kept." @onclick="() => Run(() => Chat.RegeneratePassageAsync(m.ConversationId, m.Id))">Rewrite</button>
+                            <button disabled="@(!Engine.IsReady)" title="Write it again. The old version stays." @onclick="() => Run(() => Chat.RegeneratePassageAsync(m.ConversationId, m.Id))">Rewrite</button>
                             @if (isLast && m.Content.Length > 0)
                             {
-                                <button disabled="@(!Engine.IsReady)" title="Carry on writing this passage" @onclick="() => Run(() => Chat.ContinuePassageAsync(m.ConversationId, m.Id))">Continue</button>
+                                <button disabled="@(!Engine.IsReady)" @onclick="() => Run(() => Chat.ContinuePassageAsync(m.ConversationId, m.Id))">Continue</button>
                             }
                             else if (!isLast)
                             {
-                                <button title="@(Interactive ? "Go back to this moment and choose again. The path you took stays on the map." : "Go back to here and write on from this point. What follows is kept as another version.")"
+                                <button title="@(Interactive ? "Go back and choose again. The map keeps your path." : "Write on from here. What follows stays as another version.")"
                                         @onclick="() => Run(() => Chat.GoToAsync(m.ConversationId, m.Id))">Go back to here</button>
                             }
                         }
@@ -143,7 +143,7 @@
                     var choice = choices[i];
                     <button class="choice" disabled="@(Chat.IsBusy || !Engine.IsReady)" @onclick="() => Run(() => Chat.ActAsync(last.ConversationId, choice.Text, choice.Risky))">
                         <b>@(i + 1)</b>
-                        <span>@choice.Text @if (choice.Risky && Info.Dice) { <span class="chip" title="This could go wrong: a dice roll decides">Dice roll</span> }</span>
+                        <span>@choice.Text @if (choice.Risky && Info.Dice) { <span class="chip" title="A dice roll decides">Dice roll</span> }</span>
                     </button>
                 }
             }

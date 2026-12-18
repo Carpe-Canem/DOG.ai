@@ -136,7 +136,7 @@
                             <span class="li-title">@character.Name</span>
                             <span class="li-sub">@StoryPrompt.RoleLabel(_s.Kind, link.Main)</span>
                         </span>
-                        <label class="check small" title="@(_s.Kind == StoryKind.Interactive ? "Tick to play this character yourself. Unticked, the narrator plays them." : "Tick if the story is told about this character.")">
+                        <label class="check small" title="@(_s.Kind == StoryKind.Interactive ? "Play this character yourself" : "The story is about this character")">
                             <input type="checkbox" checked="@link.Main" @onchange="e => SetMain(link, e.Value is true)" />
                             @(_s.Kind == StoryKind.Interactive ? "I play this character" : "Main character")
                         </label>
