@@ -3,10 +3,11 @@
 # Video
 
 **Video** makes short clips on your own graphics card, from a sentence or from a sentence and a picture to start from.
-This page describes the Wan 2.2 TI2V-5B model: clips of 2 to 5 seconds (set under **Length**) at 24 frames a
-second, without sound. It uses four files that **Models › Get models › Video** downloads together (see
-[Models](models.md)). Other video models can make longer clips, and LTX-2.3 can add sound. While a clip is made, the
-chat model is set aside. It comes back with your next message.
+DOG.ai has three video models, and you pick one under **Model** in the side panel. This page starts with Wan 2.2
+TI2V-5B, which makes clips of 2 to 5 seconds (set under **Length**) at 24 frames a second, without sound. It uses
+four files that **Models › Get models › Video** downloads together (see [Models](models.md)). [The other
+models](#the-other-models) come after it. While a clip is made, the chat model is set aside. It comes back with
+your next message.
 
 ## Create a clip
 
@@ -66,6 +67,57 @@ shows.
 
 Join works for clips made in the same session, and for a clip continued from a saved video. DOG.ai doesn’t remember
 which clip continued which once it closes, so join before you close it.
+
+## The other models
+
+**Model** lists every video model on this PC. **Models › Get models › Video** says which ones fit your graphics card
+before you download them.
+
+- **Wan 2.2 I2V 14B** makes a clip from a first frame and a sentence, in four steps, so it requires a first frame. It
+  has no **Quality** and no **Faster**. It makes 2 to 5 seconds in one go, and 6 to 15 seconds in pieces (below).
+  It's the better pick when a clip should follow its first frame closely. It takes the Wan 14B LoRAs.
+- **LTX-2.3** makes a clip from a sentence, with or without a first frame, in eight steps. It has no **Quality** and
+  no **Faster** either. It makes 2 to 8 seconds in one go and 10 to 15 seconds in pieces. DOG.ai downloads only
+  its text encoder, Gemma 3 12B. The model itself is a checkpoint you add: put its `.safetensors` file in the
+  checkpoints folder that **Models › Get models › Video** names, then press **Prepare** under
+  **Models › Installed › Video**. DOG.ai makes its own copy to run, which takes a few minutes and about as much disk
+  as the checkpoint. Each checkpoint is listed under **Model** by the name you give it with **Name…**. LTX-2.3
+  requires the picture engine DOG.ai installs, so press **Update** in **Models › Engines** if the page says so. It
+  takes LoRAs made for LTX-2.
+
+**Length** is a slider over what the chosen model can make, and its line says how long the clip takes on this PC.
+Past the longest clip a model makes in one go, DOG.ai makes the video in pieces of at most five seconds, each
+starting from the last frame of the one before, and joins them. You can cancel between pieces, and the pieces
+already made stay in the strip. The picture can soften a little at each join, as it does when you join clips by hand.
+
+## Sound
+
+LTX-2.3 can make sound to match the picture: actions, speech and music. **Enable sound** is on by default, in the
+**Sound** group, and it shows only for LTX-2.3 and only for a checkpoint that has sound parts. Describing the sound in
+your sentence helps. If you want speech, write what is said. The model sometimes adds music nobody asked for.
+
+A clip with sound plays with its sound, and **Export…** saves a WebM with the sound in it. A clip that continues
+another carries the sound on with it, and can be at most seven seconds. Saving a clip keeps its sound. **Write for
+me…** also writes the sound when it's on. The other two models make clips without sound.
+
+## Video LoRAs
+
+A video LoRA adds a motion, a look or a subject on top of a model. The **LoRAs** group in the side panel has a find
+box (search by name, group or trigger word), a strength for each LoRA in use, and the LoRA's trigger words, which you
+press to add them to the sentence. A LoRA works only with the model it was made for, and the page says so when you
+pick another one. For Wan 2.2 I2V 14B, a LoRA is often two files, one for each of its two models. DOG.ai pairs them by
+"high" and "low" in their names and shows them as one LoRA.
+
+Put the files in the video LoRAs folder. **Models › Installed › Video › LoRAs** lists them, with **Settings** to
+give one your own name, a group, trigger words and a strength, and a star for the ones you use most.
+
+## Several clips in a row
+
+**Add to queue** puts the clip you've set up in a line instead of making it now, and **Times** makes it several
+times. DOG.ai makes the queued clips one after another and, with **Save every finished clip** on, saves each one.
+**Stop after this clip** finishes the current clip and pauses, **Cancel clip** stops it at once, and leaving the
+Video page pauses the queue. The queue lives in memory, so closing or locking DOG.ai ends it. While it runs, the idle
+lock waits.
 
 ## Write for me
 

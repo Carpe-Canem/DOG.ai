@@ -131,7 +131,7 @@ public class GuideTests
     {
         var names = ModelsPlaces.Groups.SelectMany(g => g.Places).Select(p => ModelsPlaces.Name(p.Id))
             .Concat(ModelsPlaces.Groups.Select(g => $"Models › {g.Title}"))
-            .Concat([ModelsPlaces.LorasName, ModelsPlaces.TagsName, ModelsPlaces.PicturesName + " › Checkpoints"])
+            .Concat([ModelsPlaces.LorasName, ModelsPlaces.VideoLorasName, ModelsPlaces.TagsName, ModelsPlaces.PicturesName + " › Checkpoints"])
             .OrderByDescending(n => n.Length).ToList();
         foreach (var page in Pages())
             foreach (Match m in Regex.Matches(page.Text, "Models › "))

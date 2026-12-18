@@ -8,15 +8,20 @@ leaves it.
 
 ## Voice models
 
-Reading aloud works from the start with Windows’ own voices. Two kinds of download do more, both in
+Reading aloud works from the start with Windows’ own voices. Three kinds of download do more, all in
 **Models › Get models › Voice**:
 
 - **Listening:** a speech recognition model turns what you say into text. **Whisper large-v3 turbo** is the best pick
   (99 languages, fast on a graphics card). **Whisper small** and **Whisper base (English only)** are lighter.
   Without one, the microphone buttons don’t show.
 - **Voices** that sound far more natural than Windows’ own: **Kokoro v1.0** (54 voices: American and British English,
-  Spanish, French, Hindi, Italian, Japanese, Portuguese and Chinese) and a few single **Piper** voices. They run on the
-  processor.
+  Spanish, French, Hindi, Italian, Japanese, Portuguese and Chinese), a few single **Piper** voices, and
+  **Supertonic 3** (ten English voices, F1 to F5 and M1 to M5). They run on the processor.
+- **Voices that use the graphics card:** **Chatterbox Turbo** is a natural English voice. It stays loaded beside the
+  chat model while voices are in use, and gives its memory back after ten minutes unused. **Qwen3-TTS** is for
+  cloned voices (below). Both need the voice engine, which you install in **Models › Engines**. Every list says
+  "Uses the graphics card" beside them. If the card has no room, or a video is being made, another voice reads that
+  piece, and the chat says so.
 
 What is installed is in **Models › Installed › Voice**, where **Delete** removes a model:
 
@@ -50,6 +55,22 @@ The same buttons are in character chats, group chats and stories.
 
 To talk into any other program on the PC, turn on **Dictate anywhere** in **Settings** › **Windows**: hold
 **Ctrl+Alt+Space**, speak, let go, and DOG.ai types the words where the cursor is.
+
+## A voice's own speed
+
+**Speed** sets how fast voices speak. Every voice picker also has **Speed of this voice**, a slider for that voice
+alone, and **Use the general speed** takes it away again. **Per-voice speeds** in **Settings › Voice** lists every
+voice with its own speed. Most voices go from 0.5 to 2 times. Chatterbox and cloned voices go from 0.9 to 1.25 times,
+and Supertonic voices can't speak faster than a pace of about 1.4, though the slider goes higher.
+
+## Your voices
+
+**Your voices** in **Settings › Voice** are voices cloned from a clip of someone speaking. They need Qwen3-TTS from
+**Models › Get models › Voice** and the voice engine. Press **Create a voice…**, then record 5 to 30 seconds of the
+person speaking naturally in a quiet room, or choose a sound file. Give it a name, tick that the speaker has said
+yes, and save it. Copy only a voice you have the right to copy, such as your own. The clip is kept inside DOG.ai, and it
+goes with a backup and is locked with the rest when the lock is on. A cloned voice appears in every voice list under
+"Your voices", and **Listen** plays a sample.
 
 ## A voice for each character
 
