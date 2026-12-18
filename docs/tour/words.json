@@ -63,15 +63,6 @@
       ["#jump-input", "Press Ctrl+K anywhere and type a few letters of a chat, a character, a screen or a setting."],
       ["#jump-list", "The arrow keys choose and Enter opens. From three letters on, words inside your messages are found too."]
      ]
-    },
-    {
-     "shot": "looks",
-     "title": "Settings › Appearance",
-     "spots": [
-      ["#look-label", "DOG.ai has three looks: **Workbench**, **Fireside** and **Playhouse**. This tour shows Workbench, so in the others a few things sit elsewhere."],
-      ["#theme-label", "Pick Dark or Light, or Match Windows to follow your PC."],
-      ["#settings-search", "Type here to find any setting by its name."]
-     ]
     }
    ]
   },

@@ -176,33 +176,6 @@
       }
     ]
   },
-  "looks": {
-    "page": "finding-your-way",
-    "address": "settings/appearance",
-    "spots": [
-      {
-        "sel": "#settings-search",
-        "x": 0.0543,
-        "y": 0.0442,
-        "w": 0.161,
-        "h": 0.0382
-      },
-      {
-        "sel": "#look-label",
-        "x": 0.3312,
-        "y": 0.112,
-        "w": 0.5619,
-        "h": 0.0248
-      },
-      {
-        "sel": "#theme-label",
-        "x": 0.3312,
-        "y": 0.4652,
-        "w": 0.5619,
-        "h": 0.0248
-      }
-    ]
-  },
   "chat": {
     "page": "general-chat",
     "address": "general",

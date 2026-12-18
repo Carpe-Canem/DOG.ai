@@ -166,22 +166,7 @@
         "#jump-list"
       ]
     },
-    {
-      "name": "looks",
-      "page": "finding-your-way",
-      "folder": "made-up",
-      "address": "settings/appearance",
-      "width": 1400,
-      "height": 860,
-      "waitFor": "#settings-search",
-      "steps": [],
-      "spots": [
-        "#settings-search",
-        "#look-label",
-        "#theme-label"
-      ]
-    },
-    {
+        {
       "name": "chat",
       "page": "general-chat",
       "folder": "made-up",
