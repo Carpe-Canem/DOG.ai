@@ -191,7 +191,7 @@ public static class PictureLevels
     public static string Blurb(PictureQuality quality) => quality switch
     {
         PictureQuality.Draft => "Fast, for trying ideas.",
-        PictureQuality.Fine => "Enlarged and refined: slower, and small details can change.",
+        PictureQuality.Fine => "Enlarged and refined. It’s slower, and small details can change.",
         _ => "The checkpoint’s normal quality.",
     };
 

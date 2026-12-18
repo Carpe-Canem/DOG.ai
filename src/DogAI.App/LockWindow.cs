@@ -154,7 +154,7 @@ public sealed class LockWindow : Window
         _recoveryPanel.Children.Add(Spaced(Words(
             "Enter the recovery key you printed or wrote down when you turned the lock on, then choose a new password."), 20));
         _recoveryPanel.Children.Add(Spaced(Words(
-            "If you lose both the password and the recovery key, your data is gone for good: nobody can open it, not even DOG.ai.", muted: true), 8));
+            "If you lose both the password and the recovery key, your data is gone for good. Nobody can open it, not even DOG.ai.", muted: true), 8));
         _recoveryPanel.Children.Add(Spaced(Caption("Recovery key", _recoveryKey), 16));
         _recoveryPanel.Children.Add(Spaced(_recoveryKey, 6));
         _recoveryPanel.Children.Add(Spaced(Caption("New password", _newPassword), 12));
