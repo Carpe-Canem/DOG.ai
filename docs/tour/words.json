@@ -293,6 +293,17 @@
      ]
     },
     {
+     "shot": "video-sound",
+     "title": "Video › Create, with sound",
+     "spots": [
+      ["#video-model-pick", "LTX-2.3 is the model with sound. Its checkpoint is a file you add yourself, and it's listed here by the name you give it."],
+      ["#video-length-pick", "LTX-2.3 makes 2 to 8 seconds in one go. Longer videos are made in pieces."],
+      ["#video-sound-on", "**Enable sound** gives the clip sound to match the picture. It's on by default, and shows only for a checkpoint that has sound parts."],
+      ["#video-sound-about", "Describing the sound in your sentence helps. If you want speech, write what is said."],
+      ["#video-write", "**Write for me…** describes the sound too while sound is on."]
+     ]
+    },
+    {
      "shot": "kept-video",
      "title": "Video › Saved videos",
      "spots": [

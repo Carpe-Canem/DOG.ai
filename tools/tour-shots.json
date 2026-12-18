@@ -1306,6 +1306,60 @@
         "[data-download='chatterbox-turbo-GGUF']",
         "[data-download='Qwen3-TTS-12Hz-1.7B-Base-GGUF']"
       ]
+    },
+    {
+      "name": "video-sound",
+      "page": "video",
+      "folder": "made-up",
+      "address": "models/video",
+      "width": 1400,
+      "height": 860,
+      "waitFor": "#ltx-checkpoints",
+      "steps": [
+        {
+          "eval": "document.querySelector('#ltx-checkpoints [data-act=copy]').click(); 'prepare'"
+        },
+        {
+          "eval": "(async () => { for (let i = 0; i < 300; i++) { if (document.querySelector(\".ltx-checkpoint[data-state=ready]\")) return 'ready'; await new Promise(r => setTimeout(r, 200)); } return 'GUIDE-TIMEOUT copy'; })()"
+        },
+        {
+          "wait": 800
+        },
+        {
+          "eval": "Blazor.navigateTo('video'); 'to video'"
+        },
+        {
+          "eval": "(async () => { for (let i = 0; i < 300; i++) { if (document.querySelector(\"#video-prompt\")) return 'ready'; await new Promise(r => setTimeout(r, 200)); } return 'GUIDE-TIMEOUT video'; })()"
+        },
+        {
+          "wait": 2000
+        },
+        {
+          "eval": "(() => { const s = document.querySelector('#video-model-pick'); const o = [...s.options].find(o => (o.getAttribute('value') || '').startsWith('Ltx23')); if (!o) return 'GUIDE-TIMEOUT ltx option'; s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return 'picked'; })()"
+        },
+        {
+          "wait": 1800
+        },
+        {
+          "eval": "(() => { const e = document.querySelector('#video-prompt'); e.value = 'A fisherman on the pier mends a net. Gulls cry, waves slap the posts, and he hums quietly.'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return 'set'; })()"
+        },
+        {
+          "wait": 800
+        },
+        {
+          "eval": "[['video-model', true], ['video-length', true], ['video-sound', true], ['video-uses', false], ['video-shape', false], ['video-seed', false]].forEach(([id, open]) => { const b = document.querySelector('#fold-' + id); if (b && (b.getAttribute('aria-expanded') === 'true') !== open) b.click(); }); 'folds'"
+        },
+        {
+          "wait": 1000
+        }
+      ],
+      "spots": [
+        "#video-model-pick",
+        "#video-length-pick",
+        "#video-sound-on",
+        "#video-sound-about",
+        "#video-write"
+      ]
     }
   ]
 }
