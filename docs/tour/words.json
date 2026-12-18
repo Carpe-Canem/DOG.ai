@@ -401,7 +401,7 @@
      "spots": [
       ["#nav-settings", "Privacy and backups are in **Settings**."],
       ["#set-lock .btn.primary", "**Lock DOG.ai with a password…** encrypts everything DOG.ai keeps. From then on, DOG.ai asks for the password when it starts."],
-      ["#set-lock .warn", "Without the password and the recovery key, nobody can open your data again."]
+      ["#set-lock .warn", "If you lose both the password and the recovery key, your data can't be opened again, by anyone."]
      ]
     },
     {
