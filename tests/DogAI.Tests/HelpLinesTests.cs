@@ -179,7 +179,7 @@ public class HelpLinesTests
         Assert.Contains("<Warn>Links written by a model or found in a model card can point anywhere.</Warn>", Ui("Components/LinkGuard.razor"));
         Assert.Contains("<Warn>No model files in", Ui("Components/ModelPicker.razor"));
         Assert.Contains("<Warn Inline>That file isn’t on this PC anymore.</Warn>", Ui("Components/Library/AssistantPanel.razor"));
-        Assert.Contains("<Warn Inline>The original file has moved or been deleted", Ui("Components/Documents/PassageViewer.razor"));
+        Assert.Contains("<Warn Inline>The original file moved or was deleted", Ui("Components/Documents/PassageViewer.razor"));
         Assert.Contains("<Warn>None yet. Documents can’t be searched until there is one.</Warn>", Ui("Components/Documents/SearchModelPanel.razor"));
         Assert.Contains("<Warn Inline>No model yet, so the microphone can’t be used.", Ui("Components/Voice/VoiceSettings.razor"));
         Assert.Contains("<Warn Inline>Load a model first", Ui("Pages/CharacterEditor.razor"));

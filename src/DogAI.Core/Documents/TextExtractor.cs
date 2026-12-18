@@ -69,7 +69,7 @@ public static class TextExtractor
         if (result.Text.Length > MaxChars) throw new DocumentReadException("This file has more than 20 million characters of text, the most DOG.ai reads.");
         if (result.Text.Trim().Length == 0)
             throw new DocumentReadException(result.Kind == "pdf"
-                ? "This PDF has no text in it. It’s probably scanned pages (pictures of text), which DOG.ai can’t read."
+                ? "This PDF has no text. It’s probably scanned pages, which DOG.ai can’t read."
                 : "This file has no text in it.");
         return result;
     }

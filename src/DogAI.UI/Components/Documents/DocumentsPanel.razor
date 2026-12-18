@@ -37,7 +37,7 @@
             <label class="check"><input type="checkbox" checked="@_attached.Contains(c.Id)" @onchange="e => ToggleAsync(c.Id, e.Value is true)" /> @c.Name <span class="small doc-count">(@Count(c.Id))</span></label>
         }
     }
-    <p class="small panel-link"><a class="link-text" href="general/documents">@(_collections.Count > 0 ? "Manage collections" : "Make a collection")</a>@(_collections.Count > 0 ? "" : " to share documents between chats.")</p>
+    <p class="small panel-link"><a class="link-text" href="general/documents">@(_collections.Count > 0 ? "Manage collections" : "Create a collection")</a>@(_collections.Count > 0 ? "" : " to share documents between chats.")</p>
 
     @if (HasDocuments && _model is null)
     {

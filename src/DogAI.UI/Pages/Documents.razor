@@ -35,7 +35,7 @@
 @if (_collection is not { } collection)
 {
     <EmptyState IconName="general" Title="Collections">
-        A set of files that any chat or story can search.<span class="hint-tail"> <InfoButton About="collections">Such as manuals, notes or a story's world. Make one here, then tick it under <UiName>Documents</UiName> in a chat's side panel.
+        A set of files that any chat or story can search.<span class="hint-tail"> <InfoButton About="collections">Such as manuals, notes or a story's world. Create one here, then tick it under <UiName>Documents</UiName> in a chat's side panel.
         For files only one chat needs, use <UiName>Add files</UiName> in that chat.</InfoButton></span>
         <span class="row center-row empty-action"><button class="btn primary" @onclick="CreateAsync">New collection</button></span>
     </EmptyState>
@@ -139,8 +139,8 @@ else
 <AsideRegion Place="documents" Hideable="false" Title="Documents">
     <SearchModelPanel />
     <Fold Id="documents-how" IconName="info" Title="How it works" Summary="Everything stays on this PC" OpenByDefault="false" Level="4" Class="panel side-panel">
-        <p class="small how-text">DOG.ai cuts each file into passages of a few hundred words. The document search model turns each passage, once, into numbers that capture its meaning.</p>
-        <p class="small how-text">When you send a message, the passages closest to it in meaning, or sharing its rare words, are sent to the model with your message. General chats cite them as [1], [2]. Press a number to see the passage in its file.</p>
+        <p class="small how-text">DOG.ai splits each file into passages of a few hundred words. The document search model turns each one into numbers that capture its meaning, just once.</p>
+        <p class="small how-text">When you send a message, DOG.ai sends the passages closest to it in meaning, or sharing its rare words, along with it. General chats cite them as [1], [2]. Press a number to see the passage in its file.</p>
         <p class="small how-text">Everything stays on this PC.</p>
     </Fold>
 </AsideRegion>
