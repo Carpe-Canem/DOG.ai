@@ -1220,5 +1220,100 @@
         "h": 0.0382
       }
     ]
+  },
+  "video-queue": {
+    "page": "video",
+    "address": "images/kept",
+    "spots": [
+      {
+        "sel": "#video-queue-times",
+        "x": 0.5612,
+        "y": 0.6747,
+        "w": 0.031,
+        "h": 0.0308
+      },
+      {
+        "sel": "#video-queue-add",
+        "x": 0.5966,
+        "y": 0.671,
+        "w": 0.0744,
+        "h": 0.0382
+      },
+      {
+        "sel": "#video-queue-list",
+        "x": 0.1069,
+        "y": 0.7666,
+        "w": 0.6248,
+        "h": 0.0733
+      },
+      {
+        "sel": "#video-queue-keep",
+        "x": 0.3709,
+        "y": 0.8607,
+        "w": 0.0093,
+        "h": 0.0151
+      },
+      {
+        "sel": "#video-queue-start",
+        "x": 0.5921,
+        "y": 0.8491,
+        "w": 0.0667,
+        "h": 0.0382
+      }
+    ]
+  },
+  "get-anima": {
+    "page": "models",
+    "address": "models/get-pictures",
+    "spots": [
+      {
+        "sel": "#anima-downloads",
+        "x": 0.2386,
+        "y": 0.4866,
+        "w": 0.529,
+        "h": 0.4466
+      },
+      {
+        "sel": "#anima-license",
+        "x": 0.2386,
+        "y": 0.5227,
+        "w": 0.529,
+        "h": 0.0193
+      },
+      {
+        "sel": "#anima-shared",
+        "x": 0.2386,
+        "y": 0.5419,
+        "w": 0.529,
+        "h": 0.2006
+      }
+    ]
+  },
+  "get-voice": {
+    "page": "voice",
+    "address": "models/get-voice",
+    "spots": [
+      {
+        "sel": "[data-download='sherpa-onnx-supertonic-3-tts-int8-2026-05-11']",
+        "x": 0.2386,
+        "y": 0.6147,
+        "w": 0.54,
+        "h": 0.086
+      },
+      {
+        "sel": "[data-download='chatterbox-turbo-GGUF']",
+        "x": 0.2386,
+        "y": 0.71,
+        "w": 0.54,
+        "h": 0.1053
+      },
+      {
+        "sel": "[data-download='Qwen3-TTS-12Hz-1.7B-Base-GGUF']",
+        "x": 0.2386,
+        "y": 0.8246,
+        "w": 0.54,
+        "h": 0.1053
+      }
+    ]
   }
 }

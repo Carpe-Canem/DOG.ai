@@ -282,6 +282,17 @@
      ]
     },
     {
+     "shot": "video-queue",
+     "title": "Video › Create, with a queue",
+     "spots": [
+      ["#video-queue-times", "**Times** says how many copies of the clip to line up."],
+      ["#video-queue-add", "**Add to queue** lines the clip up instead of making it now. Change the sentence and add another."],
+      ["#video-queue-list", "The queue lists each clip with its model, shape and length. The arrows change the order, and × takes one out."],
+      ["#video-queue-keep", "With the tick box on, each finished clip goes to **Saved videos** as soon as it's done."],
+      ["#video-queue-start", "**Start queue** makes the clips one after another. It goes on while you're away."]
+     ]
+    },
+    {
      "shot": "kept-video",
      "title": "Video › Saved videos",
      "spots": [
@@ -310,6 +321,15 @@
      ]
     },
     {
+     "shot": "get-voice",
+     "title": "Models › Get models › Voice",
+     "spots": [
+      ["[data-download='sherpa-onnx-supertonic-3-tts-int8-2026-05-11']", "Supertonic 3 has ten English voices. It runs on the processor, so it's quick without a graphics card."],
+      ["[data-download='chatterbox-turbo-GGUF']", "Chatterbox Turbo is one very natural English voice. It runs on the graphics card beside the chat model."],
+      ["[data-download='Qwen3-TTS-12Hz-1.7B-Base-GGUF']", "Qwen3-TTS makes cloned voices from a short clip of someone speaking. You create them under **Your voices** in **Settings › Voice**."]
+     ]
+    },
+    {
      "shot": "voice-buttons",
      "title": "The message box",
      "spots": [
@@ -333,6 +353,15 @@
       ["#kind-qwen-image", "Besides checkpoints, **Pictures** offers models that write words. Qwen-Image-2512 puts titles, signs and speech bubbles into a picture."],
       ["#kind-qwen-image-fit", "This line says whether the model fits this PC and what it requires."],
       ["#kind-optional-label", "Optional models haven't been fully tested. You can still try them, and each one names its license."]
+     ]
+    },
+    {
+     "shot": "get-anima",
+     "title": "Models › Get models › Pictures",
+     "spots": [
+      ["#anima-downloads", "Anima checkpoints read tags, sentences or both. They're anime and illustration models."],
+      ["#anima-license", "Anima's license is for non-commercial use only. The pictures it makes are yours to use for anything."],
+      ["#anima-shared", "Every Anima checkpoint draws with these two shared files. DOG.ai downloads them once."]
      ]
     },
     {

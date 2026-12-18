@@ -1184,6 +1184,128 @@
           "wait": 1200
         }
       ]
+    },
+    {
+      "name": "video-queue",
+      "page": "video",
+      "folder": "made-up",
+      "address": "images/kept",
+      "width": 1400,
+      "height": 860,
+      "waitFor": ".kept-item",
+      "steps": [
+        {
+          "eval": "document.querySelector(\".kept-item[title*='lighthouse']\").click(); 'clicked'"
+        },
+        {
+          "eval": "(async () => { for (let i = 0; i < 150; i++) { if (document.querySelector(\"#kept-animate\")) return 'ready'; await new Promise(r => setTimeout(r, 200)); } return 'GUIDE-TIMEOUT ' + \"#kept-animate\"; })()"
+        },
+        {
+          "wait": 800
+        },
+        {
+          "eval": "document.querySelector(\"#kept-animate\").click(); 'clicked'"
+        },
+        {
+          "eval": "(async () => { for (let i = 0; i < 150; i++) { if (document.querySelector(\"#video-prompt\")) return 'ready'; await new Promise(r => setTimeout(r, 200)); } return 'GUIDE-TIMEOUT ' + \"#video-prompt\"; })()"
+        },
+        {
+          "wait": 2000
+        },
+        {
+          "eval": "(() => { const e = document.querySelector(\"#video-prompt\"); e.value = \"Small waves roll into the harbor at sunrise and a moored sailboat rocks gently, as the camera slowly pushes in.\"; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return 'set'; })()"
+        },
+        {
+          "wait": 800
+        },
+        {
+          "eval": "(() => { const s = document.querySelector(\"#video-model-pick\"); const o = [...s.options].find(o => o.text.trim().startsWith(\"Wan 2.2 I2V 14B\")); if (!o) return 'GUIDE-TIMEOUT option ' + \"Wan 2.2 I2V 14B\"; s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return 'picked ' + o.value; })()"
+        },
+        {
+          "wait": 1500
+        },
+        {
+          "eval": "[[\"video-model\", true], [\"video-length\", true], [\"video-uses\", true], [\"video-seed\", false]].forEach(([id, open]) => { const b = document.querySelector('#fold-' + id); if (b && (b.getAttribute('aria-expanded') === 'true') !== open) b.click(); }); 'folds'"
+        },
+        {
+          "wait": 600
+        },
+        {
+          "eval": "(() => { const t = document.querySelector('#video-queue-times'); if (t) { t.value = '1'; t.dispatchEvent(new Event('input', { bubbles: true })); t.dispatchEvent(new Event('change', { bubbles: true })); } document.querySelector('#video-queue-add').click(); return 'added'; })()"
+        },
+        {
+          "wait": 900
+        },
+        {
+          "eval": "(() => { const e = document.querySelector('#video-prompt'); e.value = 'The lighthouse beam sweeps across the water as evening falls.'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); const t = document.querySelector('#video-queue-times'); t.value = '3'; t.dispatchEvent(new Event('input', { bubbles: true })); t.dispatchEvent(new Event('change', { bubbles: true })); return 'set'; })()"
+        },
+        {
+          "wait": 800
+        },
+        {
+          "eval": "document.querySelector('#video-queue-add').click(); 'added again'"
+        },
+        {
+          "wait": 1200
+        }
+      ],
+      "spots": [
+        "#video-queue-times",
+        "#video-queue-add",
+        "#video-queue-list",
+        "#video-queue-keep",
+        "#video-queue-start"
+      ]
+    },
+    {
+      "name": "get-anima",
+      "page": "models",
+      "folder": "made-up",
+      "address": "models/get-pictures",
+      "width": 1400,
+      "height": 860,
+      "waitFor": "#anima-downloads",
+      "steps": [
+        {
+          "wait": 1500
+        },
+        {
+          "eval": "document.querySelector('#anima-downloads').scrollIntoView({ block: 'start' }); 'anima'"
+        },
+        {
+          "wait": 600
+        }
+      ],
+      "spots": [
+        "#anima-downloads",
+        "#anima-license",
+        "#anima-shared"
+      ]
+    },
+    {
+      "name": "get-voice",
+      "page": "voice",
+      "folder": "made-up",
+      "address": "models/get-voice",
+      "width": 1400,
+      "height": 860,
+      "waitFor": "[data-download='chatterbox-turbo-GGUF']",
+      "steps": [
+        {
+          "wait": 1500
+        },
+        {
+          "eval": "document.querySelector(\"[data-download='sherpa-onnx-supertonic-3-tts-int8-2026-05-11']\").scrollIntoView({ block: 'start' }); document.querySelectorAll(\"[data-download^='vits-piper']\").forEach(e => e.remove()); 'voices'"
+        },
+        {
+          "wait": 600
+        }
+      ],
+      "spots": [
+        "[data-download='sherpa-onnx-supertonic-3-tts-int8-2026-05-11']",
+        "[data-download='chatterbox-turbo-GGUF']",
+        "[data-download='Qwen3-TTS-12Hz-1.7B-Base-GGUF']"
+      ]
     }
   ]
 }
