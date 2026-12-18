@@ -33,7 +33,7 @@
                     <img id="writer-picture-thumb" src="@looked.Src" alt="The picture the model looks at" width="@looked.Width" height="@looked.Height" />
                     <div class="writer-picture-facts">
                         <span id="writer-picture-from">@looked.From · @looked.Width × @looked.Height</span>
-                        <button type="button" class="btn" id="writer-picture-forget" disabled="@Working" title="Let this picture go" @onclick="() => Session.Look(null)">Let it go</button>
+                        <button type="button" class="btn" id="writer-picture-forget" disabled="@Working" title="Forget this picture" @onclick="() => Session.Look(null)">Let it go</button>
                     </div>
                 }
                 else
@@ -103,9 +103,9 @@
                     <p class="small" id="writer-notes">@notes</p>
                 }
                 <div class="row">
-                    <button class="btn primary" id="writer-add" disabled="@string.IsNullOrWhiteSpace(Prompt)" title="After what is in the prompt box, with a comma"
+                    <button class="btn primary" id="writer-add" disabled="@string.IsNullOrWhiteSpace(Prompt)"
                             @onclick="() => PutAsync(replace: false)">Add after the prompt</button>
-                    <button class="btn" id="writer-replace" title="In place of what is in the prompt box" @onclick="() => PutAsync(replace: true)">Replace the prompt</button>
+                    <button class="btn" id="writer-replace" title="Replaces what’s in the prompt box" @onclick="() => PutAsync(replace: true)">Replace the prompt</button>
                 </div>
                 <Hint>The negative prompt stays as it is.</Hint>
             </div>

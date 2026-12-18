@@ -73,7 +73,7 @@
                     var start = Saved.Start?.Id == saved.Id;
                     <div class="saved-item" data-saved="@saved.Id">
                         <div class="saved-text">
-                            <span class="saved-name">@saved.Name @if (start) {<span class="chip" title="The boxes start with this after DOG.ai starts">Start with this</span>}</span>
+                            <span class="saved-name">@saved.Name @if (start) {<span class="chip" title="Fills the boxes when DOG.ai starts">Start with this</span>}</span>
                             <span class="small saved-line">@Line(saved.Prompt)</span>
                             @if (saved.Negative.Length > 0)
                             {
@@ -81,8 +81,8 @@
                             }
                         </div>
                         <div class="saved-acts">
-                            <button class="btn" data-act="replace" title="Put this in the boxes in place of what is typed" @onclick="() => PutAsync(SavedPicturePrompts.Replace(saved))">Replace</button>
-                            <button class="btn" data-act="add" title="Add this after what is typed, with a comma" @onclick="() => PutAsync(SavedPicturePrompts.Add(Prompt, Negative, saved))">Add</button>
+                            <button class="btn" data-act="replace" title="Replaces what’s typed" @onclick="() => PutAsync(SavedPicturePrompts.Replace(saved))">Replace</button>
+                            <button class="btn" data-act="add" title="Adds after what’s typed" @onclick="() => PutAsync(SavedPicturePrompts.Add(Prompt, Negative, saved))">Add</button>
                             <MoreMenu Label="@($"More for {saved.Name}")">
                                 <button class="menu-item" data-act="edit" @onclick="() => { _edit = saved; _error = null; _confirmDelete = false; }">Edit…</button>
                                 @if (start)

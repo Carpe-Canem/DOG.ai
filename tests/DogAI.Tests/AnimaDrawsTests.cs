@@ -143,8 +143,8 @@ public class AnimaDrawsTests
         Assert.Contains("ImagesDraw.Fitting(controls, _checkpoint.Verdict", images);
         // LoRAs on this PC, none of this kind: a line, not a finder with nothing in it.
         Assert.Contains("id=\"images-loras-none-fit\"", images);
-        Assert.Equal("None of your LoRAs was made for Anima checkpoints.", ImagesPanels.NoLorasFit(anima: true));
-        Assert.Equal("None of your LoRAs was made for SDXL checkpoints.", ImagesPanels.NoLorasFit(anima: false));
+        Assert.Equal("None of your LoRAs work with Anima checkpoints.", ImagesPanels.NoLorasFit(anima: true));
+        Assert.Equal("None of your LoRAs work with SDXL checkpoints.", ImagesPanels.NoLorasFit(anima: false));
     }
 
     // ---- The Looks box ----

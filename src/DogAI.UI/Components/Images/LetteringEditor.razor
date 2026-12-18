@@ -24,10 +24,10 @@
         </div>
         <div class="lettering-side">
             <div class="row lettering-tools">
-                <button class="btn" id="lettering-find" disabled="@Busy" title="Look for empty bubbles the picture drew, and use them"
+                <button class="btn" id="lettering-find" disabled="@Busy" title="Uses empty bubbles the picture already has"
                         @onclick="FindAsync">Find bubbles</button>
                 <button class="btn" id="lettering-add-bubbles" disabled="@(Busy || Full)"
-                        title="@(People.Count > 0 ? "Add a speech bubble for each speaker, along the top" : "Add a speech bubble along the top")"
+                        title="@(People.Count > 0 ? "One bubble per speaker, along the top" : "One bubble along the top")"
                         @onclick="AddBubbles">Add bubbles</button>
                 <select class="field" id="lettering-add" aria-label="Add a piece" disabled="@(Busy || Full)" @bind="_addChoice" @bind:after="AddKind">
                     <option value="">Add…</option>
@@ -37,14 +37,14 @@
                     }
                 </select>
             </div>
-            <Hint id="lettering-help" About="moving bubbles" Tip="Drag the round handle at the end of a tail to point it at the speaker. The arrow keys move the chosen bubble too.">Drag a bubble to move it, or a corner to resize it.</Hint>
+            <Hint id="lettering-help" About="moving bubbles" Tip="Drag the round handle on a tail to point it at the speaker. Arrow keys move the chosen bubble.">Drag a bubble to move it, or a corner to resize it.</Hint>
             @if (Passage is not null && People.Count > 0)
             {
                 <div class="row lettering-write">
                     @if (_writing is null)
                     {
                         <button class="btn primary" id="lettering-write" disabled="@(Busy || Chat.IsBusy)"
-                                title="@(Chat.IsBusy ? "Wait for the reply to finish." : $"The chat model fills two bubbles from the {What}")"
+                                title="@(Chat.IsBusy ? "Wait for the reply to finish." : $"Fills two bubbles from the {What}")"
                                 @onclick="WriteAsync">Write the lines</button>
                     }
                     else
@@ -52,7 +52,7 @@
                         <button class="btn" id="lettering-write-stop" @onclick="() => _writing?.Cancel()">Stop</button>
                     }
                 </div>
-                <Hint id="lettering-write-help" Tip="@($"DOG.ai fills empty bubbles first, then bubbles with lines the chat model wrote. Words you typed yourself stay as they are. When the {What} has spoken lines, the model shortens them to fit. When it has none, the model writes new ones.")" About="Write the lines">It fills two bubbles at a time. Your own words stay.</Hint>
+                <Hint id="lettering-write-help" Tip="@($"DOG.ai fills empty bubbles first, then bubbles with lines the chat model wrote. Words you typed yourself stay as they are. When the {What} has spoken lines, the model shortens them to fit. When it has none, the model writes new ones.")" About="Write the lines">It fills up to two empty bubbles. Your own words stay.</Hint>
             }
             else
             {
@@ -127,11 +127,11 @@
                     }
                     else if (Fit(_selected) == "small")
                     {
-                        <Warn id="lettering-small">The words only fit at a size that’s hard to read. Make the bubble larger, or shorten them.</Warn>
+                        <Warn id="lettering-small">The words only fit at a hard-to-read size. Enlarge the bubble or shorten them.</Warn>
                     }
                     @if (piece.Shape == LetteringShape.Found)
                     {
-                        <Hint id="lettering-found">The picture drew this bubble, so it stays where it is. DOG.ai paints its inside white.</Hint>
+                        <Hint id="lettering-found">This bubble is part of the picture, so it stays put. DOG.ai paints its inside white.</Hint>
                     }
                     @if (Speakers.Count > 0 && LetteringEdit.IsBubble(piece.Kind))
                     {
@@ -187,7 +187,7 @@
         <button class="btn" id="lettering-cancel" @onclick="CloseAsync">Cancel</button>
         @if (_layer.Pieces.Count > 0)
         {
-            <button class="btn" id="lettering-clear" disabled="@Busy" title="Take every piece of lettering off this picture (Save to keep that)" @onclick="ClearAll">Remove all</button>
+            <button class="btn" id="lettering-clear" disabled="@Busy" title="Removes all text and bubbles until you save" @onclick="ClearAll">Remove all</button>
         }
     </div>
 </Modal>

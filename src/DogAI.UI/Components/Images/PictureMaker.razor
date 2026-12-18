@@ -40,7 +40,7 @@
             <label class="inline-field maker-checkpoint">
                 Checkpoint
                 <select class="field" id="maker-checkpoint" @onchange="ChooseCheckpoint" disabled="@(Busy || _review is not null)"
-                        title="The next Generate or New idea uses this model until DOG.ai closes or is locked. Tries already made keep their own.">
+                        title="Used for new tries until DOG.ai closes or locks">
                     @if (_kind is null && _checkpoint is null)
                     {
                         <option value="" selected>Pick one…</option>
@@ -95,7 +95,7 @@
             {
                 <label class="inline-field">
                     @BubbleRoom.Label
-                    <select class="field" id="maker-bubbles" @bind="_bubbles" disabled="@(Busy || _review is not null)" title="@ScreenNames.Plain(BubbleRoom.About)">
+                    <select class="field" id="maker-bubbles" @bind="_bubbles" disabled="@(Busy || _review is not null)" title="Leaves empty bubbles to fill in later">
                         @foreach (var b in Enum.GetValues<BubbleChoice>())
                         {
                             <option value="@b">@BubbleRoom.Name(b)</option>
@@ -164,17 +164,17 @@
             else
             {
                 <button class="btn @(_tries.All.Count == 0 ? "primary" : "")" id="maker-draw" disabled="@(Chat.IsBusy || _review is not null || (_kind is null && _checkpoint is null))"
-                        title="The chat model plans a picture from what’s written about them, then DOG.ai draws it" @onclick="PlanAsync">
+                        @onclick="PlanAsync">
                     @(_tries.All.Count == 0 ? "Generate" : "New idea")
                 </button>
                 @if (Selected is { } like)
                 {
-                    <button class="btn" id="maker-again" disabled="@(_review is not null || !Installed(like))" title="Generate the same prompt with a new seed, for another take side by side"
+                    <button class="btn" id="maker-again" disabled="@(_review is not null || !Installed(like))" title="Same prompt, new seed"
                             @onclick="() => TryAgainAsync(like)">Try again</button>
                     @if (like.Kind is null && PictureLevels.CanMakeLarger(like.Quality))
                     {
                         <button class="btn" id="maker-larger" disabled="@(_review is not null || !Installed(like))"
-                                title="Generate the same picture larger from its seed. The layout stays and the detail grows. Small things can change."
+                                title="Same picture, larger. Small details can change"
                                 @onclick="() => MakeLargerAsync(like)">Larger</button>
                     }
                 }
@@ -253,7 +253,7 @@
             @if (_editing && !Busy)
             {
                 <div class="maker-edit" id="maker-edit-box">
-                    <Hint About="edit and regenerate" Tip="With the seed kept, changing only the quality keeps the picture and draws it faster or finer. Changing the shape or the prompt changes more. A new seed gives another take on it. The picture you started from stays as it is until you use another one.">DOG.ai draws it as a new try. <UiName>Same seed</UiName> under <UiName>Seed</UiName> keeps the picture close.</Hint>
+                    <Hint About="edit and regenerate" Tip="With the seed kept, changing only the quality keeps the picture and makes it faster or finer. Changing the shape or the prompt changes more. A new seed gives another take. The picture you started from stays as it is until you use another one.">DOG.ai makes it as a new try. <UiName>Same seed</UiName> under <UiName>Seed</UiName> keeps the picture close.</Hint>
                     <label class="field-block">
                         <span class="field-label">Prompt</span>
                         <textarea class="field" id="maker-edit-prompt" rows="4" @bind="_editPrompt"></textarea>

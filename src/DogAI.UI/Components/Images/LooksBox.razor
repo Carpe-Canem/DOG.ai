@@ -33,7 +33,7 @@
         else
         {
             <button class="btn" id="looks-draft" disabled="@(Chat.IsBusy || string.IsNullOrWhiteSpace(About))"
-                    title="The loaded chat model reads the description and writes the looks for you to change" @onclick="() => DraftAsync(fromPortrait: false)">From description</button>
+                    @onclick="() => DraftAsync(fromPortrait: false)">From description</button>
             <button class="btn" id="looks-from-portrait" disabled="@(Chat.IsBusy || Portrait is null || CannotSee() is not null)"
                     title="@PortraitLooks.Title" @onclick="() => DraftAsync(fromPortrait: true)">@PortraitLooks.Button</button>
             @if (Chat.IsBusy)

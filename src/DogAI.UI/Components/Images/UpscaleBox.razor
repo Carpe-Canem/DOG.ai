@@ -23,8 +23,8 @@
                 <div class="notice bad" id="upscale-error"><span><Marked Text="@(keepError)" /></span></div>
             }
             <div class="row upscale-row">
-                <button class="btn primary" id="upscale-keep" disabled="@_keeping" title="Save as a new picture" @onclick="KeepAsync">Save</button>
-                <button class="btn" id="upscale-discard" disabled="@_keeping" title="Close without saving. Nothing was saved." @onclick="OnClose">Discard</button>
+                <button class="btn primary" id="upscale-keep" disabled="@_keeping" @onclick="KeepAsync">Save</button>
+                <button class="btn" id="upscale-discard" disabled="@_keeping" @onclick="OnClose">Discard</button>
             </div>
             <Hint>Nothing is saved until you press <UiName>Save</UiName>. The original stays as it is.</Hint>
         }

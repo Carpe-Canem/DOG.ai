@@ -35,7 +35,7 @@ public static class LetteringSave
 
     /// <summary>The title of <b>Save as a file…</b>: what it writes.</summary>
     public static string SaveTitle(bool lettered) =>
-        lettered ? "Save this picture with its lettering as a PNG file" : "Save this picture as a WebP file";
+        lettered ? "Export as PNG, with text" : "Export as WebP";
 
-    public const string CleanTitle = "Save the picture alone, without its lettering, as a WebP file";
+    public const string CleanTitle = "Export as WebP, without text";
 }

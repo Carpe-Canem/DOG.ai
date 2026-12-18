@@ -379,7 +379,7 @@ public static class LoraFinder
     public const string Placeholder = "Find a LoRA…";
 
     /// <summary>What the find box is for, for a screen reader and as its tooltip.</summary>
-    public const string About = "Find a LoRA by its name, its group or its trigger words. Enter takes the first one found. Escape empties the box.";
+    public const string About = "Search by name, group or trigger word";
 
     /// <summary>
     /// The line under the find box while something is typed: "3 of 86 · Enter takes the first", "None of 86 has a word
@@ -427,8 +427,8 @@ public sealed record LoraFamilyMark(string Short, string About)
         if (Line(made) is not { } a || Line(used) is not { } b || a == b) return null;
         return new LoraFamilyMark(
             $"Made for {FamilyNames.Title(made)}",
-            $"Its file says it was made for {FamilyNames.Title(made)} checkpoints, and the checkpoint in use is {FamilyNames.Title(used)}. " +
-            "It may change the picture less than it should, or spoil it. Nothing stops you trying it.");
+            $"This LoRA was made for {FamilyNames.Title(made)} checkpoints, but you’re using {FamilyNames.Title(used)}. " +
+            "It may have less effect, or spoil the picture. You can still try it.");
     }
 
     private static int? Line(ImageFamily family) => family switch

@@ -48,7 +48,7 @@
                 <option value="@q" selected="@(q == P.Quality)">@PictureLevels.Title(q)</option>
             }
         </select>
-        <Hint Inline Tip="Each picture can be drawn again at another quality." About="the quality"><Marked Text="@(PictureLevels.Blurb(P.Quality))" /></Hint>
+        <Hint Inline Tip="Each picture can be regenerated at another quality." About="the quality"><Marked Text="@(PictureLevels.Blurb(P.Quality))" /></Hint>
     </label>
     <label>
         <span class="label-text">Default size @if (ChangedMark.Picture(P, p => p.Size)) { <ChangedDot Default="@PictureLevels.Title(PicturePreferences.Default.Size)" /> }</span>
@@ -81,7 +81,7 @@
         <input type="checkbox" id="pictures-show-prompt" checked="@P.ShowPromptFirst" @onchange="e => SaveAsync(P with { ShowPromptFirst = e.Value is true })" />
         Review the prompt first @if (ChangedMark.Picture(P, p => p.ShowPromptFirst)) { <ChangedDot Default="off" /> }
     </label>
-    <Hint Class="wide-field" Tip="On, you see what the chat model planned, the prompt, and what the tag check corrected or left out, and can change the prompt before it is drawn." About="showing the prompt first">Off, a picture is drawn as soon as the chat model has planned it.</Hint>
+    <Hint Class="wide-field" Tip="You see the plan, the prompt, and what the tag check changed or left out, and can edit the prompt before the picture is generated." About="showing the prompt first">Off, DOG.ai generates as soon as the plan is ready.</Hint>
 </div>
 
 @code {

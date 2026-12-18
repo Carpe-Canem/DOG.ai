@@ -343,7 +343,7 @@ public sealed class LoraFinderTests : IDisposable
         Assert.NotNull(mark);
         Assert.Equal("Made for Pony", mark.Short);
         Assert.Contains("Pony checkpoints", mark.About);
-        Assert.Contains("the checkpoint in use is Illustrious", mark.About);
+        Assert.Contains("you’re using Illustrious", mark.About);
         Assert.Equal("Made for Illustrious", LoraFamilyMark.For(For(ImageFamily.Illustrious), ImageFamily.Pony)!.Short);
         Assert.Equal("Made for NoobAI", LoraFamilyMark.For(For(ImageFamily.NoobAI), ImageFamily.Pony)!.Short);
 

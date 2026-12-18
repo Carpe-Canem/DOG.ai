@@ -151,8 +151,8 @@ public sealed class LoraFinderScreenTests
         Assert.Equal("Back to its own strength (0.8)", ImagesPanels.OwnStrength(0.8));
         Assert.Equal("Back to its own strength (1)", ImagesPanels.OwnStrength(1.0));
 
-        Assert.Equal("Put “inkstyle” into the prompt", ImagesPanels.ChipTitle("inkstyle", false));
-        Assert.Contains("take it out", ImagesPanels.ChipTitle("inkstyle", true));
+        Assert.Equal("Add “inkstyle” to the prompt", ImagesPanels.ChipTitle("inkstyle", false));
+        Assert.Contains("Remove “inkstyle”", ImagesPanels.ChipTitle("inkstyle", true));
     }
 
     // ---- The screens use the one rule ----

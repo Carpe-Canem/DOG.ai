@@ -270,7 +270,7 @@ public class AnimaScreenTests
         Assert.Equal("Copy the VAE", AnimaWords.DownloadLabel(encoderOnly, true));
         Assert.Equal("Download the missing file", AnimaWords.DownloadLabel(encoderOnly, false));
         Assert.Equal("Download the missing file", AnimaWords.DownloadLabel(Look(Missing, Ready), false));
-        Assert.Equal("Ready: both files are here and are the right ones.", AnimaWords.StateLine(Look(Ready, Ready)));
+        Assert.Equal("Ready. Both files are here and correct.", AnimaWords.StateLine(Look(Ready, Ready)));
         Assert.Equal("Not complete: vae is missing or not the right file.", AnimaWords.StateLine(encoderOnly));
         Assert.Equal("Not on this PC.", AnimaWords.StateLine(none));
         Assert.Contains("isn’t the right file", AnimaWords.WrongLine(Look(PictureKindFileState.Wrong, Ready)));
@@ -290,7 +290,7 @@ public class AnimaScreenTests
     {
         // Read at its source on 2026-12-06 (the repository's LICENSE.md and page): non-commercial for the model, not for its pictures.
         Assert.Contains("non-commercial use only", AnimaWords.Licence);
-        Assert.Contains("pictures it draws for anything", AnimaWords.Licence);
+        Assert.Contains("pictures it makes for anything", AnimaWords.Licence);
         var page = Read("Components", "Models", "PictureDownloads.razor");
         Assert.Contains("<Warn id=\"anima-license\">@AnimaWords.Licence</Warn>", page);
         Assert.Contains("<AnimaShared OnChanged=\"ScanAsync\" />", page);

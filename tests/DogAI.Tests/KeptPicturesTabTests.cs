@@ -114,7 +114,7 @@ public sealed class KeptPicturesTabTests : IDisposable
     [Fact]
     public void The_tab_says_how_many_and_what_a_picture_was_drawn_with()
     {
-        Assert.Equal("No saved pictures yet. Pictures you save on the Create tab show here.", ScreenNames.Plain(ImagesPanels.KeptCount(0, 0, false)));
+        Assert.Equal("No saved pictures yet. Save one on the Create tab and it shows up here.", ScreenNames.Plain(ImagesPanels.KeptCount(0, 0, false)));
         Assert.Equal("No saved picture matches.", ScreenNames.Plain(ImagesPanels.KeptCount(0, 0, true)));
         Assert.Equal("1 saved picture", ScreenNames.Plain(ImagesPanels.KeptCount(1, 1, false)));
         Assert.Equal("18 saved pictures", ScreenNames.Plain(ImagesPanels.KeptCount(18, 18, false)));

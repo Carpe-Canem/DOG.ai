@@ -114,11 +114,11 @@
             <div class="notice bad" id="kept-view-error"><span><Marked Text="@(viewError)" /></span></div>
         }
         <div class="row kept-acts">
-            <button class="btn primary" id="kept-like" disabled="@(LikeBlocked is not null || _busy)" title="@(LikeBlocked ?? "Its checkpoint, prompts and settings go to the Create tab with a new seed (Same seed under Seed takes its own)")"
+            <button class="btn primary" id="kept-like" disabled="@(LikeBlocked is not null || _busy)" title="@(LikeBlocked ?? "Prompt and settings go to Create, with a new seed")"
                     @onclick="() => LikeAsync(viewed)">Create another like this</button>
-            <button class="btn" id="kept-write" disabled="@_busy" title="The chat model looks at this picture and writes a prompt for one like it (Write for me on the Create tab)"
+            <button class="btn" id="kept-write" disabled="@_busy" title="Write a prompt from this picture"
                     @onclick="() => WriteAsync(viewed)">Write a prompt from this…</button>
-            <button class="btn" id="kept-letter" disabled="@_busy" title="Put speech bubbles, captions and sound effects over this picture"
+            <button class="btn" id="kept-letter" disabled="@_busy"
                     @onclick="() => _lettering = true">Add text…</button>
             <button class="btn" id="kept-upscale" disabled="@((UpscaleBlocked ?? UpscaleSource.KindProblemOf(viewed.Kind)) is not null || _busy)"
                     title="@((UpscaleBlocked ?? UpscaleSource.KindProblemOf(viewed.Kind)) is { } noUpscale ? ScreenNames.Plain(noUpscale) : "Make a larger picture from this one, as a new picture beside it")"
@@ -134,16 +134,16 @@
             }
             else
             {
-                <button class="btn" id="kept-remove" disabled="@_busy" title="Remove it from DOG.ai. This can’t be undone." @onclick="() => _confirmRemove = true">Remove</button>
+                <button class="btn" id="kept-remove" disabled="@_busy" title="Can’t be undone" @onclick="() => _confirmRemove = true">Remove</button>
             }
             <span class="kept-step">
-                <button class="btn" id="kept-prev" disabled="@(Neighbour(viewed.Id, -1) is null)" title="The newer picture" aria-label="The newer picture" @onclick="() => StepAsync(viewed.Id, -1)">‹</button>
-                <button class="btn" id="kept-next" disabled="@(Neighbour(viewed.Id, 1) is null)" title="The older picture" aria-label="The older picture" @onclick="() => StepAsync(viewed.Id, 1)">›</button>
+                <button class="btn" id="kept-prev" disabled="@(Neighbour(viewed.Id, -1) is null)" title="Newer" aria-label="The newer picture" @onclick="() => StepAsync(viewed.Id, -1)">‹</button>
+                <button class="btn" id="kept-next" disabled="@(Neighbour(viewed.Id, 1) is null)" title="Older" aria-label="The older picture" @onclick="() => StepAsync(viewed.Id, 1)">›</button>
             </span>
         </div>
         @if (_confirmRemove)
         {
-            <Warn id="kept-remove-note">The picture and its settings leave DOG.ai for good. Export it first to keep a copy.</Warn>
+            <Warn id="kept-remove-note">This deletes the picture and its settings for good. Export it first to keep a copy.</Warn>
         }
     </Modal>
 }

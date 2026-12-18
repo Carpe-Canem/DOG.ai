@@ -24,7 +24,7 @@ public static class BubbleRoom
 
     public const string Label = "Bubbles";
 
-    public const string About = "**Speech** and **Thought** put a bubble tag at the end of the prompt, so the picture comes with empty bubbles to fill with **Add text…**. Some checkpoints draw speech bubbles better. Others draw thought bubbles better.";
+    public const string About = "**Speech** and **Thought** add a bubble tag to the end of the prompt, so the picture comes with empty bubbles for **Add text…**. Some checkpoints do speech bubbles better, others thought bubbles.";
 
     public static string? Tag(BubbleChoice choice) => choice switch
     {

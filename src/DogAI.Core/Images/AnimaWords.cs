@@ -18,7 +18,7 @@ public static class AnimaWords
     /// The licence in a visible line (read at its source, the repository's LICENSE.md and model page, 2026-12-06): the
     /// model is for non-commercial use, and the restriction does not reach the pictures.
     /// </summary>
-    public const string Licence = "Anima is licensed for non-commercial use only. You may use the pictures it draws for anything, commercial use too.";
+    public const string Licence = "Anima’s license is for non-commercial use only. You can use the pictures it makes for anything, commercial use included.";
 
     /// <summary>The section's one line in Get models › Pictures.</summary>
     public const string About = "Anime and illustration checkpoints that read tags, sentences or both.";
@@ -67,8 +67,8 @@ public static class AnimaWords
     /// <summary>The line under the shared files' name on On this PC › Pictures.</summary>
     public static string StateLine(AnimaLook look) => look.State switch
     {
-        "ready" => "Ready: both files are here and are the right ones.",
-        "arriving" => "Being downloaded. Its progress is in the downloads button above.",
+        "ready" => "Ready. Both files are here and correct.",
+        "arriving" => "Downloading. Progress is in the downloads button above.",
         "incomplete" => $"Not complete: {VideoDownloads.Join(look.NotReady.Select(f => PictureKindDownloads.TitleOf(f.Role).ToLowerInvariant()))} {(look.NotReady.Count == 1 ? "is" : "are")} missing or not the right file.",
         _ => "Not on this PC.",
     };
@@ -96,8 +96,8 @@ public static class AnimaWords
         "Checkpoints, LoRAs and saved pictures stay. You can download the files again later.";
 
     /// <summary>Why the shared files may not be deleted now.</summary>
-    public const string DeleteWhileDrawing = "A picture is being drawn. Delete when it has finished.";
-    public const string DeleteWhileDownloading = "Anima’s shared files are in the download list. Cancel that download first (the downloads button above).";
+    public const string DeleteWhileDrawing = "A picture is being generated. Delete when it’s done.";
+    public const string DeleteWhileDownloading = "Anima’s shared files are still downloading. Cancel that download first, in the downloads button above.";
 
     /// <summary>After a delete.</summary>
     public const string Deleted = "Deleted Anima’s shared files.";
@@ -143,5 +143,5 @@ public static class AnimaWords
     public const string RatingSource ="Anima’s own rating words, from its makers’ page.";
 
     /// <summary>What an Anima card says in place of the fields it has no use for.</summary>
-    public const string CardShared = "An Anima checkpoint draws with Anima’s own text encoder and VAE, so it has no VAE, clip skip or prediction to set.";
+    public const string CardShared = "Anima has its own text encoder and VAE, so there’s no VAE, clip skip or prediction to set.";
 }

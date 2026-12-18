@@ -418,11 +418,11 @@ public static class FromPicture
     public static string Try(int number) => "Try " + number.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>The one line under the choice of picture (M28 step 4: the rest is <see cref="AboutMore"/>, behind its ⓘ).</summary>
-    public const string About = "The model only looks at the picture. DOG.ai draws nothing from it and saves it nowhere.";
+    public const string About = "The model only looks at the picture. Nothing is drawn from it or saved.";
 
     /// <summary>Behind the ⓘ of <see cref="About"/>.</summary>
     public const string AboutMore =
-        "The chat model looks at the picture at 1,024 pixels and writes a prompt for a picture like it. The picture stays here until DOG.ai closes, and isn’t saved.";
+        "The chat model looks at the picture (at 1,024 pixels) and writes a prompt for one like it. DOG.ai keeps the picture only until it closes.";
 
     public const string NotAPicture = "That file couldn’t be used. Only " + ComposerPictures.Kinds + " pictures can be.";
 
@@ -445,7 +445,7 @@ public static class PortraitLooks
 {
     public const string Button = "From portrait";
 
-    public const string Title = "The chat model looks at the picture and writes the lasting features (no clothes, pose or place) for you to change";
+    public const string Title = "Lasting features only: no clothes, pose or place";
 
     /// <summary>Said beside the button when there is no picture to look at.</summary>
     public static string NoPortrait(bool persona) => persona
@@ -477,5 +477,5 @@ public static class PortraitLooks
         : "The picture couldn’t be read. Change it in **Basics**, then try again.";
 
     /// <summary>The note after a draft from the portrait (the tag notes follow it).</summary>
-    public const string Drafted = "DOG.ai drafted these from the picture, lasting features only. Change what you like. They’re saved with the rest.";
+    public const string Drafted = "Drafted from the picture, lasting features only. Change what you like. They’re saved with the rest.";
 }

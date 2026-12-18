@@ -127,15 +127,15 @@ else
             <div class="images-acts">
                 @if (shown.KeptId is null)
                 {
-                    <button class="btn primary" id="images-keep" disabled="@_keeping" title="Save in DOG.ai" @onclick="() => KeepAsync(shown)">Save</button>
+                    <button class="btn primary" id="images-keep" disabled="@_keeping" @onclick="() => KeepAsync(shown)">Save</button>
                 }
                 else
                 {
-                    <button class="btn" id="images-keep" disabled title="Already saved">Saved</button>
+                    <button class="btn" id="images-keep" disabled>Saved</button>
                 }
-                <button class="btn" id="images-use" disabled="@Session.IsDrawing" title="Put this picture’s prompt, checkpoint and settings back, with a new seed (Same seed under Seed takes its own)"
+                <button class="btn" id="images-use" disabled="@Session.IsDrawing" title="Prompt and settings back, with a new seed"
                         @onclick="() => UseSettingsAsync(shown)">Reuse settings</button>
-                <button class="btn" id="images-letter" title="Put speech bubbles, captions and sound effects over this picture" @onclick="() => _lettering = shown">Add text…</button>
+                <button class="btn" id="images-letter" @onclick="() => _lettering = shown">Add text…</button>
                 <button class="btn" id="images-upscale" disabled="@(Session.IsDrawing || UpscaleSource.Of(shown).KindProblem is not null)"
                         title="@(UpscaleSource.Of(shown).KindProblem is { } noUpscale ? ScreenNames.Plain(noUpscale) : "Make a larger picture from this one, as a new try beside it")"
                         @onclick="() => OpenUpscale(UpscaleSource.Of(shown), kept: false)">Upscale…</button>
@@ -180,7 +180,7 @@ else
                                 var bubbles = b;
                                 var on = BubbleRoom.Of(Session.Prompt) == bubbles;
                                 <button type="button" id="@($"images-bubbles-{bubbles.ToString().ToLowerInvariant()}")" class="@(on ? "active" : "")" aria-pressed="@(on ? "true" : "false")"
-                                        title="@(BubbleRoom.Tag(bubbles) is { } tag ? $"Put {tag} at the end of the prompt" : "Take the bubble tags out of the prompt")"
+                                        title="@(BubbleRoom.Tag(bubbles) is { } tag ? $"Adds {tag} to the prompt" : "Removes the bubble tags")"
                                         @onclick="() => Session.Type(BubbleRoom.Set(Session.Prompt, bubbles), Session.Negative)">@BubbleRoom.Name(bubbles)</button>
                             }
                         </div>
@@ -194,9 +194,9 @@ else
                           value="@Session.Negative" @oninput="e => Session.Type(Session.Prompt, Text(e))"></textarea>
             </label>
             <div class="images-send">
-                <button class="btn" id="images-saved" title="Put in a saved prompt, or save what’s typed" @onclick="() => _savedOpen = true">Saved prompts</button>
-                <button class="btn" id="images-write" title="The chat model turns a sentence into a prompt you can change" @onclick="() => _writerOpen = true">Write for me…</button>
-                <button class="btn" id="images-check" disabled="@(CheckBlocked is not null)" title="@(CheckBlocked ?? "Look up every tag in the tag list. Nothing changes unless you accept it.")"
+                <button class="btn" id="images-saved" title="Load or save a prompt" @onclick="() => _savedOpen = true">Saved prompts</button>
+                <button class="btn" id="images-write" @onclick="() => _writerOpen = true">Write for me…</button>
+                <button class="btn" id="images-check" disabled="@(CheckBlocked is not null)" title="@(CheckBlocked ?? "Checks every tag. Nothing changes unless you accept.")"
                         @onclick="() => _tagsOpen = true">Check tags</button>
                 <span class="small images-status" id="images-status" role="status"><Marked Text="@(StatusText)" /></span>
                 @if (Session.IsDrawing)
@@ -237,7 +237,7 @@ else
                their own as Settings › Pictures lists them. Off while drawing; choosing one never changes Settings › Pictures. *@
             <label class="field-block">
                 <span class="field-label">Checkpoint</span>
-                <select class="field" id="images-checkpoint" title="The checkpoint DOG.ai draws with here"
+                <select class="field" id="images-checkpoint" title="Checkpoint for this tab"
                         disabled="@Session.IsDrawing" @onchange="ChooseCheckpointAsync">
                     @foreach (var c in _checkpoints)
                     {
@@ -263,7 +263,7 @@ else
                 }
                 @if (Memory.KindSamplingChanged(kind))
                 {
-                    <button class="btn" id="images-reset-sampling" title="Sampler, steps and guidance as the model’s own settings say" @onclick="ResetSamplingAsync">Back to the model’s own numbers</button>
+                    <button class="btn" id="images-reset-sampling" title="The model’s own settings" @onclick="ResetSamplingAsync">Back to the model’s own numbers</button>
                 }
             }
             else
@@ -287,7 +287,7 @@ else
             <Hint About="the settings card"><ChildContent>DOG.ai saves your changes.</ChildContent><More>The numbers start from the checkpoint’s settings card in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.Pictures)">@ModelsPlaces.PicturesName</a>.</More></Hint>
             @if (_checkpoint is not null && Memory.SamplingChanged(_checkpoint.RelativePath))
             {
-                <button class="btn" id="images-reset-sampling" title="Sampler, steps, guidance, clip skip and VAE as the settings card says" @onclick="ResetSamplingAsync">Back to the card’s numbers</button>
+                <button class="btn" id="images-reset-sampling" title="The checkpoint card’s settings" @onclick="ResetSamplingAsync">Back to the card’s numbers</button>
             }
             }
         </Fold>
@@ -305,7 +305,7 @@ else
                 <div class="images-inuse" id="images-loras-inuse">
                     <div class="images-inuse-head">
                         <span class="field-label part-label" id="images-loras-count">@ImagesPanels.LorasInUse(controls.Loras.Count)</span>
-                        <button type="button" class="link-text" id="images-loras-clear" title="Stop using every LoRA" @onclick="() => SetAsync(controls with { Loras = [] })">@ImagesPanels.LorasClear</button>
+                        <button type="button" class="link-text" id="images-loras-clear" @onclick="() => SetAsync(controls with { Loras = [] })">@ImagesPanels.LorasClear</button>
                     </div>
                     @foreach (var l in LoraRows(controls))
                     {
@@ -324,17 +324,17 @@ else
                                         <Warn Inline Class="images-lora-gone">(not found)</Warn>
                                     }
                                 </span>
-                                <button type="button" class="icon-btn images-lora-remove" data-act="remove" aria-label="@($"Stop using {row.Name}")" title="Stop using it"
+                                <button type="button" class="icon-btn images-lora-remove" data-act="remove" aria-label="@($"Stop using {row.Name}")" title="Remove"
                                         @onclick="() => RemoveLoraAsync(controls, row.Path)"><Icon Name="close" Size="14" /></button>
                             </div>
                             @* The strength has a line of its own, so the name above it has the whole width. *@
                             <div class="images-lora-set">
                                 <label class="images-lora-strength"><span class="small strength-label">Strength</span>
-                                    <input class="field" type="number" step="0.05" min="-5" max="5" aria-label="@($"Strength of {row.Name}")" title="How strongly it’s used"
+                                    <input class="field" type="number" step="0.05" min="-5" max="5" aria-label="@($"Strength of {row.Name}")" title="Strength"
                                            value="@row.Strength.ToString(CultureInfo.InvariantCulture)" @onchange="e => StrengthAsync(controls, row, Dbl(e, row.Strength))" /></label>
                                 @if (!row.Missing && ImagesPanels.StrengthDiffers(row.Strength, row.OwnStrength))
                                 {
-                                    <button type="button" class="link-text images-lora-own" data-act="own-strength" title="The strength on its card in Models"
+                                    <button type="button" class="link-text images-lora-own" data-act="own-strength" title="Use the card’s strength"
                                             @onclick="() => StrengthAsync(controls, row, row.OwnStrength)">@ImagesPanels.OwnStrength(row.OwnStrength)</button>
                                 }
                             </div>

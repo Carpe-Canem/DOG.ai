@@ -82,19 +82,19 @@ public static class PictureUpscale
     public const string EnlargeTitle = "Enlarge only";
 
     /// <summary>The one line under each way (M28 step 4); <see cref="RedrawAbout"/> and <see cref="EnlargeAbout"/> are behind its ⓘ.</summary>
-    public const string RedrawShort = "DOG.ai draws it again from its seed, larger and refined. More detail, small changes.";
+    public const string RedrawShort = "Regenerates it from its seed, larger and refined. Adds detail, and small things can change.";
 
-    public const string EnlargeShort = "An upscaler file enlarges it as it is. Nothing in it changes.";
+    public const string EnlargeShort = "Enlarges it with an upscaler file. Nothing else changes.";
 
     public const string RedrawAbout =
-        "DOG.ai draws the picture again from its seed, checkpoint and settings, then enlarges and refines it. This adds detail, and small things can change.";
+        "DOG.ai regenerates the picture from its seed, checkpoint and settings, then enlarges and refines it. This adds detail, and small things can change.";
 
     public const string EnlargeAbout =
-        "An upscaler file makes the picture larger as it is. Nothing is drawn again, so nothing in it changes, and it takes little graphics memory.";
+        "An upscaler file enlarges the picture as it is. Nothing is regenerated, so nothing changes, and it uses little graphics memory.";
 
     /// <summary>What the Enlarge only part says when no upscaler file can be used.</summary>
     public const string NoUpscaler =
-        "No upscaler file was found. Put an ESRGAN .safetensors file at the top of the upscalers folder.";
+        "No upscaler file found. Put an ESRGAN .safetensors file at the top of the upscalers folder.";
 
     /// <summary>
     /// The request that draws <paramref name="request"/>'s picture again at <paramref name="scale"/> times its first

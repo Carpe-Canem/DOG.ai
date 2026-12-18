@@ -293,7 +293,7 @@ public sealed class ImagesSession
     {
         var redraw = way == UpscaleWay.Redraw ? PictureUpscale.Redraw(source.Request, scale) : null;
         if (redraw?.Problems() is { Count: > 0 } problems) throw new InvalidOperationException(string.Join(" ", problems));
-        if (redraw is { Seed: < 0 }) throw new InvalidOperationException("The picture’s seed isn’t known, so it can’t be drawn again.");
+        if (redraw is { Seed: < 0 }) throw new InvalidOperationException("This picture’s seed isn’t known, so it can’t be regenerated.");
         if (redraw is null && !ImageEnlarge.IsUpscalerName(upscaler)) throw new InvalidOperationException("Choose an upscaler file.");
         var cts = Take(ct);
         var run = ++_run;
@@ -404,15 +404,15 @@ public static class ImagesPanels
     public static readonly IReadOnlyList<(string Id, string Title)> Tabs = [(Address, "Create"), (KeptAddress, "Saved pictures")];
 
     /// <summary>The short note in the side panel of the Kept pictures tab (in place of the controls).</summary>
-    public const string KeptAbout = "Saved pictures stay in DOG.ai, locked with the rest of your data. Only **Export** takes one out.";
+    public const string KeptAbout = "Saved pictures stay in DOG.ai, locked with your other data. **Export** takes one out.";
 
     /// <summary>
     /// The line under the boxes while the file of a LoRA in use is not found (Draw waits): the engine would refuse the
     /// whole picture for it.
     /// </summary>
     public static string LorasGone(IReadOnlyList<string> names) => names.Count == 1
-        ? $"The LoRA \"{names[0]}\" is in use but wasn’t found in the LoRA folder. Stop using it to draw."
-        : $"{names.Count} LoRAs in use weren’t found in the LoRA folder ({string.Join(", ", names)}). Stop using them to draw.";
+        ? $"The LoRA \"{names[0]}\" wasn’t found in the LoRA folder. Remove it to generate."
+        : $"{names.Count} LoRAs in use weren’t found in the LoRA folder ({string.Join(", ", names)}). Remove them to generate.";
 
     /// <summary>How a checkpoint is named in the filter and the facts: its file name without the folder or ".safetensors".</summary>
     public static string CheckpointName(string? path) =>
@@ -438,7 +438,7 @@ public static class ImagesPanels
     /// </summary>
     public static string KeptCount(int total, int shown, bool filtered)
     {
-        if (total <= 0) return filtered ? "No saved picture matches." : "No saved pictures yet. Pictures you save on the **Create** tab show here.";
+        if (total <= 0) return filtered ? "No saved picture matches." : "No saved pictures yet. Save one on the **Create** tab and it shows up here.";
         var count = total.ToString("N0", CultureInfo.InvariantCulture);
         var head = filtered ? $"{count} found" : total == 1 ? "1 saved picture" : $"{count} saved pictures";
         return shown < total ? $"{head} · showing {shown.ToString("N0", CultureInfo.InvariantCulture)}" : head;
@@ -507,22 +507,22 @@ public static class ImagesPanels
 
     /// <summary>What a trigger chip says when the pointer rests on it (M25 item 11: a chip is a switch).</summary>
     public static string ChipTitle(string word, bool inPrompt) =>
-        inPrompt ? $"“{word}” is in the prompt. Press to take it out." : $"Put “{word}” into the prompt";
+        inPrompt ? $"Remove “{word}” from the prompt" : $"Add “{word}” to the prompt";
 
     /// <summary>The line at the end of the LoRAs fold.</summary>
-    public const string LorasAbout = "Click trigger words to add to prompt.";
+    public const string LorasAbout = "Click a trigger word to add it to the prompt.";
 
     /// <summary>The rest of the LoRAs' line, behind its ⓘ (M28 step 4).</summary>
-    public const string LorasMore = "DOG.ai draws with each LoRA in use at the strength beside it. It never adds trigger words by itself. Press a trigger word to put it into the prompt, and press it again to take it out.";
+    public const string LorasMore = "Each LoRA in use runs at the strength beside it. DOG.ai never adds trigger words for you. Click one to add it to the prompt, and click again to remove it.";
 
     /// <summary>
     /// The line in the LoRAs fold when LoRAs are on this PC but none can be drawn with the checkpoint in use (M35 step 4:
     /// a LoRA is drawn only with its own kind of checkpoint), in place of a finder with nothing in it.
     /// </summary>
-    public static string NoLorasFit(bool anima) => $"None of your LoRAs was made for {(anima ? "Anima" : "SDXL")} checkpoints.";
+    public static string NoLorasFit(bool anima) => $"None of your LoRAs work with {(anima ? "Anima" : "SDXL")} checkpoints.";
 
     /// <summary>The line on Images when it has no checkpoint and a picture model that writes words is ready but not chosen (M33 step 4).</summary>
-    public const string PickKind = "There’s no checkpoint here. Pick a picture model that writes words to draw with:";
+    public const string PickKind = "There’s no checkpoint. Pick a picture model that can write words:";
 
     /// <summary>The prompt box's placeholder while a picture model kind is picked (M33 step 4).</summary>
     public const string KindPlaceholder = "What to draw, in sentences, e.g. A bakery window with a sign that says \"FRESH BREAD\"";
@@ -532,18 +532,18 @@ public static class ImagesPanels
 
     /// <summary>Behind the ⓘ of a picture model kind's line in the Model group (M33 step 4).</summary>
     public static string KindMore(PictureKind kind) =>
-        $"{kind.Name} draws from sentences and can write words into the picture: a title, a sign or what a speech bubble says. Say where the words go and who says them. " +
-        $"It takes no LoRAs, no hires fix and no clip skip, and it draws at its own sizes. DOG.ai sets the chat model aside for each picture. " +
+        $"{kind.Name} reads sentences and can write words into the picture, like a title, a sign or a speech bubble. Say where the words go and who says them. " +
+        $"It doesn’t use LoRAs, the hires fix or clip skip, and it has its own sizes. DOG.ai sets the chat model aside for each picture. " +
         (kind.Counts ?? kind.Tried ?? "");
 
     /// <summary>The line in the Size group while a picture model kind is picked (M33 step 4).</summary>
-    public static string KindSize(PictureKind kind) => $"{kind.Name} draws at its own sizes, about one megapixel.";
+    public static string KindSize(PictureKind kind) => $"{kind.Name} has its own sizes, about one megapixel.";
 
     /// <summary>Behind the ⓘ of the Size group.</summary>
-    public const string SizeMore = "**Small** is about 0.6 million pixels and faster. **Normal** is SDXL’s own size, about 1024 × 1024 in all. To make a picture you like larger, use **Upscale** under it.";
+    public const string SizeMore = "**Small** is about 0.6 million pixels and faster. **Normal** is SDXL’s own size, about 1024 × 1024 in all. To enlarge a picture you like, use **Upscale** under it.";
 
     /// <summary>Behind the ⓘ of the Hires fix group.</summary>
-    public const string HiresMore = "**Strength** is how much the second pass may change. **Lanczos** keeps faces and hair as drawn. **Latent** redraws more.";
+    public const string HiresMore = "**Strength** is how much the second pass can change. **Lanczos** keeps faces and hair as they are. **Latent** changes more.";
 
     /// <summary>"Small · 640 × 960", or the pixels alone for a size typed by hand.</summary>
     public static string SizeSummary(int width, int height) =>
