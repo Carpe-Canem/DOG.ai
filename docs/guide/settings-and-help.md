@@ -21,9 +21,9 @@ Both are shown in [Finding your way](finding-your-way.md#the-three-looks).
 
 ![Settings, Chats and stories](img/settings-and-help/settings-chats.png)
 
-1. **Color dialogue and actions:** in character chats, group chats and stories, "quoted speech" takes a colour
-   and *actions* are toned down; in a group chat each member speaks in their own colour. General chats are never
-   coloured.
+1. **Color dialogue and actions:** in character chats, group chats and stories, "quoted speech" takes a color
+   and *actions* are toned down; in a group chat each member speaks in their own color. General chats are never
+   colored.
 2. **Thinking in General**
 3. **Thinking in character and group chats**
 4. **Thinking in stories**
@@ -103,7 +103,7 @@ many connections it refused since it started:
 | **Ctrl+=**, **Ctrl+−**, **Ctrl+0** | Anywhere | Makes everything larger, smaller, or 100 % again (**Interface size**). |
 | **Ctrl+Space** (hold) | The box you type in, with a speech model | Listens while you hold it and writes down what you said. |
 | **Ctrl+Alt+Space** (hold) | Any program, once turned on in **Settings** › **Windows** | Types what you say where the cursor is. |
-| **Ctrl+Enter** | **Write it for me…** in Images and Video | Writes the prompt from your words. |
+| **Ctrl+Enter** | **Write for me…** in Images and Video | Writes the prompt from your words. |
 
 ## When something goes wrong
 
@@ -134,7 +134,7 @@ chats, group chats and stories keep a summary of the older part under **Memory**
 means part of it runs from the PC's own memory, which is much slower: choose a smaller version of the model or a
 smaller **Context size**. Thinking also takes time: see the levels above.
 
-**The graphics card is full, or another program needs it.** **Unload everything** in the Models side panel frees
+**The graphics card is full, or another program needs it.** **Unload all** in the Models side panel frees
 DOG.ai's share of the card. Models load again when you next use them.
 
 **A download failed or stopped.** Open **Downloads** at the top of Models. **Retry** or **Resume** carries on from

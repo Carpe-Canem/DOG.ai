@@ -45,7 +45,7 @@ Under each passage:
 
 - **Rewrite** writes the passage again; the earlier version is kept.
 - **Continue** carries on the last passage, **Edit** changes its text.
-- **Illustrate** draws a picture of the passage, shown above it (here, the cliffs); **Redraw picture** draws another.
+- **Illustrate** draws a picture of the passage, shown above it (here, the cliffs); **Regenerate picture** draws another.
   It needs the picture model (see [Images](images.md)).
 - **Go back to here** returns to an earlier moment to choose again. The path you took stays on the map.
 
@@ -69,11 +69,11 @@ Select some text in a passage and a bar offers **Rewrite**, **Expand**, **Shorte
 
 - **Story bible** opens the bible again to change it.
 - **Style** is how freely the model writes, as in [General](general-chat.md).
-- **Memory** summarises earlier passages when the story outgrows what the model can see at once, and can find
+- **Memory** summarizes earlier passages when the story outgrows what the model can see at once, and can find
   earlier passages that matter to what happens next.
 - **Reference documents** gives the story files to draw on, such as notes about its world (see
   [Documents](documents.md)).
-- **Save a copy** writes the branch on screen as **Markdown**, a **Web page**, or an **EPUB** e-book, with its
+- **Export** writes the branch on screen as **Markdown**, a **Web page**, or an **EPUB** e-book, with its
   pictures in the last two.
 - **This story** renames or deletes it.
 

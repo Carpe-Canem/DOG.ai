@@ -128,7 +128,7 @@
         {"eval": "document.querySelector(\"#kept-like\").click(); 'clicked'"},
         {"eval": "(async () => { for (let i = 0; i < 150; i++) { if (document.querySelector(\"#images-prompt\")) return 'ready'; await new Promise(r => setTimeout(r, 200)); } return 'GUIDE-TIMEOUT #images-prompt'; })()"},
         {"wait": 1200},
-        {"eval": "[['images-model', false], ['images-loras', true], ['images-size', false], ['images-sampling', false], ['images-seed', true], ['images-hires', false], ['images-count', false]].forEach(([id, open]) => { const b = document.querySelector('#fold-' + id); if (b && (b.getAttribute('aria-expanded') === 'true') !== open) b.click(); }); 'folds'"},
+        {"eval": "[['images-model', true], ['images-loras', true], ['images-size', false], ['images-sampling', false], ['images-seed', true], ['images-hires', false], ['images-count', false]].forEach(([id, open]) => { const b = document.querySelector('#fold-' + id); if (b && (b.getAttribute('aria-expanded') === 'true') !== open) b.click(); }); 'folds'"},
         {"wait": 800},
         {"eval": "(async () => { for (let i = 0; i < 40; i++) { const p = document.querySelector(\".lora-row[data-lora^='saltmere'] .lora-pick\"); if (p) { p.click(); return 'in use'; } await new Promise(r => setTimeout(r, 250)); } return 'GUIDE-TIMEOUT saltmere'; })()"},
         {"wait": 1000} ],

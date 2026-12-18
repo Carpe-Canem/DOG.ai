@@ -31,7 +31,7 @@ type two of its groups to prove it was written down correctly. Then press **Lock
 > If you lose both the password and the recovery key, your data is gone for good: nobody can open it, not even DOG.ai.
 
 DOG.ai restarts and asks for the new password. Your data is encrypted when you enter it, which can take up to a
-minute. Until then nothing has changed, and **Don't lock my data after all** backs out.
+minute. Until then nothing has changed, and **Turn the lock off** backs out.
 
 What the lock covers: chats, characters, stories, documents, kept pictures and videos, and settings. They cannot be
 read on this PC without the password, nor from a copy of the folder, nor from a backup. Models are not encrypted; they

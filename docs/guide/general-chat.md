@@ -24,7 +24,7 @@ Under each message are its actions:
 - **Prompt** shows exactly what the model was sent for that reply, on replies written on this PC.
 
 The box at the bottom (3) has buttons for a picture, a saved prompt, and reading replies aloud as they are written.
-While a reply is being written the box shows **Stop**. Code in a reply comes in a coloured block with its own **Copy**
+While a reply is being written the box shows **Stop**. Code in a reply comes in a colored block with its own **Copy**
 button; formulas are drawn as formulas.
 
 The side panel on the right is for this chat only:
@@ -35,11 +35,11 @@ The side panel on the right is for this chat only:
 - **Assistant** and **Documents** are below.
 
 The model button at the top right shows which model is in memory and loads another. The model General starts with is
-set in **Models** › **On this PC** › **Chat models** (see [Models](models.md)).
+set in **Models** › **Installed** › **Chat models** (see [Models](models.md)).
 
 ## Folders, pins and names
 
-Open **This chat** at the bottom of the side panel (2) to rename the chat, **Pin to top**, save it with **Save as
+Open **This chat** at the bottom of the side panel (2) to rename the chat, **Pin**, save it with **Save as
 markdown**, put it in a **Folder**, or **Delete chat**. Choose **New folder…** in the list of folders to make one.
 
 ![This chat, open, for a chat in the Kitchen folder](img/general-chat/this-chat.png)

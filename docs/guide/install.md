@@ -80,13 +80,13 @@ When it is done, **Chat engine** shows where the program is and which build it i
 
    ![The downloads list](img/install/downloading.png)
 
-## 5. Make it the default
+## 5. Set the default
 
-Choose **On this PC** in the Models list. Under **Default models**, set **General** to the model you downloaded (1).
+Choose **Installed** in the Models list. Under **Default models**, set **General** to the model you downloaded (1).
 From now on DOG.ai loads it by itself when you open General. Do the same for **Characters** and **Story** if you like;
 one model can do all three.
 
-![On this PC › Chat models with the default set](img/install/default-model.png)
+![Installed › Chat models with the default set](img/install/default-model.png)
 
 ## 6. Your first reply
 

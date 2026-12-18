@@ -66,8 +66,8 @@ your Windows setting. Nothing else changes between them: the same places, button
 | ![Workbench, light](img/finding-your-way/look-workbench-light.png) | ![Fireside, dark](img/finding-your-way/look-fireside.png) | ![Playhouse, dark](img/finding-your-way/look-playhouse.png) |
 
 - **Workbench** (the one DOG.ai starts with): compact, with everything in view.
-- **Fireside:** warmer colours and a book-like typeface for reading chats and stories.
-- **Playhouse:** a home screen with a big button for each place, and a colour for each.
+- **Fireside:** warmer colors and a book-like typeface for reading chats and stories.
+- **Playhouse:** a home screen with a big button for each place, and a color for each.
 
 The pictures in this guide are Workbench, and so are its "left" and "right". In Fireside and Playhouse the places are
 a bar across the top, with **Offline**, **Search** and **Settings** at its right end. In Fireside the model button, and

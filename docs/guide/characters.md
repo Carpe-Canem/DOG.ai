@@ -19,7 +19,7 @@ character-chat apps. Click a character to see its page:
 4. **Lore** holds facts the model is told only when they come up (below).
 5. The character's chats, newest first.
 
-**Save as card** writes the character as a `.png` picture with the card inside, which other apps can import; **Save as
+**Export card** writes the character as a `.png` picture with the card inside, which other apps can import; **Save as
 JSON** writes the card alone. **Delete** asks first, and says how many chats go with it.
 
 ## The card
@@ -64,15 +64,15 @@ comes with an imported card is kept with it.
 
 A chat works as in [General](general-chat.md): Edit, Regenerate and Continue are under each message, and nothing is
 overwritten. The arrows under the last reply (2) flip through its versions; the right arrow past the newest writes
-another one. What a character says out loud and what it does are in different colours (**Settings** › **Chats and
+another one. What a character says out loud and what it does are in different colors (**Settings** › **Chats and
 stories** turns that off).
 
-- **Write mine** beside **Send** has the model write your next message in the box, for you to change before sending.
+- **Write my reply** beside **Send** has the model write your next message in the box, for you to change before sending.
 - **Illustrate** under a reply draws a picture of that moment with the characters' looks (1). Click the picture to see
-  it large; **Redraw picture** draws another. Drawing needs the picture model (see [Images](images.md)); the picture
+  it large; **Regenerate picture** draws another. Drawing needs the picture model (see [Images](images.md)); the picture
   maker's **Checkpoint** list draws the next picture with another checkpoint until DOG.ai closes or is locked.
 - **Memory** (3): when a chat grows past what the model can see at once, DOG.ai writes a summary of the older messages
-  and sends it instead of them. The summary is shown here and you can correct it; **Forget summary** throws it away.
+  and sends it instead of them. The summary is shown here and you can correct it; **Clear summary** throws it away.
   The second tick also finds older messages that matter to the newest one and sends them along.
 - **You are** at the top of the side panel is the persona you play in this chat. **Author's note** is a short
   reminder placed near the end of what the model reads, such as "it is raining". **This chat** renames or deletes the
@@ -85,8 +85,8 @@ stories** turns that off).
 ![Your personas, with Sam open](img/characters/personas.png)
 
 **Use for new chats** makes one the persona every new chat starts with; any chat can change it under **You are**.
-**Looks** are your words in pictures, just as a character's are; **Draft from the description** writes them from your
-description, and **Draft from the portrait** from your picture. **Your LoRA**, under them, is a LoRA trained on how
+**Looks** are your words in pictures, just as a character's are; **From description** writes them from your
+description, and **From portrait** from your picture. **Your LoRA**, under them, is a LoRA trained on how
 you look, if you have one, picked with the same find box as in Images.
 
 Changes you have not saved wait for you while DOG.ai is open, in a card, in lore and in your personas: go to Settings
