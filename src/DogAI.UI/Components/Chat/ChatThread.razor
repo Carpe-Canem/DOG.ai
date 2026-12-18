@@ -40,7 +40,7 @@
                             <span>@(position + 1) of @siblings.Count</span>
                             @if (canSwipeNew)
                             {
-                                <button disabled="@(Chat.IsBusy || !Engine.IsReady)" aria-label="Write another version" title="Write another version"
+                                <button disabled="@(Chat.IsBusy || !Engine.IsReady)" aria-label="Regenerate" title="Regenerate"
                                         @onclick="() => Run(() => Chat.RegenerateAsync(m.ConversationId, m.Id))">›</button>
                             }
                             else
@@ -72,7 +72,7 @@
                             @* A reply stopped while still "thinking" has no answer text to carry on from. *@
                             @if (isLast && m.Content.Length > 0)
                             {
-                                <button disabled="@(!Engine.IsReady)" title="Carry on writing this reply" @onclick="() => Run(() => Chat.ContinueAsync(m.ConversationId, m.Id))">Continue</button>
+                                <button disabled="@(!Engine.IsReady)" @onclick="() => Run(() => Chat.ContinueAsync(m.ConversationId, m.Id))">Continue</button>
                             }
                         }
                         else if (isLast)
@@ -178,7 +178,7 @@
                 var index = i;
                 var picture = m.Pictures[i];
                 var src = _attached?.Src(picture);
-                <button class="msg-picture" data-attached="@picture.Id" title="Open the picture large" @onclick="() => _attached?.View(m, index)">
+                <button class="msg-picture" data-attached="@picture.Id" title="Open larger" @onclick="() => _attached?.View(m, index)">
                     @if (src is not null)
                     {
                         <img src="@src" alt="@($"Picture {index + 1} on this message")" width="@picture.Width" height="@picture.Height" />
@@ -216,7 +216,7 @@
 
     private RenderFragment PictureAbove(ChatMessage m, string src) => __builder =>
     {
-        <button class="illustration" data-picture="@Illustrations.Shown(m)" title="Open the picture large" @onclick="() => _pics?.View(m)">
+        <button class="illustration" data-picture="@Illustrations.Shown(m)" title="Open larger" @onclick="() => _pics?.View(m)">
             <img src="@src" alt="Picture of this reply" />
             <LetteringLayer Layer="@_pics?.LayerOf(m)" />
         </button>
@@ -405,11 +405,11 @@
                             }
                             @if (kept)
                             {
-                                <button class="btn" data-act="remove" title="The new version goes without this picture" @onclick="() => _editKeep.Remove(p.Id)">Remove</button>
+                                <button class="btn" data-act="remove" title="Leave it out of the new version" @onclick="() => _editKeep.Remove(p.Id)">Remove</button>
                             }
                             else
                             {
-                                <button class="btn" data-act="keep" title="Keep this picture on the new version" @onclick="() => _editKeep.Add(p.Id)">Put back</button>
+                                <button class="btn" data-act="keep" title="Include it in the new version" @onclick="() => _editKeep.Add(p.Id)">Put back</button>
                             }
                         </span>
                     }

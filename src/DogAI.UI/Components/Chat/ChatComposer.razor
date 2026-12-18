@@ -49,9 +49,9 @@
         @if (_canListen || Dict.IsOn)
         {
             <button class="btn icon @(Dict.IsOn && !Dict.HandsFree ? "on" : "")" id="composer-mic" aria-pressed="@Aria(Dict.IsOn && !Dict.HandsFree)" @onclick="ToggleMicAsync"
-                    title="@(Dict.IsOn && !Dict.HandsFree ? "Done talking: write it down" : "Talk instead of typing (or hold Ctrl+Space)")"><Icon Name="mic" Size="18" /></button>
+                    title="@(Dict.IsOn && !Dict.HandsFree ? "Stop and write it down" : "Talk instead of typing (Ctrl+Space)")"><Icon Name="mic" Size="18" /></button>
             <button class="btn icon @(Dict.HandsFree ? "on" : "")" id="composer-handsfree" aria-pressed="@Aria(Dict.HandsFree)" @onclick="ToggleHandsFreeAsync"
-                    title="Hands-free: talk, then pause, and your message is sent. Click again to stop."><Icon Name="handsfree" Size="18" /></button>
+                    title="Hands-free: pause to send. Click to stop."><Icon Name="handsfree" Size="18" /></button>
         }
         @if (Reader.IsSpeaking)
         {
@@ -60,7 +60,7 @@
         else
         {
             <button class="btn icon @(Voice.AutoRead ? "on" : "")" id="composer-autoread" aria-pressed="@Aria(Voice.AutoRead)" @onclick="() => Voice.SetAutoReadAsync(!Voice.AutoRead)"
-                    title="@(Voice.AutoRead ? "Replies are read aloud as they’re written. Click to stop." : "Read replies aloud as they’re written")"><Icon Name="speaker" Size="18" /></button>
+                    title="@(Voice.AutoRead ? "Reading replies aloud. Click to stop." : "Read replies aloud")"><Icon Name="speaker" Size="18" /></button>
         }
     </span>
     @if (Chat.IsBusy)
@@ -73,7 +73,7 @@
         @if (Impersonate is not null)
         {
             <button class="btn" disabled="@(!Engine.IsReady || !string.IsNullOrWhiteSpace(_draft))" @onclick="ImpersonateAsync"
-                    title="The model writes your next message here, for you to change before sending">Write my reply</button>
+                    title="Drafts your next message for you to edit">Write my reply</button>
         }
         @Extra
         <button class="btn primary" id="composer-send" disabled="@(!CanSend)" @onclick="SendAsync">@SendLabel</button>
@@ -113,7 +113,7 @@
 }
 @if (Usage is { } usage)
 {
-    <div class="ctx @(usage.Room == PictureRoom.TooLarge ? "over" : "")" id="composer-meter" title="How much of the model's context window this chat is using">
+    <div class="ctx @(usage.Room == PictureRoom.TooLarge ? "over" : "")" id="composer-meter" title="Context used by this chat">
         <div class="meter"><i style="width:@usage.Percent%"></i></div>
         <span id="composer-meter-text">@usage.Used.ToString("N0") of @usage.Total.ToString("N0") tokens@(ComposerPictures.MeterPart(usage.Pending, _pending.Count))@(usage.Trimmed > 0 && usage.Pending == 0 ? $" · {usage.Trimmed} older message{(usage.Trimmed == 1 ? "" : "s")} left out to fit" : "")</span>
     </div>

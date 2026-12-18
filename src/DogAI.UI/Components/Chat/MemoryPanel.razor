@@ -7,7 +7,7 @@
     <label class="check"><input type="checkbox" checked="@Conversation.MemoryEnabled" @onchange="SetMemoryAsync" /> @Label</label>
     @if (Conversation.MemoryEnabled)
     {
-        <label class="check" title="Older messages that no longer fit but match your newest one are sent with it. This uses the document search model.">
+        <label class="check" title="Sends older messages that match your newest one. Requires the document search model.">
             <input type="checkbox" checked="@Conversation.RecallEnabled" @onchange="SetRecallAsync" /> @RecallLabel
         </label>
     }
@@ -17,7 +17,7 @@
         @if (Conversation.Summary.Length > 0)
         {
             <textarea class="field" rows="6" aria-label="Summary of earlier messages" value="@Conversation.Summary" @onchange="EditSummaryAsync"></textarea>
-            <div class="row"><button class="btn" disabled="@Streaming" @onclick="ForgetSummaryAsync" title="Write a fresh summary when one is next needed">Clear summary</button></div>
+            <div class="row"><button class="btn" disabled="@Streaming" @onclick="ForgetSummaryAsync" title="Writes a new one when needed">Clear summary</button></div>
         }
     }
 </SidePanel>

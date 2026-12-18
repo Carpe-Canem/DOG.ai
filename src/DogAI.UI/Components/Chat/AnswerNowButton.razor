@@ -6,7 +6,7 @@
 @if (Chat.Active is { } active && (active.CanAnswerNow || active is { IsThinking: true, AnswerNow: AnswerNowState.Asked }))
 {
     <button class="btn" id="answer-now" disabled="@(active.AnswerNow == AnswerNowState.Asked)" @onclick="Chat.AnswerNowAsync"
-            title="End the thinking and write the answer now">Answer now</button>
+            title="Stop thinking, write the answer">Answer now</button>
 }
 
 @code {

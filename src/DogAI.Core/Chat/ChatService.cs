@@ -269,7 +269,7 @@ public sealed partial class ChatService(IChatStore store, IChatEngine engine, Pr
     private List<byte[]> CheckPictures(Conversation conversation, IReadOnlyList<byte[]>? pictures, int already)
     {
         if (pictures is not { Count: > 0 }) return [];
-        if (attached is null) throw new InvalidOperationException("Pictures can’t be kept here.");
+        if (attached is null) throw new InvalidOperationException("Pictures can’t be saved here.");
         if (conversation.Mode == Story.Mode) throw new InvalidOperationException("Stories don’t take pictures.");
         if (already + pictures.Count > AttachedPictures.MaxPerMessage)
             throw new InvalidOperationException($"A message takes at most {AttachedPictures.MaxPerMessage} pictures.");

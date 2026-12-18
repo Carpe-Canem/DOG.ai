@@ -69,10 +69,10 @@ else if (_conversation.Id == 0)
                 }
                 <div class="row">
                     <button class="btn primary" disabled="@_busy" @onclick="StartChatAsync">New chat</button>
-                    <a class="btn" href="story/new?character=@c.Id" title="@($"A new story with {c.Name} in it. The card stays linked, so the story follows changes to it.")">Start a story</a>
+                    <a class="btn" href="story/new?character=@c.Id" title="@($"A new story with {c.Name} in it. The card stays linked.")">Start a story</a>
                     <a class="btn" href="characters/@c.Id/edit">Edit</a>
-                    <a class="btn" href="characters/@c.Id/lore" title="Facts about the world that are added to the prompt when their keywords come up">Lore@(_loreCount > 0 ? $" ({_loreCount})" : "")</a>
-                    <button class="btn" @onclick="ExportPngAsync" title="A picture with the card inside, which other apps can import">Export card</button>
+                    <a class="btn" href="characters/@c.Id/lore" title="World facts, added when keywords come up">Lore@(_loreCount > 0 ? $" ({_loreCount})" : "")</a>
+                    <button class="btn" @onclick="ExportPngAsync" title="A PNG other apps can import">Export card</button>
                     <button class="btn" @onclick="ExportJsonAsync">Export JSON</button>
                     @if (_confirmDelete)
                     {
@@ -133,7 +133,7 @@ else
     @if (_path.Count == 0 && !Streaming)
     {
         <EmptyState IconName="characters" Title="@($"Say hello to {_character.Name}")">
-            No greeting: you start.
+            This character has no greeting, so you start.
         </EmptyState>
     }
     else
@@ -160,7 +160,7 @@ else
                 <a class="btn" href="characters/@_character.Id">About @_character.Name</a>
                 @if (_path.Count > 0)
                 {
-                    <a class="btn" href="story/new?chat=@_conversation.Id" title="@($"An adventure that carries on from this chat, with {_character.Name} linked. This chat stays as it is.")">Turn into a story</a>
+                    <a class="btn" href="story/new?chat=@_conversation.Id" title="@($"A story that carries on from this chat. The chat stays as it is.")">Turn into a story</a>
                 }
                 @if (_confirmDelete)
                 {

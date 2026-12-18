@@ -52,7 +52,7 @@
                         <span class="li-text"><span class="li-title">@folder.Name</span></span>
                         <span class="folder-count" title="Chats in this folder">@filed</span>
                     </button>
-                    <button class="icon-btn" aria-label="@($"Options for {folder.Name}")" title="Rename or delete this folder"
+                    <button class="icon-btn" aria-label="@($"Options for {folder.Name}")" title="Rename or delete"
                             aria-pressed="@(_folderMenu == folder.Id ? "true" : "false")" @onclick="() => OpenFolderMenu(folder.Id)"><Icon Name="more" Size="16" /></button>
                 </div>
                 @if (_folderMenu == folder.Id)
@@ -60,7 +60,7 @@
                     <div class="folder-menu">
                         @if (_confirmFolderDelete)
                         {
-                            <p class="list-note">Delete "@folder.Name"? @(filed == 0 ? "This folder is empty." : "Its chats are kept and move to the main list.")</p>
+                            <p class="list-note">Delete "@folder.Name"? @(filed == 0 ? "This folder is empty." : "Its chats move to the main list.")</p>
                             <div class="row">
                                 <button class="btn danger" @onclick="() => DeleteFolderAsync(folder)">Delete folder</button>
                                 <button class="btn" @onclick="CloseFolderMenu">Cancel</button>
@@ -142,7 +142,7 @@ else
             <input class="field" aria-label="Chat name" value="@_conversation.Title" @onchange="RenameAsync" />
             <div class="row">
                 <button class="btn" @onclick="TogglePinAsync">@(_conversation.Pinned ? "Unpin" : "Pin")</button>
-                <button class="btn" disabled="@(_path.Count == 0)" @onclick="ExportAsync" title="Save this conversation as a markdown file">Export markdown</button>
+                <button class="btn" disabled="@(_path.Count == 0)" @onclick="ExportAsync">Export markdown</button>
             </div>
             <label class="field-block folder-pick">
                 <span class="field-label">Folder</span>

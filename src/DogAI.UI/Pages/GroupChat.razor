@@ -123,7 +123,7 @@ else
                 </button>
             }
             <button class="speak" disabled="@(Chat.IsBusy || !Engine.IsReady || Members.Count == 0)" @onclick="SpeakNextAsync"
-                    title="Turn order picks someone: whoever was just named, else whoever has been quiet longest">Anyone</button>
+                    title="The one just named, else the quietest">Anyone</button>
         </div>
         <ChatComposer Path="@_path" OnSendWithPictures="SendAsync" Impersonate="ImpersonateAsync"
                       Placeholder="@(Members.Count == 0 ? "Add a member in the side panel first." : $"Message {Everyone}. Enter sends, Shift+Enter adds a line.")" />
@@ -154,7 +154,7 @@ else
                         <button class="icon-btn" disabled="@(index == 0)" aria-label="@($"Move {character.Name} up")" title="Move up" @onclick="() => MoveAsync(index, -1)">↑</button>
                         <button class="icon-btn" disabled="@(index == _members.Count - 1)" aria-label="@($"Move {character.Name} down")" title="Move down" @onclick="() => MoveAsync(index, 1)">↓</button>
                         <button class="icon-btn" aria-pressed="@(member.Muted ? "true" : "false")" aria-label="@(member.Muted ? $"Unmute {character.Name}" : $"Mute {character.Name}")"
-                                title="@(member.Muted ? "Let them answer on their own again" : "Let them speak only when picked")" @onclick="() => ToggleMuteAsync(index)">@(member.Muted ? "Unmute" : "Mute")</button>
+                                title="@(member.Muted ? "Let them answer again" : "Speak only when picked")" @onclick="() => ToggleMuteAsync(index)">@(member.Muted ? "Unmute" : "Mute")</button>
                         <button class="icon-btn" disabled="@(_members.Count <= 1)" aria-label="@($"Remove {character.Name} from the group")" title="Remove from the group" @onclick="() => RemoveAsync(index)">✕</button>
                     </span>
                 </div>
@@ -188,7 +188,7 @@ else
         <SidePanel Place="@ChatPanels.Group" Panel="@ChatPanels.ThisChat" Title="This chat">
             <input class="field" aria-label="Chat name" value="@_conversation.Title" @onchange="RenameAsync" />
             <div class="row">
-                <button class="btn" disabled="@(_busy || Members.Count == 0)" @onclick="RestartAsync" title="A fresh chat with the same members">New chat</button>
+                <button class="btn" disabled="@(_busy || Members.Count == 0)" @onclick="RestartAsync" title="New chat, same members">New chat</button>
                 @if (_confirmDelete)
                 {
                     <button class="btn danger" @onclick="DeleteChatAsync">Yes, delete it</button>

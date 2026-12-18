@@ -7,7 +7,7 @@
 <div class="list-head">
     <h3>Characters</h3>
     <div class="row tight">
-        <button class="btn" disabled="@_busy" @onclick="ImportAsync" title="Import a character card (PNG or JSON)">Import</button>
+        <button class="btn" disabled="@_busy" @onclick="ImportAsync" title="Import a card (PNG or JSON)">Import</button>
         <a class="btn" href="characters/new">New</a>
     </div>
 </div>
@@ -41,7 +41,7 @@
     <h3>Group chats</h3>
     @if (_all.Count >= 2)
     {
-        <a class="btn" href="characters/group/new" title="A chat with several characters at once">New group</a>
+        <a class="btn" href="characters/group/new" title="Chat with several characters">New group</a>
     }
 </div>
 @foreach (var g in _groups)

@@ -42,7 +42,7 @@ public static class ComposerPictures
     public const string Help = "The model looks at each picture at 1,024 pixels, so very small print may be misread.";
 
     /// <summary>The attach button's tooltip.</summary>
-    public const string ButtonTitle = "Add pictures for the model to look at (you can also paste or drop them here)";
+    public const string ButtonTitle = "Add pictures (or paste or drop them here)";
 
     /// <summary>
     /// Said when pictures are pasted or dropped while the chat's model cannot see them, and while pictures wait for a model
@@ -108,7 +108,7 @@ public static class ComposerPictures
     {
         PictureRoom.TooLarge =>
             $"These pictures take {pending:N0} tokens, more than a message can have with this model ({MessageRoom(contextLength):N0} of its {contextLength:N0}, " +
-            $"the rest kept for the reply). Remove some, or choose a larger context size in {ScreenNames.Name(ModelsPlaces.LibraryName)}.",
+            $"the rest reserved for the reply). Remove some, or choose a larger context size in {ScreenNames.Name(ModelsPlaces.LibraryName)}.",
         PictureRoom.OlderLeftOut => "With these pictures the chat is longer than the model’s room, so DOG.ai will leave out its oldest messages to fit.",
         _ => null,
     };

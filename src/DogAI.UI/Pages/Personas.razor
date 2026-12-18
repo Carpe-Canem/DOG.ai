@@ -65,7 +65,7 @@
             }
             <div class="row">
                 <button class="btn" @onclick="PickPictureAsync">@(_form.Avatar is null ? "Add picture" : "Change")</button>
-                <button class="btn" id="generate-picture" title="Plan and draw a picture of you with the picture engine" @onclick="() => _making = true">Generate picture</button>
+                <button class="btn" id="generate-picture" @onclick="() => _making = true">Generate picture</button>
                 @if (_form.Avatar is not null)
                 {
                     <AnimateButton Id="portrait-animate" Picture="() => Task.FromResult(_form.Avatar)" From="@VideoPanels.FromPortrait" />

@@ -84,7 +84,7 @@
                     }
                     <div class="row">
                         <button class="btn" @onclick="PickPictureAsync">@(_c.Avatar is null ? "Add picture" : "Change")</button>
-                        <button class="btn" id="generate-picture" title="Plan and draw a picture of them with the picture engine" @onclick="() => _making = true">Generate picture</button>
+                        <button class="btn" id="generate-picture" @onclick="() => _making = true">Generate picture</button>
                         @if (_c.Image is not null || _c.Avatar is not null)
                         {
                             @* The picture as it is in the editor, saved or not (as Looks from the portrait takes it); typing is held on leaving. *@
@@ -92,7 +92,7 @@
                         }
                         @if (_c.Image is not null)
                         {
-                            <button class="btn" @onclick="() => _cropping = true" title="Choose the part shown in lists and chats">Crop</button>
+                            <button class="btn" @onclick="() => _cropping = true" title="Pick what lists and chats show">Crop</button>
                         }
                         @if (_c.Avatar is not null)
                         {
@@ -186,7 +186,7 @@
                 <button class="btn primary" id="editor-save" disabled="@_saving" @onclick="SaveAsync">@(CharacterId is null ? "Create character" : "Save")</button>
                 <button class="btn" id="editor-cancel" @onclick="Cancel">Cancel</button>
             </div>
-            <span class="small card-tokens" title="How much of the model's context window the card takes in every reply">@TokenText</span>
+            <span class="small card-tokens" title="Context the card uses in each reply">@TokenText</span>
         </div>
     </div>
 }

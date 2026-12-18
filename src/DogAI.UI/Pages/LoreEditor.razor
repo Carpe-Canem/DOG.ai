@@ -39,7 +39,7 @@
                 <input class="field" type="number" min="50" step="50" placeholder="A quarter of the context" value="@_book.TokenBudget"
                        @onchange="e => _book.TokenBudget = ParseOrNull(e, 50, 1_000_000)" />
             </label>
-            <label class="check" title="An entry's own text can bring in other entries whose keywords it mentions">
+            <label class="check" title="Entry text can trigger other entries">
                 <input type="checkbox" @bind="_book.RecursiveScanning" /> Entries can bring in other entries
             </label>
         </div>
@@ -71,7 +71,7 @@
                     <label class="check"><input type="checkbox" @bind="e.Enabled" /> On</label>
                     <label class="check" title="Sent with every reply, keyword or not"><input type="checkbox" @bind="e.Constant" /> Always included</label>
                     <label class="check"><input type="checkbox" @bind="e.CaseSensitive" /> Match capitals exactly</label>
-                    <label class="check" title="Only fire when one of the second keywords appears as well"><input type="checkbox" @bind="e.Selective" /> Needs a second keyword</label>
+                    <label class="check"><input type="checkbox" @bind="e.Selective" /> Needs a second keyword</label>
                 </div>
                 @if (e.Selective)
                 {
@@ -88,7 +88,7 @@
                         </select>
                     </label>
                     <label title="Lower numbers are placed first">Order<input class="field" type="number" @bind="e.InsertionOrder" /></label>
-                    <label title="When lore runs out of room, lower priority entries are left out first">Priority<input class="field" type="number" @bind="e.Priority" /></label>
+                    <label title="Lowest priority is left out first">Priority<input class="field" type="number" @bind="e.Priority" /></label>
                     <button class="btn" @onclick="() => { _book.Entries.RemoveAt(index); _open.Remove(e); }">Remove</button>
                 </div>
             </details>
@@ -96,7 +96,7 @@
 
         <div class="row">
             <button class="btn" @onclick="Add">Add an entry</button>
-            <button class="btn" @onclick="ImportAsync" title="From a SillyTavern World Info file, or from another character card">Import lore…</button>
+            <button class="btn" @onclick="ImportAsync" title="From a World Info file or another card">Import lore…</button>
         </div>
 
         @if (_notice is not null)
