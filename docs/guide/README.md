@@ -1,32 +1,31 @@
 # DOG.ai user guide
 
 DOG.ai runs language, picture and video models on your own Windows PC. It works offline. It goes online only when you
-switch that on in the Models section, and then only to Hugging Face and GitHub to download models and engines.
+turn that on in the Models section, and then only to Hugging Face and GitHub, to download models and engines.
 
 ## Contents
 
 1. [Install and set up](install.md): from the download to your first reply.
-2. [Finding your way](finding-your-way.md): the parts of the window, the three looks, Ctrl+K, Search and Settings.
+2. [Finding your way](finding-your-way.md): the parts of the window, Ctrl+K, Search and Settings.
 3. [General chat](general-chat.md): questions, versions of a reply, folders, pictures in a question, assistants and
    saved prompts.
 4. [Characters and group chats](characters.md): character cards, lore, personas, memory, pictures in a chat, group
    chats.
 5. [Stories](stories.md): adventures with choices and a branch map, written stories along an outline.
 6. [Documents](documents.md): chats that answer from your own files, and cite them.
-7. [Images](images.md): pictures from a prompt, the helpers that write and check prompts, kept pictures, upscaling, and
+7. [Images](images.md): pictures from a prompt, the helpers that write and check prompts, saved pictures, upscaling, and
    pictures in chats and stories.
-8. [Video](video.md): five-second clips from a sentence or a picture, continued and joined into longer videos, and
-   kept videos.
+8. [Video](video.md): clips of 2 to 15 seconds from a sentence or a picture, continued and joined into longer videos, and
+   saved videos.
 9. [Voice](voice.md): talking instead of typing, hands-free chats, replies read aloud, and a voice for each character.
 10. [Models](models.md): getting chat, picture, video and voice models, how DOG.ai judges what fits this PC, the
-    defaults, and the engines.
+    defaults and the engines.
 11. [Privacy and backups](privacy-and-backups.md): what stays on this PC, locking your data with a password, the
     recovery key, Windows Hello, backing up, restoring and moving to another PC.
-12. [Settings, keys and when something goes wrong](settings-and-help.md): every setting, the keyboard keys, and what
-    to do about the common problems.
+12. [Settings, keys and when something goes wrong](settings-and-help.md): every setting, the keyboard keys and what
+    to do about common problems.
 
-The guide describes DOG.ai as it is in the same commit. Every picture in it was taken from the real app, with made-up
-characters and chats.
+This guide describes DOG.ai as it is today. Every picture comes from the real app, with made-up characters and chats.
 
 ## How this guide is kept
 

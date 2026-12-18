@@ -53,7 +53,7 @@
       ["#fold-general-style", "The side panel holds this chat's settings. Press a group's heading to fold it away."],
       ["#aside-toggle", "This button hides the whole side panel, for more room to read."],
       ["#nav-search", "**Search** looks through every chat and story you have."],
-      ["#nav-settings", "**Settings** has the looks, voices, privacy and backups. Press it again to go back where you were."]
+      ["#nav-settings", "**Settings** has voices, privacy, backups and more. Press it again to go back where you were."]
      ]
     },
     {
@@ -341,7 +341,7 @@
      "spots": [
       ["#kind-qwen-image", "Besides checkpoints, **Pictures** offers models that write words. Qwen-Image-2512 puts titles, signs and speech bubbles into a picture."],
       ["#kind-qwen-image-fit", "This line says whether the model fits this PC and what it requires."],
-      ["#kind-optional-label", "Optional downloads didn't pass DOG.ai's trial, or weren't counted in it. You can still try them, and each one names its license."]
+      ["#kind-optional-label", "Optional models haven't been fully tested. You can still try them, and each one names its license."]
      ]
     },
     {
