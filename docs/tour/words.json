@@ -211,7 +211,7 @@
      "spots": [
       ["#fold-story-outline", "In a written story you're the author. The model writes passage by passage and follows your **Outline**."],
       ["#composer-send", "Say what should happen next, or leave the box empty, and press **Write next**. **Rewrite** under a passage tries it again."],
-      ["#fold-story-export", "**Export** saves the story as **Markdown**, a **Web page** or an **EPUB**. The web page and the EPUB keep its pictures."]
+      ["#fold-story-export", "**Export** writes the story as **Markdown**, a **Web page** or an **EPUB**. The web page and the EPUB keep its pictures."]
      ]
     }
    ]
@@ -219,25 +219,25 @@
   {
    "id": "images",
    "name": "Images",
-   "intro": "Draw pictures from a prompt, keep the ones you like, put words into them, and letter them with speech bubbles.",
+   "intro": "Generate pictures from a prompt, save the ones you like, put words into them, and add speech bubbles.",
    "shots": [
     {
      "shot": "images-make",
-     "title": "Images › Make",
+     "title": "Images › Create",
      "spots": [
       ["#images-prompt", "Type a prompt and press **Generate**. A checkpoint like this one reads tags, separated by commas."],
       ["#images-write", "**Write for me…** turns a sentence, or a picture, into a prompt. **Check tags** fixes tags the checkpoint doesn't know."],
       ["#images-draw", "**Generate** makes the picture in seconds. Your tries wait in the strip at the top right until DOG.ai closes."],
-      ["#images-keep", "**Save** saves the picture in **Saved pictures**. A try you don't keep is never saved."],
+      ["#images-keep", "**Save** saves the picture in **Saved pictures**. A try you don't save is gone when DOG.ai closes."],
       ["#images-animate", "**Animate…** takes the picture to **Video** as the first frame of a clip."],
       ["#images-checkpoint", "**Checkpoint** picks the model that draws. DOG.ai remembers your settings for each one."],
       ["#images-finder-input", "**LoRAs** add a look, a style or a character. Find one by any word, then press its trigger words to add them to the prompt."],
-      ["#images-bubbles", "**Bubbles** leaves room in the picture for a speech or thought bubble, to letter later."]
+      ["#images-bubbles", "**Bubbles** leaves room in the picture for a speech or thought bubble, to add text later."]
      ]
     },
     {
      "shot": "images-words",
-     "title": "Images › Make, with a model that writes words",
+     "title": "Images › Create, with a model that writes words",
      "spots": [
       ["#images-checkpoint", "**Checkpoint** also lists picture models that write words. This one is Qwen-Image-2512."],
       ["#images-kind-about", "These models write titles, signs and speech bubbles into the picture themselves. They read sentences, not tags."],
@@ -248,7 +248,7 @@
     },
     {
      "shot": "kept-picture",
-     "title": "Images › Kept pictures",
+     "title": "Images › Saved pictures",
      "spots": [
       ["#kept-large", "Press a picture in **Saved pictures** to see it large, with how it was made. You can find one there by words of its prompt, by checkpoint or by shape."],
       ["#kept-like", "**Create another like this** puts its prompt and settings back in **Create**, with a new seed."],
@@ -259,13 +259,13 @@
     },
     {
      "shot": "lettering",
-     "title": "Images › Kept pictures › Letter…",
+     "title": "Images › Saved pictures › Add text…",
      "spots": [
       ["#lettering-canvas", "Drag a bubble to move it, a corner to resize it, and the dot to aim its tail."],
       ["#lettering-find", "**Find bubbles** finds blank bubbles drawn into the picture and puts the words inside them."],
       ["#lettering-add", "**Add…** adds a speech or thought bubble, a caption or a sound effect. **Add bubbles**, beside it, adds one bubble for each speaker."],
       ["#lettering-words", "Type the words here. On story and chat pictures, **Write the lines** fills them in from the passage."],
-      ["#lettering-save", "**Save** keeps the lettering beside the picture, which stays as it was. **Export without text…** still saves it clean."]
+      ["#lettering-save", "**Save** keeps the lettering beside the picture, which stays as it was. **Export without text…** still exports it clean."]
      ]
     }
    ]
@@ -273,15 +273,15 @@
   {
    "id": "video",
    "name": "Video",
-   "intro": "Make clips from a sentence or a picture, longer ones in pieces, and line several up to make while you're away.",
+   "intro": "Create clips from a sentence or a picture, longer ones in pieces, and line several up to make while you're away.",
    "shots": [
     {
      "shot": "video-make",
-     "title": "Video › Make",
+     "title": "Video › Create",
      "spots": [
       ["#video-model-pick", "Pick the video model: Wan 2.2 TI2V-5B, Wan 2.2 I2V 14B, or LTX-2.3 with a checkpoint of your own."],
       ["#video-prompt", "Say what moves and how the camera moves, in a sentence or two."],
-      ["#video-frame", "A first frame starts the clip from a picture: a file, a kept picture, or **Animate…** from anywhere. The 14B model requires one."],
+      ["#video-frame", "A first frame starts the clip from a picture: a file, a saved picture, or **Animate…** from anywhere. The 14B model requires one."],
       ["#video-write", "**Write for me…** writes the sentence from your words or from the first frame."],
       ["#video-length-pick", "**Length** sets how long the clip is. Each model has its own lengths, and this one goes from 2 to 15 seconds."],
       ["#video-length-pieces", "Past the longest clip a model makes in one go, DOG.ai makes the video in pieces and joins them."],
@@ -292,12 +292,12 @@
     },
     {
      "shot": "kept-video",
-     "title": "Video › Kept videos",
+     "title": "Video › Saved videos",
      "spots": [
-      ["#kept-clip-player", "**Saved videos** plays everything you kept, with its sentence and settings."],
+      ["#kept-clip-player", "**Saved videos** plays everything you saved, with its sentence and settings."],
       ["#kept-clip-like", "**Create another like this** puts the sentence, the settings and the first frame back in **Create**."],
       ["#kept-clip-continue", "**Continue** starts a new clip from this one's last frame. In **Create**, **Join with previous** puts the two together."],
-      ["#kept-clip-save", "**Export…** saves the clip as a WebM video that plays anywhere."]
+      ["#kept-clip-save", "**Export…** writes the clip as a WebM video that plays anywhere."]
      ]
     }
    ]
@@ -424,7 +424,7 @@
   {
    "id": "settings-and-help",
    "name": "Settings and help",
-   "intro": "How long models think, DOG.ai beside the clock, talking into any program, and finding anything you wrote.",
+   "intro": "How long models think, DOG.ai beside the clock, dictating into any program, and finding anything you wrote.",
    "shots": [
     {
      "shot": "settings-chats",
