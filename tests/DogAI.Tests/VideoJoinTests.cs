@@ -973,9 +973,9 @@ public class JoinedClipScreenTests
         Assert.Equal("First frame", VideoPanels.KeptFrameLabel(1));
         Assert.Equal("First frame of its last clip", VideoPanels.KeptFrameLabel(2));
         // A new seed since M28: never "the same clip" before Keep is pressed.
-        Assert.Contains("Generate makes another clip like it", VideoPanels.LikeTitle(1));
+        Assert.Contains("go to Create with a new seed", VideoPanels.LikeTitle(1));
         Assert.Contains("2 clips joined", VideoPanels.LikeTitle(2));
-        Assert.Contains("Generate makes a clip like its last one", VideoPanels.LikeTitle(2));
+        Assert.Contains("last clip’s", VideoPanels.LikeTitle(2));
         Assert.All([1, 2, 3], parts => Assert.DoesNotContain("the same clip", VideoPanels.LikeTitle(parts)));
         Assert.All([1, 2, 3], parts => Assert.Contains("new seed", VideoPanels.LikeTitle(parts)));
     }

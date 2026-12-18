@@ -630,7 +630,7 @@ public static class QueueWords
     public const string RunLine = "**Generate** is off while the queue runs.";
 
     public const string RunMore =
-        "**Cancel clip** pauses the queue, and so does leaving the **Video** page. **Start queue** then goes on with that clip. **Stop after this clip** lets it finish first. Pressing **Generate** while the queue waits pauses it until that clip is done. A clip that’s refused or fails is marked, and the queue goes on.";
+        "**Cancel clip** pauses the queue, and so does leaving the **Video** page. **Start queue** then resumes that clip. **Stop after this clip** lets it finish first. If you press **Generate** while the queue waits, the queue pauses until that clip is done. A clip that’s refused or fails is marked, and the queue goes on.";
 
     private static string Clips(int n) => $"{n.ToString(CultureInfo.InvariantCulture)} {(n == 1 ? "clip" : "clips")}";
 }

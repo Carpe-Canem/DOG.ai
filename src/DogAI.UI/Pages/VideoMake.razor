@@ -156,14 +156,14 @@ else
             <div class="images-acts">
                 @if (shown.KeptId is null)
                 {
-                    <button class="btn primary" id="video-keep" disabled="@_keeping" title="Save in DOG.ai" @onclick="() => KeepAsync(shown)">Save</button>
+                    <button class="btn primary" id="video-keep" disabled="@_keeping" @onclick="() => KeepAsync(shown)">Save</button>
                 }
                 else
                 {
-                    <button class="btn" id="video-keep" disabled title="Already saved">Saved</button>
+                    <button class="btn" id="video-keep" disabled>Saved</button>
                 }
                 <button class="btn" id="video-continue" disabled="@(_continuing || LikeBlocked is not null)"
-                        title="@(LikeBlocked is not null ? ScreenNames.Plain(LikeBlocked) : "Start the next clip from this clip’s last frame, with the same sentence for you to change")"
+                        title="@(LikeBlocked is not null ? ScreenNames.Plain(LikeBlocked) : "Starts from its last frame")"
                         @onclick="() => ContinueAsync(shown)">Continue</button>
                 @if (shown.Continues is not null)
                 {
@@ -171,9 +171,9 @@ else
                     <button class="btn" id="video-join" disabled="@(joinWhy is not null || _joining)" title="@(joinWhy ?? VideoPanels.JoinTitle)"
                             @onclick="() => JoinAsync(shown)">@VideoPanels.JoinName</button>
                 }
-                <button class="btn" id="video-use-seed" title="Make the next clip from this clip’s seed. With the same sentence and settings, it’s the same clip."
+                <button class="btn" id="video-use-seed" title="Reuses this clip’s seed"
                         @onclick="() => UseSeedAsync(shown)">Reuse seed</button>
-                <button class="btn" id="video-save" title="@(shown.Joined ? "Save this joined video as one WebM file" : "Save this clip as a WebM file")" @onclick="() => SaveFileAsync(shown)">Export…</button>
+                <button class="btn" id="video-save" title="@(shown.Joined ? "Export as one WebM file" : "Export as WebM")" @onclick="() => SaveFileAsync(shown)">Export…</button>
             </div>
             @if (shown.Continues is not null && joinWhy is not null && joinWhy != JoinReading)
             {
@@ -212,11 +212,11 @@ else
                     {
                         <img id="video-frame-thumb" src="@Session.Frame.Src" alt="The first frame" />
                         <span class="small video-frame-from" id="video-frame-from">From @Session.Frame.From · @Session.Frame.Shape · @Session.Frame.Width × @Session.Frame.Height</span>
-                        <button type="button" class="btn" id="video-frame-remove" disabled="@Busy" title="Make clips from the sentence alone" @onclick="() => Session.Hold(null)">Remove</button>
+                        <button type="button" class="btn" id="video-frame-remove" disabled="@Busy" title="Use the sentence alone" @onclick="() => Session.Hold(null)">Remove</button>
                     }
                     else
                     {
-                        <button type="button" class="btn" id="video-frame-add" disabled="@(Busy || _picking)" title="@($"Open a picture file ({ComposerPictures.Kinds}) for the clip to begin with")"
+                        <button type="button" class="btn" id="video-frame-add" disabled="@(Busy || _picking)" title="@($"Open a picture file ({ComposerPictures.Kinds})")"
                                 @onclick="ChooseFrameAsync">Add a first frame…</button>
                     }
                     <input type="file" class="video-file" accept="@ComposerPictures.Accept" hidden @ref="_file" />
@@ -240,12 +240,12 @@ else
                         @onclick="() => _writerOpen = true">@VideoWriting.Button</button>
                 <span class="small images-status" id="video-status" role="status"><Marked Text="@(MakeStatus)" /></span>
                 <span class="video-add">
-                    <label class="video-add-times" title="@(Queue.Seeds == QueueSeeds.Same ? QueueWords.SameSeedOnce : "How many clips of it the queue makes")">
+                    <label class="video-add-times" title="@(Queue.Seeds == QueueSeeds.Same ? QueueWords.SameSeedOnce : "Clips to make")">
                         <span>Times</span>
                         <input type="number" class="field" id="video-queue-times" min="1" max="@VideoQueue.MaxTimes" value="@(Queue.Seeds == QueueSeeds.Same ? 1 : _addTimes)"
                                @key="@($"add-{_addTimes}-{_addBump}")" disabled="@(Queue.Seeds == QueueSeeds.Same)" @onchange="SetAddTimes" />
                     </label>
-                    <button class="btn" id="video-queue-add" disabled="@(AddWhy is not null)" title="@(AddWhy is not null ? ScreenNames.Plain(AddWhy) : "Put this sentence, first frame, model and settings in the queue")"
+                    <button class="btn" id="video-queue-add" disabled="@(AddWhy is not null)" title="@(AddWhy is not null ? ScreenNames.Plain(AddWhy) : "Adds this clip to the queue")"
                             @onclick="AddToQueue">Add to queue</button>
                 </span>
                 @if (Session.IsMaking)
@@ -310,7 +310,7 @@ else
         <Fold Id="@VideoPanels.Model" IconName="checkpoint" Title="@VideoPanels.Title(VideoPanels.Model)" Summary="@ModelTitle" OpenByDefault="@VideoPanels.OpensByDefault(VideoPanels.Model)" Level="4" Class="panel images-fold video-fold">
             <label class="field-block">
                 <span class="field-label">Model</span>
-                <select class="field" id="video-model-pick" title="The video model DOG.ai makes clips with here" disabled="@Busy" @onchange="ChooseModelAsync">
+                <select class="field" id="video-model-pick" disabled="@Busy" @onchange="ChooseModelAsync">
                     @foreach (var m in _choosable)
                     {
                         @if (VideoKinds.Of(m) is { FromCheckpoint: true } ck)
@@ -358,7 +358,7 @@ else
                     <output class="video-length-value" id="video-length-value" for="video-length-pick">@VideoPanels.SecondsWords(Seconds)</output>
                 </div>
                 <input type="range" class="video-length-range" id="video-length-pick" @key="Model" min="0" max="@(Lengths.Count - 1)" step="1" value="@LengthIndex"
-                       aria-valuetext="@VideoPanels.SecondsWords(Seconds)" title="How long the video is" disabled="@Busy" @oninput="ShowLength" @onchange="SaveLengthAsync" />
+                       aria-valuetext="@VideoPanels.SecondsWords(Seconds)" disabled="@Busy" @oninput="ShowLength" @onchange="SaveLengthAsync" />
                 <div class="video-length-ends small" aria-hidden="true"><span>@VideoPanels.Length(Lengths[0].Seconds)</span><span>@VideoPanels.Length(Lengths[^1].Seconds)</span></div>
             </div>
             @if (Session.IsMaking && Session.Piece is { } making)
@@ -402,7 +402,7 @@ else
                 <div class="images-inuse" id="video-uses-list">
                     <div class="images-inuse-head">
                         <span class="field-label part-label" id="video-uses-count">@ImagesPanels.LorasInUse(_rows.Count)</span>
-                        <button type="button" class="link-text" id="video-uses-clear" title="Stop using every LoRA" @onclick="() => SetUsesAsync([])">@ImagesPanels.LorasClear</button>
+                        <button type="button" class="link-text" id="video-uses-clear" @onclick="() => SetUsesAsync([])">@ImagesPanels.LorasClear</button>
                     </div>
                     @foreach (var r in _rows)
                     {
@@ -426,18 +426,18 @@ else
                                         <Warn Inline Class="images-lora-gone">(not found)</Warn>
                                     }
                                 </span>
-                                <button type="button" class="icon-btn images-lora-remove" data-act="remove" aria-label="@($"Stop using {name}")" title="Stop using it"
+                                <button type="button" class="icon-btn images-lora-remove" data-act="remove" aria-label="@($"Stop using {name}")" title="Remove"
                                         @onclick="() => SetUsesAsync(VideoLoraUses.Remove(Uses, row, _loraItems))"><Icon Name="close" Size="14" /></button>
                             </div>
                             <div class="images-lora-set">
                                 <label class="images-lora-strength"><span class="small strength-label">Strength</span>
                                     @* Keyed by every strength change, so a strength held to what a clip takes (3 becomes 2) shows as held. *@
                                     <input @key="_strengthBump" class="field" type="number" step="0.05" min="@VideoLoraUses.LeastStrength.ToString(CultureInfo.InvariantCulture)" max="@VideoLoras.MaxStrength.ToString(CultureInfo.InvariantCulture)"
-                                           aria-label="@($"Strength of {name}")" title="How strongly it’s used"
+                                           aria-label="@($"Strength of {name}")" title="Strength"
                                            value="@row.Use.Strength.ToString(CultureInfo.InvariantCulture)" @onchange="e => StrengthAsync(row, e)" /></label>
                                 @if (row.Item is not null && ImagesPanels.StrengthDiffers(row.Use.Strength, OwnStrength(row.Item)))
                                 {
-                                    <button type="button" class="link-text images-lora-own" data-act="own-strength" title="The strength in its settings in Models"
+                                    <button type="button" class="link-text images-lora-own" data-act="own-strength" title="Use the strength from its settings"
                                             @onclick="() => SetUsesAsync(VideoLoraUses.WithStrength(Uses, row.Use.Path, OwnStrength(row.Item)))">@ImagesPanels.OwnStrength(OwnStrength(row.Item))</button>
                                 }
                             </div>

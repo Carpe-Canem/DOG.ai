@@ -74,9 +74,9 @@
                 <p class="writer-text" id="video-writer-result">@draft.Sentence</p>
                 <p class="small writer-fact" id="video-writer-parts">Seen: @draft.Seen · Moves: @draft.Moves · Camera: @draft.Camera@(draft.Heard.Length > 0 ? " · Heard: " + draft.Heard : "")</p>
                 <div class="row">
-                    <button class="btn primary" id="video-writer-use" disabled="@(Blocked is not null)" title="In place of the sentence in the box" @onclick="UseAsync">Use this sentence</button>
+                    <button class="btn primary" id="video-writer-use" disabled="@(Blocked is not null)" @onclick="UseAsync">Use this sentence</button>
                 </div>
-                <Hint>It replaces the sentence in the box.</Hint>
+                <Hint>Replaces the sentence in the box.</Hint>
             </div>
         }
     </div>

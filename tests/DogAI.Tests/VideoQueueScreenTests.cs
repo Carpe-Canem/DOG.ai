@@ -100,7 +100,7 @@ public class VideoQueueScreenTests
     {
         Assert.Contains(VideoSession.Max.ToString(), QueueWords.StripOnly);
         Assert.Contains("go without being saved", QueueWords.StripOnly);
-        Assert.Contains("Generate while the queue waits pauses it", ScreenNames.Plain(QueueWords.RunMore));
+        Assert.Contains("press Generate while the queue waits, the queue pauses", ScreenNames.Plain(QueueWords.RunMore));
         Assert.Contains("Finished clips count", QueueWords.NoRoom(0, finished: true));
         Assert.Equal("Every clip is made from seed 42.", ScreenNames.Plain(QueueWords.SameSeedLine(42)));
         Assert.Contains("picks one seed when the queue starts", ScreenNames.Plain(QueueWords.SameSeedLine(null)));

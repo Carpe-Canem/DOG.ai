@@ -363,8 +363,8 @@ public class VideoSecondRoundTests
         var shown = new VideoTry(1, made, new VideoResult(TestWebm.Make(960, 640), 960, 640, 121, 24, 5), TimeSpan.FromSeconds(100), 100);
         var frame = VideoContinue.Of(shown, TestJpegs.Make(960, 640)).Next!.Frame;
 
-        Assert.Equal("The next clip will start from the end of the clip before. Change the sentence below to say what happens next, then press Generate.", ScreenNames.Plain(VideoPanels.Arrived(frame)));
-        Assert.Equal("The next clip will start from the end of the saved video. Change the sentence below to say what happens next, then press Generate.",
+        Assert.Equal("The next clip starts from the end of the clip before. Change the sentence to say what happens next, then press Generate.", ScreenNames.Plain(VideoPanels.Arrived(frame)));
+        Assert.Equal("The next clip starts from the end of the saved video. Change the sentence to say what happens next, then press Generate.",
             ScreenNames.Plain(VideoPanels.Arrived(VideoContinue.Of(shown.ToKeep(), TestJpegs.Make(960, 640)).Next!.Frame)));
         // One line: softer, drifts, after two it shows, change the sentence.
         Assert.Equal(
@@ -375,7 +375,7 @@ public class VideoSecondRoundTests
         // Any other first frame is said as before.
         var (file, _) = VideoFrame.Of(TestJpegs.Make(1216, 832), VideoPanels.FromFile);
         Assert.False(file!.Continues);
-        Assert.Equal("The clip will start from a file. Say below what moves, then press Generate.", ScreenNames.Plain(VideoPanels.Arrived(file)));
+        Assert.Equal("The clip starts from a file. Say below what moves, then press Generate.", ScreenNames.Plain(VideoPanels.Arrived(file)));
         Assert.Equal(VideoPanels.FollowsLoosely, VideoPanels.AboutFrame(file));
         // A kept clip's own first frame, put back by Make one like this, is not a continuation.
         var kept = Kept(VideoRequest.For("A wolf.", VideoQuality.Quick, PictureShape.Wide, 5, frame.Bytes));

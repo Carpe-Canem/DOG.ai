@@ -139,7 +139,7 @@ public class VideoKeptTests
         session.Hold(frame);
         Assert.True(session.FrameShown);
         Assert.Null(session.Shown);
-        Assert.Equal("The clip will start from a story picture. Say below what moves, then press Generate.", ScreenNames.Plain(VideoPanels.Arrived(frame!)));
+        Assert.Equal("The clip starts from a story picture. Say below what moves, then press Generate.", ScreenNames.Plain(VideoPanels.Arrived(frame!)));
 
         session.Hold(null);
         Assert.False(session.FrameShown);
@@ -224,7 +224,7 @@ public class VideoKeptTests
     [Fact]
     public void The_kept_words_count_and_describe_a_clip()
     {
-        Assert.Equal("No saved videos yet. Clips you save on the Create tab show here.", ScreenNames.Plain(VideoPanels.KeptCount(0, 0)));
+        Assert.Equal("No saved videos yet. Save one on the Create tab and it shows up here.", ScreenNames.Plain(VideoPanels.KeptCount(0, 0)));
         Assert.Equal("1 saved video", ScreenNames.Plain(VideoPanels.KeptCount(1, 1)));
         Assert.Equal("30 saved videos · showing 24", ScreenNames.Plain(VideoPanels.KeptCount(30, 24)));
         Assert.Equal("1,200 saved videos", ScreenNames.Plain(VideoPanels.KeptCount(1200, 1200)));

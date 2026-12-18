@@ -349,8 +349,8 @@ public class VideoPageTests : IDisposable
         Assert.Contains("sentence, quality, shape, length and LoRAs are back", VideoPanels.PutBack(like, true));
 
         Assert.Equal("This video was made with Wan 2.2 I2V 14B, which isn’t on this PC. Get it in **Models › Get models › Video**.", VideoPanels.ModelNotHere(A14B));
-        Assert.Contains("sentence, first frame, model, shape and LoRAs go to the Create tab", VideoPanels.LikeTitle(1, A14B));
-        Assert.Contains("sentence, first frame, quality, shape and Faster go to the Create tab", VideoPanels.LikeTitle(1));
+        Assert.Contains("sentence, first frame, model, shape and LoRAs go to Create", VideoPanels.LikeTitle(1, A14B));
+        Assert.Contains("sentence, first frame, quality, shape and Faster go to Create", VideoPanels.LikeTitle(1));
         Assert.DoesNotContain("**", VideoPanels.LikeTitle(2, A14B));
 
         // Continued across models: said only when the next clip is made with another model.
@@ -644,7 +644,7 @@ public class VideoPageScreenTests
         // model cannot change under a clip being made.
         Assert.Contains("@foreach (var m in _choosable)", page);
         Assert.Contains("@foreach (var c in _listed)", page);
-        Assert.Contains("id=\"video-model-pick\" title=\"The video model DOG.ai makes clips with here\" disabled=\"@Busy\"", page);
+        Assert.Contains("id=\"video-model-pick\" disabled=\"@Busy\"", page);
         // The finder is handed only the LoRAs that fit the model, and the ones in use.
         Assert.Contains("<VideoLoraFinderBox Id=\"video-finder\" Items=\"@_fitting\" InUse=\"@_inUse\" OnPick=\"UseLoraAsync\" />", page);
         Assert.Contains("_fitting = VideoLoraFinder.Fitting(_loraItems, model);", page);

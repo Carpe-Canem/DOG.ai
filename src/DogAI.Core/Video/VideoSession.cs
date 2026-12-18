@@ -1080,7 +1080,7 @@ public static class VideoPanels
     public static readonly IReadOnlyList<(string Id, string Title)> Tabs = [(Address, "Create"), (KeptAddress, "Saved videos")];
 
     /// <summary>The short note in the side panel of the Kept videos tab (in place of the controls).</summary>
-    public const string KeptAbout = "Saved videos stay in DOG.ai, locked with the rest of your data. Only **Export** takes one out.";
+    public const string KeptAbout = "Saved videos stay in DOG.ai, locked with your other data. **Export** takes one out.";
 
     // Where a first frame came from, as the Create tab says it ("From a kept picture · Wide · 1216 × 832").
     public const string FromFile = "a file", FromTry = "a picture in Images", FromKeptPicture = "a saved picture",
@@ -1094,8 +1094,8 @@ public static class VideoPanels
 
     /// <summary>The note on the Create tab after a picture was handed over to start a clip.</summary>
     public static string Arrived(VideoFrame frame) => frame.Continues
-        ? $"The next clip will start from {frame.From}. Change the sentence below to say what happens next, then press **Generate**."
-        : $"The clip will start from {frame.From}. Say below what moves, then press **Generate**.";
+        ? $"The next clip starts from {frame.From}. Change the sentence to say what happens next, then press **Generate**."
+        : $"The clip starts from {frame.From}. Say below what moves, then press **Generate**.";
 
     /// <summary>
     /// Said while the last frame of a clip is held as the next clip's first frame. The M21 trial, three continuations
@@ -1115,7 +1115,7 @@ public static class VideoPanels
     /// </summary>
     public static string KeptCount(int total, int shown)
     {
-        if (total <= 0) return "No saved videos yet. Clips you save on the **Create** tab show here.";
+        if (total <= 0) return "No saved videos yet. Save one on the **Create** tab and it shows up here.";
         var count = total.ToString("N0", CultureInfo.InvariantCulture);
         var head = total == 1 ? "1 saved video" : $"{count} saved videos";
         return shown < total ? $"{head} · showing {shown.ToString("N0", CultureInfo.InvariantCulture)}" : head;
@@ -1314,12 +1314,12 @@ public static class VideoPanels
     {
         var what = VideoKinds.Of(model) is null ? "sentence, first frame, quality, shape and Faster" : "sentence, first frame, model, shape and LoRAs";
         return parts > 1
-            ? $"This video is {ClipsJoined(parts)}. Its last clip’s {what} go to the Create tab with a new seed, and Generate makes a clip like its last one (Same seed under Seed takes its own)"
-            : $"The {what} go to the Create tab with a new seed. Generate makes another clip like it (Same seed under Seed takes its own)";
+            ? $"{ClipsJoined(parts)}: its last clip’s {what} go to Create with a new seed"
+            : $"The {what} go to Create with a new seed";
     }
 
     /// <summary>The title of the Join button when it can be pressed.</summary>
-    public const string JoinTitle = "Put this clip and the clip before into one video, as a new clip beside them. The two stay as they are.";
+    public const string JoinTitle = "Makes a new clip from both. The originals stay";
 
     /// <summary>The button on a clip that continues another.</summary>
     public const string JoinName = "Join with previous";
@@ -1469,10 +1469,10 @@ public static class VideoPanels
         $"Clips are {LengthRange(model)} long, at {(VideoKinds.Of(model)?.Fps ?? 24).ToString(CultureInfo.InvariantCulture)} frames a second, {(VideoSound.Shown(model) ? "with or without sound" : "without sound")}.";
 
     public const string AboutClipsMore =
-        "DOG.ai sets the chat model aside while a clip is made, and it comes back with your next message. Clips aren’t saved until you press **Save**. Saved clips stay in DOG.ai, locked with the rest of your data when the lock is on.";
+        "DOG.ai sets the chat model aside while a clip is made. It comes back with your next message. Clips aren’t saved until you press **Save**. Saved clips stay in DOG.ai, locked with your other data when the lock is on.";
 
     /// <summary>Behind the ⓘ of the Shape group.</summary>
-    public const string ShapeMore = "DOG.ai’s own picture sizes, so a picture drawn in **Images** can start a clip without being cut.";
+    public const string ShapeMore = "DOG.ai’s own picture sizes, so a picture from **Images** can start a clip without being cut.";
 
     /// <summary>
     /// The note on the Create tab after Continue the clip: where the next clip starts, and, for a kept clip made at
@@ -1629,7 +1629,7 @@ public static class VideoPanels
     /// </summary>
     public static string WhileMaking(VideoDecoder decoder, bool crowded = false) =>
         crowded ? "Nothing of it shows until it’s done. The bar below says how far it is."
-        : decoder == VideoDecoder.Fast ? "Its frames show here every few steps while it is drawn."
+        : decoder == VideoDecoder.Fast ? "Its frames show here every few steps."
         : "At **Better** nothing of it shows until it’s done. The bar below says how far it is.";
 
     /// <summary>The same for the clip being made: a model with one level shows nothing until it is done (four steps: there is nothing to show).</summary>

@@ -109,9 +109,9 @@
         <div class="row kept-acts">
             <button class="btn primary" id="kept-clip-like" disabled="@(LikeBlocked is not null || _busy)" title="@(LikeBlocked is not null ? ScreenNames.Plain(LikeBlocked) : VideoPanels.LikeTitle(viewed.Joined ? viewed.Parts : 1, viewed.Kind))"
                     @onclick="() => HandOverAsync(viewed, Like)">Create another like this</button>
-            <button class="btn" id="kept-clip-continue" disabled="@(LikeBlocked is not null || _busy)" title="@(LikeBlocked is not null ? ScreenNames.Plain(LikeBlocked) : "Start a new clip from this video’s last frame, with its sentence for you to change")"
+            <button class="btn" id="kept-clip-continue" disabled="@(LikeBlocked is not null || _busy)" title="@(LikeBlocked is not null ? ScreenNames.Plain(LikeBlocked) : "Starts from its last frame")"
                     @onclick="() => HandOverAsync(viewed, ContinueClip)">Continue</button>
-            <button class="btn" id="kept-clip-save" disabled="@_busy" title="Save this video as a WebM file" @onclick="() => SaveAsync(viewed)">Export…</button>
+            <button class="btn" id="kept-clip-save" disabled="@_busy" title="Export as WebM" @onclick="() => SaveAsync(viewed)">Export…</button>
             @if (_confirmRemove)
             {
                 <button class="btn danger" id="kept-clip-remove-yes" disabled="@_busy" @onclick="() => RemoveAsync(viewed)">Yes, remove it</button>
@@ -119,11 +119,11 @@
             }
             else
             {
-                <button class="btn" id="kept-clip-remove" disabled="@_busy" title="Remove it from DOG.ai. This can’t be undone." @onclick="() => _confirmRemove = true">Remove</button>
+                <button class="btn" id="kept-clip-remove" disabled="@_busy" title="Can’t be undone" @onclick="() => _confirmRemove = true">Remove</button>
             }
             <span class="kept-step">
-                <button class="btn" id="kept-clip-prev" disabled="@(Neighbour(viewed.Id, -1) is null || _busy)" title="The newer video" aria-label="The newer video" @onclick="() => StepAsync(viewed.Id, -1)">‹</button>
-                <button class="btn" id="kept-clip-next" disabled="@(Neighbour(viewed.Id, 1) is null || _busy)" title="The older video" aria-label="The older video" @onclick="() => StepAsync(viewed.Id, 1)">›</button>
+                <button class="btn" id="kept-clip-prev" disabled="@(Neighbour(viewed.Id, -1) is null || _busy)" title="Newer" aria-label="The newer video" @onclick="() => StepAsync(viewed.Id, -1)">‹</button>
+                <button class="btn" id="kept-clip-next" disabled="@(Neighbour(viewed.Id, 1) is null || _busy)" title="Older" aria-label="The older video" @onclick="() => StepAsync(viewed.Id, 1)">›</button>
             </span>
         </div>
         @if (_confirmRemove)

@@ -383,7 +383,7 @@ public static class VideoWriting
 {
     public const string Button = "Write for me…";
 
-    public const string ButtonTitle = "The chat model writes the sentence, from a few words of yours or from the first frame";
+    public const string ButtonTitle = "Writes the sentence from a few words or the first frame";
 
     /// <summary>Why Write cannot be pressed with nothing typed (from words).</summary>
     public const string SayFirst = "Say in a few words what the clip should show first.";
