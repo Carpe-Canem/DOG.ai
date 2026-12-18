@@ -40,7 +40,7 @@ public static class SupertonicVoices
     public const string SpeedNote = "Supertonic voices go no faster than about 1.2×.";
 
     /// <summary>The rest of it, behind the ⓘ.</summary>
-    public const string SpeedMore = "Faster than that, their words run together, so they keep that pace at any higher setting. Kokoro, Piper and Windows voices go up to 2×.";
+    public const string SpeedMore = "Any faster and their words run together, so they stay at that pace at higher settings. Kokoro, Piper and Windows voices go up to 2×.";
 
     /// <summary>The speaker number sherpa-onnx takes for a voice, or -1 for a name that is not one of the ten.</summary>
     public static int Sid(string name)

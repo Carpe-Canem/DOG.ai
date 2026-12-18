@@ -49,12 +49,12 @@ public static class BesidePictures
 
     /// <summary>The line behind the mark's ⓘ.</summary>
     public const string Explanation =
-        "This model can stay in memory while a picture is drawn. A model without this mark is usually set aside for the picture and loads again with your next message.";
+        "This model can stay in memory while a picture is generated. Without this mark, a model is usually set aside and loads again with your next message.";
 
     /// <summary>The line in "How fit is judged".</summary>
     public static string Rule(string checkpoint, long pictureNeed) =>
         $"{Label}: the model, plus about {Sizes.Gb(pictureNeed)} for a **Standard** picture with {DogAI.Core.Text.ScreenNames.Value(checkpoint)}, fits in graphics memory together. " +
-        "DOG.ai sets other models aside while a picture is drawn.";
+        "DOG.ai sets other models aside while a picture is generated.";
 
     /// <summary>The rule's one line in How fit is judged (M28 step 4); <see cref="Rule"/> and <see cref="RuleMore"/> are behind its ⓘ.</summary>
     public const string Short = Label + ": the model and a **Standard** picture fit in graphics memory together.";

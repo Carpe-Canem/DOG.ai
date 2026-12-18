@@ -70,8 +70,8 @@ public static class PictureKindDownloads
     /// <summary>The line under a set's name on On this PC › Pictures.</summary>
     public static string StateLine(PictureKindLook look) => look.State switch
     {
-        "ready" => "Ready: all three files are here and are the right ones.",
-        "arriving" => "Being downloaded. Its progress is in the downloads button above.",
+        "ready" => "Ready. All three files are here and correct.",
+        "arriving" => "Downloading. Progress is in the downloads button above.",
         "incomplete" => $"Not complete: {VideoDownloads.Join(look.NotReady.Select(f => TitleOf(f.Role).ToLowerInvariant()))} {(look.NotReady.Count == 1 ? "is" : "are")} missing or not the right file.",
         _ => "Not on this PC.",
     };

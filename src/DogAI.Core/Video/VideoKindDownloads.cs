@@ -123,8 +123,8 @@ public static class VideoKindDownloads
     /// <summary>Where a set stands, in one line, for On this PC › Video.</summary>
     public static string StateLine(VideoLook look) => VideoKinds.Of(look.Kind) is { FromCheckpoint: true } ? LtxWords.EncoderState(look) : look.State switch
     {
-        "ready" => $"Ready: all {(look.Files.Count == 4 ? "four" : look.Files.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))} files are here and are the right ones.",
-        "arriving" => "Being downloaded. Its progress is in the downloads button above.",
+        "ready" => $"Ready. All {(look.Files.Count == 4 ? "four" : look.Files.Count.ToString(System.Globalization.CultureInfo.InvariantCulture))} files are here and correct.",
+        "arriving" => "Downloading. Progress is in the downloads button above.",
         "incomplete" => $"Not complete: {VideoDownloads.Join(look.NotReady.Select(r => VideoDownloads.TitleOf(r, look.Kind).ToLowerInvariant()))} {(look.NotReady.Count == 1 ? "is" : "are")} missing or not the right file.",
         _ => "Not on this PC.",
     };
@@ -171,9 +171,9 @@ public static class VideoKindDownloads
         : null;
 
     /// <summary>Why no set may be deleted while a video download is in the list: one set's download may be bringing the file both share.</summary>
-    public const string DeleteWhileDownloading = "A video model is in the download list. Cancel it there (the downloads button above) to delete.";
+    public const string DeleteWhileDownloading = "A video model is still downloading. Cancel it in the downloads button above, then delete.";
 
-    public const string DeleteWhileMaking = "A video is being made. Delete when it has finished.";
+    public const string DeleteWhileMaking = "A video is being made. Delete when it’s done.";
 }
 
 /// <summary>The words on a video LoRA's row and in its settings (M37 step 3). Pure.</summary>
@@ -303,9 +303,9 @@ public static class LtxWords
         "ready" => "DOG.ai’s copy of it is made and checked.",
         "copying" => $"Making DOG.ai’s copy: {percent}%. You can leave this page meanwhile.",
         "checking" => $"Checking DOG.ai’s copy: {percent}%.",
-        "stale" => "The checkpoint has changed since DOG.ai made its copy, so the copy has to be made again. Press **Prepare** to make it.",
+        "stale" => "The checkpoint changed since DOG.ai made its copy. Press **Prepare** to make the copy again.",
         "unusable" => note,
-        _ => "DOG.ai runs a copy of this checkpoint. Press **Prepare** to make it. For a usual checkpoint it takes about two minutes.",
+        _ => "DOG.ai runs a copy of this checkpoint. **Prepare** makes it, usually in about two minutes.",
     };
 
     /// <summary>
@@ -327,7 +327,7 @@ public static class LtxWords
         ? $"The copy needs about {Sizes.Gb(copyBytes)} on the disk, and {Sizes.Gb(free)} is free there."
         : LtxCheckpoints.TooLittleDisk(copyBytes, free) + " Make room on that disk first.";
 
-    public const string CopyWhileMaking = "A video is being made. Prepare it when the video has finished.";
+    public const string CopyWhileMaking = "A video is being made. Prepare it when it’s done.";
 
     public const string CopyWhileCopying = "DOG.ai is making the copy of another checkpoint. It makes one at a time.";
 

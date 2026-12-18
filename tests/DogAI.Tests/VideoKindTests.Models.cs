@@ -54,8 +54,8 @@ public partial class VideoKindTests
         Assert.Equal("The text encoder stays, because Wan 2.2 I2V 14B uses it too.", VideoKindDownloads.StaysLine(fiveB));
         Assert.Equal("Wan 2.2 TI2V-5B uses this file too, so it stays when this model is deleted.", VideoKindDownloads.LentLine(kind.Files.Single(f => f.Lent)));
         Assert.Null(VideoKindDownloads.LentLine(kind.Files[0]));
-        Assert.Equal("Ready: all four files are here and are the right ones.", VideoKindDownloads.StateLine(kind));
-        Assert.Equal("Ready: all four files are here and are the right ones.", VideoKindDownloads.StateLine(fiveB));
+        Assert.Equal("Ready. All four files are here and correct.", VideoKindDownloads.StateLine(kind));
+        Assert.Equal("Ready. All four files are here and correct.", VideoKindDownloads.StateLine(fiveB));
 
         // The 5B deleted, the 14B kept: the 5B's set is "not on this PC" (not "one of four here"), and the encoder is the 14B's own now.
         Assert.Null(VideoLibrary.DeleteModel(Video));

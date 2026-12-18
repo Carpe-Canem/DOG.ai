@@ -27,7 +27,7 @@
     {
         var shelf = ShelfRows();
         <div class="loras-tools">
-            <input class="field lora-find" id="video-loras-find" type="search" placeholder="@LoraFinder.Placeholder" aria-label="Find a video LoRA in the list" title="Find a LoRA by its name, its group or its trigger words. Escape empties the box."
+            <input class="field lora-find" id="video-loras-find" type="search" placeholder="@LoraFinder.Placeholder" aria-label="Find a video LoRA in the list" title="Search by name, group or trigger word"
                    autocomplete="off" spellcheck="false" data-escape="empties" value="@_typed" @oninput="e => _typed = e.Value?.ToString() ?? string.Empty" @onkeydown="FindKey" />
             <select class="field" id="video-loras-sort" aria-label="Sort the video LoRAs" @onchange="SortChanged">
                 @foreach (var (sort, title) in LoraFinder.Sorts)

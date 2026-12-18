@@ -151,12 +151,12 @@ public static class ClonedVoices
         if (seconds > MaxSeconds + 0.01) return $"The clip is {seconds:0} seconds long, and a voice is made from {MaxSeconds:0} seconds at most.";
         var loudest = 0;
         for (var i = HeaderBytes; i < wav.Length; i += 2) loudest = Math.Max(loudest, Math.Abs((int)BinaryPrimitives.ReadInt16LittleEndian(s[i..])));
-        if (loudest < 330) return "The clip is silent. Nothing was heard. Check the microphone, or choose another file.";
+        if (loudest < 330) return "The clip is silent. Check the microphone, or choose another file.";
         return null;
     }
 
     public static string TooShort(double seconds) =>
-        $"The clip is {seconds:0.0} seconds long. A voice requires at least {MinSeconds:0} seconds of someone speaking.";
+        $"The clip is {seconds:0.0} seconds long. A voice requires at least {MinSeconds:0} seconds of speech.";
 
     /// <summary>The clip's length in seconds, from its size (only for a clip that passed <see cref="Problem"/>).</summary>
     public static double SecondsOf(byte[] wav) => (wav.Length - HeaderBytes) / 2.0 / SampleRate;
@@ -205,7 +205,7 @@ public static class ClonedVoices
     public const string About = "Create a voice from 5 to 30 seconds of someone speaking.";
 
     public const string AboutMore =
-        "Record someone in DOG.ai, or choose a recording. The voice made from it can read replies, characters and stories. Speak naturally, in a quiet room, in the voice you want copied. DOG.ai keeps the clip only in its own data (locked with it when the lock is on), never as a file of its own. The voice speaks with Qwen3-TTS on the graphics card.";
+        "Record someone in DOG.ai, or choose a recording. The voice can read replies, characters and stories. Speak naturally in a quiet room, in the voice you want copied. DOG.ai keeps the clip only in its own data (locked with it when the lock is on), never as a separate file. The voice speaks with Qwen3-TTS on the graphics card.";
 
     /// <summary>When talking to DOG.ai took the microphone while a clip was being recorded.</summary>
     public const string RecordingTaken = "The recording stopped, because something else took the microphone.";

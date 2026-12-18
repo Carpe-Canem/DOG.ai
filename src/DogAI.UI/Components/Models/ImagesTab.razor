@@ -39,7 +39,7 @@
 <div class="pictures-part" data-part="@ModelsPlaces.Checkpoints" hidden="@(Part != ModelsPlaces.Checkpoints)">
 <section class="group">
     <h3 class="group-title">Checkpoints</h3>
-    <Hint Class="note" About="checkpoints" Tip="DOG.ai fills in its settings for the families it recognizes (Illustrious, NoobAI, Pony, SDXL, Anima).">A checkpoint is the model that draws.</Hint>
+    <Hint Class="note" About="checkpoints" Tip="DOG.ai fills in its settings for the families it recognizes (Illustrious, NoobAI, Pony, SDXL, Anima).">A checkpoint is a picture model.</Hint>
     @if (_scanned && Checkpoints.Count == 0)
     {
         <div class="notice" id="no-checkpoint"><span>No checkpoint yet. Download one in <a class="link-text" href="@ModelsPlaces.Address(ModelsPlaces.GetPictures)">Get models › Pictures</a>, or put a .safetensors checkpoint in the checkpoints folder (<b>Open folder</b>, then <b>Refresh</b>).</span></div>
@@ -80,7 +80,7 @@
                         {
                             var styleList = Catalog.StyleLorasFor(c.RelativePath);
                             <div class="field-block style-loras" id="style-loras">
-                                <span class="field-label">Style LoRAs <Hint Inline About="style LoRAs" Tip="Each is used at the strength on the LoRA’s own card. DOG.ai saves them as you pick.">Used in every picture drawn with this checkpoint.</Hint></span>
+                                <span class="field-label">Style LoRAs <Hint Inline About="style LoRAs" Tip="Each is used at the strength on the LoRA’s own card. DOG.ai saves them as you pick.">Used in every picture made with this checkpoint.</Hint></span>
                                 @if (styleList.Count > 0)
                                 {
                                     <div class="lora-chosen-list" id="style-loras-inuse">
@@ -179,7 +179,7 @@
                 </div>
             }
         </div>
-        <Hint Class="note" About="the test picture" Tip="Pictures in DOG.ai are drawn with this checkpoint, its settings and its style LoRAs.">A fixed subject: a woman with silver hair in a forest.</Hint>
+        <Hint Class="note" About="the test picture" Tip="Pictures in DOG.ai are made with this checkpoint, its settings and its style LoRAs.">A fixed subject: a woman with silver hair in a forest.</Hint>
         <div class="row">
             @if (_drawing)
             {
@@ -245,7 +245,7 @@
     {
         @* Find, sort and count (M25 item 4). The find rule is the finder's own (LoraFinder.Shelf); the order is the one chosen here. *@
         <div class="loras-tools">
-            <input class="field lora-find" id="loras-find" type="search" placeholder="@LoraFinder.Placeholder" aria-label="Find a LoRA in the list" title="Find a LoRA by its name, its group or its trigger words. Escape empties the box."
+            <input class="field lora-find" id="loras-find" type="search" placeholder="@LoraFinder.Placeholder" aria-label="Find a LoRA in the list" title="Search by name, group or trigger word"
                    autocomplete="off" spellcheck="false" data-escape="empties" value="@_shelfTyped" @oninput="e => _shelfTyped = e.Value?.ToString() ?? string.Empty"
                    @onkeydown="ShelfKey" />
             <select class="field" id="loras-sort" aria-label="Sort the LoRAs" @onchange="SortChanged">
@@ -264,7 +264,7 @@
                 <input class="field" id="loras-group-name" list="lora-groups" maxlength="@LoraNotes.MaxGroup" placeholder="A group: pick one or type a new one" aria-label="Group"
                        value="@_groupFor" @oninput="e => _groupFor = e.Value?.ToString() ?? string.Empty" />
                 <button type="button" class="btn primary" id="loras-group-set" disabled="@(LoraNotes.Clean(_groupFor) is null)" @onclick="() => GroupPickedAsync(_groupFor)">Put in this group</button>
-                <button type="button" class="btn" id="loras-group-clear" title="Take them out of the groups you gave them (a LoRA in a subfolder goes back to its folder’s group)" @onclick="() => GroupPickedAsync(null)">Take out of their group</button>
+                <button type="button" class="btn" id="loras-group-clear" title="A LoRA in a subfolder goes back to that folder’s group" @onclick="() => GroupPickedAsync(null)">Take out of their group</button>
                 <button type="button" class="link-text" id="loras-choose-none" @onclick="() => _picked.Clear()">Choose none</button>
             </div>
         }
@@ -293,7 +293,7 @@
             var picked = _picked.Contains(entry.Path);
             <div class="model image-file lora-item @(picked ? "picked" : "")" data-file="@l.RelativePath" @key="entry.Path">
                 <div class="lora-item-main">
-                    <input type="checkbox" class="lora-choose" data-choose="@entry.Path" aria-label="@($"Choose {entry.Shown}")" title="Choose it, to put several into a group at once"
+                    <input type="checkbox" class="lora-choose" data-choose="@entry.Path" aria-label="@($"Choose {entry.Shown}")" title="Select, to group several at once"
                            checked="@picked" @onchange="e => { if (e.Value is true) _picked.Add(entry.Path); else _picked.Remove(entry.Path); }" />
                     <LoraStar Path="@entry.Path" Starred="@entry.Starred" Name="@entry.Shown" />
                     <div class="li-text">
