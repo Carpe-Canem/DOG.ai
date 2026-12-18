@@ -56,13 +56,4 @@ Settings each have a way back to where you were.
 
 The [Settings page](settings-and-help.md) describes every setting.
 
-## Earlier looks
-
-DOG.ai has one look now: dark, with the places in a list on the left. Earlier versions also had other looks, which
-you may see in older pictures:
-
-| Workbench (light) | Fireside (dark) | Playhouse (dark) |
-|---|---|---|
-| ![Workbench, light](img/finding-your-way/look-workbench-light.png) | ![Fireside, dark](img/finding-your-way/look-fireside.png) | ![Playhouse, dark](img/finding-your-way/look-playhouse.png) |
-
 [Back to the contents](README.md)

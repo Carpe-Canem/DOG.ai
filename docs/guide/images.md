@@ -87,8 +87,8 @@ this checkpoint. DOG.ai looks each one up in its tag list and keeps them to the 
 It adds no quality words. Read what it wrote, then press **Add after the prompt** or **Replace the prompt**. Nothing
 reaches the boxes until you do.
 
-**From a picture** (2): the chat model looks at a picture and writes a prompt for one like it. Press **Use the picture
-shown** for the picture on the Create tab, or **Choose a file…**. A saved picture has **Write a prompt from this…** in its
+**From a picture** (2): the chat model looks at a picture and writes a prompt for one like it. Press **Use current
+picture** for the picture on the Create tab, or **Choose a file…**. A saved picture has **Write a prompt from this…** in its
 large view. This requires a chat model that can see pictures ("Sees pictures" in [Models](models.md)).
 
 Both use the chat model in memory, or the default for General if none is.

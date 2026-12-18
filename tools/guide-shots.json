@@ -39,9 +39,6 @@
     { "name": "search", "page": "finding-your-way", "folder": "made-up", "kind": "plain", "address": "search", "waitFor": "#search-jump", "width": 1400, "height": 860,
       "steps": [ { "mouse": "input[type=search]" }, { "type": "fog" }, { "press": "enter" }, { "wait": 1200 } ], "marks": [] },
     { "name": "settings", "page": "finding-your-way", "folder": "made-up", "kind": "plain", "address": "settings/chats", "waitFor": "#settings-search", "width": 1400, "height": 860, "marks": [ "#settings-search" ], "volatile": [ ".rail" ] },
-    { "name": "look-fireside", "page": "finding-your-way", "folder": "made-up", "kind": "kept", "address": "settings/chats", "note": "Fireside: taken before M42 removed the other looks; it can no longer be taken again and goes when the page is brought up to date." },
-    { "name": "look-playhouse", "page": "finding-your-way", "folder": "made-up", "kind": "kept", "address": "settings/chats", "note": "Playhouse: taken before M42 removed the other looks; it can no longer be taken again and goes when the page is brought up to date." },
-    { "name": "look-workbench-light", "page": "finding-your-way", "folder": "made-up", "kind": "kept", "address": "settings/chats", "note": "Workbench, light: taken before M42 removed the other looks; it can no longer be taken again and goes when the page is brought up to date." },
     { "name": "narrow-drawer", "page": "finding-your-way", "folder": "made-up", "kind": "plain", "address": "general", "waitFor": ".composer textarea", "width": 700, "height": 860,
       "steps": [ { "eval": "document.querySelector('a.li[href^=\"general/\"]:not(.li-link)')?.click(); 'opened'" }, { "wait": 1000 }, { "mouse": "#aside-drawer" }, { "wait": 800 } ], "marks": [ "#aside-close" ] },
 
