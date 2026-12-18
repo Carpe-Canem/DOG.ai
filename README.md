@@ -15,7 +15,8 @@ engines. Your chats, characters, stories, pictures and clips never leave your PC
 - **Documents:** ask about your own PDFs, Word files and text, with citations.
 - **Images:** make pictures from a prompt, keep them, upscale them, with helpers that write and check the prompt.
   Portraits for characters and pictures for stories and chats too.
-- **Video:** five-second clips from a sentence or a picture, continued and joined into longer ones.
+- **Video:** clips of 2 to 15 seconds from a sentence or a picture, with sound on LTX-2.3, continued and joined into
+  longer videos.
 - **Voice:** talk to it, hands-free if you like, and have replies read aloud with a voice per character.
 - **Models:** recommended models judged against your PC, Hugging Face search, downloads, and the engines that run them.
 - **Locked data:** the database can be encrypted with a password, with Windows Hello to unlock day to day, and backed up.
