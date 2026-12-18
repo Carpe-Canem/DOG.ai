@@ -985,6 +985,7 @@
       "spots": [
         "#set-tray",
         "#set-close-to-tray",
+        "#set-interface-size",
         "#set-dictate-anywhere"
       ]
     },

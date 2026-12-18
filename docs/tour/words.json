@@ -433,6 +433,7 @@
      "spots": [
       ["#set-tray", "**Tray icon** puts its icon near the clock."],
       ["#set-close-to-tray", "With this on, closing the window keeps DOG.ai running there, for example while a queue of clips is made."],
+      ["#set-interface-size", "**Interface size** makes everything in the window larger or smaller. Ctrl and the mouse wheel change it too."],
       ["#set-dictate-anywhere", "Hold Ctrl+Alt+Space in any program and speak. DOG.ai types what you said there."]
      ]
     },
