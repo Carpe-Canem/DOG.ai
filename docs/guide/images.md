@@ -109,6 +109,51 @@ Each saved prompt has **Replace** (put it in the boxes in place of what you type
 Its **⋯** menu has **Edit…**, **Delete…** and **Start with this**. A prompt marked that way fills the boxes whenever
 DOG.ai starts. With none marked, they start with the checkpoint’s own quality words and negative prompt.
 
+## Models that write words
+
+Most checkpoints draw from tags and can't spell. A few picture models read sentences and can write words into the
+picture: titles, signs, speech bubbles. When one is on this PC, **Checkpoint** lists it in a group called "Writes
+words". DOG.ai offers Qwen-Image-2512 first, and Z-Image Turbo, Qwen Image 2.1 and two FLUX.2 klein models as optional
+downloads (see [Models](models.md)).
+
+When you pick one, the page changes:
+
+- You write sentences, not tags, and **Check tags** is off. Put the words you want in the picture in double quotes,
+  exactly as they should read: a sign that says "OPEN".
+- The picture is one of the three shapes at the model's own size. There's no **Size**, **Hires fix**, VAE or clip
+  skip, and no LoRAs. Your LoRAs and settings for checkpoints stay as you left them.
+- **Upscale…** is off for these pictures, with the reason in the line beside it.
+- These models fill the graphics card. DOG.ai sets the chat model aside while one draws, and it comes back with your
+  next message. A picture takes a minute or two the first time, and DOG.ai says first if the card or the PC's memory
+  is short.
+- **Write for me…** writes sentences for them.
+
+Models that write words aren't perfect. Look at the words before you save the picture.
+
+## Text and bubbles
+
+**Add text…** is under a picture in Images, in Saved pictures, and in the large view of a story or chat picture. It
+opens **Text and bubbles**, where you put speech bubbles, thought bubbles, captions and sound effects on top of the
+picture. The picture itself never changes. DOG.ai keeps the text beside it, and a picture you regenerate keeps its text.
+
+- **Add…** adds a speech or thought bubble, a caption or a sound effect. **Add bubbles**, beside it, adds one bubble for
+  each speaker in a story or chat picture.
+- Drag a bubble to move it, a corner to resize it, and the dot to aim its tail. Type the words in the box, and choose
+  the font, its size, bold and italic.
+- **Find bubbles** finds blank bubbles that the picture model drew into the picture, and puts the words inside them.
+- **Write the lines** fills in the empty bubbles of a story or chat picture. The chat model reads the passage and
+  writes a short line for each speaker, short enough to fit the bubble. The line is a draft, so read it.
+- **Save** keeps the text beside the picture.
+
+**Export…** on a picture with text writes a PNG with the text on it, and **Export without text…** writes the clean
+WebP. A story's **Web page** and **EPUB** exports include the text too.
+
+To leave room for bubbles when you generate, use **Bubbles** under **Prompt** in Images: **None**, **Speech** or
+**Thought** adds a tag such as "blank speech bubble" to a prompt of tags. It shows for checkpoints that read tags.
+In a story or chat picture, you can tick lines from the passage under **Words in the picture** when the picture is
+drawn by a model that writes words: up to two lines of at most twelve words each, and one sound effect, title or
+sign you type.
+
 ## Saved pictures
 
 **Saved pictures** shows every picture you saved, newest first. **Find by words in the prompt** and the two lists beside

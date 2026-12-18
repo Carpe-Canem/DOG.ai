@@ -69,8 +69,8 @@ Select some text in a passage and a bar offers **Rewrite**, **Expand**, **Shorte
 
 - **Story bible** opens the bible again to change it.
 - **Style** is how freely the model writes, as in [General](general-chat.md).
-- **Memory** summarizes earlier passages when the story outgrows what the model can see at once. It can also find
-  earlier passages that matter to what happens next.
+- **Memory** summarizes earlier passages when the story outgrows what the model can see at once. **Recall earlier
+  passages** also finds earlier passages that matter to what happens next.
 - **Reference documents** gives the story files to draw on, such as notes about its world (see
   [Documents](documents.md)).
 - **Export** writes the branch on screen as **Markdown**, a **Web page** or an **EPUB** e-book. The last two include

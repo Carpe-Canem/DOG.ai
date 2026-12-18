@@ -74,7 +74,7 @@ that off in **Settings** › **Chats and stories**.
   The picture maker's **Checkpoint** list draws the next picture with another checkpoint until DOG.ai closes or locks.
 - **Memory** (3): when a chat grows past what the model can see at once, DOG.ai summarizes the older messages and
   sends the summary instead of them. The summary shows here, and you can correct it. **Clear summary** throws it away.
-  The second tick also finds older messages that matter to the newest one and sends them along.
+  **Recall older messages** also finds older messages that matter to the newest one and sends them along.
 - **You are** at the top of the side panel is the persona you play in this chat. **Author's note** is a short
   reminder placed near the end of what the model reads, such as "it's raining". **This chat** renames or deletes the
   chat, and **Turn into a story** carries it on as an [adventure](stories.md).

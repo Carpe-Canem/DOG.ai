@@ -104,9 +104,18 @@ message. **Re-measure** reads the card again.
 from Hugging Face and checks it. DOG.ai never goes to Civitai. Download a file from there in your browser and
 put it in the image models folder.
 
+Two kinds of model are more than a single file:
+
+- **Anima** checkpoints (Turbo and Aesthetic are offered) read tags and sentences. They share two files, a text encoder
+  and a VAE, which DOG.ai downloads once for all of them. A checkpoint waits until both are there. Anima's license is
+  for non-commercial use only, and the page says so before you download.
+- **Text-capable models** write words into a picture. Qwen-Image-2512 is the best pick. Z-Image Turbo, Qwen Image
+  2.1 and the FLUX.2 klein models are optional downloads. Each is a set of three files, downloaded together and
+  checked, and each says whether it fits this PC and what it requires. See [Images](images.md#models-that-write-words).
+
 **Models › Installed › Pictures** has three parts:
 
-- **Checkpoints:** each checkpoint DOG.ai found, its family (Illustrious, NoobAI, Pony, SDXL) and the settings it
+- **Checkpoints:** each checkpoint DOG.ai found, its family (Illustrious, NoobAI, Pony, SDXL, Anima) and the settings it
   draws with. **Settings** opens its card (sampler, steps, guidance, clip skip, VAE, the words for each rating, style
   LoRAs). **Set as default** makes it the one pictures in chats and stories use. **Test picture** draws a fixed
   subject to check that drawing works, with one LoRA if you pick one. You pick style LoRAs and the test picture's LoRA
@@ -142,21 +151,33 @@ folder. **Refresh** reads it after you add files. DOG.ai uses only `.safetensors
 
 ![The video model in Get models](img/models/get-video.png)
 
-**Models › Get models › Video** offers the one video model, Wan 2.2 TI2V-5B. It's four files, downloaded together and each
-checked against its published checksum. It says first whether it fits this PC (1), then lists the four files (2):
-the model, its text encoder, its decoder, and the fast decoder that Quick clips use. **Models › Installed › Video**
-shows the four files, with **Delete the video model…** and **Open folder**. See [Video](video.md).
+**Models › Get models › Video** offers three video models:
+
+- **Wan 2.2 TI2V-5B** is four files, downloaded together and each checked against its published checksum. The page says
+  first whether it fits this PC (1), then lists the four files (2): the model, its text encoder, its decoder, and the
+  fast decoder that Quick clips use.
+- **Wan 2.2 I2V 14B** is a set of files too, with its own fit line. Its text encoder is the same file as the 5B's, so
+  DOG.ai doesn't download it twice.
+- **LTX-2.3** downloads only its text encoder, Gemma 3 12B. The model is a checkpoint you add yourself, so the page names
+  the folder to put it in.
+
+**Models › Installed › Video** shows each model's files, with **Delete…** (a file another model shares stays) and **Open
+folder**. For LTX-2.3 it lists each checkpoint with **Prepare**, which makes DOG.ai's own copy to run, a **Name…**
+box and **Delete…**. **Models › Installed › Video › LoRAs** lists your video LoRAs. See [Video](video.md).
 
 ## Voice models
 
-Speech recognition and natural voices are in **Models › Get models › Voice** and **Models › Installed › Voice**. See
-[Voice](voice.md).
+Speech recognition and natural voices are in **Models › Get models › Voice** and **Models › Installed › Voice**: Whisper
+for listening, and Kokoro, Piper, Supertonic, Chatterbox Turbo and Qwen3-TTS for speaking. Chatterbox and Qwen3-TTS
+need the voice engine. See [Voice](voice.md).
 
 ## Engines
 
-**Models › Engines** shows the two engines DOG.ai installed: the chat engine (llama.cpp) and, under it, the picture
-engine (stable-diffusion.cpp), which also makes clips. Each says which version DOG.ai has. To update, press **Go
-online**, then **Check for updates** (or **Check for the picture engine**), then **Update**. Installing the chat
-engine unloads the model in memory first. DOG.ai installs one engine at a time.
+**Models › Engines** shows the engines DOG.ai installed: the chat engine (llama.cpp) and, under it, the picture
+engine (stable-diffusion.cpp), which also makes clips, and the voice engine, which speaks for Chatterbox and
+cloned voices. Each says which version DOG.ai has. To update, press **Go online**, then **Check for updates** (or
+**Check for the picture engine**), then **Update**. The picture and voice engines install the one version DOG.ai was
+tested with, not the newest, and a newer DOG.ai brings a newer one. Installing the chat engine unloads the model in
+memory first. DOG.ai installs one engine at a time. Each engine has **Remove…**, which deletes only DOG.ai's own copy.
 
 [Back to the contents](README.md)
