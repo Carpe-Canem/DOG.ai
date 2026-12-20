@@ -117,7 +117,7 @@ else
                     {
                         var item = t;
                         <button class="images-try @(ReferenceEquals(item, shown) ? "active" : "") @(item.KeptId is null ? "" : "kept")" role="listitem" data-try="@item.Number"
-                                title="@VideoPanels.Meta(item, Catalog, Names)" @onclick="() => Session.Select(item)">
+                                title="@VideoPanels.Meta(item, Catalog, Names)" @onclick="() => Pick(item)">
                             @if (item.StillSrc is { } still)
                             {
                                 <img src="@still" alt="@($"Try {item.Number}")" />
@@ -724,6 +724,18 @@ else
 
     /// <summary>The clip the player holds now (by its result, which Keep and the still leave as it is), or null.</summary>
     private VideoResult? _playing;
+
+    /// <summary>
+    /// The try the owner pressed in the strip. Only that one may start with its sound: a clip that arrives (Generate,
+    /// the queue, Join) starts by itself, so it starts muted whatever was chosen on an earlier one.
+    /// </summary>
+    private int? _picked;
+
+    private void Pick(VideoTry item)
+    {
+        _picked = item.Number;
+        Session.Select(item);
+    }
 
     private bool CanMake => _readyModels.Count > 0 && _engine is not null && _root is not null;
     private string? _engine;
@@ -2008,7 +2020,7 @@ else
                     _playing = null;
                     return;
                 }
-                await _video.InvokeVoidAsync("play", _player, playable, result.Sound is not null && !ReferenceEquals(playable, result.Webm));
+                await _video.InvokeVoidAsync("play", _player, playable, result.Sound is not null && !ReferenceEquals(playable, result.Webm), _picked == shown.Number);
                 // A clip from before this page was opened has no still yet.
                 if (shown.Still is null) await StillAsync(shown);
             }

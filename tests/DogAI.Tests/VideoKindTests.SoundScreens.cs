@@ -306,8 +306,12 @@ public partial class VideoKindTests
         // The player: muted until the owner's own press turns the sound on, then remembered until DOG.ai closes;
         // muted again if the browser refuses to start one with its sound.
         var js = PageSource("wwwroot", "js", "video.js");
-        Assert.Contains("export function play(el, bytes, withSound)", js);
-        Assert.Contains("setMuted(el, !(withSound && heard));", js);
+        Assert.Contains("export function play(el, bytes, withSound, picked)", js);
+        Assert.Contains("setMuted(el, !(withSound && picked && heard));", js);
+        // A clip that has just been made starts by itself, so always muted; only one the owner opened has its sound.
+        Assert.Contains("!ReferenceEquals(playable, result.Webm), _picked == shown.Number);", page);
+        Assert.Contains("@onclick=\"() => Pick(item)\"", page);
+        Assert.Contains("!ReferenceEquals(playable, webm), true);", kept);
         Assert.Contains("if (el.muted === setTo.get(el)) return;", js);
         Assert.Contains("if (sounding.has(el)) heard = !el.muted;", js);
         Assert.Contains("setMuted(el, true);", js);

@@ -325,7 +325,7 @@
             var sound = viewed.Sound;
             var playable = sound is null ? webm : await Task.Run(() => VideoSound.ForPlayer(webm, sound));
             if (_playing != viewed.Id || _changing || _disposed) return;
-            await module.InvokeVoidAsync("play", _player, playable, sound is not null && !ReferenceEquals(playable, webm));
+            await module.InvokeVoidAsync("play", _player, playable, sound is not null && !ReferenceEquals(playable, webm), true);
         }
         catch (Exception e) when (e is JSException or JSDisconnectedException or TaskCanceledException or ObjectDisposedException)
         {

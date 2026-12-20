@@ -19,8 +19,9 @@ function forget(el) {
 }
 
 // Whether the owner turned the sound on with a player's own button (M40 step 3): every clip starts muted until then,
-// and after it every clip with sound starts with its sound, in both players (one module), until DOG.ai closes (the page
-// is never loaded again while it runs). Only the owner's own press changes it.
+// and after it a clip with sound that the owner opens starts with its sound, in both players (one module), until DOG.ai
+// closes (the page is never loaded again while it runs). Only the owner's own press changes it. A clip that has just
+// been made starts by itself, so it is always muted (the owner, 2026-12-20).
 let heard = false;
 
 // What each player was last set to, by the page or by the owner: a "volumechange" that leaves a player as it was set is
@@ -44,17 +45,17 @@ function watchSound(el) {
   });
 }
 
-// Shows a clip in a <video> element and starts it. A clip without sound, or before the owner turned the sound on,
-// starts muted (only a muted video may start by itself); if the browser refuses to start one with its sound, it
-// starts muted instead.
-export function play(el, bytes, withSound) {
+// Shows a clip in a <video> element and starts it. A clip without sound, one the owner did not open (picked false: it
+// has just been made), or any before the owner turned the sound on, starts muted; if the browser refuses to start one
+// with its sound, it starts muted instead.
+export function play(el, bytes, withSound, picked) {
   if (!el) return;
   forget(el);
   watchSound(el);
   const url = URL.createObjectURL(new Blob([bytes], { type: 'video/webm' }));
   addresses.set(el, url);
   if (withSound) sounding.add(el); else sounding.delete(el);
-  setMuted(el, !(withSound && heard));
+  setMuted(el, !(withSound && picked && heard));
   // How the clip started, for checks: "sound", "muted", or "refused" when the browser wouldn't start it with its sound.
   el.dataset.started = el.muted ? 'muted' : 'sound';
   el.src = url;
