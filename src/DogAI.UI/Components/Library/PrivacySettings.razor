@@ -53,6 +53,20 @@
                 </select>
                 <Hint Inline Tip="While a reply is written or read aloud, or a model downloads, the lock waits up to the same time again. A download cut off by the lock is paused, and **Resume** in **Models** carries it on. Locking unloads the model, and it loads again after you unlock." About="the idle lock">Counted from the last key press or mouse move anywhere on the PC.</Hint>
             </label>
+            <label>
+                Erase my data after wrong tries in a row
+                <select class="field narrow" value="@_wipeAfter" @onchange="SetWipe" aria-label="Erase after wrong tries">
+                    @foreach (var limit in AttemptLimit.Offered)
+                    {
+                        <option value="@limit" selected="@(limit == _wipeAfter)">@AttemptLimit.Label(limit)</option>
+                    }
+                </select>
+                <Hint Inline Tip="@AttemptLimit.About" About="erasing after wrong tries">Counted at the lock screen, for passwords and recovery keys. Windows Hello isn’t counted.</Hint>
+            </label>
+            @if (_wipeAfter > 0)
+            {
+                <Warn>After @_wipeAfter wrong tries in a row, DOG.ai erases its data for good. Without a backup, nothing can bring it back.</Warn>
+            }
             @if (_helloAvailable)
             {
                 <label class="check">
@@ -171,13 +185,14 @@
 }
 
 @code {
-    private const string LostSentence = "If you lose both the password and the recovery key, your data is gone for good: nobody can open it, not even DOG.ai.";
+    private const string LostSentence = "If you lose both the password and the recovery key, your data is gone for good. Nobody can open it.";
 
     private enum Flow { None, TurnOn, ChangePassword, NewRecoveryKey, TurnOff }
     private enum Step { Password, ShowKey, CheckKey }
 
     private LockStatus _status;
     private int _idleMinutes = IdleLock.DefaultMinutes;
+    private int _wipeAfter;
     private bool _helloAvailable;
     private bool _helloOn;
     private string? _note;
@@ -214,6 +229,7 @@
         _idleMinutes = (await SettingsStore.LoadAsync()).IdleLockMinutes;
         _helloAvailable = _status == LockStatus.On && await Lock.HelloAvailableAsync();
         _helloOn = Lock.HelloOnHere;
+        _wipeAfter = Lock.WipeAfter;
     }
 
     private void Refresh() => _status = Lock.Status;
@@ -399,6 +415,12 @@
         _idleMinutes = minutes;
         await SettingsStore.SaveAsync(await SettingsStore.LoadAsync() with { IdleLockMinutes = minutes });
         await AppLock.ApplyAsync();
+    }
+
+    private void SetWipe(ChangeEventArgs e)
+    {
+        if (!int.TryParse(e.Value?.ToString(), out var limit)) return;
+        if (Lock.SetWipeAfter(limit)) _wipeAfter = AttemptLimit.Clean(limit);
     }
 
     private async Task SetHelloAsync(ChangeEventArgs e)

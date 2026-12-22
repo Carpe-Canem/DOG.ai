@@ -79,6 +79,9 @@ public sealed class LockFile
         public bool Tray { get; set; }
 
         public List<string> HelloDeclined { get; set; } = [];
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public int WipeAfter { get; set; }
     }
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
@@ -223,6 +226,13 @@ public sealed class LockFile
     {
         get => _doc.Tray;
         set => _doc.Tray = value;
+    }
+
+    /// <summary>Wrong tries in a row after which DOG.ai erases its data (<see cref="AttemptLimit"/>); 0 is off.</summary>
+    public int WipeAfter
+    {
+        get => AttemptLimit.Clean(_doc.WipeAfter);
+        set => _doc.WipeAfter = AttemptLimit.Clean(value);
     }
 
     /// <summary>The PBKDF2 round count used for the password.</summary>

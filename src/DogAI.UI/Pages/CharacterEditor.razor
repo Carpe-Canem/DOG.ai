@@ -194,7 +194,7 @@
 @if (_making)
 {
     <PictureMaker Title="@($"Picture of {(_c.Name.Trim().Length > 0 ? _c.Name.Trim() : "the character")}")" OwnerKind="@PictureOwners.Character" OwnerId="@(CharacterId ?? 0)"
-                  Pending="_portrait" People="@([(_c.Name.Trim(), _looks)])" Plan="PlanPortrait" OnUse="UseGeneratedAsync" OnClose="() => _making = false" />
+                  Pending="_portrait" People="@([(_c.Name.Trim(), _looks)])" DefaultShape="PictureShape.Square" Plan="PlanPortrait" OnUse="UseGeneratedAsync" OnClose="() => _making = false" />
 }
 
 @if (_cropping && _c.Image is not null)

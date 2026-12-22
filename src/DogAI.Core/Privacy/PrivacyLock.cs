@@ -201,6 +201,20 @@ public sealed class PrivacyLock(AppPaths paths, DatabaseKey key, IHelloSigner? h
         return true;
     }
 
+    // ---- The limit on wrong tries ----
+
+    /// <summary>Wrong tries in a row after which the data is erased; 0 is off (or the lock is).</summary>
+    public int WipeAfter => Read()?.WipeAfter ?? 0;
+
+    /// <summary>Sets the limit (one of <see cref="AttemptLimit.Offered"/>). False when the lock is off.</summary>
+    public bool SetWipeAfter(int limit)
+    {
+        if (Read() is not { } file) return false;
+        file.WipeAfter = limit;
+        file.Write(paths.LockFile);
+        return true;
+    }
+
     private static void Apply(LockFile file, LockLook look)
     {
         file.Tray = look.Tray;

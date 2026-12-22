@@ -55,6 +55,7 @@ public sealed class LockWindow : Window
 
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1) };
     private bool _busy;
+    private bool _erased;
 
     /// <summary>Set when the window closes with a result: the key to run with (its bytes are null when the lock was just turned off).</summary>
     public DatabaseKey? Result { get; private set; }
@@ -63,7 +64,7 @@ public sealed class LockWindow : Window
     {
         _paths = paths;
         _state = state;
-        _unlocker = new Unlocker(file, paths.LockFile, paths.UnlockTriesFile, hello);
+        _unlocker = new Unlocker(file, paths.LockFile, paths.UnlockTriesFile, hello, erase: () => DataWipe.Erase(paths));
         _look = LockPalette.Workbench;
         Resources.MergedDictionaries.Add((ResourceDictionary)Application.LoadComponent(new Uri("/DOG.ai;component/LockStyles.xaml", UriKind.Relative)));
         _look.ApplyTo(this);
@@ -154,7 +155,7 @@ public sealed class LockWindow : Window
         _recoveryPanel.Children.Add(Spaced(Words(
             "Enter the recovery key you printed or wrote down when you turned the lock on, then choose a new password."), 20));
         _recoveryPanel.Children.Add(Spaced(Words(
-            "If you lose both the password and the recovery key, your data is gone for good. Nobody can open it, not even DOG.ai.", muted: true), 8));
+            "If you lose both the password and the recovery key, your data is gone for good. Nobody can open it.", muted: true), 8));
         _recoveryPanel.Children.Add(Spaced(Caption("Recovery key", _recoveryKey), 16));
         _recoveryPanel.Children.Add(Spaced(_recoveryKey, 6));
         _recoveryPanel.Children.Add(Spaced(Caption("New password", _newPassword), 12));
@@ -286,15 +287,35 @@ public sealed class LockWindow : Window
     /// <summary>After too many wrong tries the buttons that take a guess are held back until the wait is over.</summary>
     private void ShowWait()
     {
-        if (_busy) return;
+        if (_busy || _erased) return;
         var wait = _unlocker.WaitLeft;
         var waiting = wait > TimeSpan.Zero;
         _unlock.IsEnabled = !waiting;
         _setPassword.IsEnabled = !waiting;
         if (waiting)
-            Say($"Too many wrong tries. You can try again in {(int)wait.TotalMinutes}:{wait.Seconds:00}. Nothing is deleted, however often a wrong password is entered.");
+            Say(Warned($"Too many wrong tries. You can try again in {(int)wait.TotalMinutes}:{wait.Seconds:00}.", "Nothing is deleted, however often a wrong password is entered."));
         else if (_message.Text.StartsWith("Too many wrong tries", StringComparison.Ordinal))
             Say("");
+    }
+
+    /// <summary>
+    /// A line for the lock screen: with a limit set, how many tries are left once it is near; with none, what <paramref name="noLimit"/> says.
+    /// </summary>
+    private string Warned(string text, string? noLimit = null) => _unlocker.TriesLeft switch
+    {
+        null => noLimit is null ? text : text + " " + noLimit,
+        <= AttemptLimit.WarnAt and var left => text + " " + AttemptLimit.TriesLeft(left),
+        _ => text,
+    };
+
+    /// <summary>The limit was reached: the data is gone, so DOG.ai goes on as a new install.</summary>
+    private void ShowErased()
+    {
+        _erased = true;
+        Log.Warning("DOG.ai erased its data: the limit on wrong tries at the lock screen was reached.");
+        MessageBox.Show(this, AttemptLimit.Erased + " DOG.ai opens empty now.", "DOG.ai", MessageBoxButton.OK, MessageBoxImage.Warning);
+        Result = DatabaseKey.None;
+        Close();
     }
 
     private void ShowPanel(StackPanel shown)
@@ -336,8 +357,9 @@ public sealed class LockWindow : Window
         if (key is null)
         {
             _password.Clear();
+            if (_unlocker.Erased) { ShowErased(); return; }
             SetBusy(false);
-            if (_unlocker.WaitLeft == TimeSpan.Zero) Say("That isn’t the password.");
+            if (_unlocker.WaitLeft == TimeSpan.Zero) Say(Warned("Incorrect password."));
             _password.Focus();
             return;
         }
@@ -418,8 +440,9 @@ public sealed class LockWindow : Window
         });
         if (key is null)
         {
+            if (_unlocker.Erased) { ShowErased(); return; }
             SetBusy(false);
-            if (_unlocker.WaitLeft == TimeSpan.Zero) Say("That isn’t the recovery key for this data.");
+            if (_unlocker.WaitLeft == TimeSpan.Zero) Say(Warned("That isn’t the recovery key for this data."));
             return;
         }
         Log.Information("The data lock's password was replaced using the recovery key.");
