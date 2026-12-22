@@ -30,7 +30,7 @@ public sealed class AttemptLimitTests : IDisposable
     }
 
     private Unlocker UnlockerWith(Action erase, Func<DateTime>? now = null) =>
-        new(LockFile.Read(_paths.LockFile)!, _paths.LockFile, _paths.UnlockTriesFile, null, now, erase);
+        new(LockFile.Read(_paths.LockFile)!, _paths.LockFile, _paths.UnlockTriesFile, null, now, () => { erase(); return true; });
 
     [Fact]
     public void The_choices_are_off_5_10_and_15_and_anything_else_counts_as_off()
@@ -152,6 +152,62 @@ public sealed class AttemptLimitTests : IDisposable
         Assert.False(File.Exists(_paths.UnlockTriesFile));
         Assert.False(File.Exists(_paths.LockFile));
         Assert.True(File.Exists(Path.Combine(models, "m.gguf")));
+    }
+
+    [Fact]
+    public async Task Erasing_takes_the_copies_dogai_keeps_of_the_database_with_it()
+    {
+        await LockedAsync();
+        // What a restore leaves: the old database and the lock file that opens it. And one waiting, one being checked, and a
+        // lock turned on or off that was cut short.
+        string[] copies =
+        [
+            Path.Combine("before-restore", "dogai.db"), Path.Combine("before-restore", "dogai.db-wal"), Path.Combine("before-restore", "lock.json"),
+            Path.Combine("restore", "dogai.db"), Path.Combine("restore-incoming", "dogai.db"),
+            AppPaths.DatabaseName + ".old", AppPaths.DatabaseName + ".converting", AppPaths.DatabaseName + "-journal", "lock.json.new",
+        ];
+        foreach (var copy in copies)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(_root, copy))!);
+            File.WriteAllText(Path.Combine(_root, copy), "secret chats");
+        }
+        File.WriteAllText(Path.Combine(_root, "home.txt"), "kept");
+
+        Assert.True(DataWipe.Erase(_paths));
+
+        Assert.Equal(["home.txt"], Directory.GetFileSystemEntries(_root).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task An_erase_that_another_program_holds_up_says_so_and_is_finished_at_the_next_start()
+    {
+        await LockedAsync();
+        var database = Path.Combine(_root, AppPaths.DatabaseName);
+        File.WriteAllText(database, "secret chats");
+        Assert.Null(DataWipe.Resume(_paths)); // nothing was started
+
+        using (new FileStream(database, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.False(DataWipe.Erase(_paths));
+            Assert.True(File.Exists(database));
+            Assert.False(File.Exists(_paths.LockFile)); // what opens it is gone at once
+            Assert.False(DataWipe.Resume(_paths));
+        }
+
+        Assert.True(DataWipe.Resume(_paths));
+        Assert.Empty(Directory.GetFileSystemEntries(_root));
+        Assert.Null(DataWipe.Resume(_paths));
+    }
+
+    [Fact]
+    public async Task The_lock_screen_knows_when_the_erase_is_not_finished()
+    {
+        var (on, _) = await LockedAsync();
+        on.SetWipeAfter(5);
+        var unlocker = new Unlocker(LockFile.Read(_paths.LockFile)!, _paths.LockFile, _paths.UnlockTriesFile, null, null, () => false);
+        for (var i = 0; i < 5; i++) unlocker.TryPassword("wrong");
+        Assert.True(unlocker.Erased);
+        Assert.False(unlocker.ErasedAll);
     }
 
     [Fact]

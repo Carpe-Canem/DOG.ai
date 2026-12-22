@@ -312,6 +312,14 @@ public sealed class LockWindow : Window
     private void ShowErased()
     {
         _erased = true;
+        if (!_unlocker.ErasedAll)
+        {
+            // Nothing may open what is left, so DOG.ai closes and finishes at its next start.
+            Log.Warning("The limit on wrong tries at the lock screen was reached. Another program holds a file, so the erase is finished at the next start.");
+            MessageBox.Show(this, AttemptLimit.NotFinished, "DOG.ai", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Close();
+            return;
+        }
         Log.Warning("DOG.ai erased its data: the limit on wrong tries at the lock screen was reached.");
         MessageBox.Show(this, AttemptLimit.Erased + " DOG.ai opens empty now.", "DOG.ai", MessageBoxButton.OK, MessageBoxImage.Warning);
         Result = DatabaseKey.None;
@@ -449,6 +457,19 @@ public sealed class LockWindow : Window
         await AfterPasswordAsync(key);
     }
 
+    /// <summary>The copy a restore left must not stay readable beside locked data. A problem with it never keeps the owner out.</summary>
+    private void LockKeptCopy(byte[] key)
+    {
+        try
+        {
+            if (DataLock.LockKeptCopy(_paths, key)) Log.Information("The database kept from before the last restore is now encrypted too.");
+        }
+        catch (Exception e) when (e is DataLockException or System.IO.IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            Log.Warning("The database kept from before the last restore could not be encrypted, so it is still a plain file: {Problem}", e.Message);
+        }
+    }
+
     /// <summary>The key is known: finish whatever was pending (encrypt, decrypt), then hand the key to the app.</summary>
     private async Task FinishAsync(byte[] key)
     {
@@ -464,6 +485,7 @@ public sealed class LockWindow : Window
             var runWith = await Task.Run(() => DataLock.Settle(_paths, _unlocker.File, key));
             if (_state == DataLockState.TurningOn) Log.Information("The data lock was turned on: the database is now encrypted.");
             if (_state == DataLockState.TurningOff) Log.Information("The data lock was turned off: the database is a plain file again.");
+            if (runWith is not null) await Task.Run(() => LockKeptCopy(runWith));
             Result = new DatabaseKey(runWith);
             Close();
         }

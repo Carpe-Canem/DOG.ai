@@ -57,6 +57,17 @@ public partial class App : Application
         try
         {
             if (renamedDatabase) Log.Information("Renamed the database from {Old} to {New}.", AppPaths.LegacyDatabaseName, AppPaths.DatabaseName);
+            // 0. An erase that was cut short (wrong tries at the lock screen) is finished before anything looks at the data.
+            if (DogAI.Core.Privacy.DataWipe.Resume(paths) is { } erased)
+            {
+                Log.Warning(erased ? "Finished erasing DOG.ai's data." : "DOG.ai's data could not be erased yet: another program holds a file.");
+                if (!erased)
+                {
+                    MessageBox.Show(DogAI.Core.Privacy.AttemptLimit.NotFinished, "DOG.ai", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    Shutdown(0);
+                    return;
+                }
+            }
             // The order matters (locked data, M8):
             // 1. A restore waiting from last time is swapped in. This only moves files, so it needs no key, and it has to
             //    come first because a restored backup can bring its own lock.

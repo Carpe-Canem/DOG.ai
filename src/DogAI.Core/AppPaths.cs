@@ -146,6 +146,16 @@ public sealed class AppPaths
     /// <summary>Counts wrong tries at the lock screen, so restarting DOG.ai does not clear the wait.</summary>
     public string UnlockTriesFile => Path.Combine(Root, "unlock-tries.json");
 
+    /// <summary>There while the data is being erased (<see cref="Privacy.DataWipe"/>), so an erase that was cut short is finished.</summary>
+    public string ErasingFile => Path.Combine(Root, "erasing.txt");
+
+    /// <summary>The database as it was before the last restore, with the lock file that opens it.</summary>
+    public string BeforeRestoreDirectory => Path.Combine(Root, "before-restore");
+
+    /// <summary>A restore waiting for the next start, and one still being checked.</summary>
+    public string RestoreDirectory => Path.Combine(Root, "restore");
+    public string RestoreIncomingDirectory => Path.Combine(Root, "restore-incoming");
+
     public string LogsDirectory => Path.Combine(Root, "logs");
     public string WebViewDataDirectory => Path.Combine(Root, "webview");
 

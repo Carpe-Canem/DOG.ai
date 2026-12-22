@@ -5,7 +5,7 @@ namespace DogAI.Core.Privacy;
 /// and enforces the wait after wrong tries (<see cref="UnlockThrottle"/>). A try made while a wait is running is not
 /// even looked at.
 /// </summary>
-public sealed class Unlocker(LockFile file, string lockFilePath, string triesFilePath, IHelloSigner? hello = null, Func<DateTime>? utcNow = null, Action? erase = null)
+public sealed class Unlocker(LockFile file, string lockFilePath, string triesFilePath, IHelloSigner? hello = null, Func<DateTime>? utcNow = null, Func<bool>? erase = null)
 {
     private readonly UnlockThrottle _throttle = UnlockThrottle.Load(triesFilePath);
     private readonly Func<DateTime> _now = utcNow ?? (() => DateTime.UtcNow);
@@ -23,6 +23,9 @@ public sealed class Unlocker(LockFile file, string lockFilePath, string triesFil
 
     /// <summary>True once the limit was reached and the data was erased.</summary>
     public bool Erased { get; private set; }
+
+    /// <summary>With <see cref="Erased"/>: false when another program holds a file, so the rest is erased at the next start.</summary>
+    public bool ErasedAll { get; private set; }
 
     /// <summary>The database key if the password is right. Null if it is wrong (counted) or a wait is running (not counted).</summary>
     public byte[]? TryPassword(string? password) => Try(() => file.OpenWithPassword(password));
@@ -42,7 +45,7 @@ public sealed class Unlocker(LockFile file, string lockFilePath, string triesFil
         _throttle.Save(triesFilePath);
         if (key is null && file.WipeAfter > 0 && Failures >= file.WipeAfter)
         {
-            erase?.Invoke();
+            ErasedAll = erase?.Invoke() ?? true;
             Erased = true;
         }
         return key;

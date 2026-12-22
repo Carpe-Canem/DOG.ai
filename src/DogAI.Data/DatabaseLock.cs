@@ -365,6 +365,25 @@ public static class DataLock
     }
 
     /// <summary>
+    /// Encrypts the database kept from before the last restore, if it is still a plain file (the restore was made before the
+    /// lock was turned on), and puts the lock file that opens it beside it, as a restore of locked data does. Call after
+    /// <see cref="Settle"/> gave a key, at every unlock: a folder locked before DOG.ai did this is put right too.
+    /// True when a copy was encrypted, false when there was nothing to do. Throws <see cref="DataLockException"/> or an I/O
+    /// exception with the copy as it was.
+    /// </summary>
+    public static bool LockKeptCopy(AppPaths paths, byte[] key)
+    {
+        if (!Directory.Exists(paths.BeforeRestoreDirectory)) return false;
+        var copy = Path.Combine(paths.BeforeRestoreDirectory, DatabaseBackup.DatabaseEntry);
+        DatabaseLock.Recover(copy); // a plain ".old" left by a conversion that was cut short
+        if (DatabaseLock.KindOf(copy) != DatabaseFileKind.Plain) return false;
+        // The lock file first: an encrypted copy without it could never be opened.
+        File.Copy(paths.LockFile, Path.Combine(paths.BeforeRestoreDirectory, LockFile.FileName), overwrite: true);
+        DatabaseLock.Encrypt(copy, key);
+        return true;
+    }
+
+    /// <summary>
     /// Backs out of turning the lock on, for an owner who cannot repeat the password they just chose. Only works while the
     /// database is still plain, so nothing can be lost. True if the lock file was removed.
     /// </summary>

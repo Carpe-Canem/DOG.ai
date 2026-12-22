@@ -690,6 +690,81 @@ public sealed class LockedDataTests : IDisposable
     }
 
     [Fact]
+    public async Task The_copy_a_restore_left_is_encrypted_when_the_lock_is_turned_on_later()
+    {
+        // A restore without a lock keeps the database from before it as a plain file.
+        var source = Install("source");
+        await Use(source, null, s => AddChat(s, "From the backup", "q", "a"));
+        var zip = Path.Combine(_root, "backup.zip");
+        await DatabaseBackup.CreateAsync(source, zip, "1.0.0");
+        var here = Install("here");
+        await Use(here, null, s => Fill(s, "Here before"));
+        await DatabaseBackup.StageAsync(here, zip);
+        DatabaseBackup.ApplyPending(here);
+        DatabaseBackup.FinishRestore(here, null);
+        Assert.True(Holds(here.Root, Marker));
+
+        var made = LockFile.Create("my password", Rounds);
+        made.File.Write(here.LockFile);
+        Assert.Equal(made.DatabaseKey, DataLock.Settle(here, made.File, made.DatabaseKey));
+        // What a conversion of the copy that was cut short would leave.
+        var safety = DatabaseBackup.SafetyCopy(here)!;
+        File.Copy(safety, safety + ".old");
+        Assert.True(DataLock.LockKeptCopy(here, made.DatabaseKey));
+
+        Assert.False(Holds(here.Root, Marker));
+        Assert.Equal(DatabaseFileKind.Encrypted, DatabaseLock.KindOf(safety));
+        // It is still whole, and the lock file beside it opens it.
+        var key = LockFile.Read(Path.Combine(here.BeforeRestoreDirectory, "lock.json"))!.OpenWithPassword("my password")!;
+        var copy = Install("copy");
+        File.Copy(safety, copy.DatabaseFile);
+        await Use(copy, key, s => AssertChat(s, "Here before"));
+        Assert.False(DataLock.LockKeptCopy(here, made.DatabaseKey)); // nothing left to do at the next unlock
+        await Use(here, made.DatabaseKey, s => AssertChat(s, "From the backup"));
+    }
+
+    [Fact]
+    public async Task A_locked_backup_restored_into_a_plain_dog_ai_leaves_no_plain_copy_and_this_pcs_settings_still_come_across()
+    {
+        var (source, sourceKey, _) = LockedInstall("source", "the backup's password");
+        await Use(source, sourceKey, s => AddChat(s, "From the backup", "q", "a"));
+        var zip = Path.Combine(_root, "backup.zip");
+        await DatabaseBackup.CreateAsync(source, zip, "1.0.0", key: sourceKey);
+        var here = Install("here");
+        await Use(here, null, async s =>
+        {
+            await Fill(s, "Here before");
+            await s.GetRequiredService<ISettingsStore>().SaveAsync(ThisPc);
+        });
+        await DatabaseBackup.StageAsync(here, zip, backupPassword: "the backup's password");
+        DatabaseBackup.ApplyPending(here);
+        DataLock.Look(here, out var file);
+        var key = DataLock.Settle(here, file!, file!.OpenWithPassword("the backup's password")!)!;
+
+        // The order at start: the copy is encrypted before the restore is finished from it.
+        Assert.True(DataLock.LockKeptCopy(here, key));
+        DatabaseBackup.FinishRestore(here, key);
+
+        Assert.False(Holds(here.Root, Marker));
+        await Use(here, key, async s =>
+        {
+            await AssertChat(s, "From the backup");
+            Assert.Equal(@"Y:\this-pc\models", (await s.GetRequiredService<ISettingsStore>().LoadAsync()).ModelsDirectory);
+        });
+    }
+
+    [Fact]
+    public void Without_a_restore_there_is_no_copy_to_encrypt()
+    {
+        var (here, key, _) = LockedInstall("here", "my password");
+        Assert.False(DataLock.LockKeptCopy(here, key));
+        Assert.False(Directory.Exists(here.BeforeRestoreDirectory));
+    }
+
+    private static async Task AssertChat(IServiceProvider services, string title) =>
+        Assert.Contains(await services.GetRequiredService<IChatStore>().ListAsync("general"), c => c.Title == title);
+
+    [Fact]
     public async Task A_locked_backup_also_opens_with_its_recovery_key()
     {
         var (source, sourceKey, made) = LockedInstall("source", "backup password");

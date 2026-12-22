@@ -5,7 +5,7 @@ namespace DogAI.Core.Privacy;
 /// <summary>
 /// Slows down guessing at the lock screen. The first five wrong tries cost nothing; after the fifth the next try must wait
 /// 30 seconds, after the sixth one minute, and after every later one five minutes. A right answer clears the count.
-/// Nothing is ever wiped. The count is kept in a small file so restarting DOG.ai does not clear it.
+/// Nothing is wiped here; the owner's limit is <see cref="AttemptLimit"/>. The count is kept in a small file so restarting DOG.ai does not clear it.
 /// (Someone who copies the data folder can guess without DOG.ai; what stops them is the password itself.)
 /// </summary>
 public sealed class UnlockThrottle

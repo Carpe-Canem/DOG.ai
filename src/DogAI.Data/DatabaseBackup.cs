@@ -46,8 +46,8 @@ public static class DatabaseBackup
     /// <summary>Settings that belong to this PC rather than to the data. A restore keeps this PC's values.</summary>
     private static readonly string[] MachineSettings = ["ModelsDirectory", "ExtraModelFolders", "HfTokenProtected", "Microphone", "Speakers", "LastModelPath", "InterfaceSize"];
 
-    private static string StagingFolder(AppPaths paths) => Path.Combine(paths.Root, "restore");
-    private static string SafetyFolder(AppPaths paths) => Path.Combine(paths.Root, "before-restore");
+    private static string StagingFolder(AppPaths paths) => paths.RestoreDirectory;
+    private static string SafetyFolder(AppPaths paths) => paths.BeforeRestoreDirectory;
 
     /// <summary>True when a restore is waiting for the next start.</summary>
     public static bool HasPending(AppPaths paths) => File.Exists(Path.Combine(StagingFolder(paths), DatabaseEntry));
@@ -151,7 +151,7 @@ public static class DatabaseBackup
     public static async Task<BackupManifest> StageAsync(AppPaths paths, string zipPath, CancellationToken ct = default, byte[]? key = null, string? backupPassword = null)
     {
         var staging = StagingFolder(paths);
-        var incoming = Path.Combine(paths.Root, "restore-incoming");
+        var incoming = paths.RestoreIncomingDirectory;
         try
         {
             if (Directory.Exists(incoming)) Directory.Delete(incoming, true);
