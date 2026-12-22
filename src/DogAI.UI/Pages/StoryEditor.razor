@@ -193,6 +193,10 @@
                 Narrator's voice <Hint Inline>for reading passages aloud</Hint>
                 <VoicePicker @bind-Value="_s.NarratorVoice" Label="Narrator's voice" Sample="Once upon a time, in a land far from here, a story began." />
             </div>
+
+            <div class="field-block">
+                <label class="check"><input type="checkbox" id="story-name-speakers" @bind="_s.NameSpeakers" /> Name every speaker <Hint Inline Tip="DOG.ai reads a line in a character’s voice when their name is beside it. With this on, DOG.ai tells the model to write the name with every spoken line. The model slips now and then." About="naming every speaker">This helps each line get the right voice.</Hint></label>
+            </div>
         </div>
 
         <div class="editor-tab" data-tab="@EditorTabs.Plot" hidden="@(_tab != EditorTabs.Plot)">

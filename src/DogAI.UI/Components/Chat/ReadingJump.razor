@@ -1,0 +1,52 @@
+@* While a reply or passage in this thread is read aloud, a click in its text (.msg-body with data-reading, the key it is
+   read under) goes on reading from the sentence clicked. Draws nothing; tells the thread when reading starts or stops. *@
+@implements IAsyncDisposable
+@inject ReadAloud Reader
+@inject IJSRuntime JS
+
+@code {
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<ReadingJump>? _self;
+
+    protected override void OnInitialized() => Reader.Changed += OnReading;
+
+    private void OnReading() => _ = InvokeAsync(OnChanged.InvokeAsync);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/DogAI.UI/js/reading.js");
+            _self = DotNetObjectReference.Create(this);
+            await _module.InvokeVoidAsync("watchReading", _self);
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or OperationCanceledException or ObjectDisposedException)
+        {
+            // Reading aloud works without it.
+        }
+    }
+
+    /// <summary>Called from the page script: the reading clicked, the text as shown, and the character clicked in it.</summary>
+    [JSInvokable]
+    public Task JumpTo(string key, string shown, int at) => Reader.JumpAsync(key, shown, at);
+
+    public async ValueTask DisposeAsync()
+    {
+        Reader.Changed -= OnReading;
+        try
+        {
+            if (_module is not null)
+            {
+                await _module.InvokeVoidAsync("unwatchReading", _self);
+                await _module.DisposeAsync();
+            }
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or ObjectDisposedException or OperationCanceledException)
+        {
+        }
+        _self?.Dispose();
+    }
+}

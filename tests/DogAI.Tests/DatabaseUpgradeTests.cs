@@ -46,6 +46,32 @@ public sealed class DatabaseUpgradeTests : IDisposable
     }
 
     [Fact]
+    public async Task Personas_and_stories_from_before_their_voice_and_named_speakers_come_through_and_keep_both()
+    {
+        var factory = _services.GetRequiredService<IDbContextFactory<DogDbContext>>();
+        await using (var db = await factory.CreateDbContextAsync())
+        {
+            await db.GetService<IMigrator>().MigrateAsync("20261217064042_ClipsSound");
+            await db.Database.ExecuteSqlRawAsync("INSERT INTO Personas (Name, Description, IsDefault, CreatedAt) VALUES ('Old me', 'Tall.', 1, '2026-12-13 10:00:00')");
+        }
+        await _services.MigrateDogDatabaseAsync();
+
+        var characters = _services.GetRequiredService<DogAI.Core.Characters.ICharacterStore>();
+        var persona = Assert.Single(await characters.ListPersonasAsync());
+        Assert.Equal(("Old me", "Tall.", (string?)null), (persona.Name, persona.Description, persona.Voice));
+        persona.Voice = "windows:Me";
+        await characters.SavePersonaAsync(persona);
+        Assert.Equal("windows:Me", (await characters.GetPersonaAsync(persona.Id))!.Voice);
+
+        var chat = await _services.GetRequiredService<IChatStore>().CreateAsync(new Conversation { Mode = DogAI.Core.Stories.Story.Mode, Title = "Tale" });
+        var stories = _services.GetRequiredService<DogAI.Core.Stories.IStoryStore>();
+        await stories.SaveAsync(new DogAI.Core.Stories.Story { ConversationId = chat.Id });
+        Assert.False((await stories.GetAsync(chat.Id))!.NameSpeakers);
+        await stories.SaveAsync(new DogAI.Core.Stories.Story { ConversationId = chat.Id, NameSpeakers = true });
+        Assert.True((await stories.GetAsync(chat.Id))!.NameSpeakers);
+    }
+
+    [Fact]
     public async Task A_chat_from_m3_part_2_gets_natural_turn_order_and_no_members()
     {
         var factory = _services.GetRequiredService<IDbContextFactory<DogDbContext>>();

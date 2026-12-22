@@ -133,6 +133,9 @@ namespace DogAI.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Voice")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.ToTable("Personas");
@@ -771,6 +774,9 @@ namespace DogAI.Data.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Kind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("NameSpeakers")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("NarratorVoice")

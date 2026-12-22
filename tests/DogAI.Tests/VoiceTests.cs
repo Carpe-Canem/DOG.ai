@@ -311,6 +311,68 @@ public sealed class VoiceFlowTests
         Assert.Null(reader.Key);
     }
 
+    private const string Four = "One is the first sentence of this text here. Two comes after it and is a good deal longer than that one was, so that it is a piece of its own. Three. Four ends it.";
+
+    [Fact]
+    public async Task A_click_goes_back_or_ahead_and_nothing_of_the_old_place_is_heard_after_it()
+    {
+        var voice = new FakeVoice();
+        var speakers = new FakeSpeakers { Hold = new TaskCompletionSource() };
+        using var reader = new ReadAloud(voice, speakers, new MemorySettings());
+        reader.Speak("msg:1", Four, null);
+        await WaitUntil(() => voice.Said.Count > 1);
+
+        Assert.True(await reader.JumpAsync("msg:1", Four, Four.IndexOf("ends", StringComparison.Ordinal)));
+        Assert.Equal("msg:1", reader.Key);
+        await WaitUntil(() => voice.Said[^1].Text == "Four ends it.");
+        Assert.True(await reader.JumpAsync("msg:1", Four, Four.IndexOf("comes", StringComparison.Ordinal)));
+        await WaitUntil(() => voice.Said[^1].Text.StartsWith("Three", StringComparison.Ordinal));
+        speakers.Hold.SetResult();
+        await reader.IdleAsync();
+
+        // Only the last place was heard: its two pieces, and none before them.
+        Assert.Equal(["Two comes after it and is a good deal longer than that one was, so that it is a piece of its own.".Length, "Three. Four ends it.".Length], speakers.Played);
+        Assert.Null(reader.Problem);
+        Assert.False(await reader.JumpAsync("msg:1", Four, 0)); // it is over
+    }
+
+    [Fact]
+    public async Task A_click_while_the_text_still_arrives_goes_on_with_what_comes()
+    {
+        var voice = new FakeVoice();
+        using var reader = new ReadAloud(voice, new FakeSpeakers(), new MemorySettings());
+        reader.Begin("live", Task.FromResult<VoiceId?>(null));
+        const string sofar = "The door opens slowly. A cold wind comes in from outside and every one of the tall candles on the table goes out at once. Then";
+        reader.Feed("live", sofar);
+        await WaitUntil(() => voice.Said.Count == 2);
+        Assert.True(await reader.JumpAsync("live", sofar, sofar.IndexOf("door", StringComparison.Ordinal)));
+        await WaitUntil(() => voice.Said.Count == 4);
+        reader.End("live", sofar + " it is quiet.");
+        await reader.IdleAsync();
+        Assert.Equal(["The door opens slowly.", "A cold wind comes in from outside and every one of the tall candles on the table goes out at once.",
+            "The door opens slowly.", "A cold wind comes in from outside and every one of the tall candles on the table goes out at once.", "Then it is quiet."], voice.Said.Select(s => s.Text));
+    }
+
+    [Fact]
+    public async Task A_click_in_something_that_waits_its_turn_reads_it_now_and_keeps_what_waits_behind_it()
+    {
+        var voice = new FakeVoice();
+        var speakers = new FakeSpeakers { Hold = new TaskCompletionSource() };
+        using var reader = new ReadAloud(voice, speakers, new MemorySettings());
+        foreach (var (key, text) in new[] { ("a", "Ann talks."), ("b", "Bo talks. Bo goes on."), ("c", "Cy talks last here.") })
+        {
+            reader.Begin(key, Task.FromResult<VoiceId?>(null), queue: true);
+            reader.End(key, text);
+        }
+        await WaitUntil(() => voice.Said.Count >= 3);
+        Assert.True(await reader.JumpAsync("b", "Bo talks. Bo goes on.", 12));
+        Assert.Equal("b", reader.Key);
+        Assert.True(reader.Has("c"));
+        speakers.Hold.SetResult();
+        await reader.IdleAsync();
+        Assert.Equal(["Bo goes on.".Length, "Cy talks last here.".Length], speakers.Played);
+    }
+
     [Fact]
     public async Task Stop_ends_reading_at_once_and_a_new_reading_replaces_the_old()
     {

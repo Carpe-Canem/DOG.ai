@@ -271,6 +271,8 @@ else
             cast = story.Characters.Select(l => all.FirstOrDefault(c => c.Id == l.CharacterId) is { } c ? new StoryCastMember(c, l.Main) : null)
                 .OfType<StoryCastMember>().ToList();
         }
+        // "You say" takes the colour of the card you play, as it takes its voice (the persona's own lines stay plain).
+        var persona = story?.Kind == StoryKind.Interactive ? await CharacterStore.PersonaForAsync(null) : null;
         if (version != _loadVersion) return;
 
         if (StoryId is not null && story is null)
@@ -282,8 +284,8 @@ else
         _story = story;
         _cast = cast;
         // Cards first (speaker n is cast[n], with its colour), then names from the Cast box, which stay plain.
-        _speakers = story is null ? [] : StoryPrompt.People(story, cast)
-            .Select((p, i) => new Speaker(p.Name, i < cast.Count ? SpeakerTones.Of(cast.Select(c => c.Character.Id), cast[i].Character.Id) : null, p.Pronoun))
+        _speakers = story is null ? [] : StoryPrompt.Speakers(story, cast, persona)
+            .Select((p, i) => new Speaker(p.Name, i < cast.Count ? SpeakerTones.Of(cast.Select(c => c.Character.Id), cast[i].Character.Id) : null, p.Pronoun, p.You))
             .ToList();
         _people = story is null ? [] : Illustrations.People(story, cast);
         _messages = messages;

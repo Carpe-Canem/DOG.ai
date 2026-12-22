@@ -18,7 +18,8 @@ public sealed record MarkdownSegment(string? Html, string? Code, string? Languag
 /// Someone whose spoken lines can be told apart: a character with speaker colour <paramref name="Tone"/> (1 to
 /// <see cref="SpeakerTones.Count"/>), or, with no tone, a name that only helps the guess (their lines stay plain).
 /// </summary>
-public sealed record Speaker(string Name, int? Tone, Pronoun Pronoun = Pronoun.Unknown);
+/// <param name="You">The reader's own character in an adventure (<see cref="Person.You"/>).</param>
+public sealed record Speaker(string Name, int? Tone, Pronoun Pronoun = Pronoun.Unknown, bool You = false);
 
 /// <summary>
 /// Turns markdown from a model (untrusted text) into safe HTML. Raw HTML in the source is shown
@@ -229,7 +230,7 @@ public static partial class MarkdownRenderer
         public string Finish(IReadOnlyList<Speaker>? speakers)
         {
             var tones = new List<int?>();
-            var guess = speakers is { Count: > 0 } ? new SpeakerGuess(speakers.Select(s => new Person(s.Name, s.Pronoun)).ToList()) : null;
+            var guess = speakers is { Count: > 0 } ? new SpeakerGuess(speakers.Select(s => new Person(s.Name, s.Pronoun, s.You)).ToList()) : null;
             foreach (var block in _blocks)
             {
                 if (guess is null || guess.IsEmpty) tones.AddRange(block.Where(p => p.Quoted).Select(_ => (int?)null));

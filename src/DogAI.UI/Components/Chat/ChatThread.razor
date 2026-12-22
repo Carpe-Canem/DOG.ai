@@ -8,6 +8,7 @@
 @inject IDesktopShell Desktop
 @inject IJSRuntime JS
 @inject PictureWriter Writer
+@inject ReplyVoice Voice
 
 <div class="thread">
     @foreach (var message in Visible)
@@ -23,7 +24,7 @@
         var sources = isUser ? null : ReplySources.Of(m);
         <MessageView IsUser="@isUser" Name="@(isUser ? UserName : who?.Name ?? AssistantName ?? m.ModelName ?? "Model")"
                      Content="@m.Content" Reasoning="@m.Reasoning" Cut="@(isUser ? null : ThinkingCut.Of(m))" AvatarUrl="@(isUser ? UserAvatar : who is not null ? who.Avatar : AssistantAvatar)"
-                     Letter="@(who is not null ? who.Letter : Letter)" MessageId="@m.Id" Citations="@(sources?.Passages.Count ?? 0)"
+                     Letter="@(who is not null ? who.Letter : Letter)" MessageId="@m.Id" ReadingKey="@(isUser ? null : Voice.KeyOf(m))" Citations="@(sources?.Passages.Count ?? 0)"
                      Speech="@ColourSpeech" Tone="@who?.Tone"
                      Above="@(isUser ? (m.Pictures.Count > 0 && _editingId != m.Id ? AttachedRow(m) : null) : _pics?.Src(m) is { } src ? PictureAbove(m, src) : null)"
                      Below="@(_editingId == m.Id ? null : BelowReply(m, sources))"
@@ -100,7 +101,7 @@
             <MessageView Name="@(writer?.Name ?? AssistantName ?? Engine.ModelName ?? "Model")" AvatarUrl="@(writer is not null ? writer.Avatar : AssistantAvatar)"
                          Letter="@(writer is not null ? writer.Letter : Letter)" Content="@reply.Content" Reasoning="@reply.Reasoning" Streaming="true"
                          ThinkingLabel="@ThinkingLevels.Counter(reply.ThinkingTokens, reply.ThinkingBudget)" Cut="@LiveCut(reply)"
-                         Speech="@ColourSpeech" Tone="@writer?.Tone" />
+                         Speech="@ColourSpeech" Tone="@writer?.Tone" ReadingKey="@Voice.KeyOf(reply)" />
         }
         @if (reply.Status is { } status)
         {
@@ -112,6 +113,8 @@
         <div class="notice bad"><span><Marked Text="@(problem)" /></span><button class="btn" @onclick="DismissProblem">Dismiss</button></div>
     }
 </div>
+
+<ReadingJump OnChanged="StateHasChanged" />
 
 @if (_inspect is { } inspected)
 {

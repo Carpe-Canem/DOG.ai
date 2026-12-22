@@ -10,6 +10,7 @@
 @inject IDesktopShell Desktop
 @inject IJSRuntime JS
 @inject PictureWriter Writer
+@inject ReplyVoice Voice
 
 <div class="thread story" @ref="_root">
     @{ int? chapter = null; }
@@ -79,7 +80,7 @@
                     }
                     else
                     {
-                        <div class="msg-body"><MarkdownView Text="@m.Content" Speech="@Appearance.SpeechColours" Speakers="@Speakers" /></div>
+                        <div class="msg-body" data-reading="@Voice.KeyOf(m)"><MarkdownView Text="@m.Content" Speech="@Appearance.SpeechColours" Speakers="@Speakers" /></div>
                     }
                     <div class="msg-actions">
                         @Versions(siblings, position, "Other versions of this passage")
@@ -123,7 +124,7 @@
         {
             <div class="passage">
                 @Thinking(active.Reasoning, active.Content.Length == 0 ? ThinkingLevels.Counter(active.ThinkingTokens, active.ThinkingBudget) : null, ChatThread.LiveCut(active))
-                <div class="msg-body"><MarkdownView Text="@active.Content" Speech="@Appearance.SpeechColours" Speakers="@Speakers" /><span class="caret" aria-label="Writing"></span></div>
+                <div class="msg-body" data-reading="@Voice.KeyOf(active)"><MarkdownView Text="@active.Content" Speech="@Appearance.SpeechColours" Speakers="@Speakers" /><span class="caret" aria-label="Writing"></span></div>
             </div>
         }
         @if (active.Status is { } status)
@@ -169,6 +170,8 @@
         </div>
     }
 </div>
+
+<ReadingJump OnChanged="StateHasChanged" />
 
 @if (_inspect is { } inspected)
 {

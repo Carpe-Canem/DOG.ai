@@ -140,6 +140,60 @@ public static partial class StoryPrompt
     }
 
     /// <summary>
+    /// <see cref="People"/> for the colours and voices of an adventure, with the player marked, so "you say" is theirs: the
+    /// card the player plays; else, when the default persona has a voice, the main character of the Cast box, or the persona
+    /// added last. Speaker number n is still cast[n]. Pictures and lettering use <see cref="People"/>.
+    /// </summary>
+    /// <param name="persona">The default persona, if any.</param>
+    public static IReadOnlyList<DogAI.Core.Text.Person> Speakers(Story story, IReadOnlyList<StoryCastMember> cast, Persona? persona)
+    {
+        var people = People(story, cast).ToList();
+        if (story.Kind != StoryKind.Interactive) return people;
+        var you = cast.ToList().FindIndex(m => m.Main);
+        if (you < 0)
+        {
+            if (string.IsNullOrEmpty(persona?.Voice)) return people;
+            var name = PlayerInCastBox(story.Bible.Cast, cast.Count == 0) ?? persona.Name.Trim();
+            if (name.Equals("You", StringComparison.OrdinalIgnoreCase)) name = "";
+            you = name.Length == 0 ? -1 : people.FindIndex(p => p.Name.Trim().Equals(name, StringComparison.Ordinal));
+            // A card of that name the narrator plays is somebody else.
+            if (you >= 0 && you < cast.Count) (you, name) = (-1, "");
+            if (you < 0)
+            {
+                people.Add(new DogAI.Core.Text.Person(name));
+                you = people.Count - 1;
+            }
+        }
+        people[you] = people[you] with { You = true };
+        return people;
+    }
+
+    /// <summary>
+    /// The name of the Cast box line about the player: the one that says so ("…, the main character, whom you play"), else,
+    /// in a story without cards, the first, where the setup page asks for it.
+    /// </summary>
+    private static string? PlayerInCastBox(string? castBox, bool first)
+    {
+        var lines = (castBox ?? "").Split('\n').Where(l => CastBoxNames(l).Count > 0).ToList();
+        var mine = lines.FirstOrDefault(l => l.Contains("main character", StringComparison.OrdinalIgnoreCase)
+                                             || l.Contains("you play", StringComparison.OrdinalIgnoreCase) || l.Contains("(you)", StringComparison.OrdinalIgnoreCase))
+                   ?? (first ? lines.FirstOrDefault() : null);
+        return mine is null ? null : CastBoxNames(mine)[0];
+    }
+
+    /// <summary>
+    /// Everyone's voice for reading this story aloud, or null when nobody has one of their own and the narrator reads all of
+    /// it. The card the player plays speaks in its own voice, else in the default persona's.
+    /// </summary>
+    public static DogAI.Core.Voice.VoiceCast? VoicesFor(Story story, IReadOnlyList<StoryCastMember> cast, Persona? persona)
+    {
+        var people = Speakers(story, cast, persona);
+        var voices = people.Select((p, i) => DogAI.Core.Voice.VoiceId.Parse(i < cast.Count ? cast[i].Character.Voice : null)
+                                             ?? (p.You ? DogAI.Core.Voice.VoiceId.Parse(persona?.Voice) : null)).ToList();
+        return voices.Any(v => v is not null) ? new DogAI.Core.Voice.VoiceCast(people, voices) : null;
+    }
+
+    /// <summary>
     /// The names at the start of the Cast box's lines: "Elara Kaine: a cartographer…" or "- Silas (the commissioner)"
     /// give "Elara Kaine" and "Silas". A line that does not start with a short capitalised name gives nothing.
     /// </summary>

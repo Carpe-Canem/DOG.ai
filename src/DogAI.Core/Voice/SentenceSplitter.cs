@@ -74,7 +74,7 @@ public sealed class SentenceSplitter
         }
     }
 
-    private static bool EndsSentenceAt(string text, int i)
+    internal static bool EndsSentenceAt(string text, int i)
     {
         var c = text[i];
         if (c is not ('.' or '!' or '?' or '…' or '。' or '！' or '？')) return false;

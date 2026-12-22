@@ -70,6 +70,74 @@ public sealed partial class ChatServiceTests
     }
 
     [Fact]
+    public async Task A_reply_read_as_it_is_written_is_the_saved_message_and_a_click_in_it_jumps()
+    {
+        var synth = new VoiceFlowTests.FakeVoice();
+        var speakers = new VoiceFlowTests.FakeSpeakers { Hold = new TaskCompletionSource() };
+        var settings = new VoiceFlowTests.MemorySettings(new DogAI.Core.Settings.AppSettings { ReadRepliesAloud = true });
+        using var reader = new ReadAloud(synth, speakers, settings);
+        using var voice = new ReplyVoice(_chat, reader, _store, _characters, _stories, settings);
+        await voice.LoadAsync();
+        const string text = "The first sentence is here. The second sentence is a good deal longer than the first one was, on purpose. The third.";
+        _engine.Reply = _ => FakeEngine.Say(text);
+        var id = await NewChatAsync();
+        await _chat.SendAsync(id, "Go");
+
+        var reply = (await ShownAsync(id))[^1];
+        Assert.True(voice.IsReading(reply));
+        var key = Assert.IsType<string>(voice.KeyOf(reply));
+        Assert.True(await reader.JumpAsync(key, text, text.IndexOf("third", StringComparison.Ordinal)));
+        speakers.Hold.SetResult();
+        await reader.IdleAsync();
+        Assert.Equal("The third.", synth.Said[^1].Text);
+        Assert.Equal(["The third.".Length], speakers.Played);
+        Assert.False(voice.IsReading(reply));
+        Assert.False(await reader.JumpAsync(key, text, 0));
+    }
+
+    [Fact]
+    public async Task A_continued_reply_is_read_from_where_it_was_continued()
+    {
+        var (voice, reader, synth) = NewReplyVoice(autoRead: true);
+        using var _ = voice;
+        var id = await NewChatAsync();
+        _engine.Reply = _ => FakeEngine.Say("Once there was a dog. It");
+        await _chat.SendAsync(id, "Go");
+        await reader.IdleAsync();
+        synth.Said.Clear();
+        _engine.Reply = _ => FakeEngine.Say(" ran home. The end.");
+        await _chat.ContinueAsync(id, (await ShownAsync(id))[^1].Id);
+        await reader.IdleAsync();
+        Assert.Equal("ran home. The end.", string.Join(" ", synth.Said.Select(s => s.Text)));
+    }
+
+    [Fact]
+    public async Task In_an_adventure_what_you_typed_in_quotation_marks_is_read_first_in_your_voice_and_once()
+    {
+        var (voice, reader, synth) = NewReplyVoice(autoRead: true);
+        using var _ = voice;
+        await _characters.SavePersonaAsync(new Persona { Name = "Alex", Voice = "windows:Alex voice" });
+        var conversation = await _store.CreateAsync(new Conversation { Mode = Story.Mode, Title = "Tale" });
+        await _stories.SaveAsync(new Story { ConversationId = conversation.Id, Kind = StoryKind.Interactive, NarratorVoice = "windows:Teller" });
+        _engine.Reply = _ => FakeEngine.Say("“Who’s there?” you call.\n\nNobody answers.");
+
+        await _chat.ActAsync(conversation.Id, "I knock. \"Hello? Is this the inn?\" Then I wait.");
+        await reader.IdleAsync();
+        Assert.Equal([("\"Hello?", "Alex voice"), ("Is this the inn?\"", "Alex voice"), ("“Who’s there?”", "Alex voice"), ("you call.", "Teller"), ("Nobody answers.", "Teller")],
+            synth.Said.Select(s => (s.Text, s.Voice.Model)));
+
+        // Another version of the passage: what you said was read with the first.
+        synth.Said.Clear();
+        await _chat.RegeneratePassageAsync(conversation.Id, (await ShownAsync(conversation.Id))[^1].Id);
+        await reader.IdleAsync();
+        Assert.StartsWith("“Who", synth.Said[0].Text);
+
+        // A written story has no player.
+        await _stories.SaveAsync(new Story { ConversationId = conversation.Id, Kind = StoryKind.Authored, NarratorVoice = "windows:Teller" });
+        Assert.Null(await voice.CastForAsync(conversation.Id));
+    }
+
+    [Fact]
     public async Task In_a_group_each_reply_is_read_in_its_speakers_voice_one_after_another()
     {
         var (voice, reader, synth) = NewReplyVoice(autoRead: true);

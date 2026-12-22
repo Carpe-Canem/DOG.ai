@@ -37,6 +37,9 @@ public sealed class ActiveReply(long conversationId, long? parentId, long? conti
     /// <summary>When continuing: how long the text was before this continuation started.</summary>
     public int StartLength { get; } = startText?.Length ?? 0;
 
+    /// <summary>The message this reply was saved as, once it is; null while it is written and when nothing was kept.</summary>
+    public long? SavedId { get; internal set; } = continuingId;
+
     /// <summary>Group chats: the character writing this reply. Null in one-to-one chats.</summary>
     public long? SpeakerId { get; } = speakerId;
 
@@ -697,6 +700,7 @@ public sealed partial class ChatService(IChatStore store, IChatEngine engine, Pr
                 if (active.Thinking is not null || unseen > 0)
                     reply.ExtraJson = new StoryTurn { Thinking = active.Thinking, Unseen = unseen > 0 ? unseen : null }.ToJson();
                 var saved = await store.AddMessageAsync(reply);
+                active.SavedId = saved.Id;
                 await store.SetActiveLeafAsync(conversationId, saved.Id);
                 // A reply that is thinking only is kept (its note says why), but nothing follows it: no next speaker, no choices.
                 result = reply.Content.Length > 0 ? saved.Id : null;

@@ -72,6 +72,9 @@ public sealed class Persona
     /// <summary>How the persona looks in pictures, as JSON; read and written through <see cref="DogAI.Core.Images.Looks"/>. Null when not set.</summary>
     public string? LooksJson { get; set; }
 
+    /// <summary>The voice of your own lines in adventures (a <see cref="DogAI.Core.Voice.VoiceId"/> as text). Null: the narrator reads them.</summary>
+    public string? Voice { get; set; }
+
     /// <summary>Used for new chats when none is picked.</summary>
     public bool IsDefault { get; set; }
 

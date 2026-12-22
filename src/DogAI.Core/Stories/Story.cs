@@ -78,6 +78,10 @@ public sealed class Story
 
     /// <summary>The voice passages are read with (a <see cref="DogAI.Core.Voice.VoiceId"/> as text). Null means the default voice.</summary>
     public string? NarratorVoice { get; set; }
+
+    /// <summary>The model is told to name the speaker beside every spoken line, so each is read in the right voice.</summary>
+    public bool NameSpeakers { get; set; }
+
     public const string Mode = "story";
 }
 

@@ -83,6 +83,10 @@
                 <textarea class="field" rows="6" @bind="_form.Description"></textarea>
             </label>
             <label class="check"><input type="checkbox" @bind="_form.IsDefault" /> Use for new chats</label>
+            <div class="label-like" id="persona-voice">
+                Your voice in adventures <Hint Inline Tip="This voice reads “you say” lines and what you type in quotation marks. DOG.ai uses the voice of your default persona. A card you play keeps its own voice." About="your voice">DOG.ai reads your spoken lines in this voice.</Hint>
+                <VoicePicker @key="_form.Id" @bind-Value="_form.Voice" Label="Your voice in adventures" DefaultLabel="None (the narrator reads them)" Sample="Hello! This is how I sound in an adventure." />
+            </div>
         </div>
     </div>
 
@@ -203,7 +207,7 @@
 
     private void Load(Persona persona, bool takeHeld)
     {
-        _form = new Persona { Id = persona.Id, Name = persona.Name, Description = persona.Description, Avatar = persona.Avatar, IsDefault = persona.IsDefault, CreatedAt = persona.CreatedAt, LooksJson = persona.LooksJson };
+        _form = new Persona { Id = persona.Id, Name = persona.Name, Description = persona.Description, Avatar = persona.Avatar, IsDefault = persona.IsDefault, CreatedAt = persona.CreatedAt, LooksJson = persona.LooksJson, Voice = persona.Voice };
         _looks = DogAI.Core.Images.Looks.Of(_form);
         _stamp = DateTime.UtcNow;
         _error = null;

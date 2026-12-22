@@ -526,6 +526,15 @@ Learned in M13 and after:
 - A character chat becomes an adventure through `ChatService.StoryFromChatAsync` (copies `MessagesForStory` of the shown branch and the summary; the chat is not touched). The page is `story/new?chat=<id>`.
 - In UI code the name `Story` is the page class inside `Pages/Story.razor`; the pages alias the model as `StoryInfo`. Components are in `Components/Stories/`. Selecting text for a rewrite is reported by `wwwroot/js/story.js` and matched back to the markdown source with `TextSpan.Find`.
 
+## Reading aloud: jumps, your own voice, named speakers (2026-12-22)
+
+- **A place in a reading is counted in spoken letters** (`ReadingPlace`, Core/Voice), never in characters or pieces: it holds however the text was cut and while it still grows. `ReadAloud.JumpAsync(key, shown, at)` runs the whole text through the splitter again and leaves out what comes before (who says a line can depend on the paragraph before it). Never cut the text at a click.
+- **The page** is `reading.js` over `.msg-body[data-reading]` (the key it is read under: `ReplyVoice.KeyOf`, for saved and live replies); one `ReadingJump` in each thread. Links, buttons, a selection and a double-click never jump. A new thread that can be read aloud sets `data-reading` and holds a `ReadingJump`.
+- **Two lists of people:** `StoryPrompt.Speakers(story, cast, defaultPersona)` for colors and voices (the player marked `Person.You`, last when no card is played) and `StoryPrompt.People` for pictures and lettering. Speaker n is cast[n] in both. Voices are `StoryPrompt.VoicesFor`.
+- **`SpeakerGuess` has two rule sets:** today's, and `asTried: true` for `LetteringWriter` and `PictureProse`, whose requests stay as the owner tried them. Improve only the first; dropping `asTried` needs a lettering trial.
+- **`StoryPrompt.NameSpeakers…`** words are sent only with `Story.NameSpeakers` on; off, every story request is as before (a test). Change them only with a count: `NameSpeakersSmokeTests` (`DOGAI_TEST_MODEL`, `_NAMES_RUNS` 14, `_NAMES_OUT`, `_NAMES_ONLY`), read by hand for wrong speakers and lines given to the player.
+- **Migration `StoryReading`** drops its columns with SQLite's own `DROP COLUMN`: EF's rebuilds `Personas` and loses its triggers.
+
 ## How documents work
 
 - Core: `DogAI.Core/Documents`. `TextExtractor` reads PDF (PdfPig), .docx (zip + XML, DTDs refused) and text/code; `Chunker` cuts passages (~800 chars, page and heading kept); `Retriever` merges vector and BM25 rankings; `DocumentLibrary` adds files, indexes in the background, searches, and recalls messages. Storage is `ICollectionStore` (`SqliteCollectionStore`).

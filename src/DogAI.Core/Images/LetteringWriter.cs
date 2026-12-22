@@ -72,7 +72,7 @@ public sealed class LetteringWriter(IChatEngine engine, Func<CancellationToken, 
     public static IReadOnlyList<PassageLine> Lines(string passage, IReadOnlyList<LetteringPerson> people)
     {
         var persons = people.Select(p => new Person(p.Name, p.Pronoun)).ToList();
-        var guess = new SpeakerGuess(persons);
+        var guess = new SpeakerGuess(persons, asTried: true);
         var lines = new List<PassageLine>();
         foreach (var paragraph in Regex.Split(passage ?? "", @"\r?\n"))
         {

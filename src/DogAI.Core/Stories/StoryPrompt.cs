@@ -53,6 +53,31 @@ public static partial class StoryPrompt
         "Follow any direction the user gives for the passage. " +
         "Write story text only: no titles, chapter headings, notes or commentary.";
 
+    /// <summary>Added when the story names every speaker (<see cref="Story.NameSpeakers"/>). {you} is about whoever is "you" or "I".</summary>
+    public const string NameSpeakersInstruction =
+        "This story is read aloud with a different voice for each character, so every spoken line must show who says it. " +
+        "Put the speaker's name right beside each line in quotation marks: straight after it (\"...,\" said [name]), or as the first word of the " +
+        "sentence just before it ([name] shook their head. \"...\"). Write the name itself, not \"he said\" or \"she said\", even when it seems clear who is meant, " +
+        "and when the same person speaks again in a new paragraph.{you}";
+
+    /// <summary>The same, said again next to the newest turn, where models heed it most.</summary>
+    public const string NameSpeakersReminder = "[Every line in quotation marks has its speaker's name right beside it, not only \"he\" or \"she\".]";
+
+    /// <summary>With the reminder in an adventure told to "you": asked for names, models started giving the player lines too (6 in 28 passages, none before).</summary>
+    public const string PlayerIsSilent = "[The player does not speak in this passage.]";
+
+    private static bool OtherView(Story story) =>
+        story.Bible.PointOfView.Contains("first person", StringComparison.OrdinalIgnoreCase) || story.Bible.PointOfView.Contains("third person", StringComparison.OrdinalIgnoreCase);
+
+    private static string NameSpeakers(Story story)
+    {
+        var view = story.Bible.PointOfView;
+        var you = view.Contains("first person", StringComparison.OrdinalIgnoreCase) ? " For the one telling the story, write \"I say\" or \"I said\"."
+            : story.Kind != StoryKind.Interactive || view.Contains("third person", StringComparison.OrdinalIgnoreCase) ? ""
+            : " Only the other characters speak: the player says nothing but what the player typed.";
+        return NameSpeakersInstruction.Replace("{you}", you);
+    }
+
     /// <summary>The request for the rolling summary of a story. {0} is "an updated " or "a ".</summary>
     public const string SummaryTask =
         "[Task: write {0}summary of the story so far, so it can be remembered after the text itself is forgotten. " +
@@ -77,11 +102,12 @@ public static partial class StoryPrompt
             var instruction = NarratorInstruction.Replace("{words}", words);
             if (story.Dice) instruction += " " + DiceInstruction;
             if (story.TrackState) instruction += " " + StateInstruction;
+            if (story.NameSpeakers) instruction += "\n\n" + NameSpeakers(story);
             layout.Add(PromptPartKind.Instruction, instruction);
         }
         else
         {
-            layout.Add(PromptPartKind.Instruction, AuthorInstruction.Replace("{words}", words));
+            layout.Add(PromptPartKind.Instruction, AuthorInstruction.Replace("{words}", words) + (story.NameSpeakers ? "\n\n" + NameSpeakers(story) : ""));
             layout.Add(PromptPartKind.ChatInstructions, OutlineText(story));
         }
         layout.Add(PromptPartKind.Card, BibleText(story.Bible));
@@ -97,7 +123,7 @@ public static partial class StoryPrompt
         if (story.Kind == StoryKind.Interactive)
         {
             // Said again next to the player's newest action, where models heed it most.
-            var reminder = NarratorReminder.Replace("{words}", words);
+            var reminder = NarratorReminder.Replace("{words}", words) + (story.NameSpeakers ? "\n" + NameSpeakersReminder + (OtherView(story) ? "" : " " + PlayerIsSilent) : "");
             layout.FinalInstruction = story.TrackState && state is { IsEmpty: false }
                 ? "[Current state]\n" + state.ToPromptText() + "\n\n" + reminder
                 : reminder;
@@ -203,6 +229,7 @@ public static partial class StoryPrompt
         else
             request = "[Write the next passage of " + Lower(ChapterName(story, chapter)) + length + "."
                       + (opensChapter ? " This passage opens the chapter." : "") + "]";
+        if (story.NameSpeakers) request += "\n" + NameSpeakersReminder;
         steering = steering.Trim();
         return steering.Length == 0 ? request : request + "\nDirection: " + steering;
 
@@ -389,7 +416,8 @@ public static partial class StoryPrompt
             Tense = story.Bible.Tense,
             StyleGuide = story.Bible.StyleGuide,
         };
-        var system = BibleText(style) is { Length: > 0 } bible ? ReviseSystem + "\n\n" + bible : ReviseSystem;
+        var editor = story.NameSpeakers ? ReviseSystem + "\n\n" + NameSpeakers(story) : ReviseSystem;
+        var system = BibleText(style) is { Length: > 0 } bible ? editor + "\n\n" + bible : editor;
         before = before.TrimEnd();
         after = after.TrimStart();
         if (before.Length > 1500) before = "…" + before[^1500..];

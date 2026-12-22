@@ -16,6 +16,22 @@ public sealed class VoiceCast(IReadOnlyList<Person> people, IReadOnlyList<VoiceI
     public IReadOnlyList<VoiceId?> Voices { get; } = voices;
     public bool IsEmpty => NewGuess().IsEmpty;
 
+    /// <summary>The number of the reader's own character, when they have a voice.</summary>
+    public int? You
+    {
+        get
+        {
+            for (var i = 0; i < Math.Min(People.Count, Voices.Count); i++)
+                if (People[i].You && Voices[i] is not null) return i;
+            return null;
+        }
+    }
+
+    /// <summary>The spoken lines in what the reader typed (the parts in quotation marks), in their own voice.</summary>
+    public IReadOnlyList<SpokenPiece> LinesOf(string typed) => You is not { } you ? [] :
+        SpeechText.Paragraphs(typed).SelectMany(Quotations.Split).Where(p => p.Quoted && p.Text.Any(char.IsLetterOrDigit))
+            .SelectMany(p => new SentenceSplitter().Finish(p.Text)).Select(s => new SpokenPiece(s.Trim(), you, Plain: true)).Where(p => p.Text.Length > 0).ToList();
+
     /// <summary>A guess for one passage (it remembers earlier paragraphs, so each passage needs its own).</summary>
     public SpeakerGuess NewGuess() => new(People);
 }

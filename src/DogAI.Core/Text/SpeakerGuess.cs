@@ -5,7 +5,8 @@ public enum Pronoun { Unknown, She, He }
 
 /// <summary>Someone who may speak in a story: a card character, or a name from the story bible's Cast box.</summary>
 /// <param name="Pronoun">Unknown when the card does not make it clear, and for names without a card.</param>
-public sealed record Person(string Name, Pronoun Pronoun = Pronoun.Unknown);
+/// <param name="You">The reader's own character in an adventure: "you say" and "I say" are theirs too.</param>
+public sealed record Person(string Name, Pronoun Pronoun = Pronoun.Unknown, bool You = false);
 
 public static class Pronouns
 {
@@ -47,7 +48,9 @@ public static class Pronouns
 /// "…"), else the speaker of the line before in the same paragraph when nothing in between brings in someone else.
 /// A "she said" or "He shrugged." counts when exactly one person named nearby (in this paragraph or the one before,
 /// or who spoke there) can be that "she" or "he", and their card says so. A line in which someone gives their own
-/// name ("I am Suckbot," the object said.) is theirs unless its tag names someone else. A line that cannot be pinned to one person
+/// name ("I am Suckbot," the object said.) is theirs unless its tag names someone else. With a person marked as
+/// <see cref="Person.You"/>, a line tagged "you say" or led in by "You say," is theirs; any other sentence about "you" is
+/// not ("You turn to her. “Go.”" is usually her line). A line that cannot be pinned to one person
 /// gets no speaker: a wrong colour or voice is worse than the plain one. Names come from character cards, which are
 /// untrusted, so they are matched as plain text, never as patterns. One instance reads one passage, in order.
 /// </summary>
@@ -70,7 +73,23 @@ public sealed class SpeakerGuess
         "to", "at", "with", "toward", "towards", "for", "from", "of", "on", "beside", "behind", "past", "about", "and", "than", "like",
     };
 
+    /// <summary>What "you" or "I" do when a line is theirs. Never the -s forms: "you turn as the guard shouts" is the guard's.</summary>
+    private static readonly HashSet<string> SpeechVerbs = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "say", "said", "ask", "asked", "reply", "replied", "answer", "answered", "whisper", "whispered", "shout", "shouted", "call", "called",
+        "murmur", "murmured", "mutter", "muttered", "tell", "told", "yell", "yelled", "add", "added", "continue", "continued", "snap", "snapped",
+        "growl", "growled", "hiss", "hissed", "cry", "cried", "demand", "demanded", "reason", "reasoned", "admit", "admitted", "agree", "agreed",
+        "offer", "offered", "warn", "warned", "manage", "managed", "begin", "began", "insist", "insisted", "explain", "explained", "repeat", "repeated",
+        "breathe", "breathed", "exclaim", "exclaimed", "respond", "responded", "announce", "announced", "declare", "declared", "suggest", "suggested",
+        "plead", "pleaded", "beg", "begged", "joke", "joked", "tease", "teased", "promise", "promised", "stammer", "stammered", "mumble", "mumbled",
+        "greet", "greeted", "protest", "protested", "confess", "confessed", "counter", "countered", "scream", "screamed", "bellow", "bellowed",
+        "croak", "croaked", "rasp", "rasped", "venture", "ventured", "concede", "conceded", "state", "stated", "inquire", "inquired", "interrupt",
+        "interrupted", "blurt", "blurted", "echo", "echoed", "retort", "retorted", "urge", "urged", "command", "commanded", "order", "ordered",
+    };
+
     private readonly List<(string Alias, int Speaker)> _aliases = [];
+    private readonly int? _you;
+    private readonly bool _asTried;
     private readonly List<Pronoun> _pronouns = [];
 
     // What the paragraph before said, for "she said" at the start of the next one.
@@ -83,8 +102,11 @@ public sealed class SpeakerGuess
     }
 
     /// <param name="people">Who may speak, by speaker number. Empty or one-letter names are ignored.</param>
-    public SpeakerGuess(IReadOnlyList<Person> people)
+    /// <param name="asTried">The rules as they were when the owner read the lettering and picture trials (M33, M34): a request
+    /// to a model that holds this guess keeps them, so it stays the one that was tried. Colours and voices do not.</param>
+    public SpeakerGuess(IReadOnlyList<Person> people, bool asTried = false)
     {
+        _asTried = asTried;
         var claimed = new Dictionary<string, int>(StringComparer.Ordinal);
         void Claim(string alias, int speaker)
         {
@@ -93,6 +115,7 @@ public sealed class SpeakerGuess
         }
         for (var s = 0; s < people.Count; s++)
         {
+            if (people[s].You) _you ??= s;
             _pronouns.Add(people[s].Pronoun);
             var name = (people[s].Name ?? "").Trim();
             if (name.Length < 2) continue;
@@ -106,7 +129,7 @@ public sealed class SpeakerGuess
         _aliases.Sort((a, b) => b.Alias.Length.CompareTo(a.Alias.Length));
     }
 
-    public bool IsEmpty => _aliases.Count == 0;
+    public bool IsEmpty => _aliases.Count == 0 && _you is null;
 
     /// <summary>
     /// The speaker number of each quotation in the next paragraph of the passage, in order; null where unsure.
@@ -115,6 +138,7 @@ public sealed class SpeakerGuess
     public IReadOnlyList<int?> Assign(IReadOnlyList<QuotePart> parts)
     {
         var speakers = new List<int?>();
+        var others = new List<int>(); // who spoke, but for lines tagged "you say": a "she" near them is someone else
         var narration = new System.Text.StringBuilder();
         int? last = null;
         for (var k = 0; k < parts.Count; k++)
@@ -129,9 +153,11 @@ public sealed class SpeakerGuess
             // Who is "nearby" for a pronoun: everyone named in the narration so far (this paragraph and the one before,
             // quotations left out, since a name inside a line is usually who is spoken to) and who has spoken there.
             var window = _previousNarration + " " + narration;
-            var spoke = _previousSpeakers.Concat(speakers.OfType<int>());
-            var who = Guess(parts[k].Text, before, after, last, speakers.Count > 0, window, spoke);
+            var spoke = _previousSpeakers.Concat(others);
+            var mine = IsMine(before, after, last);
+            var who = mine ? _you : Guess(parts[k].Text, before, after, last, k > 0 ? parts.Take(k).Where(p => p.Quoted).Select(p => p.Text).LastOrDefault() : null, window, spoke);
             speakers.Add(who);
+            if (!mine && who is { } other) others.Add(other);
             last = who;
         }
         // A paragraph with no narration of its own ("…" alone) keeps the context of the one before.
@@ -139,31 +165,70 @@ public sealed class SpeakerGuess
         if (own.Any(char.IsLetter))
         {
             _previousNarration = own;
-            _previousSpeakers = speakers.OfType<int>().ToList();
+            _previousSpeakers = others;
         }
         else
         {
-            _previousSpeakers = [.. _previousSpeakers, .. speakers.OfType<int>()];
+            _previousSpeakers = [.. _previousSpeakers, .. others];
         }
         return speakers;
     }
 
-    private int? Guess(string quote, string before, string after, int? last, bool hadLine, string window, IEnumerable<int> spoke)
+    /// <summary>
+    /// Whether a line is the reader's own by its "you" or "I": “…,” you say / You say, “…” / “…,” you say. “…”
+    /// </summary>
+    private bool IsMine(string before, string after, int? last)
+    {
+        if (_you is null) return false;
+        var tag = after.TrimStart();
+        var tagged = tag.Length > 0 && char.IsLower(tag[0]);
+        // "You say nothing." after a line is a new sentence; "you say" and "I say" belong to the line.
+        if ((tagged || tag.StartsWith("I ", StringComparison.Ordinal)) && ISpeak(FirstClause(tag), afterAnd: false)) return true;
+        if (tagged) return false; // somebody else's tag, or one that names nobody
+        var lead = before.Trim();
+        if (lead.Length == 0) return false;
+        if (lead[^1] is ',' or ':') return ISpeak(LastSentence(before), afterAnd: true);
+        // Carrying on after their own tag, when nothing else was said in between and no one else's sentence follows.
+        var one = lead.TrimEnd('.', '!', '?', '…');
+        return last == _you && !one.Any(EndsSentence) && ISpeak(one, afterAnd: false) && Subject(FirstClause(tag), out _) is null;
+    }
+
+    /// <summary>"you say", "I quietly ask"; and, leading in to a line, "You lean closer and whisper".</summary>
+    private static bool ISpeak(string text, bool afterAnd)
+    {
+        var words = Words(text).Select(w => text.Substring(w.Start, w.Length)).ToList();
+        if (words.Count < 2 || !(words[0].Equals("you", StringComparison.OrdinalIgnoreCase) || words[0] == "I")) return false;
+        for (var w = 1; w < words.Count; w++)
+        {
+            if (!SpeechVerbs.Contains(words[w])) continue;
+            if (w == 1 || (w == 2 && words[1].EndsWith("ly", StringComparison.OrdinalIgnoreCase))) return true;
+            if (afterAnd && words[w - 1].Equals("and", StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
+    private int? Guess(string quote, string before, string after, int? last, string? previous, string window, IEnumerable<int> spoke)
     {
         // Someone saying who they are ("I am Suckbot," the object said.) is that person, unless a tag names another.
         var introduced = Introduces(quote);
         // A tag after the line: "…," said Mara. / "…!" Mara shouted. / "…," she said.
         var tag = after.TrimStart();
+        // Between two lines there is only the first one's tag ("…," Elsa says. "…" / "…," Elsa says, "…"): the same person
+        // goes on, whoever the next sentence is about ("…" Mara grips the wheel).
+        if (!_asTried && previous is not null && !IsTag(quote, tag) && IsTag(previous, before.TrimStart()) && !before.Trim().TrimEnd('.', '!', '?', '…', ':').Any(EndsSentence))
+            return introduced ?? last;
         Pronoun? newSentence = null;
+        int? following = null;
         if (tag.Length > 0 && char.IsLetter(tag[0]))
         {
             var clause = FirstClause(tag);
             var subject = Subject(clause, out var pronoun);
-            if (subject is not null) return subject;
+            if (subject is not null && (_asTried || IsTag(quote, tag))) return subject;
             if (introduced is not null) return introduced;
+            following = subject;
             // A lower-case tag belongs to the line: "she said", or a tag without a name ("came a voice").
-            if (char.IsLower(tag[0])) return pronoun is { } p ? Resolve(p, window, spoke, Mentions(clause)) : null;
-            // A new sentence ("She smiled.") is not a tag: the action before the line comes first.
+            if (char.IsLower(tag[0])) return pronoun is { } p ? Resolve(p, window, spoke, Mentions(clause)) ?? (_asTried ? null : Acting(p, before)) : null;
+            // A new sentence ("She smiled.", "Mara smiled.") is not a tag: the action before the line comes first.
             newSentence = pronoun;
         }
         if (introduced is not null) return introduced;
@@ -173,12 +238,51 @@ public sealed class SpeakerGuess
         {
             var subject = Subject(beat, out var pronoun);
             if (subject is not null) return subject;
-            if (pronoun is { } p) return Resolve(p, window, spoke, Mentions(beat));
+            // "She points at the gauge." with several women nearby: whoever spoke last, when nobody was named since.
+            if (pronoun is { } p)
+                return Resolve(p, window, spoke, Mentions(beat))
+                       ?? (_asTried ? null : Acting(p, before))
+                       ?? (!_asTried && last is { } l && p != Pronoun.Unknown && _pronouns[l] == p && Mentions(before).All(s => s == l) ? l : following);
         }
+        if (following is not null) return following;
         // The same speaker carries on when nothing in between brings in anyone else.
-        if (hadLine && last is not null && Mentions(before).All(s => s == last)) return last;
+        if (previous is not null && last is not null && Mentions(before).All(s => s == last)) return last;
         // Only an action after the line is left: "…" She turned away.
         if (newSentence is { } q && beat.Length == 0) return Resolve(q, window, spoke, []);
+        return null;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="text"/> right after a line is its tag, not a new sentence: “Sit,” Mara says / “Sit!” Mara
+    /// shouts / “Sit!” she says.
+    /// </summary>
+    private static bool IsTag(string quote, string text)
+    {
+        if (text.Length == 0 || !char.IsLetter(text[0])) return false;
+        if (char.IsLower(text[0]) || quote.TrimEnd('"', '”', '»', ' ').EndsWith(',')) return true;
+        var clause = FirstClause(text);
+        return Words(clause).Take(SubjectWords + 1).Skip(1).Any(w => IsSpeechVerb(clause.Substring(w.Start, w.Length)));
+    }
+
+    /// <summary>A speech verb in any of its forms: "say", "said", "says", "cries", "hisses".</summary>
+    private static bool IsSpeechVerb(string word) =>
+        SpeechVerbs.Contains(word) || (word.EndsWith('s') && SpeechVerbs.Contains(word[..^1]))
+        || (word.EndsWith("es", StringComparison.Ordinal) && SpeechVerbs.Contains(word[..^2]))
+        || (word.EndsWith("ies", StringComparison.Ordinal) && SpeechVerbs.Contains(word[..^3] + "y"));
+
+    /// <summary>
+    /// When several people nearby could be the "she": the one the sentence right before the line is about, if it names nobody
+    /// else (Mara grips the wheel. “Sit down,” she says.), also with more about "her" in between (Mara grips the wheel. Her
+    /// knuckles are white. “Sit down,” she says.).
+    /// </summary>
+    private int? Acting(Pronoun pronoun, string before)
+    {
+        while (LastSentence(before) is { Length: > 0 } beat)
+        {
+            if (Subject(beat, out var about) is { } who) return _pronouns[who] == pronoun && Mentions(beat).All(s => s == who) ? who : null;
+            if (about != pronoun || pronoun == Pronoun.Unknown || Mentions(beat).Any()) return null;
+            before = before[..before.LastIndexOf(beat, StringComparison.Ordinal)];
+        }
         return null;
     }
 

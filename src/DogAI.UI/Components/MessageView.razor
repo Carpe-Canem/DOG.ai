@@ -37,7 +37,7 @@
         }
         else
         {
-            <div class="msg-body" data-msg="@MessageId">
+            <div class="msg-body" data-msg="@MessageId" data-reading="@ReadingKey">
                 <MarkdownView Text="@Content" Citations="@Citations" Speech="@Speech" />
                 @if (Streaming)
                 {
@@ -76,6 +76,9 @@
 
     /// <summary>The saved message's id, so a citation button inside the text can say which reply it belongs to.</summary>
     [Parameter] public long? MessageId { get; set; }
+
+    /// <summary>While the reply is read aloud: the key it is read under, so a click in its text moves the voice (<see cref="ReadingJump"/>).</summary>
+    [Parameter] public string? ReadingKey { get; set; }
 
     /// <summary>How many sources the reply may cite as [n].</summary>
     [Parameter] public int Citations { get; set; }

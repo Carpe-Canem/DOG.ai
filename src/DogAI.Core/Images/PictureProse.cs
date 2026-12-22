@@ -67,7 +67,7 @@ public static partial class PictureProse
     {
         tooLong = 0;
         var lines = new List<OfferedLine>();
-        var guess = new SpeakerGuess(people);
+        var guess = new SpeakerGuess(people, asTried: true);
         foreach (var paragraph in Regex.Split(text ?? "", @"\r?\n"))
         {
             if (paragraph.Trim().Length == 0) continue;

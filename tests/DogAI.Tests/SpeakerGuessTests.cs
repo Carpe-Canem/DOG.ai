@@ -244,6 +244,20 @@ public class PronounGuessTests
     }
 
     [Fact]
+    public void Whoever_has_the_tag_goes_on_after_it_whatever_the_next_sentence_is_about()
+    {
+        Assert.Equal([0, 0], Guess("“Sit down,” Mara says. “The tide turns in an hour.” Ben looks at the floor."));
+        Assert.Equal([0, 0], Guess("“Sit,” Mara says, tapping the chart, “and listen.” Ben, however, stays on his feet."));
+        Assert.Equal([1, 1], Guess("Mara looked at Ben. “Hi,” he said. “It's late.” Mara nodded."));
+        // Another sentence in between brings in someone else, or a tag of its own does.
+        Assert.Equal([0, 1], Guess("“Sit down,” Mara says. Ben shakes his head. “No.” Mara waits."));
+        Assert.Equal([0, 1], Guess("“Sit down,” Mara says. “No,” says Ben."));
+        Assert.Equal([0, 1], Guess("“Sit down!” Mara shouts. “No!” Ben cries."));
+        // Nobody could be named for the first line, so not for the second either.
+        Assert.Equal([null, null], Guess("“Sit down,” a voice says. “Now.” Mara turns."));
+    }
+
+    [Fact]
     public void A_pronoun_stays_unsure_when_nobody_or_several_could_be_meant()
     {
         // Spoken to, not speaking.
@@ -253,6 +267,15 @@ public class PronounGuessTests
         // Two women nearby.
         var two = new Person[] { new("Mara", Pronoun.She), new("Elsa", Pronoun.She) };
         Assert.Equal([null], Guess(two, "Mara and Elsa waited. “Late again,” she said."));
+        // Unless the sentence right before the line is about one of them alone.
+        Assert.Equal([1], Guess(two, "Mara and Elsa waited. Elsa's hands shook. “Late again,” she said."));
+        Assert.Equal([null], Guess(two, "Mara and Elsa waited. Elsa turned to Mara. “Late again,” she said."));
+        Assert.Equal([1], Guess(two, "Mara and Elsa waited. Elsa sets down her cup. Her hands shake. “Late again,” she said."));
+        Assert.Equal([1], Guess(two, "Mara and Elsa waited. Elsa shifts her weight. She lifts her tea. “We cannot sail.”"));
+        Assert.Equal([null], Guess(two, "Elsa sets down her cup. The engine coughs; Mara waits. Her hands shake. Rain falls. “Late again,” she said."));
+        // Or whoever spoke just before did something, and nobody was named since.
+        Assert.Equal([0, 0], Guess(two, "Mara and Elsa waited. “Late again,” Mara said. She points at the clock. “Look.”"));
+        Assert.Equal([0, null], Guess(two, "Mara and Elsa waited. “Late again,” Mara said to Elsa. She points at the clock. “Look.”"));
         // Someone without a known pronoun nearby could be the "she".
         var other = new Person[] { new("Mara", Pronoun.She), new("Elara") };
         Assert.Equal([null], Guess(other, "Elara looked at Mara. “Hi,” she said."));

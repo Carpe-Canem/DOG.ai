@@ -162,6 +162,8 @@ textarea.field { resize: vertical; line-height: 1.45; display: block; }
 .msg-name { font-weight: 600; font-size: .85em; color: var(--muted); }
 .msg-body { font: var(--readfs)/1.6 var(--read); overflow-wrap: anywhere; }
 .msg-body.plain { white-space: pre-wrap; }
+/* Being read aloud: a click moves the voice (reading.js). */
+.msg-body[data-reading] { cursor: pointer; }
 .msg-body > :first-child { margin-top: .3em; }
 .msg-body p { margin: .3em 0 .7em; }
 .msg-body h1, .msg-body h2, .msg-body h3, .msg-body h4 { margin: .9em 0 .3em; font-size: 1.1em; line-height: 1.3; }
