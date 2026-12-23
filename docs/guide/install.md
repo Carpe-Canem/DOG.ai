@@ -15,7 +15,7 @@ This page takes you from the download to your first reply. It takes about ten mi
 ## 1. Download and unzip
 
 1. Get `DOG.ai-win-x64.zip`. **No release is published yet**, so the project's
-   [Releases page](https://github.com/Carpe-Canem/DOG.ai/releases) is empty for now. Until it has one, build the
+   [Releases page](https://github.com/woofenstein/DOG.ai/releases) is empty for now. Until it has one, build the
    portable folder yourself (see [Building it yourself](#building-it-yourself) at the end of this page) and go on from
    [2. Start DOG.ai](#2-start-dogai). Once a release is published, the zip will be on that page.
 2. **Before you unzip it**, right-click the zip, choose **Properties**, tick **Unblock** at the bottom of the General
@@ -112,7 +112,7 @@ That's all DOG.ai requires. The [next page](finding-your-way.md) shows you aroun
 DOG.ai is a .NET 9 program. With the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0) installed:
 
 ```
-git clone https://github.com/Carpe-Canem/DOG.ai.git
+git clone https://github.com/woofenstein/DOG.ai.git
 cd DOG.ai
 dotnet publish src/DogAI.App -p:PublishProfile=win-x64
 ```
